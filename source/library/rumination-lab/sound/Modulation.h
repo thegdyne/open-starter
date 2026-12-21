@@ -3,6 +3,7 @@
 #include "../../../params/Params.h"
 #include "Glide.h"
 #include "Lorenz.h"
+#include "Rossler.h"
 #include "Sloths.h"
 #include <algorithm>
 #include <array>
@@ -37,6 +38,7 @@ inline Plane planeOf (const Lorenz& lorenz) noexcept
     const auto q = lorenz.sources();
     return { q[0], q[2] };
 }
+inline Plane planeOf (const Rossler& rossler) noexcept { return { rossler.outX(), rossler.outY() }; }
 inline Plane planeOf (const Sloths& sloths, std::size_t which = 0) noexcept
 {
     const auto& s = sloths.signals();

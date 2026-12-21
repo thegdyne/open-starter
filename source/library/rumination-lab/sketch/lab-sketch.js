@@ -151,23 +151,30 @@ Lab.sketch = (() => {
       // The standard modulation: every control with an attenuverter (Lab.withMods), moved by one Lorenz,
       // each a different phase of it. const m = s.mod.run(c, speed 0.001-4, on); then m.value.time is where
       // Time has gone, in its own units, for every modulated control. The page shows it by itself.
-      modulation() {
-        const self = wasm.lorenz_new(), list = modded, n = list.length;
-        for (let i = 0; i < 4000; i++) wasm.lorenz_run(self, 128, sampleRate, 4, 28);
+      // modulation("rossler") moves them with a Rossler instead: one smooth loop, speed roughly turns a second;
+      // m.x and m.y are where it is, -1 to 1.
+      modulation(source = "lorenz") {
+        const list = modded, n = list.length, rossler = source === "rossler";
+        const self = rossler ? wasm.rossler_new() : wasm.lorenz_new();
+        if (!rossler) for (let i = 0; i < 4000; i++) wasm.lorenz_run(self, 128, sampleRate, 4, 28);
         const travel = (m, v) => { const p = Math.min(1, Math.max(0, (v - m.min) / (m.max - m.min))); return m.skew === 1 ? p : Math.pow(p, m.skew); };
         const back = (m, t) => m.min + (m.skew === 1 ? t : Math.pow(t, 1 / m.skew)) * (m.max - m.min);
-        const out = { value: {}, q: [0, 0, 0, 0], x: 0, z: 0, moved: new Array(n).fill(0) };
+        const out = { value: {}, q: [0, 0, 0, 0], x: 0, y: 0, z: 0, moved: new Array(n).fill(0) };
         out.run = (c, speed = 0.5, on = true) => {
-          wasm.lorenz_run(self, 128, sampleRate, speed, 28);
+          if (rossler) wasm.rossler_run(self, 128, sampleRate, speed);
+          else wasm.lorenz_run(self, 128, sampleRate, speed, 28);
           const v = at(5);
-          for (let i = 0; i < 4; i++) out.q[i] = v[i];
-          [out.x, out.z] = [v[4], v[6]];
+          if (rossler) [out.x, out.y] = [v[0], v[1]];
+          else {
+            for (let i = 0; i < 4; i++) out.q[i] = v[i];
+            [out.x, out.z] = [v[4], v[6]];
+          }
           list.forEach((m, k) => {
             const amount = Math.max(-1, Math.min(1, number(c[m.id + "_mod"])));
             v[k] = travel(m, number(c[m.id]));
             v[n + k] = Math.abs(amount) < 0.005 ? 0 : amount;
           });
-          wasm.modulate(self, n, on ? 1 : 0);
+          (rossler ? wasm.modulate_rossler : wasm.modulate)(self, n, on ? 1 : 0);
           list.forEach((m, k) => { out.moved[k] = v[k]; out.value[m.id] = back(m, v[k]); });
           shown.moved = out.moved.slice();
           return out;

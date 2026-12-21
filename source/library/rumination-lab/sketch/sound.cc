@@ -25,6 +25,7 @@ scoped_lock (mutex&) -> scoped_lock<mutex>;
 #include "../sound/Lorenz.h"
 #include "../sound/Modulation.h"
 #include "../sound/Reverb.h"
+#include "../sound/Rossler.h"
 #include "../sound/Slip.h"
 #include "../sound/Sloths.h"
 
@@ -85,6 +86,15 @@ EXPORT ("slip_run") void slipRun (Slip* b, int n)
         outL[i] = out.left;
         outR[i] = out.right;
     }
+}
+
+EXPORT ("rossler_new") Rossler* rosslerNew() { return new Rossler; }
+EXPORT ("rossler_run") void rosslerRun (Rossler* b, int n, double rate, double speed)
+{
+    for (int done = 0; done < n; done += 32)
+        b->advance (std::min (32, n - done) / rate, speed);
+    values[0] = static_cast<float> (b->outX());
+    values[1] = static_cast<float> (b->outY());
 }
 
 EXPORT ("lorenz_new") Lorenz* lorenzNew() { return new Lorenz; }
@@ -203,11 +213,13 @@ EXPORT ("input_run") void inputRun (Input* b, int n) { run (*b, n); }
 
 // The standard modulation over n controls: values[0, n) their travel (0 to 1), values[n, 2n) their
 // attenuverters (-1 to 1) in, where the Lorenz takes them out in values[0, n).
-EXPORT ("modulate") void modulate (Lorenz* lorenz, int n, int on)
+static void modulateBy (Plane plane, int n, int on)
 {
     const auto count = static_cast<std::size_t> (std::clamp (n, 0, 150));
-    const auto plane = planeOf (*lorenz);
     for (std::size_t k = 0; k < count; ++k)
         values[k] = on != 0 ? static_cast<float> (moveTravel (values[k], values[count + k], phaseOf (plane, k, count))) : values[k];
 }
+EXPORT ("modulate") void modulate (Lorenz* lorenz, int n, int on) { modulateBy (planeOf (*lorenz), n, on); }
+// The same, moved by a Rossler.
+EXPORT ("modulate_rossler") void modulateRossler (Rossler* rossler, int n, int on) { modulateBy (planeOf (*rossler), n, on); }
 }
