@@ -661,7 +661,7 @@ TEST_CASE ("Library: a reverb space holds when frozen, and stays in bounds at it
     wild.size = 2.0f;
     wild.decay = 4.0f;
     wild.highCut = 1.0f;
-    for (int type = 1; type <= 6; ++type)
+    for (int type = 1; type <= 7; ++type)
     {
         const auto space = std::make_unique<rumination::Spaces>();
         space->prepare (rate);
@@ -748,7 +748,7 @@ TEST_CASE ("Library: Shimmer climbs: its octaves overtake the note", "[library]"
 
 TEST_CASE ("Library: Bright takes every space from dark to fully open", "[library]")
 {
-    for (int type = 1; type <= 6; ++type)
+    for (int type = 1; type <= 7; ++type)
     {
         rumination::Spaces::Settings dark, open;
         dark.highCut = 0.0f;
@@ -764,7 +764,7 @@ TEST_CASE ("Library: Bright takes every space from dark to fully open", "[librar
 TEST_CASE ("Library: moving Size, Decay and Pre-delay, or changing type, makes no crackle", "[library]")
 {
     // A held 220 Hz tone; at 1 s a control jumps. What lies above 6 kHz stays far below the tone.
-    for (int type = 1; type <= 6; ++type)
+    for (int type = 1; type <= 7; ++type)
         for (int change = 0; change < 4; ++change)
         {
             const auto space = std::make_unique<rumination::Spaces>();
@@ -799,4 +799,19 @@ TEST_CASE ("Library: moving Size, Decay and Pre-delay, or changing type, makes n
             CAPTURE (type, change);
             CHECK (20.0 * std::log10 (worst + 1e-12) < -50.0);
         }
+}
+
+TEST_CASE ("Library: Space blooms in, hangs for about 12 seconds, and drifts smoothly", "[library]")
+{
+    const auto r = impulseOf (7, 14.0);
+    const auto windowEnergy = [&] (double from, double to) {
+        double e = 0.0;
+        for (auto i = static_cast<std::size_t> (from * rate); i < static_cast<std::size_t> (to * rate); ++i)
+            e += r[i] * r[i];
+        return 10.0 * std::log10 (e + 1e-24);
+    };
+    CHECK (windowEnergy (0.4, 0.5) > windowEnergy (0.0, 0.1) + 6.0);   // it blooms
+    CHECK (decayAt (r, 500.0) > 10.0);
+    CHECK (decayAt (r, 500.0) < 15.0);
+    CHECK (decayAt (r, 8000.0) < 0.75 * decayAt (r, 500.0));   // its top end is soft
 }

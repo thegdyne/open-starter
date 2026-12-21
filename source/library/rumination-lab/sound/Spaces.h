@@ -76,6 +76,8 @@ struct Space
     double level = 1.0;                               // output trim, so every space is as loud
     bool spring = false;
     double onset = 0.0;                               // the diffused input straight out: a plate is dense at once
+    double cloud = 0.0;                               // long diffusers before the tank, so the sound blooms in
+    double wobbleHz = 1.0;                            // how fast the tank drifts
 };
 
 // The decay times below are set so each space measures as its target (tests/Library.cpp checks them), and the
@@ -89,9 +91,12 @@ struct Space
 // - Plate: an EMT 140 at a medium damper. No gap, dense at once; 2.4 s, the lows full, the highs dark (1.1 s).
 // - Spring: a long Accutronics tank (three springs, about 33 to 41 ms a trip). Sounds after its travel time,
 //   band-limited to about 150 Hz to 6 kHz, about 2.5 s, every repeat a falling chirp with a jangle over it.
+// - Space: after Strymon's Cloud, Valhalla's Supermassive and Eventide's Blackhole. No walls: the sound blooms
+//   in over about half a second through long diffusers, into the largest tank, and hangs for about 12 s,
+//   drifting slowly and deeply, wide, the top end soft. Decay at the top is near-infinite.
 // - Shimmer: a long, bright tail (8 s) in which part of every trip round the tank is shifted up an octave,
 //   so the octaves overtake the note and a second octave follows; the shimmer setting sets how fast.
-inline constexpr std::size_t count = 7;   // 0 is Pedal, the old voicing, played by Reverb.h
+inline constexpr std::size_t count = 8;   // 0 is Pedal, the old voicing, played by Reverb.h
 inline Space spacePreset (std::size_t type) noexcept
 {
     Space s;
@@ -117,6 +122,11 @@ inline Space spacePreset (std::size_t type) noexcept
             break;
         case 6:   // Shimmer
             s = { 0.015, 5.0, 8.0, 7.0, 1.6, 14000.0, 1.0, 1.3, 1.0, 0.2, 0.0008, 0.05, 12, 1.0, 0.72, false };
+            break;
+        case 7:   // Space
+            s = { 0.0, 11.0, 12.0, 7.0, 3.0, 9000.0, 1.0, 4.0, 1.0, 0.0, 0.0, 0.0, 0, 1.0, 1.3, false };
+            s.cloud = 0.75;
+            s.wobbleHz = 0.3;
             break;
         default:
             break;
@@ -165,6 +175,49 @@ private:
     double rate = 48000.0, want = 0.0, now = 0.0;
     double b0 = 1, b1 = 0, b2 = 0, a1 = 0, a2 = 0, z1 = 0, z2 = 0;
     bool fresh = true;
+};
+
+// The cloud: six long allpasses in a row, 25 to 140 ms, so a note blooms in and smears into a haze before the
+// tank takes it. Each wanders a little, so the haze never settles into a pattern.
+class Cloud
+{
+public:
+    void prepare (double newRate)
+    {
+        rate = newRate;
+        for (std::size_t i = 0; i < count; ++i)
+            lines[i].prepare (static_cast<std::size_t> ((seconds[i] + 0.004) * rate) + 8);
+        clear();
+    }
+    void clear() noexcept
+    {
+        for (auto& l : lines)
+            l.clear();
+        phase = 0.0;
+    }
+    float tick (float x, float amount) noexcept
+    {
+        if (amount <= 0.0f)
+            return x;
+        phase += 6.283185307179586 * 0.13 / rate;
+        if (phase > 6.283185307179586)
+            phase -= 6.283185307179586;
+        for (std::size_t i = 0; i < count; ++i)
+        {
+            const auto drift = 0.0015 * rate * std::sin (phase + 1.7 * static_cast<double> (i));
+            const auto delayed = lines[i].read (seconds[i] * rate + drift);
+            const auto v = x + amount * delayed;
+            lines[i].write (v);
+            x = delayed - amount * v;
+        }
+        return x;
+    }
+
+private:
+    static constexpr std::size_t count = 6;
+    static constexpr std::array<double, count> seconds { 0.0253, 0.0391, 0.0547, 0.0743, 0.1013, 0.1389 };
+    double rate = 48000.0, phase = 0.0;
+    std::array<Line, count> lines;
 };
 
 // A two-head octave shifter: each head reads at twice speed and they cross-fade, a window apart. Its window is
@@ -294,6 +347,9 @@ public:
             fresh = false;
         }
     }
+
+    // How fast the tank drifts, in Hz (the paper's is about 1).
+    void setWobbleRate (double hz) noexcept { step = 6.283185307179586 * std::clamp (hz, 0.05, 4.0) / rate; }
 
     // How much of every trip climbs an octave (Shimmer); 0 for none.
     void setClimb (float amount) noexcept { climb = std::clamp (amount, 0.0f, 0.6f); }
@@ -718,6 +774,7 @@ public:
         pre.prepare (static_cast<std::size_t> (0.2 * rate));
         tiltL.prepare (rate);
         tiltR.prepare (rate);
+        cloud.prepare (rate);
         glide = 1.0 - std::exp (-1.0 / (0.05 * rate));
         fadeStep = static_cast<float> (1.0 / (0.01 * rate));
         sounding = false;
@@ -753,6 +810,7 @@ private:
             tank.clear();
             walls.clear();
             springs.clear();
+            cloud.clear();
             current = type;
         }
         space = own ? custom : spaces::spacePreset (type);
@@ -777,6 +835,7 @@ private:
         tiltL.set (tilt);
         tiltR.set (tilt);
         wantPreDelay = std::clamp ((s.preDelayMs < 0.0f ? space.preDelay : s.preDelayMs / 1000.0) * rate, 0.0, 0.19 * rate);
+        tank.setWobbleRate (space.wobbleHz);
         tank.setClimb (type == 6 ? 0.12f + 0.4f * std::clamp (s.shimmer, 0.0f, 1.0f) : 0.0f);   // more per trip sounds synthetic
         if (! sounding)
             preDelay = wantPreDelay;   // nothing heard yet: start where it should be
@@ -818,7 +877,7 @@ public:
         else
         {
             float diffused = 0.0f;
-            tank.tick (late, l, r, diffused);
+            tank.tick (cloud.tick (late, static_cast<float> (space.cloud)), l, r, diffused);
             const auto w = static_cast<float> (space.width);
             const auto mid = 0.5f * (l + r), side = 0.5f * (l - r) * w;
             l = static_cast<float> (space.tank) * (mid + side);
@@ -846,6 +905,7 @@ private:
     spaces::Springs springs;
     spaces::Line pre;
     spaces::Tilt tiltL, tiltR;
+    spaces::Cloud cloud;
 
 };
 }

@@ -5,6 +5,9 @@ The starter's releases: each heading is a tag, `starter-<version>`, on the merge
 
 ## Unreleased
 
+- Reverb: a Space type (7), after Supermassive, Blackhole and the BigSky's Cloud: a diffusing cloud feeds
+  a huge, deeply drifting tank, so it blooms in over half a second and hangs for about 12 s with soft
+  highs. The sketch's buttons drop Pedal and end with Space; Pedal stays in the library as type 0.
 - Reverb, after an independent review: no crackle when Size, Decay or Pre-delay move, a fade when the type
   changes; Plate instant, dark and full; Room with a strong tail and reflections from 2.5 ms; Chamber lean
   in the lows; Hall smoother; Spring with three springs, the jangle and its travel time; Shimmer climbing
