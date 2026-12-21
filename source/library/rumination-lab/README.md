@@ -33,6 +33,18 @@ Header-only C++, namespace `rumination`. Each has `prepare (sampleRate)` and can
 | `Spectrum.h` | Sound to frequency bins and back (an FFT), any size: the base for a spectral pedal |
 | `SpectralNodes.h` | What to do to the bins: tilt, gate and freeze, each on its own |
 | `Capacitors.h` | Charge up as heads go round, then burst: fold, ring, throw the head and kick the Lorenz |
+| `Freeze.h` | Always recording the last few seconds, mono or stereo; frozen, loops a part with Position, Size and Pitch. Moves slide and never bend the pitch. `prepare (rate, seconds, channels)` |
+| `Sloths.h` | Three slow chaotic double scrolls, each seen from three sides, seeded so two copies differ |
+| `Breakup.h` | A PT2399 pushed too far: clean up to 1200 ms of delay, then a 1-bit coder whose clock falls away |
+| `Glide.h` | Shared small things: `Glide`, `turnBack` (modulation past an end turns back), `glideOver`, `isSane`, `tickSamples` |
+
+### Modulating many controls
+
+From Sloth No More. Work controls and modulation out every `tickSamples` (32), counted from the start, so the host's
+buffer size doesn't change the sound. Each modulated control has an attenuverter, -1 to 1, beside it. Give each kind
+of control (times, levels, places) all the sources in a different order and from a different side (x, y or z), so no
+two controls of a kind move together. Add the movement to the setting and `turnBack` at the ends, so a control set at
+its end still moves. On the page, `Lab.moved` and `Lab.movedFader` show where it went.
 
 ### A spectral pedal
 
@@ -59,6 +71,9 @@ that. Add its `latencySamples` to the `Spectrum`'s, for the host and for the dry
 
 `lab.js` makes the controls, `lab.css` draws the rest, `parts/` has the rendered pictures.
 Open `parts.html` in a browser to see every part working; its script is the example to copy.
+
+`Lab.moved` and `Lab.movedFader` put an attenuverter beside a knob or fader, and a dot and line to
+where modulation took it. `Lab.waveBox` draws a recorded buffer and its loop box on a canvas.
 
 A pedal's `ui/index.html` loads them as `../../../library/rumination-lab/page/...`, which works
 opened from disk and in the plugin. The build embeds the library only for pages that load it.

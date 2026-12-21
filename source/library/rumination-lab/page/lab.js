@@ -417,5 +417,71 @@ window.Lab = (() => {
     scale();
   }
 
-  return { control, controls, picture, knob, amount, plainKnob, fader, crossfader, slides, slider, fine, pill, button, fineButton, choice, capacitor, lorenz, reading, meter, fit };
+  // A knob with its attenuverter beside it, tagged with what moves it (from Sloth No More). show(0 to 1)
+  // puts a dot on the ring where modulation has taken it, and a line to it from where the knob is set.
+  // live() says whether to show them: say false while the amount is 0 or modulation is off.
+  function moved(state, by, { tag = "", tagClass = "", colour = "var(--amber)", mark = "#fff", live = () => true, reset, byReset } = {}) {
+    const knobPart = knob(state, { colour, ...(reset === undefined ? {} : { reset }) });
+    knobPart.el.appendChild(amount(by, { tag, tagClass, ...(byReset === undefined ? {} : { reset: byReset }) }).el);
+    const ring = knobPart.el.querySelector(".knob-arc");
+    ring.insertAdjacentHTML("beforeend", `<path class="moved-line" d="${arc}" pathLength="100" fill="none" stroke="${mark}" stroke-width="3"/><circle class="moved-dot" r="3.8" fill="${mark}" stroke="#12120e" stroke-width="1"/>`);
+    const line = ring.querySelector(".moved-line"), dot = ring.querySelector(".moved-dot");
+    const show = value => {
+      const on = Math.abs(by.getNormalisedValue() - 0.5) > 1e-6 && live();
+      line.style.display = dot.style.display = on ? "" : "none";
+      if (!on) return;
+      const at = unit01(value), set = state.getNormalisedValue(), angle = (-225 + 270 * at) * Math.PI / 180;
+      line.setAttribute("stroke-dasharray", `0 ${Math.min(at, set) * 100} ${Math.abs(at - set) * 100} 200`);
+      dot.setAttribute("cx", 28 + 24 * Math.cos(angle));
+      dot.setAttribute("cy", 28 + 24 * Math.sin(angle));
+    };
+    show(0);
+    return { ...knobPart, show };
+  }
+
+  // The same for a fader: the attenuverter beside it, and the dot and line along its slot.
+  function movedFader(state, by, { tag = "", tagClass = "", colour = "var(--amber)", live = () => true, reset, byReset } = {}) {
+    const faderPart = fader(state, reset === undefined ? {} : { reset }), el = make("moved-fader");
+    el.style.cssText = "display:flex;align-items:stretch;";
+    const att = amount(by, { tag, tagClass, ...(byReset === undefined ? {} : { reset: byReset }) }).el;
+    att.style.alignSelf = "center";
+    el.append(faderPart.el, att);
+    const track = faderPart.el.querySelector(".fader-track"), line = make("moved-line"), dot = make("moved-dot");
+    line.style.cssText = `position:absolute;left:50%;width:4px;margin-left:-2px;background:${colour};pointer-events:none;`;
+    dot.style.cssText = `position:absolute;left:50%;width:10px;height:10px;margin:0 0 -5px -5px;border-radius:50%;box-sizing:border-box;border:1px solid #12120e;background:${colour};pointer-events:none;`;
+    track.append(line, dot);
+    const show = value => {
+      const on = Math.abs(by.getNormalisedValue() - 0.5) > 1e-6 && live(), set = state.getNormalisedValue(), at = on ? unit01(value) : set;
+      faderPart.ghost(set);
+      line.style.display = dot.style.display = on ? "" : "none";
+      line.style.bottom = 8 + Math.min(at, set) * 84 + "%";
+      line.style.height = Math.abs(at - set) * 84 + "%";
+      dot.style.bottom = 8 + at * 84 + "%";
+    };
+    show(0);
+    return { el, fader: faderPart, show };
+  }
+
+  // A recorded buffer on a canvas, oldest on the left, and the box over the part that loops (from Sloth
+  // No More). t: { wave (peaks 0 to 1), begin and size (parts of the buffer), head, on (frozen) }.
+  function waveBox(ctx, { x, y, w, h }, { wave, begin = 0, size = 1, head = 0, on = false }) {
+    const bar = w / wave.length;
+    for (let i = 0; i < wave.length; i++) {
+      const tall = Math.max(2, Math.min(1, wave[i] * 1.3) * h), inside = i / wave.length >= begin && i / wave.length <= begin + size;
+      ctx.fillStyle = inside ? (on ? "rgba(242, 235, 217, 0.9)" : "rgba(242, 235, 217, 0.5)") : "rgba(242, 235, 217, 0.2)";
+      ctx.fillRect(x + i * bar, y + (h - tall) / 2, Math.max(1, bar - 2), tall);
+    }
+    const boxAt = x + begin * w, boxWide = Math.max(4, Math.min(size, 1 - begin) * w);
+    ctx.fillStyle = on ? "rgba(244, 184, 72, 0.24)" : "rgba(244, 184, 72, 0.10)";
+    ctx.fillRect(boxAt, y - 6, boxWide, h + 12);
+    ctx.strokeStyle = on ? "#f4b848" : "rgba(244, 184, 72, 0.5)";
+    ctx.lineWidth = 3;
+    ctx.strokeRect(boxAt, y - 6, boxWide, h + 12);
+    if (on) {
+      ctx.fillStyle = "#ff8f5a";
+      ctx.fillRect(x + head * w - 2, y, 4, h);
+    }
+  }
+
+  return { control, controls, picture, knob, amount, plainKnob, fader, crossfader, slides, slider, fine, pill, button, fineButton, choice, capacitor, lorenz, reading, meter, fit, moved, movedFader, waveBox };
 })();
