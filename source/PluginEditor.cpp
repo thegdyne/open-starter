@@ -1,6 +1,7 @@
 #include "PluginEditor.h"
 #include "PluginProcessor.h"
 #include "PageFiles.h"
+#include <BuildNumber.h>
 #include "CapsulePage.h"
 #include "CapsulePagePaths.h"
 #include "PluginUI.h"
@@ -28,6 +29,7 @@ PluginEditor::PluginEditor (PluginProcessor& owner)
                        .withResourceProvider (loadResource)
                        // The page's title: PRODUCT_NAME from CMakeLists.txt.
                        .withInitialisationData ("productName", juce::String (JucePlugin_Name))
+                       .withInitialisationData ("build", juce::String (JucePlugin_VersionString) + " build " + buildNumber)
                        // MIDI learn (midi.js): arm, cancel, forget, and what is mapped where.
                        .withNativeFunction ("midiLearn",
                                             [&owner] (const juce::Array<juce::var>& args, juce::WebBrowserComponent::NativeFunctionCompletion completion) {

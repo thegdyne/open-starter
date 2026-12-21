@@ -66,6 +66,9 @@ window.plugin = {
 
 document.title = productName || document.title;
 
+// Hover over the name for the version and build: "Bad Channel 0.2.0 build 261221.2214".
+document.querySelector(".nameplate, #product")?.setAttribute("title", `${productName} ${data.build?.[0] ?? ""}`);
+
 const styles = document.createElement("link");
 styles.rel = "stylesheet";
 styles.href = new URL("./midi.css", import.meta.url).href;

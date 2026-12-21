@@ -130,6 +130,14 @@ target_include_directories(SharedCode INTERFACE "${CAPSULE_DIR}")
 include("${CMAKE_CURRENT_SOURCE_DIR}/midi/MidiMap.cmake")
 plugin_midi_map(SharedCode "${CAPSULE_DIR}/midi-map.json" "${CMAKE_CURRENT_BINARY_DIR}/generated")
 
+# The build number: the date and time (UTC) of the commit, for the nameplate's hover text. In a header that only the
+# editor includes, so a new commit doesn't compile everything again. Empty when there is no git.
+execute_process(COMMAND "${CMAKE_COMMAND}" -E env TZ=UTC0 git log -1 --date=format-local:%y%m%d.%H%M --format=%cd
+    WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}" OUTPUT_VARIABLE BUILD_NUMBER OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
+file(CONFIGURE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/generated/BuildNumber.h"
+    CONTENT "#pragma once\ninline constexpr const char* buildNumber = \"${BUILD_NUMBER}\";\n")
+target_include_directories(SharedCode INTERFACE "${CMAKE_CURRENT_BINARY_DIR}/generated")
+
 # The page in the plugin's window: the framework's files, and the capsule's whole ui/ folder with
 # the page/ folder of each library it uses (source/library/<name>/page/).
 include("${CMAKE_CURRENT_SOURCE_DIR}/source/ui/PageFiles.cmake")
