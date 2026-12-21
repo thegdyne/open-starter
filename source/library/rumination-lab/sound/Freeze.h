@@ -9,6 +9,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <span>
 #include <utility>
 #include <vector>
 
@@ -19,7 +20,9 @@
 // fromNewest measures from the newest sound instead: Position 0 is the loop ending at the moment of the freeze, and
 // turning it reaches further back, only as far as the loop can go, so the knob never squeezes the loop. zoom() shows
 // a close-up of any part of the buffer, for a loop that is a small slice of it. clear() empties it: a loop playing fades
-// out first, and it stays unfrozen until set() is called with on false.
+// out first, and it stays unfrozen until set() is called with on false. sizeOfRoom makes Size a part (0 to 1) of what
+// lies between Position and the newest sound, so the knob is never dead. peaks() draws any part of the buffer from the
+// sound itself, for a close-up where you can see the beats.
 namespace rumination
 {
 class Freeze
@@ -38,6 +41,7 @@ public:
         bool snap = false;          // the loop starts on the nearest hit, within a quarter of a second
         double sensitivity = 0.5;   // to hits, 0 to 1 (Onset.h)
         bool fromNewest = false;    // Position 0 is the newest sound, 1 the oldest the loop can reach
+        bool sizeOfRoom = false;    // length is 0 to 1: the part of what lies from Position to the newest sound
     };
     // Modulation, added to the settings. Octaves are of the length: 1 is twice as long.
     struct Moves
@@ -131,7 +135,7 @@ public:
         frozen.to = on ? 1.0 : 0.0;
 
         now.position = turnBack (s.position + m.position, 0.0, 1.0);
-        now.length = turnBackTime (s.length * std::exp2 (m.octaves), shortest, seconds);
+        now.length = s.sizeOfRoom ? std::clamp (s.length * std::exp2 (m.octaves), 0.0, 1.0) : turnBackTime (s.length * std::exp2 (m.octaves), shortest, seconds);
         now.semitones = std::round (turnBack (s.semitones + m.semitones, -24.0, 24.0));
         step = std::exp2 (now.semitones / 12.0);
 
@@ -150,7 +154,10 @@ public:
             toBegin = std::min (std::round (first + now.position * (whole - first)), whole - least);
         if (s.snap)
             toBegin = nearestHit (toBegin, first, whole - least);
-        toLength = s.fromNewest ? std::clamp (toLength, least, whole - toBegin) : std::clamp (std::round (now.length * rate), least, whole - toBegin);
+        if (s.sizeOfRoom)
+            toLength = std::round (least + now.length * std::max (0.0, whole - toBegin - least));
+        else
+            toLength = s.fromNewest ? std::clamp (toLength, least, whole - toBegin) : std::clamp (std::round (now.length * rate), least, whole - toBegin);
         if (starting)
         {
             begin = head = toBegin;
@@ -252,6 +259,44 @@ public:
             for (; j <= last; ++j)
                 peak = std::max (peak, shown[(first + j) % fineColumns].load (std::memory_order_relaxed));
             out[i] = peak;
+        }
+    }
+
+    // The peaks of the buffer between from and to (parts of the whole, 0 the oldest), as many as out holds. Where a
+    // column is a fine column or less, from the sound itself, so a close-up shows every hit; else from the fine tape.
+    // Reads the buffer: call it between ticks (the sketch does), not from another thread. ofLoop: what was frozen.
+    void peaks (std::span<float> out, double from, double to, bool ofLoop) const noexcept
+    {
+        if (out.empty())
+            return;
+        from = std::clamp (from, 0.0, 1.0);
+        to = std::clamp (to, from, 1.0);
+        const auto whole = static_cast<double> (keep), count = static_cast<double> (out.size());
+        if ((to - from) * whole / count > static_cast<double> (fineLength))
+        {
+            const auto first = ofLoop ? 0 : fineAt.load (std::memory_order_acquire);
+            const auto& shown = ofLoop ? fineLoop : fineTape;
+            for (std::size_t i = 0; i < out.size(); ++i)
+            {
+                auto j = std::min (static_cast<std::size_t> ((from + (to - from) * static_cast<double> (i) / count) * fineColumns), fineColumns - 1);
+                const auto last = std::min (std::max (j, static_cast<std::size_t> ((from + (to - from) * static_cast<double> (i + 1) / count) * fineColumns)), fineColumns - 1);
+                auto peak = 0.0f;
+                for (; j <= last; ++j)
+                    peak = std::max (peak, shown[(first + j) % fineColumns].load (std::memory_order_relaxed));
+                out[i] = peak;
+            }
+            return;
+        }
+        const auto start = (at + size - keep) % size;   // the oldest sample recorded, live
+        for (std::size_t i = 0; i < out.size(); ++i)
+        {
+            auto j = static_cast<std::size_t> ((from + (to - from) * static_cast<double> (i) / count) * whole);
+            const auto last = std::max (j + 1, std::min (keep, static_cast<std::size_t> ((from + (to - from) * static_cast<double> (i + 1) / count) * whole)));
+            auto peak = 0.0;
+            for (; j < last && j < keep; ++j)
+                for (std::size_t ch = 0; ch < channels; ++ch)
+                    peak = std::max (peak, std::abs (ofLoop ? held (j, ch) : static_cast<double> (ring[((start + j) % size) * channels + ch])));
+            out[i] = static_cast<float> (peak);
         }
     }
 

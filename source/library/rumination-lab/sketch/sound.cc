@@ -1,5 +1,6 @@
 // The library's sound blocks for a browser: plain functions over them, compiled to WebAssembly by
 // build.sh and called by lab-sketch.js. Not part of any plugin (the plugin build takes .cpp files).
+#include <tuple>
 #include <mutex>
 
 // WebAssembly has one thread here, and its C++ library leaves locks out. These do nothing.
@@ -36,7 +37,7 @@ namespace
 using namespace rumination;
 constexpr std::size_t most = 128;
 float inL[most], inR[most], outL[most], outR[most], extra[most];   // a block in and out
-float values[512];                                                // settings in, readings out
+float values[2048];                                                // settings in, readings out
 
 float value (int i) { return values[i]; }
 bool isOn (int i) { return values[i] >= 0.5f; }
@@ -159,30 +160,32 @@ EXPORT ("looper_read") int looperRead (Looper* b)
 EXPORT ("freeze_new") Freeze* freezeNew (double rate, double seconds, int channels) { auto* b = new Freeze; b->prepare (rate, seconds, channels); return b; }
 EXPORT ("freeze_set") void freezeSet (Freeze* b)
 {
-    b->set ({ isOn (0), value (1), value (2), value (3), isOn (7), value (8), isOn (10) }, { value (4), value (5), value (6) });
+    b->set ({ isOn (0), value (1), value (2), value (3), isOn (7), value (8), isOn (10), isOn (12) }, { value (4), value (5), value (6) });
     if (isOn (9))
         b->restart();
     if (isOn (11))
         b->clear();
 }
 EXPORT ("freeze_run") void freezeRun (Freeze* b, int n) { run (*b, n); }
-// Where the loop is, and the waveform: what was frozen while it is on, else what is being recorded.
+// Where the loop is, every block. With pictures (13 on): the whole buffer and a close-up from 14 to 15 (parts of the whole;
+// 14 below 0 is around the loop), each 800 peaks: what was frozen while it is on, else what is being recorded.
 EXPORT ("freeze_read") void freezeRead (Freeze* b)
 {
+    const auto pictures = isOn (13);
+    auto from = static_cast<double> (value (14)), to = static_cast<double> (value (15));
     const auto& now = b->where();
     const float readings[] { b->isOn() ? 1.0f : 0.0f, static_cast<float> (now.position), static_cast<float> (now.length), static_cast<float> (now.semitones),
                              static_cast<float> (b->shownBegin()), static_cast<float> (b->shownLength()), static_cast<float> (b->shownHead()),
                              b->takeHit() ? 1.0f : 0.0f };
     std::copy (std::begin (readings), std::end (readings), values);
-    std::array<float, Freeze::columns> wave;
-    b->wave (wave, b->isOn());
-    std::copy (wave.begin(), wave.end(), values + 8);
-    // A close-up around the loop: where it starts and ends in the buffer, then its peaks.
-    const auto around = b->zoomAround();
-    values[208] = static_cast<float> (around.first);
-    values[209] = static_cast<float> (around.second);
-    b->zoom (wave, around.first, around.second, b->isOn());
-    std::copy (wave.begin(), wave.end(), values + 210);
+    if (! pictures)
+        return;
+    if (from < 0.0)
+        std::tie (from, to) = b->zoomAround();
+    values[8] = static_cast<float> (from);
+    values[9] = static_cast<float> (to);
+    b->peaks (std::span<float> { values + 16, 800 }, 0.0, 1.0, b->isOn());
+    b->peaks (std::span<float> { values + 816, 800 }, from, to, b->isOn());
 }
 
 EXPORT ("sloths_new") Sloths* slothsNew (int seed) { auto* b = new Sloths; b->start (static_cast<std::uint32_t> (seed)); return b; }

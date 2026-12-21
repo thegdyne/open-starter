@@ -70,7 +70,8 @@
     display (black glass, brass frame; put a canvas in it), controls (a spaced row), controls faders (for faders), controls big (large buttons),
     section-label, hairline, nameplate, subbrand.
 
-  CONTROLS fields: id, name, min, max, def, unit ("%", "ms", "Hz", "st", "dB", ""), cc,
+  CONTROLS fields: id, name, min, max, def, unit ("%", "ms", "Hz", "st", "dB", ""), cc, help (a line on what it is for,
+    shown when the pointer rests on it; give every control one),
     skew (0.3 gives the low end more travel), labels: [...] for a choice, kind: "toggle" or "trigger" for a button.
 
   WIRING parts (each gives { el }):
@@ -120,8 +121,10 @@
                   newest sound, reaching back only as far as the loop can go) },
                   { position, octaves, semitones } of modulation, added on). Gives left, right (the loop only, silent
                   when not frozen), on, where modulation took position, length and semitones, and begin, size, head
-                  and wave (200 peaks) for Lab.waveBox, hit (a hit was heard this block), and zoom (200 peaks) from zoomFrom to zoomTo of the
-                  buffer: a close-up around the loop, for a second Lab.waveBox. Moving it never bends the pitch;
+                  and hit (a hit was heard this block). About 30 times a second, wave (the whole buffer in 800 peaks) for
+                  Lab.waveBox, and zoom (800 peaks, from the sound itself) from zoomFrom to zoomTo of the buffer: closeUp
+                  [from, to], or around the loop, for a second Lab.waveBox. sizeOfRoom: length is 0 to 1, the part of
+                  what lies from Position to the newest sound, so Size is never dead. Moving it never bends the pitch;
                   joins are 20 ms. clear: true for one block empties it; a loop playing fades out, and it stays unfrozen
                   until on is false again.
     lab.sloths(seed)  three slow chaotic double scrolls: const m = s.sloths.run(speed 0.1-5); m.x[k], m.y[k], m.z[k]

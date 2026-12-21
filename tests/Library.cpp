@@ -508,6 +508,40 @@ TEST_CASE ("Library: freeze clear fades a playing loop out, empties the buffer a
     CHECK (heard > 0.1f);
 }
 
+TEST_CASE ("Library: freeze Size of the room is never dead, and peaks show every hit in a close-up", "[library]")
+{
+    rumination::Freeze freeze;
+    freeze.prepare (rate, 30.0, 2);
+    rumination::Freeze::Settings settings { .on = false, .position = 0.0, .length = 1.0, .sizeOfRoom = true };
+    for (int i = 0; i < 30 * second; ++i)   // a 10 ms hit every half second
+    {
+        freeze.set (settings);
+        const auto v = i % (second / 2) < second / 100 ? 0.8f : 0.0f;
+        freeze.tick ({ v, v });
+    }
+    settings.on = true;
+    freeze.set (settings);
+    CHECK (std::abs (freeze.shownLength() * 30.0 - 30.0) < 0.001);
+    const auto settle = [&] { freeze.set (settings); for (int i = 0; i < second; ++i) freeze.tick ({}); };
+    settings.position = 0.9;
+    settle();
+    CHECK (std::abs (freeze.shownBegin() * 30.0 - 27.0) < 0.01);
+    CHECK (std::abs (freeze.shownLength() * 30.0 - 3.0) < 0.01);   // Size full: to the newest sound
+    settings.length = 0.5;
+    settle();
+    CHECK (std::abs (freeze.shownLength() * 30.0 - 1.52) < 0.01);   // half of the 3 s left, past the shortest
+    settings.length = 0.0;
+    settle();
+    CHECK (std::abs (freeze.shownLength() - rumination::Freeze::shortest / 30.0) < 1e-4);
+
+    std::array<float, 800> close {};
+    freeze.peaks (close, 0.5, 0.5 + 1.0 / 30.0, true);   // one second, from 15 s: hits at 15 and 15.5 s
+    CHECK (close[0] > 0.7f);
+    CHECK (close[400] > 0.7f);
+    CHECK (close[200] < 1e-6f);
+    CHECK (close[600] < 1e-6f);
+}
+
 TEST_CASE ("Library: freeze with nothing recorded is safe, and preparing again the same way keeps the loop", "[library]")
 {
     rumination::Freeze freeze;

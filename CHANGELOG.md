@@ -5,6 +5,11 @@ The starter's releases: each heading is a tag, `starter-<version>`, on the merge
 
 ## Unreleased
 
+- Library: `Freeze::peaks()` draws any part of the buffer from the sound itself, so a close-up shows every hit.
+  `sizeOfRoom` makes Size a part of what lies from Position to the newest sound, so the knob is never dead. In the
+  sketch, `lab.freeze` gives 800 peaks for the whole buffer and a close-up (`closeUp`), about 30 times a second.
+- Page: a control's `help` shows when the pointer rests on it, on knobs, faders and buttons, and every attenuverter and
+  Reset has one of its own.
 - Library: `Freeze::clear()` empties the buffer; a loop playing fades out first, and it stays unfrozen until Freeze is
   let go. In the sketch, `lab.freeze` takes `clear`.
 - Sketch: `Lab.waveBox` takes `colour` and `bars: false`, for several loops over one buffer. `Lab.sketch` takes a list

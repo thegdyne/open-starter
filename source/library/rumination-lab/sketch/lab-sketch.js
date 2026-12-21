@@ -19,7 +19,7 @@ Lab.sketch = (() => {
     const at = i => {
       if (memory !== wasm.memory.buffer) {
         memory = wasm.memory.buffer;
-        view = [0, 1, 2, 3, 4, 5].map(k => new Float32Array(memory, wasm.buffers(k), k === 5 ? 512 : 128));
+        view = [0, 1, 2, 3, 4, 5].map(k => new Float32Array(memory, wasm.buffers(k), k === 5 ? 2048 : 128));
       }
       return view[i];
     };
@@ -117,28 +117,35 @@ Lab.sketch = (() => {
       // Always recording the last `seconds`; frozen, it loops a part of them. moves are modulation, added on.
       // snap starts the loop on the nearest hit, sensitivity (0 to 1) is to hits, restart sends the playhead back to
       // the loop's start; result.hit says a hit was heard in this block. fromNewest measures Position from the newest
-      // sound. result.zoom is a close-up around the loop, from result.zoomFrom to result.zoomTo of the buffer. clear (for
-      // one block, like a button's press) empties the buffer: a loop playing fades out, and it stays unfrozen until on
-      // is false again.
+      // sound. sizeOfRoom: length is 0 to 1, the part of what lies from Position to the newest sound. clear (for one
+      // block, like a button's press) empties the buffer: a loop playing fades out, and it stays unfrozen until on is
+      // false again. About 30 times a second: result.wave, the whole buffer in 800 peaks, and result.zoom, 800 peaks
+      // from result.zoomFrom to result.zoomTo of it: closeUp [from, to], or around the loop.
       freeze({ seconds = 4, stereo = false } = {}) {
         const self = wasm.freeze_new(sampleRate, seconds, stereo ? 2 : 1), out = pair();
-        const result = { left: out.left, right: out.right, on: false, position: 0, length: seconds, semitones: 0, begin: 0, size: 1, head: 0, hit: false, wave: new Float32Array(200), zoom: new Float32Array(200), zoomFrom: 0, zoomTo: 1 };
+        const result = { left: out.left, right: out.right, on: false, position: 0, length: seconds, semitones: 0, begin: 0, size: 1, head: 0, hit: false, wave: new Float32Array(800), zoom: new Float32Array(800), zoomFrom: 0, zoomTo: 1 };
+        let block = 0;
         return {
-          run(input, { on = false, position = 0, length = seconds, semitones = 0, snap = false, sensitivity = 0.5, restart = false, fromNewest = false, clear = false } = {}, { position: movePosition = 0, octaves = 0, semitones: moveSemitones = 0 } = {}) {
+          run(input, { on = false, position = 0, length = seconds, semitones = 0, snap = false, sensitivity = 0.5, restart = false, fromNewest = false, clear = false, sizeOfRoom = false, closeUp = null } = {}, { position: movePosition = 0, octaves = 0, semitones: moveSemitones = 0 } = {}) {
             const v = at(5);
-            [on, position, length, semitones, movePosition, octaves, moveSemitones, snap, sensitivity, restart, fromNewest, clear].forEach((x, i) => { v[i] = number(x); });
+            [on, position, length, semitones, movePosition, octaves, moveSemitones, snap, sensitivity, restart, fromNewest, clear, sizeOfRoom].forEach((x, i) => { v[i] = number(x); });
             wasm.freeze_set(self);
             at(0).set(input.left); at(1).set(input.right);
             wasm.freeze_run(self, 128);
             out.left.set(at(2)); out.right.set(at(3));
+            const pictures = block++ % 12 === 0;
+            const w = at(5);
+            [w[13], w[14], w[15]] = [number(pictures), closeUp ? closeUp[0] : -1, closeUp ? closeUp[1] : 1];
             wasm.freeze_read(self);
             const r = at(5);
             result.on = r[0] >= 0.5;
             [result.position, result.length, result.semitones, result.begin, result.size, result.head] = [r[1], r[2], r[3], r[4], r[5], r[6]];
             result.hit = r[7] >= 0.5;
-            [result.zoomFrom, result.zoomTo] = [r[208], r[209]];
-            result.zoom.set(r.subarray(210, 410));
-            result.wave.set(r.subarray(8, 208));
+            if (pictures) {
+              [result.zoomFrom, result.zoomTo] = [r[8], r[9]];
+              result.wave.set(r.subarray(16, 816));
+              result.zoom.set(r.subarray(816, 1616));
+            }
             return result;
           }
         };
