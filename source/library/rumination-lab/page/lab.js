@@ -159,7 +159,8 @@ window.Lab = (() => {
   }
 
   // The small black knob for an amount either side of noon, with a tag for what it listens to.
-  // Put it in a knob's or a fader's el: dragging it doesn't move its parent.
+  // Put it in a knob's el (Lab.moved does): dragging it doesn't move its parent. For a fader use
+  // Lab.movedFader, which puts it to the right so the fader keeps its height.
   function amount(state, { tag = "", tagClass = "", text = n => Math.round(n * 200 - 100) + "%", reset = state.reset ?? null } = {}) {
     const el = make("att-wrap", `<div class="att-top-row"><div class="att-dial"></div>${tag ? `<span class="src-badge ${tagClass}">${tag}</span>` : ""}</div><div class="att-val" data-value></div>`);
     const dial = el.querySelector(".att-dial"), value = el.querySelector(".att-val"), turn = picture(dial, "knob_small", 24, 24);
