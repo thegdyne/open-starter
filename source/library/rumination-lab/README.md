@@ -25,7 +25,7 @@ Header-only C++, namespace `rumination`. Each has `prepare (sampleRate)` and can
 | File | What it is |
 |---|---|
 | `Reverb.h` | The reverb: Pedal (Time Looper's plate as it was) and Rumination Lab's six spaces |
-| `Spaces.h` | Room, Chamber, Hall, Plate, Spring and Shimmer, each voiced to measure like its space: Dattorro's tank with a decay set per band, the walls' early reflections, a dispersive two-spring tank (Välimäki, Parker and Abel) and an octave shimmer. Its targets are in the file; `tests/Library.cpp` measures them |
+| `Spaces.h` | Room, Chamber, Hall, Plate, Spring, Shimmer and Space, each voiced to measure like its space: Dattorro's tank with a decay set per band, the walls' early reflections, a dispersive two-spring tank (Välimäki, Parker and Abel), a dispersing steel sheet for the plate, a blooming cloud and an octave shimmer. Its targets are in the file; `tests/Library.cpp` measures them |
 | `Drive.h` | Level into a soft ceiling, 4 times oversampled; untouched at 0 dB |
 | `Echo.h` | Stereo delay: ping-pong, tone, flutter, hold, tape-like time changes |
 | `Slip.h` | Pitch shifter with a harmony voice, forwards and backwards |

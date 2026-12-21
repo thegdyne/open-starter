@@ -88,9 +88,11 @@
 
   SOUND blocks, made once in setup(lab, rate). Each run() takes and gives { left, right }, n samples long:
     lab.reverb()  set({ size 0.5-2, decay 0.5-2, preDelayMs (-1 the type's own), brightness 0-1 (0.5 the type's own),
-                  shimmer 0-1, freeze, type 0 Pedal 1 Room 2 Chamber 3 Hall 4 Plate 5 Spring 6 Shimmer })
+                  shimmer 0-1, freeze, type 1 Room 2 Chamber 3 Hall 4 Plate 5 Spring 6 Shimmer 7 Space; 0 Pedal is
+                  Time Looper's old reverb, kept for what already uses it: a new pedal's buttons start at Room })
                   Each type is voiced to measure like its space: Room 0.5 s, Chamber 1.6 s, Hall 2.1 s with longer lows,
-                  Plate 2.4 s with shorter lows and no gap, Spring a dripping tank, Shimmer a hall climbing in octaves.
+                  Plate 2.4 s instant and metallic, highs first, Spring a dripping, jangling tank, Shimmer a long tail whose
+                  octaves climb over the note (shimmer 0-1: how fast), Space a wide wash that swells in through long echoes and hangs for 18 s. Brightness 0 is muffled, 1 fully open with 12 dB of air.
     lab.echo()    set({ seconds 0.002-3, feedback 0-1.1, pingPong 0-1, tone 0-1, flutter 0-1, hold })
                   feedback 1 repeats for ever; past 1 it builds up and its soft clip holds it there, a delay's top.
     lab.slip()    set({ seconds 0.003-0.5, feedback 0-0.95, semitones, tone 0-1, harmony 0-1, hold,
@@ -122,12 +124,12 @@
 <head>
 <meta charset="UTF-8">
 <title>Sketch</title>
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@927d7ef095dcbe10f31bf323f431a6e0648abbc4/source/library/rumination-lab/page/lab.css">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@927d7ef095dcbe10f31bf323f431a6e0648abbc4/source/library/rumination-lab/sketch/sketch.css">
-<script src="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@927d7ef095dcbe10f31bf323f431a6e0648abbc4/source/library/rumination-lab/page/parts/strips.js"></script>
-<script src="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@927d7ef095dcbe10f31bf323f431a6e0648abbc4/source/library/rumination-lab/page/lab.js"></script>
-<script src="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@927d7ef095dcbe10f31bf323f431a6e0648abbc4/source/library/rumination-lab/sketch/sound.js"></script>
-<script src="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@927d7ef095dcbe10f31bf323f431a6e0648abbc4/source/library/rumination-lab/sketch/lab-sketch.js"></script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@2303c6c0d87b515978388824b3cf469302b26d57/source/library/rumination-lab/page/lab.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@2303c6c0d87b515978388824b3cf469302b26d57/source/library/rumination-lab/sketch/sketch.css">
+<script src="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@2303c6c0d87b515978388824b3cf469302b26d57/source/library/rumination-lab/page/parts/strips.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@2303c6c0d87b515978388824b3cf469302b26d57/source/library/rumination-lab/page/lab.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@2303c6c0d87b515978388824b3cf469302b26d57/source/library/rumination-lab/sketch/sound.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@2303c6c0d87b515978388824b3cf469302b26d57/source/library/rumination-lab/sketch/lab-sketch.js"></script>
 </head>
 <body>
 
@@ -181,7 +183,7 @@ const c = Lab.controls(Lab.withMods([
   { id: "decay",     name: "Decay",     min: 0.5,   max: 2,    def: 1,    unit: "x", cc: 23 },
   { id: "bright",    name: "Bright",    min: 0,     max: 1,    def: 0.5,  unit: "%", cc: 24 },
   { id: "reverb",    name: "Level",     min: 0,     max: 1,    def: 0.3,  unit: "%", cc: 25 },
-  { id: "type",      name: "Type",      labels: ["Pedal", "Room", "Chamber", "Hall", "Plate", "Spring", "Shimmer"], def: 3, cc: 83 },
+  { id: "type",      name: "Type",      labels: ["Room", "Chamber", "Hall", "Plate", "Spring", "Shimmer", "Space"], def: 2, cc: 83 },
   { id: "drive_reset",      name: "Reset",     kind: "trigger", cc: 101 },
   { id: "drive_mod_reset",  name: "Reset Mod", kind: "trigger", cc: 102 },
   { id: "delay_reset",      name: "Reset",     kind: "trigger", cc: 103 },
@@ -274,7 +276,7 @@ function process(s, c, input, output, n) {
   }
 
   // Reverb, hearing the dry sound and the echoes. The wet is the echoes and the reverb, never the dry.
-  const verb = s.reverb.set({ decay: v.decay, brightness: v.bright, type: c.type }).run(s.send);
+  const verb = s.reverb.set({ decay: v.decay, brightness: v.bright, type: c.type + 1 }).run(s.send);   // the library's 0 is Pedal
   for (let i = 0; i < n; i++) {
     wet.left[i] += verb.left[i] * v.reverb;
     wet.right[i] += verb.right[i] * v.reverb;
