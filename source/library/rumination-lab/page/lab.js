@@ -440,14 +440,14 @@ window.Lab = (() => {
     return { ...knobPart, show };
   }
 
-  // The same for a fader: the attenuverter beside it, and the dot and line along its slot.
+  // The same for a fader: the attenuverter to its right, and the dot and line along its slot. The
+  // attenuverter sits in the gap and takes no room, so faders space evenly with or without one.
   function movedFader(state, by, { tag = "", tagClass = "", colour = "var(--amber)", live = () => true, reset, byReset } = {}) {
-    const faderPart = fader(state, reset === undefined ? {} : { reset }), el = make("moved-fader");
-    el.style.cssText = "display:flex;align-items:stretch;";
+    const faderPart = fader(state, reset === undefined ? {} : { reset }), el = faderPart.el;
     const att = amount(by, { tag, tagClass, ...(byReset === undefined ? {} : { reset: byReset }) }).el;
-    att.style.alignSelf = "center";
-    el.append(faderPart.el, att);
-    const track = faderPart.el.querySelector(".fader-track"), line = make("moved-line"), dot = make("moved-dot");
+    att.style.cssText = "position:absolute;left:calc(50% + 30px);top:50%;transform:translateY(-50%);z-index:1;";
+    el.append(att);
+    const track = el.querySelector(".fader-track"), line = make("moved-line"), dot = make("moved-dot");
     line.style.cssText = `position:absolute;left:50%;width:4px;margin-left:-2px;background:${colour};pointer-events:none;`;
     dot.style.cssText = `position:absolute;left:50%;width:10px;height:10px;margin:0 0 -5px -5px;border-radius:50%;box-sizing:border-box;border:1px solid #12120e;background:${colour};pointer-events:none;`;
     track.append(line, dot);
