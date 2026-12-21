@@ -412,6 +412,50 @@ TEST_CASE ("Library: freeze snaps the loop's start to a hit, and restart sends t
     CHECK (freeze.shownHead() - freeze.shownBegin() < 0.008);
 }
 
+TEST_CASE ("Library: freeze from the newest sound: Position 0 ends the loop at the freeze, and never squeezes it", "[library]")
+{
+    rumination::Freeze freeze;
+    freeze.prepare (rate, 30.0, 2);
+    rumination::Freeze::Settings settings { .on = false, .position = 0.0, .length = 1.0, .fromNewest = true };
+    for (int i = 0; i < 10 * second; ++i)   // 10 s recorded: a burst at 9.5 s
+    {
+        freeze.set (settings);
+        const auto loud = i >= static_cast<int> (9.5 * rate) && i < static_cast<int> (9.6 * rate) ? 0.8f : 0.0f;
+        freeze.tick ({ loud, loud });
+    }
+    settings.on = true;
+    freeze.set (settings);
+    CHECK (std::abs (freeze.shownBegin() * 30.0 - 29.0) < 0.001);   // the last second
+    CHECK (std::abs (freeze.shownLength() * 30.0 - 1.0) < 0.001);
+    settings.position = 1.0;
+    freeze.set (settings);
+    for (int i = 0; i < second / 2; ++i)
+        freeze.tick ({});
+    CHECK (std::abs (freeze.shownBegin() * 30.0 - 20.0) < 0.01);   // as far back as was recorded, still 1 s long
+    CHECK (std::abs (freeze.shownLength() * 30.0 - 1.0) < 0.001);
+    settings.length = 30.0;
+    freeze.set (settings);
+    for (int i = 0; i < second / 2; ++i)
+        freeze.tick ({});
+    CHECK (std::abs (freeze.shownLength() * 30.0 - 10.0) < 0.01);   // all that was recorded, whatever Position says
+
+    // The close-up around a short loop sees the burst; the whole buffer's waveform is too coarse to place it.
+    settings.length = 1.0;
+    settings.position = 0.0;
+    freeze.set (settings);
+    for (int i = 0; i < second / 2; ++i)
+        freeze.tick ({});
+    const auto around = freeze.zoomAround();
+    const auto from = around.first, to = around.second;
+    CHECK (std::abs (from * 30.0 - 28.75) < 0.01);
+    CHECK (std::abs (to * 30.0 - 30.0) < 0.01);
+    std::array<float, rumination::Freeze::columns> close {};
+    freeze.zoom (close, from, to, true);
+    const auto at = [&] (double seconds) { return close[static_cast<std::size_t> ((seconds - from * 30.0) / ((to - from) * 30.0) * 200.0)]; };
+    CHECK (at (29.55) > 0.5f);   // the burst, 9.5 to 9.6 s into the 10 recorded: 29.5 to 29.6 s of the buffer
+    CHECK (at (29.2) < 0.01f);
+}
+
 TEST_CASE ("Library: freeze with nothing recorded is safe, and preparing again the same way keeps the loop", "[library]")
 {
     rumination::Freeze freeze;

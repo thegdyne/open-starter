@@ -16,6 +16,9 @@
 // so the next freeze has what was played since. From Sloth No More (4 s, mono); Hold Music wants 30 s, stereo.
 // It hears the hits in what it records (Onset.h): takeHit() says one came, and with snap on the loop starts on the hit
 // nearest where Position puts it. restart() sends the playhead back to the loop's start, joined like the loop's end.
+// fromNewest measures from the newest sound instead: Position 0 is the loop ending at the moment of the freeze, and
+// turning it reaches further back, only as far as the loop can go, so the knob never squeezes the loop. zoom() shows
+// a close-up of any part of the buffer, for a loop that is a small slice of it.
 namespace rumination
 {
 class Freeze
@@ -23,6 +26,7 @@ class Freeze
 public:
     static constexpr double shortest = 0.04, spare = 1.0;   // seconds
     static constexpr std::size_t columns = 200;            // of the page's waveform
+    static constexpr std::size_t fineColumns = 4000;       // for zoom(): 7.5 ms each at 30 s
 
     struct Settings
     {
@@ -32,6 +36,7 @@ public:
         double semitones = 0.0;
         bool snap = false;          // the loop starts on the nearest hit, within a quarter of a second
         double sensitivity = 0.5;   // to hits, 0 to 1 (Onset.h)
+        bool fromNewest = false;    // Position 0 is the newest sound, 1 the oldest the loop can reach
     };
     // Modulation, added to the settings. Octaves are of the length: 1 is twice as long.
     struct Moves
@@ -86,6 +91,13 @@ public:
         for (auto* shown : { &shownTape, &shownLoop })
             for (auto& value : *shown)
                 value.store (0.0f, std::memory_order_relaxed);
+        fineLength = std::max (std::size_t { 1 }, keep / fineColumns);
+        fineIn = fineLength;
+        fineLoudest = 0.0;
+        fineAt.store (0, std::memory_order_relaxed);
+        for (auto* shown : { &fineTape, &fineLoop })
+            for (auto& value : *shown)
+                value.store (0.0f, std::memory_order_relaxed);
     }
 
     // Every tickSamples, or as often as the controls change.
@@ -103,6 +115,9 @@ public:
             const auto first = columnAt.load (std::memory_order_relaxed);
             for (std::size_t i = 0; i < columns; ++i)
                 shownLoop[i].store (shownTape[(first + i) % columns].load (std::memory_order_relaxed), std::memory_order_relaxed);
+            const auto fineFirst = fineAt.load (std::memory_order_relaxed);
+            for (std::size_t i = 0; i < fineColumns; ++i)
+                fineLoop[i].store (fineTape[(fineFirst + i) % fineColumns].load (std::memory_order_relaxed), std::memory_order_relaxed);
         }
         on = s.on;
         frozen.to = on ? 1.0 : 0.0;
@@ -116,10 +131,18 @@ public:
         // but it never runs past the newest sound: with Size at full, moving Position right squeezes the loop.
         const auto whole = static_cast<double> (keep), first = whole - static_cast<double> (on ? have : keep);
         const auto least = std::round (shortest * rate);
-        toBegin = std::min (std::round (first + now.position * (whole - first)), whole - least);
+        if (s.fromNewest)
+        {
+            // The loop's length first, then where it ends: Position 0 at the newest sound, 1 as far back as it fits.
+            const auto room = std::max (whole - first, least);
+            toLength = std::clamp (std::round (now.length * rate), least, room);
+            toBegin = std::clamp (whole - toLength - std::round (now.position * (room - toLength)), 0.0, whole - least);
+        }
+        else
+            toBegin = std::min (std::round (first + now.position * (whole - first)), whole - least);
         if (s.snap)
             toBegin = nearestHit (toBegin, first, whole - least);
-        toLength = std::clamp (std::round (now.length * rate), least, whole - toBegin);
+        toLength = s.fromNewest ? std::clamp (toLength, least, whole - toBegin) : std::clamp (std::round (now.length * rate), least, whole - toBegin);
         if (starting)
         {
             begin = head = toBegin;
@@ -192,6 +215,34 @@ public:
             out[i] = shown[(first + i) % columns].load (std::memory_order_relaxed);
     }
 
+    // A close-up of the buffer between from and to (parts of the whole, 0 the oldest), in as many peaks as wave(),
+    // from the message thread. ofLoop: what was frozen.
+    void zoom (std::array<float, columns>& out, double from, double to, bool ofLoop) const noexcept
+    {
+        const auto first = ofLoop ? 0 : fineAt.load (std::memory_order_acquire);
+        const auto& shown = ofLoop ? fineLoop : fineTape;
+        from = std::clamp (from, 0.0, 1.0);
+        to = std::clamp (to, from, 1.0);
+        for (std::size_t i = 0; i < columns; ++i)
+        {
+            const auto a = from + (to - from) * static_cast<double> (i) / static_cast<double> (columns);
+            const auto b = from + (to - from) * static_cast<double> (i + 1) / static_cast<double> (columns);
+            auto j = std::min (static_cast<std::size_t> (a * static_cast<double> (fineColumns)), fineColumns - 1);
+            const auto last = std::min (std::max (j, static_cast<std::size_t> (b * static_cast<double> (fineColumns))), fineColumns - 1);
+            auto peak = 0.0f;
+            for (; j <= last; ++j)
+                peak = std::max (peak, shown[(first + j) % fineColumns].load (std::memory_order_relaxed));
+            out[i] = peak;
+        }
+    }
+
+    // The part of the buffer a close-up of the loop shows: the loop, a quarter of its length either side.
+    std::pair<double, double> zoomAround() const noexcept
+    {
+        const auto begin = shownBegin(), length = shownLength();
+        return { std::max (0.0, begin - 0.25 * length), std::min (1.0, begin + 1.25 * length) };
+    }
+
 private:
     static constexpr double quarterTurn = 1.5707963267948966;
 
@@ -231,6 +282,15 @@ private:
                 loop[copied * channels + ch] = ring[((oldest + copied) % size) * channels + ch];
 
         const auto peak = channels == 2 ? std::max (std::abs (live.left), std::abs (live.right)) : std::abs (live.left);
+        fineLoudest = std::max (fineLoudest, static_cast<double> (peak));
+        if (--fineIn == 0)
+        {
+            const auto f = fineAt.load (std::memory_order_relaxed);
+            fineTape[f].store (static_cast<float> (fineLoudest), std::memory_order_relaxed);
+            fineAt.store ((f + 1) % fineColumns, std::memory_order_release);
+            fineIn = fineLength;
+            fineLoudest = 0.0;
+        }
         ++recorded;
         if (onset.tick (static_cast<double> (peak), sensitivity))
         {
@@ -285,5 +345,9 @@ private:
     double loudest = 0.0;
     std::array<std::atomic<float>, columns> shownTape {}, shownLoop {};
     std::atomic<std::size_t> columnAt { 0 };
+    std::size_t fineLength = 72, fineIn = 72;
+    double fineLoudest = 0.0;
+    std::array<std::atomic<float>, fineColumns> fineTape {}, fineLoop {};
+    std::atomic<std::size_t> fineAt { 0 };
 };
 }
