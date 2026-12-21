@@ -5,6 +5,10 @@ The starter's releases: each heading is a tag, `starter-<version>`, on the merge
 
 ## Unreleased
 
+- Modulation is standard: every knob and fader has an attenuverter, and one source (Lorenz) moves them all at
+  phases spread evenly round (`sound/Modulation.h`, `Lab.withMods`, `lab.modulation()`).
+- An input stage is standard: Input in dB, Mute and an input meter (`sound/Input.h`, `Lab.input`), and
+  `sketch.html` has it, with Reset and Reset Mod on every section.
 - Reset buttons are standard: `params/Resets.h` for the capsule, `Lab.resets` for the page, and Reset and
   Reset Mod on every section of `sketch.html`.
 - Library: `Drive.h`, level into a soft ceiling, 4 times oversampled.

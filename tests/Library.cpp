@@ -6,8 +6,10 @@
 #include "../source/library/rumination-lab/sound/Drive.h"
 #include "../source/library/rumination-lab/sound/Echo.h"
 #include "../source/library/rumination-lab/sound/Freeze.h"
+#include "../source/library/rumination-lab/sound/Input.h"
 #include "../source/library/rumination-lab/sound/Looper.h"
 #include "../source/library/rumination-lab/sound/Lorenz.h"
+#include "../source/library/rumination-lab/sound/Modulation.h"
 #include "../source/library/rumination-lab/sound/Reverb.h"
 #include "../source/library/rumination-lab/sound/Sloths.h"
 #include "../source/library/rumination-lab/sound/Slip.h"
@@ -449,4 +451,79 @@ TEST_CASE ("Library: the break-up leaves a delay alone up to its line, and break
     };
     CHECK (played (rumination::Breakup::lineMs * 0.9) < 0.001f);
     CHECK (played (rumination::Breakup::lineMs * 2.0) > 0.05f);
+}
+
+namespace
+{
+inline constexpr params::FloatParameter timeKnob { "time", "Time", 20.0f, 1500.0f, 375.0f, 0.3f, "ms", 1 };
+inline constexpr params::FloatParameter levelKnob { "level", "Level", 0.0f, 100.0f, 50.0f, 1.0f, "%", 1 };
+inline constexpr params::FloatParameter timeMod { "time_mod", "Time Mod", -100.0f, 100.0f, 0.0f, 1.0f, "%", 1 };
+inline constexpr params::FloatParameter levelMod { "level_mod", "Level Mod", -100.0f, 100.0f, 0.0f, 1.0f, "%", 1 };
+}
+
+TEST_CASE ("Library: four modulated controls are in quadrature, and more spread evenly round", "[library]")
+{
+    const rumination::Plane p { 0.6, -0.3 };
+    CHECK (std::abs (rumination::phaseOf (p, 0, 4) - 0.6) < 1e-9);
+    CHECK (std::abs (rumination::phaseOf (p, 1, 4) + 0.3) < 1e-9);
+    CHECK (std::abs (rumination::phaseOf (p, 2, 4) + 0.6) < 1e-9);
+    CHECK (std::abs (rumination::phaseOf (p, 3, 4) - 0.3) < 1e-9);
+    auto sum = 0.0;
+    for (std::size_t k = 0; k < 7; ++k)
+        sum += rumination::phaseOf (p, k, 7);
+    CHECK (std::abs (sum) < 1e-9);   // evenly round: they cancel
+}
+
+TEST_CASE ("Library: an attenuverter moves its control along its travel, both ways, turning back at the ends", "[library]")
+{
+    CHECK (std::abs (rumination::fromTravel (timeKnob, rumination::toTravel (timeKnob, 640.0)) - 640.0) < 1e-6);
+
+    rumination::Targets<2> targets { { rumination::Target { &timeKnob, &timeMod }, rumination::Target { &levelKnob, &levelMod } } };
+    float time = 375.0f, level = 50.0f, timeAmount = 0.0f, levelAmount = 0.0f;
+    const auto get = [&] (const params::FloatParameter& p) { return &p == &timeKnob ? time : &p == &levelKnob ? level : &p == &timeMod ? timeAmount : levelAmount; };
+
+    targets.read (get);
+    targets.move ({ 1.0, 1.0 });
+    CHECK (std::abs (targets.value (0) - 375.0) < 1e-3);   // amounts at 0: nothing moves
+    CHECK (std::abs (targets.value (1) - 50.0) < 1e-3);
+
+    levelAmount = 50.0f;   // half, the right way
+    targets.read (get);
+    targets.move ({ 0.0, 1.0 });   // control 1 of 2 takes the opposite of a: -0
+    CHECK (std::abs (targets.value (1) - 50.0) < 1e-3);
+    targets.move ({ 1.0, 0.0 });   // a = 1: control 1 is half a turn round, so -1; half of the whole travel down
+    CHECK (std::abs (targets.value (1) - 0.0) < 1e-3);
+    levelAmount = -50.0f;
+    targets.read (get);
+    targets.move ({ 1.0, 0.0 });   // the attenuverter the other way: half of the whole travel up
+    CHECK (std::abs (targets.value (1) - 100.0) < 1e-3);
+
+    level = 90.0f;
+    levelAmount = -100.0f;
+    targets.read (get);
+    targets.move ({ 1.0, 0.0 });   // 0.9 + 1 = 1.9 turns back to 0.1
+    CHECK (std::abs (targets.value (1) - 10.0) < 1e-3);
+    targets.move ({ 1.0, 0.0 }, false);
+    CHECK (std::abs (targets.value (1) - 90.0) < 1e-3);
+}
+
+TEST_CASE ("Library: the input stage sets the level, mutes, and lets nothing strange in", "[library]")
+{
+    rumination::Input input;
+    input.prepare (rate, -6.0, false);
+    auto out = input.tick ({ 0.5f, -0.5f });
+    CHECK (std::abs (out.left - 0.5f * 0.501187f) < 1e-4f);
+    CHECK (std::abs (out.right + 0.5f * 0.501187f) < 1e-4f);
+    input.publish();
+    const auto peaks = input.takePeaks();
+    CHECK (std::abs (peaks[0] - 0.2506f) < 1e-3f);
+
+    out = input.tick ({ std::bit_cast<float> (std::uint32_t { 0x7fc00000 }), 1000.0f });   // a NaN, and far too loud
+    CHECK (std::abs (out.left) < 1e-9f);
+    CHECK (out.right <= 100.0f);
+
+    input.set (0.0, true);   // it fades out over 15 ms: after half a second it is silent
+    for (int i = 0; i < second / 2; ++i)
+        out = input.tick ({ 0.5f, 0.5f });
+    CHECK (std::abs (out.left) < 1e-4f);
 }

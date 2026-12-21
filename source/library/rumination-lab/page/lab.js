@@ -31,7 +31,7 @@ window.Lab = (() => {
     const home = toUnit(Number(def)), listeners = new Set();
     let at = home;
     const self = {
-      id, name, cc, labels, kind: kind ?? (labels ? "choice" : "continuous"),
+      id, name, cc, labels, kind: kind ?? (labels ? "choice" : "continuous"), range: { min, max, skew },
       getNormalisedValue: () => at,
       setNormalisedValue(v) { if (unit01(v) !== at) { at = unit01(v); listeners.forEach(fn => fn(at)); } },
       getScaledValue() { const v = min + Math.pow(at, 1 / skew) * (max - min); return labels ? Math.round(v) : v; },
@@ -48,8 +48,26 @@ window.Lab = (() => {
     };
     return self;
   }
-  // Several, from a list: { id: control }.
-  const controls = list => Object.fromEntries(list.map(c => [c.id, control(c)]));
+  // Several, from a list: { id: control }. A control with an attenuverter (<id>_mod, from withMods) gets it
+  // as .mod, and its phase: modulated controls take the source k/n of a turn apart, in the list's order. Only withMods'
+  // attenuverters are linked, so a page that draws its own (Sloth No More) is left as it is.
+  function controls(list) {
+    const all = Object.fromEntries(list.map(c => [c.id, control(c)]));
+    const modded = list.filter(c => c.modOf && all[c.modOf]).map(c => all[c.modOf]);
+    modded.forEach((c, k) => Object.assign(c, { mod: all[c.id + "_mod"], phase: k, phases: modded.length }));
+    return all;
+  }
+
+  // The standard: an attenuverter, -1 to 1 and starting at 0, for every knob and fader in the list, except
+  // switches, choices and the levels that set gain (input_level, mix, output, output_level, trim), and any
+  // ids in except. Each is <id>_mod, after the controls, with no cc.
+  const keepStill = ["input_level", "mix", "output", "output_level", "trim"];
+  function withMods(list, { except = [] } = {}) {
+    const ids = new Set(list.map(c => c.id)), still = [...keepStill, ...except];
+    const moves = list.filter(c => !c.labels && !c.kind && !c.id.endsWith("_mod") && !still.includes(c.id) && !ids.has(c.id + "_mod"));
+    return [...list, ...moves.map(c => ({ id: c.id + "_mod", name: c.name + " Mod", min: -1, max: 1, def: 0, unit: "%", modOf: c.id }))];
+  }
+  const phaseTag = state => ({ tag: Math.round(360 * state.phase / state.phases) + "\u00b0", tagClass: "q" + (1 + Math.floor(4 * state.phase / state.phases)) });
 
   // What a part shows for a control, unless the page says otherwise.
   const said = (state, options) => ({
@@ -142,6 +160,7 @@ window.Lab = (() => {
   // The big brass knob, with its ring. ghost(0 to 1) shows where modulation has taken it; label is
   // its name's element; lamp, when asked for, is a small light beside it, lit by the class "on".
   function knob(state, options = {}) {
+    if (state.mod && options.mod !== false) return moved(state, state.mod, { ...phaseTag(state), ...options });
     const { label, badge, reset, colour = "var(--amber)", lamp = false } = said(state, options);
     const el = make("ctrl", `${badgeHtml(badge)}<div class="ctrl-main"><div class="knob-wrap"><svg class="knob-arc" viewBox="0 0 56 56">${ticks}<path d="${arc}" fill="none" stroke="#8a6c3c" stroke-width="1.6"/><path class="arc-mod" d="${arc}" pathLength="100" fill="none" stroke="var(--cyan)" stroke-width="1.5" opacity="0.55" stroke-dasharray="100" stroke-dashoffset="100"/><path class="arc-val" d="${arc}" pathLength="100" fill="none" stroke="${colour}" stroke-width="3" stroke-linecap="round" stroke-dasharray="100" stroke-dashoffset="100"/></svg><div class="knob-crown"></div>${lamp ? '<div class="loop-dot"></div>' : ""}</div><div class="ctrl-label" data-value>${label}</div></div>`);
     const turn = picture(el.querySelector(".knob-crown"), "knob", 43, 43);
@@ -186,6 +205,7 @@ window.Lab = (() => {
   }
 
   function fader(state, options = {}) {
+    if (state.mod && options.mod !== false) return movedFader(state, state.mod, { ...phaseTag(state), ...options });
     const { label, badge, reset } = said(state, options);
     const el = make("fader-ctrl", `${badgeHtml(badge)}<div class="fader-track"><div class="fader-slot"></div><div class="fader-cap mod-ghost"></div><div class="fader-cap"></div></div><div class="ctrl-label" data-value>${label}</div>`);
     const [ghostCap, cap] = el.querySelectorAll(".fader-cap");
@@ -422,7 +442,7 @@ window.Lab = (() => {
   // puts a dot on the ring where modulation has taken it, and a line to it from where the knob is set.
   // live() says whether to show them: say false while the amount is 0 or modulation is off.
   function moved(state, by, { tag = "", tagClass = "", colour = "var(--amber)", mark = "#fff", live = () => true, reset, byReset } = {}) {
-    const knobPart = knob(state, { colour, ...(reset === undefined ? {} : { reset }) });
+    const knobPart = knob(state, { colour, mod: false, ...(reset === undefined ? {} : { reset }) });
     knobPart.el.appendChild(amount(by, { tag, tagClass, ...(byReset === undefined ? {} : { reset: byReset }) }).el);
     const ring = knobPart.el.querySelector(".knob-arc");
     ring.insertAdjacentHTML("beforeend", `<path class="moved-line" d="${arc}" pathLength="100" fill="none" stroke="${mark}" stroke-width="3"/><circle class="moved-dot" r="3.8" fill="${mark}" stroke="#12120e" stroke-width="1"/>`);
@@ -437,13 +457,14 @@ window.Lab = (() => {
       dot.setAttribute("cy", 28 + 24 * Math.sin(angle));
     };
     show(0);
+    state.showMoved = show;
     return { ...knobPart, show };
   }
 
   // The same for a fader: the attenuverter to its right, and the dot and line along its slot. The
   // attenuverter sits in the gap and takes no room, so faders space evenly with or without one.
   function movedFader(state, by, { tag = "", tagClass = "", colour = "var(--amber)", live = () => true, reset, byReset } = {}) {
-    const faderPart = fader(state, reset === undefined ? {} : { reset }), el = faderPart.el;
+    const faderPart = fader(state, { mod: false, ...(reset === undefined ? {} : { reset }) }), el = faderPart.el;
     const att = amount(by, { tag, tagClass, ...(byReset === undefined ? {} : { reset: byReset }) }).el;
     att.style.cssText = "position:absolute;left:calc(50% + 30px);top:50%;transform:translateY(-50%);z-index:1;";
     el.append(att);
@@ -460,7 +481,8 @@ window.Lab = (() => {
       dot.style.bottom = 8 + at * 84 + "%";
     };
     show(0);
-    return { el, fader: faderPart, show };
+    state.showMoved = show;
+    return { el, label: faderPart.label, ghost: faderPart.ghost, fader: faderPart, show };
   }
 
   // A section's Reset buttons, standard on every pedal (from Sloth No More): Reset puts its knobs back
@@ -478,6 +500,39 @@ window.Lab = (() => {
       el.append(part.el);
     }
     return { el };
+  }
+
+  // The standard input stage, for the header: Input in dB (drag it, double-click for 0 dB), Mute and a meter.
+  // c needs input_level (-24 to 12 dB) and input_mute (a toggle). A sketch feeds the meter by itself; a
+  // plugin page calls c.input_level.showPeak([left, right]).
+  function input(c) {
+    const el = make("input-strip", `<div class="input-knob" data-param="input_level"><span>INPUT</span><div class="input-dial"></div><span class="input-db" data-value></span></div>`);
+    const grab = el.querySelector(".input-knob"), db = el.querySelector(".input-db");
+    plainKnob(el.querySelector(".input-dial"), c.input_level, { size: 27, reset: c.input_level.reset, grab });
+    const say = () => { const v = c.input_level.getScaledValue(); db.textContent = (v > 0 ? "+" : "") + v.toFixed(1) + " dB"; };
+    c.input_level.valueChangedEvent.addListener(say);
+    say();
+    el.append(button(c.input_mute).el);
+    const meterEl = make("input-meter");
+    meterEl.title = "What comes in, after Input, left and right";
+    el.append(meterEl);
+    c.input_level.showPeak = meter(meterEl, 2);
+    return { el };
+  }
+
+  // The output meter for the header's right, labelled OUTPUT, as Lab.input is on its left. hit([left, right]).
+  function output({ width = 90 } = {}) {
+    const el = make("output-strip", `<span>OUTPUT</span>`), meterEl = make("output-meter");
+    meterEl.style.width = width + "px";
+    meterEl.title = "What goes out, left and right";
+    el.append(meterEl);
+    return { el, hit: meter(meterEl, 2) };
+  }
+
+  // Where modulation has taken each control, in phase order, 0 to 1: what a plugin's live() sends as
+  // "moved" (rumination::Targets' normalised values). The sketch does this by itself.
+  function showMoved(c, values) {
+    Object.values(c).filter(control => control.mod).forEach((control, k) => control.showMoved?.(values[k]));
   }
 
   // A recorded buffer on a canvas, oldest on the left, and the box over the part that loops (from Sloth
@@ -501,5 +556,5 @@ window.Lab = (() => {
     }
   }
 
-  return { control, controls, picture, knob, amount, plainKnob, fader, crossfader, slides, slider, fine, pill, button, fineButton, choice, capacitor, lorenz, reading, meter, fit, moved, movedFader, waveBox, resets };
+  return { control, controls, picture, knob, amount, plainKnob, fader, crossfader, slides, slider, fine, pill, button, fineButton, choice, capacitor, lorenz, reading, meter, fit, moved, movedFader, waveBox, resets, withMods, input, output, showMoved };
 })();

@@ -42,6 +42,9 @@ sends attenuverters to 0. The capsule keeps a `params::Resets`, feeds it the but
 passes its moves out through `takeMoves`; `params::withResets` adds the buttons to `notSaved`. The page's
 `Lab.resets` does the same on a click.
 
+Modulation and the input stage are library blocks (`source/library/rumination-lab/sound/Modulation.h`,
+`Input.h`): a capsule uses them in `process` and sends their readings to its page through `live`.
+
 ## Optional extras
 
 A capsule can have more than `read`, `prepare` and `process`; the list is in a comment in
