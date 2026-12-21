@@ -5,36 +5,40 @@
 <title>Rumination Lab parts</title>
 <!-- Every part in the library, working. Open it in a browser. It is also the example to copy from. -->
 <link rel="stylesheet" href="page/lab.css">
+<link rel="stylesheet" href="sketch/sketch.css">
 <script src="page/parts/strips.js"></script>
 <script src="page/lab.js"></script>
 <style>
   html, body { display: block; height: auto; overflow: auto; }
-  main { max-width: 1060px; margin: 0 auto; padding: 24px; display: grid; grid-template-columns: repeat(12, 1fr); gap: 14px; }
-  header { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: center; }
-  section { grid-column: span 4; background: #221d16; border: 1px solid #4d3d27; border-radius: 8px; padding: 14px; min-height: 150px; box-shadow: inset 2px 3px 8px #000; }
+  main.panel { width: 1160px; margin: 24px auto; }
+  .grid { display: grid; grid-template-columns: repeat(12, 1fr); gap: 16px; }
+  section { grid-column: span 4; min-height: 150px; }
   section.wide { grid-column: span 8; } section.full { grid-column: 1 / -1; }
-  h2 { margin: 0 0 14px; font: 12px/16px var(--mono); color: #e0c48f; }
-  .row { display: flex; gap: 22px; align-items: center; justify-content: center; height: calc(100% - 30px); }
-  .tall { height: 230px; align-items: stretch; }
+  h2 { margin: 0; font: 12px/16px var(--mono); color: #e0c48f; }
+  .row { display: flex; gap: 22px; align-items: center; justify-content: center; flex: 1; }
+  .tall { flex: none; height: 230px; align-items: stretch; }
 </style>
 </head>
 <body>
-<main>
-  <header><div class="subbrand">Rumination Lab</div><div class="nameplate">Parts</div></header>
-  <section><h2>Lab.knob</h2><div class="row" id="knobs"></div></section>
-  <section><h2>Lab.amount</h2><div class="row" id="amounts"></div></section>
-  <section><h2>Lab.button, Lab.fineButton</h2><div class="row" id="pills"></div></section>
-  <section><h2>Lab.fader</h2><div class="row tall" id="faders"></div></section>
-  <section class="wide"><h2>Lab.capacitor (press TRIG)</h2><div class="row" id="valves"></div></section>
-  <section><h2>Lab.lorenz</h2><div class="row"><div class="lorenz-scope-wrap"><canvas id="scope" width="368" height="212" style="width:184px;height:106px;display:block"></canvas></div></div></section>
-  <section><h2>Lab.reading, Lab.meter</h2><div class="row" id="readings"><div id="meter"></div><span class="clip-light" id="clip">CLIP</span></div></section>
-  <section><h2>Lab.slider, Lab.crossfader</h2><div class="row" style="flex-direction:column;align-items:stretch"><input type="range" id="slide" min="0" max="1" step="any" value="0.4"><div id="cross" style="flex:none"></div></div></section>
-  <section class="full" style="min-height:0"><h2>Lab.choice</h2><div id="choice"></div></section>
-  <section><h2>Lab.moved (turn the small knob)</h2><div class="row" id="moved"></div></section>
-  <section><h2>Lab.movedFader</h2><div class="row tall" id="movedFader"></div></section>
-  <section><h2>Lab.input</h2><div class="row" id="inputRow"></div></section>
-  <section><h2>Lab.resets</h2><div class="section-label" id="resetLabel"><span>Section</span></div><div class="row" id="resetRow"></div></section>
-  <section><h2>Lab.waveBox</h2><div class="row"><canvas id="wave" width="560" height="200" style="width:280px;height:100px;display:block"></canvas></div></section>
+<main class="panel">
+  <header class="panel-header"><div class="subbrand">Rumination Lab</div><div class="nameplate">Parts</div><div></div></header>
+  <div class="grid">
+  <section class="plate"><h2>Lab.knob</h2><div class="row" id="knobs"></div></section>
+  <section class="plate"><h2>Lab.amount</h2><div class="row" id="amounts"></div></section>
+  <section class="plate"><h2>Lab.button, Lab.fineButton</h2><div class="row" id="pills"></div></section>
+  <section class="plate"><h2>Lab.fader</h2><div class="row tall" id="faders"></div></section>
+  <section class="wide well"><h2>Lab.capacitor (press TRIG)</h2><div class="row" id="valves"></div></section>
+  <section class="plate"><h2>Lab.lorenz</h2><div class="row"><div class="lorenz-scope-wrap"><canvas id="scope" width="368" height="212" style="width:184px;height:106px;display:block"></canvas></div></div></section>
+  <section class="plate"><h2>Lab.reading, Lab.meter</h2><div class="row" id="readings"><div id="meter"></div><span class="clip-light" id="clip">CLIP</span></div></section>
+  <section class="plate"><h2>Lab.slider, Lab.crossfader</h2><div class="row" style="flex-direction:column;align-items:stretch"><input type="range" id="slide" min="0" max="1" step="any" value="0.4"><div id="cross" style="flex:none"></div></div></section>
+  <section class="full well" style="min-height:0"><h2>Lab.choice</h2><div id="choice"></div></section>
+  <section class="plate"><h2>Lab.moved (turn the small knob)</h2><div class="row" id="moved"></div></section>
+  <section class="plate"><h2>Lab.movedFader</h2><div class="row tall" id="movedFader"></div></section>
+  <section class="plate"><h2>Lab.input</h2><div class="row" id="inputRow"></div></section>
+  <section class="plate"><h2>Lab.resets</h2><div class="section-label" id="resetLabel"><span>Section</span></div><div class="row" id="resetRow"></div></section>
+  <section class="plate"><h2>Lab.waveBox</h2><div class="row"><canvas id="wave" width="560" height="200" style="width:280px;height:100px;display:block"></canvas></div></section>
+  <section class="plate"><h2>Lab.output</h2><div class="row" id="outputRow"></div></section>
+  </div>
 </main>
 <script>
   const put = (id, part) => document.getElementById(id).appendChild(part.el);
@@ -50,7 +54,7 @@
     { id: "input_mute", name: "Mute", kind: "toggle" },
     { id: "reset", name: "Reset", kind: "trigger" },
     { id: "reset_mod", name: "Reset Mod", kind: "trigger" },
-    { id: "type", name: "Type", labels: ["Pedal", "Room", "Chamber", "Hall", "Plate", "Spring", "Shimmer"], def: 3, cc: 106 }
+    { id: "type", name: "Type", labels: ["Room", "Chamber", "Hall", "Plate", "Spring", "Shimmer", "Space"], def: 2, cc: 106 }
   ]);
   const { level, pitch, depth, hold, fine, size, size_mod, type } = all;
 
@@ -79,6 +83,8 @@
   });
 
   put("inputRow", Lab.input(all));
+  const output = Lab.output();
+  put("outputRow", output);
   put("resetLabel", Lab.resets(all, [{ id: "reset", knobs: ["level", "pitch"] }, { id: "reset_mod", knobs: ["depth", "size_mod"], toZero: true }]));
   const movedKnob = Lab.moved(size, size_mod, { tag: "S1", tagClass: "q1" });
   put("moved", movedKnob);
@@ -104,6 +110,7 @@
     Lab.waveBox(waveCtx, { x: 10, y: 40, w: 540, h: 120 }, { wave, begin: loopAt, size: 0.3, head: loopAt + 0.3 * head, on: hold.isOn() });
     x1.show(Math.max(-1, Math.min(1, x / 20)));
     hit([Math.abs(x) / 24, Math.abs(y) / 30]);
+    output.hit([Math.abs(x) / 24, Math.abs(y) / 30]);
     cells.forEach((cell, i) => {
       burst[i] *= 0.97;
       charge[i] += 0.001;

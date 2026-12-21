@@ -2,8 +2,20 @@
 .panel {
   position: relative; display: flex; flex-direction: column; gap: 14px; width: 1000px; padding: 16px 50px 24px;
   border-radius: 10px; transform-origin: center center; flex-shrink: 0;
-  background: linear-gradient(90deg, rgba(0,0,0,0.5), transparent 4px) 26px 0 / 14px 100% no-repeat, linear-gradient(270deg, rgba(0,0,0,0.5), transparent 4px) calc(100% - 26px) 0 / 14px 100% no-repeat, url("walnut.jpg") center / cover;
-  box-shadow: 0 30px 70px rgba(0,0,0,0.85), inset 26px 0 0 rgba(255,190,120,0.07), inset -26px 0 0 rgba(255,190,120,0.07), inset 0 1px 0 rgba(255,235,200,0.2), inset 0 0 90px rgba(0,0,0,0.45);
+  /* The raised cheeks, the shadow each throws, then the board. build_library.py --wood renders them. */
+  background:
+    url("walnut_cheek_left.jpg") 0 0 / 26px max(1400px, 100%) no-repeat,
+    url("walnut_cheek_right.jpg") 100% 0 / 26px max(1400px, 100%) no-repeat,
+    linear-gradient(90deg, rgba(0,0,0,0.62), transparent) 26px 0 / 11px 100% no-repeat,
+    linear-gradient(270deg, rgba(0,0,0,0.5), transparent) calc(100% - 26px) 0 / 3px 100% no-repeat,
+    url("walnut_board.jpg") 50% 0 / max(1400px, 100%) max(1400px, 100%) #6a4024;
+  box-shadow: 0 30px 70px rgba(0,0,0,0.85), inset 0 1px 0 rgba(255,235,200,0.2), inset 0 0 90px rgba(0,0,0,0.3);
+}
+/* A screw in each corner: the sheet's four quarters. */
+.panel::before {
+  content: ""; position: absolute; inset: 5px 33px; pointer-events: none;
+  border: 16px solid transparent; border-image: url("panel_screws.png") 50% / 16px stretch;
+  filter: drop-shadow(1px 2px 1px rgba(0,0,0,0.7));
 }
 .panel > * { position: relative; }
 .panel-header { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; height: 34px; }
@@ -22,7 +34,7 @@
   background: radial-gradient(circle at 3px 3px, #dcbf85 0 0.5px, #8f7038 2.5px, #4a3616 3.8px, transparent 4.2px) 0 0 / 8px 8px no-repeat, radial-gradient(circle at 3px 3px, #dcbf85 0 0.5px, #8f7038 2.5px, #4a3616 3.8px, transparent 4.2px) 0 100% / 8px 8px no-repeat;
 }
 .plate::before { left: 6px; } .plate::after { right: 6px; }
-.well { background: rgba(20,8,2,0.38); box-shadow: inset 4px 5px 10px rgba(0,0,0,0.8), inset 0 0 0 1px rgba(0,0,0,0.6), 0 1px 0 rgba(255,225,175,0.15); }
+.well { background: url("walnut_well.jpg") 50% 50% / max(1000px, 100%) max(600px, 100%) #4d2c17; box-shadow: inset 4px 5px 10px rgba(0,0,0,0.8), inset 0 0 0 1px rgba(0,0,0,0.6), 0 1px 0 rgba(255,225,175,0.15); }
 .display {
   background: #12120e; border-radius: 6px; overflow: hidden; border: 7px solid; border-color: #b4935c #7d6235 #6d5329 #a3834c;
   box-shadow: 3px 5px 10px rgba(0,0,0,0.7), inset 4px 6px 14px #000;
