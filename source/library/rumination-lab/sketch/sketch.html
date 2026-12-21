@@ -59,7 +59,9 @@
     no gaps: five knobs are 21, 22, 23, 24, 25.
   - Lab.knob takes an encoder, Lab.fader a fader, Lab.button and Lab.choice a button. The big fader suits the main mix.
   - A button that belongs to a knob can be that encoder's push: the same last digit (knob 23, push 113).
-  - Use no other numbers. 99 is the plugin's FINE button. If these run out, leave cc out of the least important ones.
+  - Use no other numbers. 99 is FINE: keep the template's fine control and its button in the header. While it is
+    held (or Shift), knobs from the controller move 12 times less, as in the plugin. If these run out, leave cc out of
+    the least important ones.
   - Once a control has its cc it keeps it. A new control takes the next free one.
 
   PANEL pieces (CSS classes):
@@ -144,7 +146,7 @@
   <div class="panel-header">
     <div id="input"></div>
     <div class="nameplate">Sketch</div>
-    <div style="gap:28px;"><div class="subbrand">Rumination Lab</div><div id="output"></div></div>
+    <div style="gap:28px;"><div class="subbrand">Rumination Lab</div><div id="fineButton"></div><div id="output"></div></div>
   </div>
 
   <div class="panel-row">
@@ -197,7 +199,8 @@ const c = Lab.controls(Lab.withMods([
   { id: "reverb_reset",     name: "Reset",     kind: "trigger", cc: 105 },
   { id: "reverb_mod_reset", name: "Reset Mod", kind: "trigger", cc: 106 },
   { id: "mix",       name: "Mix",       min: 0,     max: 1,    def: 0.5,  unit: "%", cc: 59 },
-  { id: "mix_reset",        name: "Reset",     kind: "trigger", cc: 107 }
+  { id: "mix_reset",        name: "Reset",     kind: "trigger", cc: 107 },
+  { id: "fine",             name: "Fine",      kind: "toggle",  cc: 99 }
 ], { except: ["speed"] }));
 </script>
 
@@ -233,6 +236,7 @@ put("reverbLabel", Lab.resets(c, [{ id: "reverb_reset", knobs: ["decay", "bright
 
 const drawScope = Lab.lorenz(document.getElementById("scope"));
 const out = put("output", Lab.output());
+put("fineButton", Lab.fineButton(c.fine));
 
 Lab.fit(document.getElementById("panel"), 40, 100);
 

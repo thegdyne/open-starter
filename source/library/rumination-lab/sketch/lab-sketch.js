@@ -370,14 +370,31 @@ Lab.sketch = (() => {
   function midi(controls, say) {
     if (!navigator.requestMIDIAccess) { say("no MIDI in this browser"); return; }
     navigator.requestMIDIAccess().then(access => {
-      const before = {};
+      const before = {}, apart = new Set();
+      // FINE (CC 99, the control "fine"): held, knobs move from where they are by a twelfth of what the controller's
+      // knob did, as the plugin does (engine/MidiLearn.h). Let go, a knob that was moved finely carries on from where it
+      // is at full speed until the controller's knob reaches an end, so nothing jumps.
+      const fineBy = 12, fine = controls.fine;
       const hear = ({ data: [status, cc, value] }) => {
         if ((status & 0xf0) !== 0xb0) return;
         say(`CC ${cc}: ${value}`);
         const pressed = value >= 64 && !(before[cc] >= 64), steps = value === 127 && (before[cc] ?? 0) === 0;
+        const previous = before[cc];
         before[cc] = value;
+        if (fine && cc === fine.cc) { fine.setNormalisedValue(value >= 64 ? 1 : 0); return; }
+        const finely = fine?.isOn() ?? false;
         for (const c of Object.values(controls)) {
           if (c.cc !== cc) continue;
+          if (!c.kind || c.kind === "continuous") {
+            if (!finely && (!apart.has(c) || value === 0 || value === 127)) {
+              apart.delete(c);
+              c.setNormalisedValue(value === 64 ? 0.5 : value / 127);   // 64 is exactly noon
+            } else {
+              apart.add(c);
+              if (previous !== undefined) c.setNormalisedValue(Math.min(1, Math.max(0, c.getNormalisedValue() + (value - previous) / 127 / (finely ? fineBy : 1))));
+            }
+            continue;
+          }
           const last = c.labels ? c.labels.length - 1 : 1;
           if (c.kind === "toggle") { if (pressed) c.setNormalisedValue(c.isOn() ? 0 : 1); }
           else if (c.kind === "trigger") c.setNormalisedValue(value >= 64 ? 1 : 0);

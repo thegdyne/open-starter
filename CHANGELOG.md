@@ -5,6 +5,8 @@ The starter's releases: each heading is a tag, `starter-<version>`, on the merge
 
 ## Unreleased
 
+- Sketch: FINE. CC 99 (or Shift, or the header's Fine button) makes knobs from the controller move 12 times less,
+  as in the plugin, and nothing jumps when it is let go. The template has the `fine` control and `Lab.fineButton`.
 - Library: `Lab.input` says "0.0 dB" at zero in a plugin, not "+0.0 dB".
 - Library: `Freeze` can measure Position from the newest sound (`fromNewest`): 0 is the loop ending at the freeze,
   and the knob reaches back only as far as the loop can go, so it never squeezes it. `zoom()` and `zoomAround()` give a
