@@ -127,6 +127,46 @@ inline Space spacePreset (std::size_t type) noexcept
 // A one-pole low-pass's step for a corner at hz.
 inline float onePole (double hz, double rate) noexcept { return static_cast<float> (1.0 - std::exp (-6.283185307179586 * hz / rate)); }
 
+// A high shelf at 2.5 kHz (RBJ's cookbook) on the space's output: Bright's tilt, gliding to its gain.
+class Tilt
+{
+public:
+    void prepare (double newRate)
+    {
+        rate = newRate;
+        set (0.0);
+        now = want;
+    }
+    void set (double db) noexcept { want = db; }
+    float tick (float x) noexcept
+    {
+        if (std::abs (now - want) > 1e-4 || fresh)
+        {
+            now += 0.05 * (want - now);   // a little every sample: no step when Bright moves
+            design();
+            fresh = false;
+        }
+        const auto y = b0 * x + z1;
+        z1 = b1 * x - a1 * y + z2;
+        z2 = b2 * x - a2 * y;
+        return static_cast<float> (y);
+    }
+    void clear() noexcept { z1 = z2 = 0.0; }
+
+private:
+    void design() noexcept
+    {
+        const auto A = std::pow (10.0, now / 40.0), w = 6.283185307179586 * 2500.0 / rate, c = std::cos (w);
+        const auto alpha = std::sin (w) / 2.0 * std::sqrt (2.0), r = 2.0 * std::sqrt (A) * alpha;
+        const auto n0 = A * ((A + 1) + (A - 1) * c + r), n1 = -2 * A * ((A - 1) + (A + 1) * c), n2 = A * ((A + 1) + (A - 1) * c - r);
+        const auto d0 = (A + 1) - (A - 1) * c + r, d1 = 2 * ((A - 1) - (A + 1) * c), d2 = (A + 1) - (A - 1) * c - r;
+        b0 = n0 / d0; b1 = n1 / d0; b2 = n2 / d0; a1 = d1 / d0; a2 = d2 / d0;
+    }
+    double rate = 48000.0, want = 0.0, now = 0.0;
+    double b0 = 1, b1 = 0, b2 = 0, a1 = 0, a2 = 0, z1 = 0, z2 = 0;
+    bool fresh = true;
+};
+
 // A two-head octave shifter: each head reads at twice speed and they cross-fade, a window apart. Its window is
 // set in seconds (43 ms), so it shifts the same at any rate.
 class Octave
@@ -663,7 +703,7 @@ public:
     {
         float size = 1.0f, decay = 1.0f;   // times the space's own
         float preDelayMs = -1.0f;          // below 0: the space's own
-        float highCut = 0.5f;              // Bright: 0 dark (about 1.2 kHz), 0.5 the space's own, 1 fully open
+        float highCut = 0.5f;              // Bright: 0 muffled, 0.5 the space's own, 1 fully open with 12 dB of air
         float shimmer = 0.4f;              // the Shimmer space only
         int type = 3;
         bool freeze = false;
@@ -676,6 +716,8 @@ public:
         walls.prepare (rate);
         springs.prepare (rate);
         pre.prepare (static_cast<std::size_t> (0.2 * rate));
+        tiltL.prepare (rate);
+        tiltR.prepare (rate);
         glide = 1.0 - std::exp (-1.0 / (0.05 * rate));
         fadeStep = static_cast<float> (1.0 / (0.01 * rate));
         sounding = false;
@@ -716,7 +758,7 @@ private:
         space = own ? custom : spaces::spacePreset (type);
         const auto size = std::clamp (static_cast<double> (s.size), 0.5, 2.0);
         const auto decay = std::clamp (static_cast<double> (s.decay), 0.25, 4.0);
-        // Bright: the middle is the space's own. Down, the top end closes to about 1.2 kHz and the highs die
+        // Bright: the middle is the space's own. Down, the top end closes to about 800 Hz and the highs die
         // quickly; up, it opens fully and the highs ring as long as the mids.
         const auto k = std::clamp (static_cast<double> (s.highCut), 0.0, 1.0);
         const auto toward = [k] (double mine, double dark, double open) {
@@ -725,10 +767,15 @@ private:
         const auto mid = space.midRt * decay;
         const auto high = std::min (toward (space.highRt * decay, 0.15 * mid, mid), mid * 1.05);
         if (space.spring)
-            springs.set (mid, size, s.freeze, toward (6500.0, 2500.0, 14000.0), static_cast<float> (toward (1.0, 0.2, 2.2)));
+            springs.set (mid, size, s.freeze, toward (6500.0, 1800.0, 14000.0), static_cast<float> (toward (1.0, 0.15, 2.2)));
         else
-            tank.set (space.size * size, space.lowRt * decay, mid, high, std::min (toward (space.inputHz, 1200.0, 20000.0), rate * 0.45), space.diffusion, space.wobble, s.freeze);
-        walls.set (s.freeze ? 0.0 : space.early, space.earlyFrom, space.earlyTo, space.earlyCount, size, std::min (toward (6000.0, 1500.0, 18000.0), rate * 0.45));
+            tank.set (space.size * size, space.lowRt * decay, mid, high, std::min (toward (space.inputHz, 800.0, 20000.0), rate * 0.45), space.diffusion, space.wobble, s.freeze);
+        walls.set (s.freeze ? 0.0 : space.early, space.earlyFrom, space.earlyTo, space.earlyCount, size, std::min (toward (6000.0, 1000.0, 18000.0), rate * 0.45));
+        // And a tilt on what comes out: flat in the middle, 14 dB less above 2.5 kHz at the bottom, 12 dB more at
+        // the top.
+        const auto tilt = k < 0.5 ? -28.0 * (0.5 - k) : 24.0 * (k - 0.5);
+        tiltL.set (tilt);
+        tiltR.set (tilt);
         wantPreDelay = std::clamp ((s.preDelayMs < 0.0f ? space.preDelay : s.preDelayMs / 1000.0) * rate, 0.0, 0.19 * rate);
         tank.setClimb (type == 6 ? 0.12f + 0.4f * std::clamp (s.shimmer, 0.0f, 1.0f) : 0.0f);   // more per trip sounds synthetic
         if (! sounding)
@@ -783,7 +830,7 @@ public:
             r += wr - 0.6f * onset;
         }
         const auto level = static_cast<float> (space.level) * loudness;
-        return { level * l, level * r };
+        return { level * tiltL.tick (l), level * tiltR.tick (r) };
     }
 
 private:
@@ -798,6 +845,7 @@ private:
     spaces::Walls walls;
     spaces::Springs springs;
     spaces::Line pre;
+    spaces::Tilt tiltL, tiltR;
 
 };
 }
