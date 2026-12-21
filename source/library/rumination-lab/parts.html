@@ -32,11 +32,12 @@
   <section class="full" style="min-height:0"><h2>Lab.choice</h2><div id="choice"></div></section>
   <section><h2>Lab.moved (turn the small knob)</h2><div class="row" id="moved"></div></section>
   <section><h2>Lab.movedFader</h2><div class="row tall" id="movedFader"></div></section>
+  <section><h2>Lab.resets</h2><div class="section-label" id="resetLabel"><span>Section</span></div><div class="row" id="resetRow"></div></section>
   <section><h2>Lab.waveBox</h2><div class="row"><canvas id="wave" width="560" height="200" style="width:280px;height:100px;display:block"></canvas></div></section>
 </main>
 <script>
   const put = (id, part) => document.getElementById(id).appendChild(part.el);
-  const { level, pitch, depth, hold, fine, size, size_mod, type } = Lab.controls([
+  const all = Lab.controls([
     { id: "level", name: "Level", def: 0.6, unit: "%", cc: 14 },
     { id: "pitch", name: "Pitch", min: -12, max: 12, def: 0, unit: "st" },
     { id: "depth", name: "Depth", min: -1, max: 1, def: 0.4, unit: "%" },
@@ -44,8 +45,11 @@
     { id: "fine", name: "Fine", kind: "toggle", cc: 99 },
     { id: "size", name: "Size", def: 0.5, unit: "%" },
     { id: "size_mod", name: "Size Mod", min: -1, max: 1, def: 0.6, unit: "%" },
+    { id: "reset", name: "Reset", kind: "trigger" },
+    { id: "reset_mod", name: "Reset Mod", kind: "trigger" },
     { id: "type", name: "Type", labels: ["Pedal", "Room", "Chamber", "Hall", "Plate", "Spring", "Shimmer"], def: 3, cc: 106 }
   ]);
+  const { level, pitch, depth, hold, fine, size, size_mod, type } = all;
 
   put("knobs", Lab.knob(level));
   put("knobs", Lab.knob(pitch, { colour: "var(--cyan)", lamp: true }));
@@ -71,6 +75,7 @@
     return cell;
   });
 
+  put("resetLabel", Lab.resets(all, [{ id: "reset", knobs: ["level", "pitch"] }, { id: "reset_mod", knobs: ["depth", "size_mod"], toZero: true }]));
   const movedKnob = Lab.moved(size, size_mod, { tag: "S1", tagClass: "q1" });
   put("moved", movedKnob);
   const movedSlot = Lab.movedFader(level, depth, { tag: "S2", tagClass: "q2", colour: "#5ce1ff" });

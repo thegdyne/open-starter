@@ -29,6 +29,8 @@
   - Use the ready-made blocks for reverb, delay, pitch and looping. Write new code only for what is new.
   - Don't edit, copy in or replace the library files loaded from the web below. Load nothing else from the web.
   - The page's bar already has a test sound, an audio file, the microphone and MIDI. Don't add your own.
+  - Every section with knobs has a Reset, and one with attenuverters a Reset Mod (Lab.resets). Give them buttons
+    from the second group, 101 up, in panel order. They are part of every pedal, so don't leave them out.
   - The sketch has no host, so no host tempo. If the pedal should follow it, add a Tempo control and say so in NOTES.
 
   CONTROLLER. The sketch is played from a MIDI controller that is already set up, and never changes, so a
@@ -57,6 +59,9 @@
   WIRING parts (each gives { el }):
     Lab.knob(c.x, { colour })   Lab.fader(c.x)   Lab.amount(c.x, { tag: "Q1", tagClass: "q1" })  a small knob, -1 to 1
     A modulated fader is always Lab.movedFader, so its attenuverter sits to its right and the fader keeps its full height.
+    Lab.resets(c, [{ id, knobs: [ids] }, { id, knobs: [ids], toZero: true }])  a section's Reset buttons, put in its section-label.
+    Every section with knobs has a Reset (its knobs back to def); one with attenuverters also a Reset Mod (them to 0).
+    Each is a control with kind: "trigger", named "Reset" or "Reset Mod". Switches and choices are left alone.
     Lab.button(c.x)  toggle, trigger, or step through labels    Lab.choice(c.x)  a button for each label
     Lab.crossfader(element, c.x)    Lab.capacitor({ name, colour }) with show(charge, burst)
     Lab.lorenz(canvas) returns draw(x, z, stir)    Lab.reading(name, colour) with show(-1 to 1)
@@ -98,12 +103,12 @@
 <head>
 <meta charset="UTF-8">
 <title>Sketch</title>
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@7dce02f953e30a858de8a83de350d30287aa7187/source/library/rumination-lab/page/lab.css">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@7dce02f953e30a858de8a83de350d30287aa7187/source/library/rumination-lab/sketch/sketch.css">
-<script src="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@7dce02f953e30a858de8a83de350d30287aa7187/source/library/rumination-lab/page/parts/strips.js"></script>
-<script src="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@7dce02f953e30a858de8a83de350d30287aa7187/source/library/rumination-lab/page/lab.js"></script>
-<script src="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@7dce02f953e30a858de8a83de350d30287aa7187/source/library/rumination-lab/sketch/sound.js"></script>
-<script src="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@7dce02f953e30a858de8a83de350d30287aa7187/source/library/rumination-lab/sketch/lab-sketch.js"></script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@5e0f50c5419175be54c1c9a1118f14c6287481b3/source/library/rumination-lab/page/lab.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@5e0f50c5419175be54c1c9a1118f14c6287481b3/source/library/rumination-lab/sketch/sketch.css">
+<script src="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@5e0f50c5419175be54c1c9a1118f14c6287481b3/source/library/rumination-lab/page/parts/strips.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@5e0f50c5419175be54c1c9a1118f14c6287481b3/source/library/rumination-lab/page/lab.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@5e0f50c5419175be54c1c9a1118f14c6287481b3/source/library/rumination-lab/sketch/sound.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@5e0f50c5419175be54c1c9a1118f14c6287481b3/source/library/rumination-lab/sketch/lab-sketch.js"></script>
 </head>
 <body>
 
@@ -118,19 +123,19 @@
   <div class="panel-row">
     <div class="display" style="height: 170px; flex: 0 0 290px;"><canvas id="scope" width="552" height="312"></canvas></div>
     <div class="plate">
-      <div class="section-label"><span>Drive and drift</span></div>
+      <div class="section-label" id="driveLabel"><span>Drive and drift</span></div>
       <div class="controls" id="driveRow"></div>
     </div>
   </div>
 
   <div class="panel-row">
     <div class="plate">
-      <div class="section-label"><span>Delay</span></div>
+      <div class="section-label" id="delayLabel"><span>Delay</span></div>
       <div class="controls faders" id="delayRow"></div>
       <div class="controls" id="delayButtons"></div>
     </div>
     <div class="well">
-      <div class="section-label"><span>Reverb</span></div>
+      <div class="section-label" id="reverbLabel"><span>Reverb</span></div>
       <div class="controls" id="reverbRow" style="flex:1;"></div>
       <div id="reverbType"></div>
     </div>
@@ -152,7 +157,11 @@ const c = Lab.controls([
   { id: "decay",     name: "Decay",     min: 0.5,   max: 2,    def: 1,    unit: "x", cc: 23 },
   { id: "bright",    name: "Bright",    min: 0,     max: 1,    def: 0.7,  unit: "%", cc: 24 },
   { id: "reverb",    name: "Level",     min: 0,     max: 1,    def: 0.3,  unit: "%", cc: 25 },
-  { id: "type",      name: "Type",      labels: ["Pedal", "Room", "Chamber", "Hall", "Plate", "Spring", "Shimmer"], def: 3, cc: 83 }
+  { id: "type",      name: "Type",      labels: ["Pedal", "Room", "Chamber", "Hall", "Plate", "Spring", "Shimmer"], def: 3, cc: 83 },
+  { id: "drive_reset",     name: "Reset",     kind: "trigger", cc: 101 },
+  { id: "delay_reset",     name: "Reset",     kind: "trigger", cc: 102 },
+  { id: "delay_mod_reset", name: "Reset Mod", kind: "trigger", cc: 103 },
+  { id: "reverb_reset",    name: "Reset",     kind: "trigger", cc: 104 }
 ]);
 </script>
 
@@ -175,6 +184,11 @@ put("reverbRow", Lab.knob(c.decay));
 put("reverbRow", Lab.knob(c.bright, { colour: "var(--cyan)" }));
 put("reverbRow", Lab.knob(c.reverb, { colour: "var(--cream)" }));
 put("reverbType", Lab.choice(c.type));
+
+// Every section with knobs has a Reset; one with attenuverters also a Reset Mod.
+put("driveLabel", Lab.resets(c, [{ id: "drive_reset", knobs: ["drive", "speed"] }]));
+put("delayLabel", Lab.resets(c, [{ id: "delay_reset", knobs: ["time", "feedback", "pingpong", "echo"] }, { id: "delay_mod_reset", knobs: ["time_mod"], toZero: true }]));
+put("reverbLabel", Lab.resets(c, [{ id: "reverb_reset", knobs: ["decay", "bright", "reverb"] }]));
 
 const drawScope = Lab.lorenz(document.getElementById("scope"));
 const hitMeter = Lab.meter(document.getElementById("meter"), 2);

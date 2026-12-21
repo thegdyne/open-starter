@@ -72,6 +72,7 @@ that. Add its `latencySamples` to the `Spectrum`'s, for the host and for the dry
 `lab.js` makes the controls, `lab.css` draws the rest, `parts/` has the rendered pictures.
 Open `parts.html` in a browser to see every part working; its script is the example to copy.
 
+`Lab.resets` puts a section's Reset and Reset Mod buttons in its label.
 `Lab.moved` and `Lab.movedFader` put an attenuverter beside a knob or fader, and a dot and line to
 where modulation took it. `Lab.waveBox` draws a recorded buffer and its loop box on a canvas.
 
@@ -108,7 +109,8 @@ has `<div class="nameplate picture"><img src="./assets/nameplate.png" alt="Canon
 Start from its sketch: the control list and the panel carry over, and its new sound code is ported.
 
 1. `source/capsules/<name>/`: `Parameters.h`, `midi-map.json` and `Capsule.h`, which includes the
-   sound blocks it wants and says how they are joined.
+   sound blocks it wants and says how they are joined. Every section with knobs has a Reset, and one
+   with attenuverters a Reset Mod: `params/Resets.h` in the capsule, `Lab.resets` on the page.
 2. `panel.json`, then render it.
 3. `ui/index.html`: place the parts over the boxes, and `plugin.link(id, state, el)` each one.
    Then render its nameplate.
