@@ -87,7 +87,8 @@
   SOUND blocks, made once in setup(lab, rate). Each run() takes and gives { left, right }, n samples long:
     lab.reverb()  set({ size 0.5-2, decay 0.5-2, preDelayMs, brightness 0-1, shimmer 0-1, freeze,
                   type 0 Pedal 1 Room 2 Chamber 3 Hall 4 Plate 5 Spring 6 Shimmer })
-    lab.echo()    set({ seconds 0.002-3, feedback 0-0.95, pingPong 0-1, tone 0-1, flutter 0-1, hold })
+    lab.echo()    set({ seconds 0.002-3, feedback 0-1.1, pingPong 0-1, tone 0-1, flutter 0-1, hold })
+                  feedback 1 repeats for ever; past 1 it builds up and its soft clip holds it there, a delay's top.
     lab.slip()    set({ seconds 0.003-0.5, feedback 0-0.95, semitones, tone 0-1, harmony 0-1, hold,
                   direction 0 forward 1 both 2 reverse, interval 0 Oct Dn 1 Min 3rd 2 Maj 3rd 3 4th 4 5th 5 Oct Up 6 Detune })
                   Use them as: const wet = s.echo.set({ seconds: 0.3 }).run(input);
@@ -168,7 +169,7 @@ const c = Lab.controls(Lab.withMods([
   { id: "drive",     name: "Drive",     min: 0,     max: 1,    def: 0.25, unit: "%", cc: 21 },
   { id: "speed",     name: "Drift",     min: 0.001, max: 4,    def: 0.5,  unit: "x", cc: 22, skew: 0.25 },
   { id: "time",      name: "Time",      min: 20,    max: 1500, def: 375,  unit: "ms", cc: 51 },
-  { id: "feedback",  name: "Feedback",  min: 0,     max: 0.95, def: 0.5,  unit: "%", cc: 52 },
+  { id: "feedback",  name: "Feedback",  min: 0,     max: 1.1,  def: 0.5,  unit: "%", cc: 52 },
   { id: "pingpong",  name: "Ping-Pong", min: 0,     max: 1,    def: 0.8,  unit: "%", cc: 53 },
   { id: "echo",      name: "Level",     min: 0,     max: 1,    def: 0.8,  unit: "%", cc: 54 },
   { id: "hold",      name: "Hold",      kind: "toggle", cc: 81 },
@@ -275,11 +276,13 @@ function process(s, c, input, output, n) {
     wet.right[i] += verb.right[i] * v.reverb;
   }
 
-  // Mix: equal power. At the bottom only the dry, at the top only the wet, both at the middle.
+  // Mix: equal power. At the bottom only the dry, at the top only the wet, both at the middle. Then a ceiling, as
+  // Sloth No More's: nothing under 0.7 is touched, and it never reaches 1, so a runaway Feedback stays clean.
   const angle = c.mix * Math.PI / 2, dryGain = c.mix >= 1 ? 0 : Math.cos(angle), wetGain = Math.sin(angle) * 1.4;
+  const ceiling = x => { const a = Math.abs(x); return a <= 0.7 ? x : Math.sign(x) * (0.7 + 0.28 * Math.tanh((a - 0.7) / 0.28)); };
   for (let i = 0; i < n; i++) {
-    output.left[i] = dry.left[i] * dryGain + wet.left[i] * wetGain;
-    output.right[i] = dry.right[i] * dryGain + wet.right[i] * wetGain;
+    output.left[i] = ceiling(dry.left[i] * dryGain + wet.left[i] * wetGain);
+    output.right[i] = ceiling(dry.right[i] * dryGain + wet.right[i] * wetGain);
   }
 
   s.lab.show("lorenz", [m.x, m.z, m.q[0]]);
