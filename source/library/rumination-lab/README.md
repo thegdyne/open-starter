@@ -37,6 +37,7 @@ Header-only C++, namespace `rumination`. Each has `prepare (sampleRate)` and can
 | `Freeze.h` | Always recording the last few seconds, mono or stereo; frozen, loops a part with Position, Size and Pitch. Moves slide and never bend the pitch. `prepare (rate, seconds, channels)` |
 | `Sloths.h` | Three slow chaotic double scrolls, each seen from three sides, seeded so two copies differ |
 | `Breakup.h` | A PT2399 pushed too far: clean up to 1200 ms of delay, then a 1-bit coder whose clock falls away |
+| `Onset.h` | Hears hits (a drum, a plucked note, a syllable): a fast envelope jumping clear above a slow one |
 | `Rossler.h` | A smooth chaotic modulation source: one loop, no jumps between wings |
 | `Modulation.h` | The standard modulation: one source (Lorenz by default) as a plane, each modulated control at its own phase of it, through its attenuverter, in its own travel. `Targets<N>` does a capsule's list |
 | `Input.h` | The standard input stage: level in dB and Mute, smoothed, bad samples cleaned out, peaks for the meter |

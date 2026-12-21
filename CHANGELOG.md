@@ -5,6 +5,10 @@ The starter's releases: each heading is a tag, `starter-<version>`, on the merge
 
 ## Unreleased
 
+- Library: `Onset.h` hears hits. `Freeze` hears the hits it records (`takeHit`), can start its loop on the nearest one
+  (`snap`, with `sensitivity`), and `restart()` sends the playhead back to the loop's start, joined. In the sketch,
+  `lab.freeze` takes `snap`, `sensitivity` and `restart`, and gives `hit`.
+- Sketch: a trip-hop beat test sound, two bars at 90 BPM made in the page (`Lab.sketch (c, show, { test: "drums" })`).
 - Sketches and `parts.html` sit on the faceplates' real walnut: one unmirrored board, raised cheeks with
   upright grain, wells of their own darker wood, and corner screws (`build_library.py --wood`). `parts.html`
   also shows `Lab.output` and the Space reverb.

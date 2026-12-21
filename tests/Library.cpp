@@ -10,6 +10,7 @@
 #include "../source/library/rumination-lab/sound/Looper.h"
 #include "../source/library/rumination-lab/sound/Lorenz.h"
 #include "../source/library/rumination-lab/sound/Modulation.h"
+#include "../source/library/rumination-lab/sound/Onset.h"
 #include "../source/library/rumination-lab/sound/Reverb.h"
 #include "../source/library/rumination-lab/sound/Rossler.h"
 #include "../source/library/rumination-lab/sound/Sloths.h"
@@ -356,6 +357,59 @@ TEST_CASE ("Library: freeze at 30 s stereo copies out before the spare is record
     }
     CHECK (wrong.sensible);
     CHECK (wrong.peak <= 0.75f);   // the joins add up to 0.71 of each side at most, and never 1 (a wrong sample)
+}
+
+TEST_CASE ("Library: Onset hears each hit once, within a few ms of its start", "[library]")
+{
+    rumination::Onset onset;
+    onset.prepare (rate);
+    // A hit every half second: 0.6 of a 180 Hz tone dying away, over a quiet hum that never counts.
+    std::vector<int> heard;
+    for (int i = 0; i < 4 * second; ++i)
+    {
+        const auto since = i % (second / 2);
+        const auto t = static_cast<double> (since) / rate;
+        const auto level = 0.6 * std::exp (-t * 12.0) * std::sin (2.0 * 3.141592653589793 * 180.0 * t) + 0.01 * std::sin (i * 0.05);
+        if (onset.tick (level, 0.5))
+            heard.push_back (i);
+    }
+    REQUIRE (heard.size() == 8);
+    for (std::size_t k = 0; k < heard.size(); ++k)
+        CHECK (heard[k] - static_cast<int> (k) * (second / 2) < static_cast<int> (0.003 * rate));
+}
+
+TEST_CASE ("Library: freeze snaps the loop's start to a hit, and restart sends the playhead back", "[library]")
+{
+    rumination::Freeze freeze;
+    freeze.prepare (rate, 4.0, 2);
+    // 2 s in: silence, a hit at 1.3 s, silence.
+    const auto hitAt = static_cast<int> (1.3 * rate);
+    rumination::Freeze::Settings settings { .on = false, .position = 0.6, .length = 0.5, .snap = true };
+    for (int i = 0; i < 2 * second; ++i)
+    {
+        freeze.set (settings);
+        const auto t = static_cast<double> (i - hitAt) / rate;
+        const auto v = i >= hitAt ? static_cast<float> (0.8 * std::exp (-t * 20.0) * std::sin (2.0 * 3.141592653589793 * 200.0 * t)) : 0.0f;
+        freeze.tick ({ v, v });
+    }
+    CHECK (freeze.takeHit());
+    CHECK_FALSE (freeze.takeHit());
+    settings.on = true;
+    freeze.set (settings);
+    // Position 0.6 of the 2 s recorded starts the loop at 3.2 s of the 4 s buffer; the hit is at 3.3 s, 6 ms earlier.
+    const auto begin = freeze.shownBegin() * 4.0;
+    CHECK (std::abs (begin - (3.3 - rumination::Onset::reactsWithin)) < 0.004);
+
+    settings.snap = false;
+    freeze.set (settings);
+    for (int i = 0; i < 3 * second / 10; ++i)
+        freeze.tick ({});
+    CHECK (std::abs (freeze.shownBegin() * 4.0 - 3.2) < 0.002);   // the loop slides back to where Position puts it
+    CHECK (freeze.shownHead() - freeze.shownBegin() > 0.05);   // the head carried on: about 0.4 s into the loop
+    freeze.restart();
+    for (int i = 0; i < second / 50; ++i)   // 20 ms: one join
+        freeze.tick ({});
+    CHECK (freeze.shownHead() - freeze.shownBegin() < 0.008);
 }
 
 TEST_CASE ("Library: freeze with nothing recorded is safe, and preparing again the same way keeps the loop", "[library]")

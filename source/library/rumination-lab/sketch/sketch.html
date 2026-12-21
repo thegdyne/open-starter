@@ -30,7 +30,8 @@
   - All the sound is in SOUND. It can't see the page: it reads controls from c, and shows things with lab.show().
   - Use the ready-made blocks for reverb, delay, pitch and looping. Write new code only for what is new.
   - Don't edit, copy in or replace the library files loaded from the web below. Load nothing else from the web.
-  - The page's bar already has a test sound, an audio file, the microphone and MIDI. Don't add your own.
+  - The page's bar already has a test sound, an audio file, the microphone and MIDI. Don't add your own. For a pedal
+    that catches or follows the beat, Lab.sketch(c, show, { test: "drums" }) makes the test sound a breakbeat.
   STANDARD ON EVERY PEDAL. Keep these, whatever the pedal is:
   - Modulation. The control list is wrapped in Lab.withMods(...), which gives every knob and fader an attenuverter
     (<id>_mod, no cc), except Input, Mix and Output and any ids in its except. Lab.knob and Lab.fader draw it
@@ -110,10 +111,12 @@
                   Gives charge[4], burst[4], stir (for lorenz.run), thrown[4] of { position, size, semitones, pan } to add to the heads
 
     lab.freeze({ seconds: 4, stereo: false })  always recording the last seconds; frozen, loops a part of them.
-                  const f = s.freeze.run(input, { on, position 0-1 (0 oldest), length seconds, semitones },
+                  const f = s.freeze.run(input, { on, position 0-1 (0 oldest), length seconds, semitones, snap (start on
+                  the nearest hit), sensitivity 0-1 (to hits), restart (playhead back to the start) },
                   { position, octaves, semitones } of modulation, added on). Gives left, right (the loop only, silent
                   when not frozen), on, where modulation took position, length and semitones, and begin, size, head
-                  and wave (200 peaks) for Lab.waveBox. Moving it never bends the pitch; joins are 20 ms.
+                  and wave (200 peaks) for Lab.waveBox, and hit (a hit was heard this block). Moving it never bends the pitch;
+                  joins are 20 ms.
     lab.sloths(seed)  three slow chaotic double scrolls: const m = s.sloths.run(speed 0.1-5); m.x[k], m.y[k], m.z[k]
                   are -1 to 1 for k 0 to 2; s.sloths.kick() throws them to the other side. For modulating many
                   controls, give each kind of control all three in a different order and from a different side.
@@ -125,12 +128,12 @@
 <head>
 <meta charset="UTF-8">
 <title>Sketch</title>
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@73befd9014e70d769d98fdea39a86c5aab724187/source/library/rumination-lab/page/lab.css">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@73befd9014e70d769d98fdea39a86c5aab724187/source/library/rumination-lab/sketch/sketch.css">
-<script src="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@73befd9014e70d769d98fdea39a86c5aab724187/source/library/rumination-lab/page/parts/strips.js"></script>
-<script src="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@73befd9014e70d769d98fdea39a86c5aab724187/source/library/rumination-lab/page/lab.js"></script>
-<script src="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@73befd9014e70d769d98fdea39a86c5aab724187/source/library/rumination-lab/sketch/sound.js"></script>
-<script src="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@73befd9014e70d769d98fdea39a86c5aab724187/source/library/rumination-lab/sketch/lab-sketch.js"></script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@2532ab002e341b0944ecfaa9a88abbe23bf630d3/source/library/rumination-lab/page/lab.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@2532ab002e341b0944ecfaa9a88abbe23bf630d3/source/library/rumination-lab/sketch/sketch.css">
+<script src="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@2532ab002e341b0944ecfaa9a88abbe23bf630d3/source/library/rumination-lab/page/parts/strips.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@2532ab002e341b0944ecfaa9a88abbe23bf630d3/source/library/rumination-lab/page/lab.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@2532ab002e341b0944ecfaa9a88abbe23bf630d3/source/library/rumination-lab/sketch/sound.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@2532ab002e341b0944ecfaa9a88abbe23bf630d3/source/library/rumination-lab/sketch/lab-sketch.js"></script>
 </head>
 <body>
 

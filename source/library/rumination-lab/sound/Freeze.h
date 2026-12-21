@@ -2,15 +2,20 @@
 
 #include "Frame.h"
 #include "Glide.h"
+#include "Onset.h"
 #include <algorithm>
 #include <array>
 #include <atomic>
 #include <cmath>
 #include <cstddef>
+#include <cstdint>
+#include <utility>
 #include <vector>
 
 // Always recording the last few seconds, mono or stereo. Frozen, it loops a part of them, and carries on recording,
 // so the next freeze has what was played since. From Sloth No More (4 s, mono); Hold Music wants 30 s, stereo.
+// It hears the hits in what it records (Onset.h): takeHit() says one came, and with snap on the loop starts on the hit
+// nearest where Position puts it. restart() sends the playhead back to the loop's start, joined like the loop's end.
 namespace rumination
 {
 class Freeze
@@ -25,6 +30,8 @@ public:
         double position = 0.0;   // where the loop starts: 0 the oldest, 1 the newest
         double length = 4.0;     // seconds
         double semitones = 0.0;
+        bool snap = false;          // the loop starts on the nearest hit, within a quarter of a second
+        double sensitivity = 0.5;   // to hits, 0 to 1 (Onset.h)
     };
     // Modulation, added to the settings. Octaves are of the length: 1 is twice as long.
     struct Moves
@@ -54,6 +61,12 @@ public:
         ring.assign (size * channels, 0.0f);
         loop.assign (keep * channels, 0.0f);
         at = filled = oldest = have = 0;
+        recorded = frozeAt = 0;
+        hits = {};
+        hitCount = 0;
+        heard = again = false;
+        onset.prepare (rate);
+        sensitivity = 0.5;
         copied = keep;
         on = false;
         frozen = {};
@@ -80,8 +93,10 @@ public:
     void set (const Settings& s, const Moves& m) noexcept
     {
         const auto starting = s.on && ! on;
+        sensitivity = s.sensitivity;
         if (starting)
         {
+            frozeAt = recorded;
             oldest = (at + size - keep) % size;
             have = std::min (filled, keep);
             copied = 0;
@@ -102,6 +117,8 @@ public:
         const auto whole = static_cast<double> (keep), first = whole - static_cast<double> (on ? have : keep);
         const auto least = std::round (shortest * rate);
         toBegin = std::min (std::round (first + now.position * (whole - first)), whole - least);
+        if (s.snap)
+            toBegin = nearestHit (toBegin, first, whole - least);
         toLength = std::clamp (std::round (now.length * rate), least, whole - toBegin);
         if (starting)
         {
@@ -129,8 +146,9 @@ public:
                 old += step;
             if (fade < 1.0)
                 fade = std::min (1.0, fade + step / join);
-            if (fade >= 1.0 && (head >= begin + length - join - step || head < begin))
+            if (fade >= 1.0 && (again || head >= begin + length - join - step || head < begin))
             {
+                again = false;
                 old = head;
                 head = begin;
                 fade = 0.0;
@@ -151,6 +169,11 @@ public:
         frozen.tick (fadeIn);
         return looped;
     }
+
+    // Back to the loop's start, crossfaded as at its end: for a loop kept in time by a clock.
+    void restart() noexcept { again = on; }
+    // Whether a hit has been heard since the last call.
+    bool takeHit() noexcept { return std::exchange (heard, false); }
 
     const Now& where() const noexcept { return now; }
     bool isOn() const noexcept { return on; }
@@ -175,6 +198,27 @@ private:
     // Joins overlap by 20 ms of listening, or a quarter of a short loop.
     double joinNow (double ofLength) const noexcept { return std::min (0.02 * rate * step, ofLength * 0.25); }
 
+    // The hit nearest a place in the buffer (as set() counts it), within a quarter of a second, between from and to.
+    double nearestHit (double place, double from, double to) const noexcept
+    {
+        const auto reference = on ? frozeAt : recorded;
+        const auto whole = static_cast<double> (keep), reach = 0.25 * rate;
+        auto best = place, bestBy = reach;
+        for (std::size_t k = 0; k < std::min (hitCount, hits.size()); ++k)
+        {
+            if (hits[k] > reference)
+                continue;
+            const auto spot = whole - static_cast<double> (reference - hits[k]);
+            const auto by = std::abs (spot - place);
+            if (spot >= from && spot <= to && by < bestBy)
+            {
+                best = spot;
+                bestBy = by;
+            }
+        }
+        return best;
+    }
+
     void record (Frame live) noexcept
     {
         ring[at * channels] = live.left;
@@ -187,6 +231,14 @@ private:
                 loop[copied * channels + ch] = ring[((oldest + copied) % size) * channels + ch];
 
         const auto peak = channels == 2 ? std::max (std::abs (live.left), std::abs (live.right)) : std::abs (live.left);
+        ++recorded;
+        if (onset.tick (static_cast<double> (peak), sensitivity))
+        {
+            const auto early = static_cast<std::uint64_t> (Onset::reactsWithin * rate);
+            hits[hitCount % hits.size()] = recorded > early ? recorded - early : 0;
+            ++hitCount;
+            heard = true;
+        }
         loudest = std::max (loudest, static_cast<double> (peak));
         if (--columnIn > 0)
             return;
@@ -218,7 +270,13 @@ private:
     std::size_t keep = 1, size = 1, at = 0, filled = 0, oldest = 0, have = 0, copied = 1;
 
     Now now;
-    bool on = false;
+    bool on = false, heard = false, again = false;
+    Onset onset;
+    double sensitivity = 0.5;
+    // Hits, as counts of samples recorded, the last 512 of them: a few a second for the whole buffer.
+    std::array<std::uint64_t, 512> hits {};
+    std::size_t hitCount = 0;
+    std::uint64_t recorded = 0, frozeAt = 0;
     Glide frozen;
     double fadeIn = 0.001, slide = 0.001, step = 1.0, toBegin = 0.0, toLength = 1.0;
     double begin = 0.0, length = 1.0, join = 1.0, head = 0.0, old = -1.0, fade = 1.0;
