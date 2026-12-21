@@ -538,21 +538,25 @@ window.Lab = (() => {
 
   // A recorded buffer on a canvas, oldest on the left, and the box over the part that loops (from Sloth
   // No More). t: { wave (peaks 0 to 1), begin and size (parts of the buffer), head, on (frozen) }.
-  function waveBox(ctx, { x, y, w, h }, { wave, begin = 0, size = 1, head = 0, on = false }) {
-    const bar = w / wave.length;
-    for (let i = 0; i < wave.length; i++) {
-      const tall = Math.max(2, Math.min(1, wave[i] * 1.3) * h), inside = i / wave.length >= begin && i / wave.length <= begin + size;
-      ctx.fillStyle = inside ? (on ? "rgba(242, 235, 217, 0.9)" : "rgba(242, 235, 217, 0.5)") : "rgba(242, 235, 217, 0.2)";
-      ctx.fillRect(x + i * bar, y + (h - tall) / 2, Math.max(1, bar - 2), tall);
+  // A waveform with a loop box over it. With several loops on one waveform: draw it once, then each box with
+  // bars: false and a colour of its own ("r, g, b").
+  function waveBox(ctx, { x, y, w, h }, { wave, begin = 0, size = 1, head = 0, on = false, colour = "244, 184, 72", bars = true }) {
+    if (bars) {
+      const bar = w / wave.length;
+      for (let i = 0; i < wave.length; i++) {
+        const tall = Math.max(2, Math.min(1, wave[i] * 1.3) * h), inside = i / wave.length >= begin && i / wave.length <= begin + size;
+        ctx.fillStyle = inside ? (on ? "rgba(242, 235, 217, 0.9)" : "rgba(242, 235, 217, 0.5)") : "rgba(242, 235, 217, 0.2)";
+        ctx.fillRect(x + i * bar, y + (h - tall) / 2, Math.max(1, bar - 2), tall);
+      }
     }
     const boxAt = x + begin * w, boxWide = Math.max(4, Math.min(size, 1 - begin) * w);
-    ctx.fillStyle = on ? "rgba(244, 184, 72, 0.24)" : "rgba(244, 184, 72, 0.10)";
+    ctx.fillStyle = `rgba(${colour}, ${on ? 0.24 : 0.10})`;
     ctx.fillRect(boxAt, y - 6, boxWide, h + 12);
-    ctx.strokeStyle = on ? "#f4b848" : "rgba(244, 184, 72, 0.5)";
+    ctx.strokeStyle = `rgba(${colour}, ${on ? 1 : 0.5})`;
     ctx.lineWidth = 3;
     ctx.strokeRect(boxAt, y - 6, boxWide, h + 12);
     if (on) {
-      ctx.fillStyle = "#ff8f5a";
+      ctx.fillStyle = bars ? "#ff8f5a" : `rgb(${colour})`;
       ctx.fillRect(x + head * w - 2, y, 4, h);
     }
   }

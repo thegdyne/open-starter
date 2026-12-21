@@ -117,14 +117,16 @@ Lab.sketch = (() => {
       // Always recording the last `seconds`; frozen, it loops a part of them. moves are modulation, added on.
       // snap starts the loop on the nearest hit, sensitivity (0 to 1) is to hits, restart sends the playhead back to
       // the loop's start; result.hit says a hit was heard in this block. fromNewest measures Position from the newest
-      // sound. result.zoom is a close-up around the loop, from result.zoomFrom to result.zoomTo of the buffer.
+      // sound. result.zoom is a close-up around the loop, from result.zoomFrom to result.zoomTo of the buffer. clear (for
+      // one block, like a button's press) empties the buffer: a loop playing fades out, and it stays unfrozen until on
+      // is false again.
       freeze({ seconds = 4, stereo = false } = {}) {
         const self = wasm.freeze_new(sampleRate, seconds, stereo ? 2 : 1), out = pair();
         const result = { left: out.left, right: out.right, on: false, position: 0, length: seconds, semitones: 0, begin: 0, size: 1, head: 0, hit: false, wave: new Float32Array(200), zoom: new Float32Array(200), zoomFrom: 0, zoomTo: 1 };
         return {
-          run(input, { on = false, position = 0, length = seconds, semitones = 0, snap = false, sensitivity = 0.5, restart = false, fromNewest = false } = {}, { position: movePosition = 0, octaves = 0, semitones: moveSemitones = 0 } = {}) {
+          run(input, { on = false, position = 0, length = seconds, semitones = 0, snap = false, sensitivity = 0.5, restart = false, fromNewest = false, clear = false } = {}, { position: movePosition = 0, octaves = 0, semitones: moveSemitones = 0 } = {}) {
             const v = at(5);
-            [on, position, length, semitones, movePosition, octaves, moveSemitones, snap, sensitivity, restart, fromNewest].forEach((x, i) => { v[i] = number(x); });
+            [on, position, length, semitones, movePosition, octaves, moveSemitones, snap, sensitivity, restart, fromNewest, clear].forEach((x, i) => { v[i] = number(x); });
             wasm.freeze_set(self);
             at(0).set(input.left); at(1).set(input.right);
             wasm.freeze_run(self, 128);
@@ -415,11 +417,13 @@ Lab.sketch = (() => {
 
   // Starts the sketch: a bar along the top with the sound source and MIDI, and the sound itself.
   // show(shown, peak), 30 times a second, gets what lab.show sent and the in and out peaks.
-  // { test: "voice" } swaps the test riff for a made-up voice, { test: "drums" } for a breakbeat.
+  // { test: "voice" } swaps the test riff for a made-up voice, { test: "drums" } for a breakbeat. A list gives a button
+  // for each: { test: ["riff", "drums"] }.
   return (controls, show = () => {}, { test = "riff" } = {}) => {
+    const tests = [test].flat();
     const bar = document.createElement("div");
     bar.className = "sketch-bar";
-    bar.innerHTML = `<button type="button" data-do="riff">&#9654; Test ${test}</button><button type="button" data-do="file">Audio file</button><button type="button" data-do="mic">Mic / interface</button><button type="button" data-do="stop">Stop</button><span data-say="midi"></span><span data-say="error"></span><input type="file" accept="audio/*" hidden>`;
+    bar.innerHTML = `${tests.map(name => `<button type="button" data-do="test-${name}">&#9654; Test ${name}</button>`).join("")}<button type="button" data-do="file">Audio file</button><button type="button" data-do="mic">Mic / interface</button><button type="button" data-do="stop">Stop</button><span data-say="midi"></span><span data-say="error"></span><input type="file" accept="audio/*" hidden>`;
     document.body.appendChild(bar);
     const say = (what, text) => { bar.querySelector(`[data-say="${what}"]`).textContent = text; };
     const file = bar.querySelector("input");
@@ -466,7 +470,7 @@ Lab.sketch = (() => {
       try { say("error", ""); await start(); await what(); lit(which); } catch (error) { say("error", `${error.name}: ${error.message}`); }
     };
     const on = (which, what) => { bar.querySelector(`[data-do="${which}"]`).onclick = what; };
-    on("riff", run("riff", () => play(({ voice: babble, drums }[test] ?? riff)(context))));
+    for (const name of tests) on("test-" + name, run("test-" + name, () => play(({ voice: babble, drums }[name] ?? riff)(context))));
     on("file", () => file.click());
     file.onchange = run("file", async () => { if (file.files[0]) play(await context.decodeAudioData(await file.files[0].arrayBuffer())); file.value = ""; });
     on("mic", run("mic", async () => {

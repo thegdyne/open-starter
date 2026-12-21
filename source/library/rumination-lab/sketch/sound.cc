@@ -162,6 +162,8 @@ EXPORT ("freeze_set") void freezeSet (Freeze* b)
     b->set ({ isOn (0), value (1), value (2), value (3), isOn (7), value (8), isOn (10) }, { value (4), value (5), value (6) });
     if (isOn (9))
         b->restart();
+    if (isOn (11))
+        b->clear();
 }
 EXPORT ("freeze_run") void freezeRun (Freeze* b, int n) { run (*b, n); }
 // Where the loop is, and the waveform: what was frozen while it is on, else what is being recorded.

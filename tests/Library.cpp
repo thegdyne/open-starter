@@ -456,6 +456,58 @@ TEST_CASE ("Library: freeze from the newest sound: Position 0 ends the loop at t
     CHECK (at (29.2) < 0.01f);
 }
 
+TEST_CASE ("Library: freeze clear fades a playing loop out, empties the buffer and waits for Freeze to be let go", "[library]")
+{
+    rumination::Freeze freeze;
+    freeze.prepare (rate, 4.0, 2);
+    rumination::Freeze::Settings settings { .on = false, .position = 0.0, .length = 4.0 };
+    for (int i = 0; i < 2 * second; ++i)
+    {
+        freeze.set (settings);
+        freeze.tick (chord (i));
+    }
+    settings.on = true;
+    for (int i = 0; i < second / 2; ++i)
+    {
+        freeze.set (settings);
+        freeze.tick ({});
+    }
+    freeze.clear();
+    auto biggestJump = 0.0f, last = 0.0f, after = 0.0f;
+    for (int i = 0; i < second; ++i)   // Freeze still held: it stays cleared
+    {
+        freeze.set (settings);
+        const auto out = freeze.tick ({});
+        biggestJump = std::max (biggestJump, std::abs (out.left - last));
+        last = out.left;
+        if (i > second / 4)   // the fade is 15 ms a step down: gone by 0.14 s
+            after = std::max (after, std::abs (out.left));
+    }
+    CHECK (biggestJump < 0.05f);
+    CHECK (after < 1e-9f);
+    CHECK_FALSE (freeze.isOn());
+    CHECK_FALSE (freeze.isClearing());
+    std::array<float, rumination::Freeze::columns> peaks {};
+    freeze.wave (peaks, false);
+    CHECK (*std::max_element (peaks.begin(), peaks.end()) < 1e-9f);
+
+    settings.on = false;   // let go, then a new freeze of a new sound
+    for (int i = 0; i < second; ++i)
+    {
+        freeze.set (settings);
+        freeze.tick (chord (i));
+    }
+    settings.on = true;
+    auto heard = 0.0f;
+    for (int i = 0; i < 2 * second; ++i)   // the loop is what was recorded since the clear: silence, then the chord
+    {
+        freeze.set (settings);
+        heard = std::max (heard, std::abs (freeze.tick ({}).left));
+    }
+    CHECK (freeze.isOn());
+    CHECK (heard > 0.1f);
+}
+
 TEST_CASE ("Library: freeze with nothing recorded is safe, and preparing again the same way keeps the loop", "[library]")
 {
     rumination::Freeze freeze;

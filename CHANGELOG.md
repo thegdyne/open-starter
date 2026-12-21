@@ -5,6 +5,10 @@ The starter's releases: each heading is a tag, `starter-<version>`, on the merge
 
 ## Unreleased
 
+- Library: `Freeze::clear()` empties the buffer; a loop playing fades out first, and it stays unfrozen until Freeze is
+  let go. In the sketch, `lab.freeze` takes `clear`.
+- Sketch: `Lab.waveBox` takes `colour` and `bars: false`, for several loops over one buffer. `Lab.sketch` takes a list
+  of test sounds, a button each (`{ test: ["riff", "drums"] }`).
 - Sketch: FINE. CC 99 (or Shift, or the header's Fine button) makes knobs from the controller move 12 times less,
   as in the plugin, and nothing jumps when it is let go. The template has the `fine` control and `Lab.fineButton`.
 - Hover over the nameplate for the version and build number. The build number is the commit's date and time.
