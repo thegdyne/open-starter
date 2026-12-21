@@ -82,6 +82,7 @@ struct Space
     double earlyShape = 1.0 / 3.0;                    // how the reflections spread: 1/3 sparse then dense, 1 even
     double wallsHz = 6000.0;                          // the reflections' top end: hard walls keep more
     double lowCutHz = 0.0;                            // what feeds the tank loses its lows below this (0: none)
+    double echoes = 0.0;                              // long repeats feeding the tank, so a note swells in (0 to 1)
 };
 
 // The decay times below are set so each space measures as its target (tests/Library.cpp checks them), and the
@@ -99,10 +100,11 @@ struct Space
 //   the top end and little below 100 Hz.
 // - Spring: a long Accutronics tank (three springs, about 33 to 41 ms a trip). Sounds after its travel time,
 //   band-limited to about 150 Hz to 6 kHz, about 2.5 s, every repeat a falling chirp with a jangle over it.
-// - Space: after Strymon's Cloud, Valhalla's Supermassive and Eventide's Blackhole. No walls: the sound blooms
-//   in over about half a second through long diffusers, into the largest tank, and hangs for about 12 s,
-//   drifting slowly and deeply, wide. Clear, not woolly: nothing below 140 Hz feeds the tank, the lows die
-//   sooner (8 s) and the highs ring nearly as long as the mids.
+// - Space: after Valhalla's Supermassive, Strymon's Cloud and Eventide's Blackhole. No walls: after 40 ms a note
+//   swells in over about a second, as a run of long echoes (120 to 340 ms) blurring through long diffusers
+//   into the largest tank, then hangs for about 18 s, drifting slowly and deeply, wider than the speakers (its
+//   sides anticorrelated, about -0.3). Clear, not woolly: nothing below 140 Hz feeds the tank, the lows die
+//   sooner (13 s) and the highs ring nearly as long as the mids.
 // - Shimmer: a long, bright tail (8 s) in which part of every trip round the tank is shifted up an octave,
 //   so the octaves overtake the note and a second octave follows; the shimmer setting sets how fast.
 inline constexpr std::size_t count = 8;   // 0 is Pedal, the old voicing, played by Reverb.h
@@ -136,9 +138,10 @@ inline Space spacePreset (std::size_t type) noexcept
             s = { 0.015, 5.0, 8.0, 7.0, 1.6, 14000.0, 1.0, 1.3, 1.0, 0.2, 0.0008, 0.05, 12, 1.0, 0.72, false };
             break;
         case 7:   // Space
-            s = { 0.0, 8.0, 12.0, 11.0, 3.0, 18000.0, 1.0, 4.0, 1.0, 0.0, 0.0, 0.0, 0, 1.0, 1.14, false };
+            s = { 0.04, 12.0, 18.0, 16.0, 3.0, 18000.0, 1.0, 4.0, 1.4, 0.0, 0.0, 0.0, 0, 1.0, 0.8, false };
             s.lowCutHz = 140.0;
-            s.cloud = 0.75;
+            s.echoes = 1.0;
+            s.cloud = 0.85;
             s.wobbleHz = 0.3;
             break;
         default:
@@ -276,6 +279,37 @@ private:
     static constexpr double spread = 0.012;
     std::array<float, stages> state {};
     float coefficient = -0.7f, presence = 0.3f, bass = 0.01f, lowPresence = 0.0f, lowBass = 0.0f;
+};
+
+// Long echoes before the cloud: four repeats from 120 to 340 ms, the last fed back, so a note swells in as a
+// run of blurred repeats rather than arriving at once.
+class Echoes
+{
+public:
+    void prepare (double newRate)
+    {
+        rate = newRate;
+        line.prepare (static_cast<std::size_t> (0.4 * rate) + 8);
+        clear();
+    }
+    void clear() noexcept { line.clear(); }
+    float tick (float x, float amount) noexcept
+    {
+        if (amount <= 0.0f)
+            return x;
+        float out = (1.0f - 0.8f * amount) * x;   // less at once, more in the repeats: it swells
+        for (std::size_t i = 0; i < count; ++i)
+            out += amount * gains[i] * line.read (seconds[i] * rate);
+        line.write (x + 0.55f * amount * line.read (seconds[count - 1] * rate));
+        return out;
+    }
+
+private:
+    static constexpr std::size_t count = 4;
+    static constexpr std::array<double, count> seconds { 0.123, 0.187, 0.251, 0.337 };
+    static constexpr std::array<float, count> gains { 0.3f, 0.45f, 0.6f, 0.75f };
+    double rate = 48000.0;
+    Line line;
 };
 
 // A two-head octave shifter: each head reads at twice speed and they cross-fade, a window apart. Its window is
@@ -858,6 +892,7 @@ public:
         tiltR.prepare (rate);
         cloud.prepare (rate);
         metal.prepare (rate);
+        echoes.prepare (rate);
         glide = 1.0 - std::exp (-1.0 / (0.05 * rate));
         fadeStep = static_cast<float> (1.0 / (0.01 * rate));
         sounding = false;
@@ -895,6 +930,7 @@ private:
             springs.clear();
             cloud.clear();
             metal.clear();
+            echoes.clear();
             lowCut1 = lowCut2 = 0.0f;
             current = type;
         }
@@ -973,6 +1009,7 @@ public:
                 lowCut2 += lowCutStep * (feed - lowCut2);
                 feed -= lowCut2;
             }
+            feed = echoes.tick (feed, static_cast<float> (space.echoes));
             tank.tick (metal.tick (cloud.tick (feed, static_cast<float> (space.cloud)), static_cast<float> (space.metal)), l, r, diffused);
             const auto w = static_cast<float> (space.width);
             const auto mid = 0.5f * (l + r), side = 0.5f * (l - r) * w;
@@ -1003,6 +1040,7 @@ private:
     spaces::Tilt tiltL, tiltR;
     spaces::Cloud cloud;
     spaces::Metal metal;
+    spaces::Echoes echoes;
     float lowCut1 = 0.0f, lowCut2 = 0.0f, lowCutStep = 0.0f;
 
 };

@@ -829,7 +829,7 @@ TEST_CASE ("Library: moving Size, Decay and Pre-delay, or changing type, makes n
         }
 }
 
-TEST_CASE ("Library: Space blooms in, hangs for about 12 seconds, its lows going first", "[library]")
+TEST_CASE ("Library: Space swells in over a second, hangs for about 18 seconds, wider than the speakers", "[library]")
 {
     const auto r = impulseOf (7, 14.0);
     const auto windowEnergy = [&] (double from, double to) {
@@ -838,10 +838,27 @@ TEST_CASE ("Library: Space blooms in, hangs for about 12 seconds, its lows going
             e += r[i] * r[i];
         return 10.0 * std::log10 (e + 1e-24);
     };
-    CHECK (windowEnergy (0.4, 0.5) > windowEnergy (0.0, 0.1) + 6.0);   // it blooms
-    CHECK (decayAt (r, 500.0) > 10.0);
-    CHECK (decayAt (r, 500.0) < 15.0);
+    CHECK (windowEnergy (0.9, 1.0) > windowEnergy (0.0, 0.1) + 15.0);   // it swells
+    CHECK (windowEnergy (0.9, 1.0) > windowEnergy (0.4, 0.5) + 2.0);    // still growing after half a second
+    CHECK (decayAt (r, 500.0) > 15.0);
+    CHECK (decayAt (r, 500.0) < 21.0);
     CHECK (decayAt (r, 125.0) < 0.8 * decayAt (r, 500.0));   // not woolly: the lows go first
+
+    const auto space = std::make_unique<rumination::Spaces>();
+    space->prepare (rate);
+    rumination::Spaces::Settings settings;
+    settings.type = 7;
+    space->set (settings);
+    double lr = 0.0, ll = 0.0, rr = 0.0;
+    for (int i = 0; i < 3 * second; ++i)
+    {
+        const auto x = i == 0 ? 1.0f : 0.0f;
+        const auto o = space->tick ({ x, x });
+        lr += static_cast<double> (o.left) * o.right;
+        ll += static_cast<double> (o.left) * o.left;
+        rr += static_cast<double> (o.right) * o.right;
+    }
+    CHECK (lr / std::sqrt (ll * rr) < -0.15);   // wider than the speakers
 }
 
 TEST_CASE ("Library: a plate's sheet carries highs ahead of lows, so every hit arrives as a falling whoosh", "[library]")

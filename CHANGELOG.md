@@ -5,6 +5,9 @@ The starter's releases: each heading is a tag, `starter-<version>`, on the merge
 
 ## Unreleased
 
+- Reverb: Space leans to Supermassive. After 40 ms a note swells in over about a second as a run of long
+  echoes (120 to 340 ms) blurring into the wash, then hangs for about 18 s, wider than the speakers (L/R
+  correlation -0.3, was 0). `spaces::Echoes`, `Space::echoes`.
 - Reverb: Room is livelier. Its first reflections were 13 to 16 dB under the first bounce, with nothing from
   3 to 11 ms; now they are spread evenly and as strong as one another through the first 15 ms, brighter
   (hard walls), and the highs last 0.4 s. Space is clearer: nothing below 140 Hz feeds its tank, its lows die
