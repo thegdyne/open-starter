@@ -36,7 +36,7 @@ namespace
 using namespace rumination;
 constexpr std::size_t most = 128;
 float inL[most], inR[most], outL[most], outR[most], extra[most];   // a block in and out
-float values[320];                                                // settings in, readings out
+float values[512];                                                // settings in, readings out
 
 float value (int i) { return values[i]; }
 bool isOn (int i) { return values[i] >= 0.5f; }
@@ -159,7 +159,7 @@ EXPORT ("looper_read") int looperRead (Looper* b)
 EXPORT ("freeze_new") Freeze* freezeNew (double rate, double seconds, int channels) { auto* b = new Freeze; b->prepare (rate, seconds, channels); return b; }
 EXPORT ("freeze_set") void freezeSet (Freeze* b)
 {
-    b->set ({ isOn (0), value (1), value (2), value (3), isOn (7), value (8) }, { value (4), value (5), value (6) });
+    b->set ({ isOn (0), value (1), value (2), value (3), isOn (7), value (8), isOn (10) }, { value (4), value (5), value (6) });
     if (isOn (9))
         b->restart();
 }
@@ -175,6 +175,12 @@ EXPORT ("freeze_read") void freezeRead (Freeze* b)
     std::array<float, Freeze::columns> wave;
     b->wave (wave, b->isOn());
     std::copy (wave.begin(), wave.end(), values + 8);
+    // A close-up around the loop: where it starts and ends in the buffer, then its peaks.
+    const auto around = b->zoomAround();
+    values[208] = static_cast<float> (around.first);
+    values[209] = static_cast<float> (around.second);
+    b->zoom (wave, around.first, around.second, b->isOn());
+    std::copy (wave.begin(), wave.end(), values + 210);
 }
 
 EXPORT ("sloths_new") Sloths* slothsNew (int seed) { auto* b = new Sloths; b->start (static_cast<std::uint32_t> (seed)); return b; }

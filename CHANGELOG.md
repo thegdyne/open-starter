@@ -5,6 +5,9 @@ The starter's releases: each heading is a tag, `starter-<version>`, on the merge
 
 ## Unreleased
 
+- Library: `Freeze` can measure Position from the newest sound (`fromNewest`): 0 is the loop ending at the freeze,
+  and the knob reaches back only as far as the loop can go, so it never squeezes it. `zoom()` and `zoomAround()` give a
+  close-up of the buffer around the loop. In the sketch, `lab.freeze` takes `fromNewest` and gives `zoom`.
 - Library: `Onset.h` hears hits. `Freeze` hears the hits it records (`takeHit`), can start its loop on the nearest one
   (`snap`, with `sensitivity`), and `restart()` sends the playhead back to the loop's start, joined. In the sketch,
   `lab.freeze` takes `snap`, `sensitivity` and `restart`, and gives `hit`.

@@ -19,7 +19,7 @@ Lab.sketch = (() => {
     const at = i => {
       if (memory !== wasm.memory.buffer) {
         memory = wasm.memory.buffer;
-        view = [0, 1, 2, 3, 4, 5].map(k => new Float32Array(memory, wasm.buffers(k), k === 5 ? 320 : 128));
+        view = [0, 1, 2, 3, 4, 5].map(k => new Float32Array(memory, wasm.buffers(k), k === 5 ? 512 : 128));
       }
       return view[i];
     };
@@ -116,14 +116,15 @@ Lab.sketch = (() => {
       },
       // Always recording the last `seconds`; frozen, it loops a part of them. moves are modulation, added on.
       // snap starts the loop on the nearest hit, sensitivity (0 to 1) is to hits, restart sends the playhead back to
-      // the loop's start; result.hit says a hit was heard in this block.
+      // the loop's start; result.hit says a hit was heard in this block. fromNewest measures Position from the newest
+      // sound. result.zoom is a close-up around the loop, from result.zoomFrom to result.zoomTo of the buffer.
       freeze({ seconds = 4, stereo = false } = {}) {
         const self = wasm.freeze_new(sampleRate, seconds, stereo ? 2 : 1), out = pair();
-        const result = { left: out.left, right: out.right, on: false, position: 0, length: seconds, semitones: 0, begin: 0, size: 1, head: 0, hit: false, wave: new Float32Array(200) };
+        const result = { left: out.left, right: out.right, on: false, position: 0, length: seconds, semitones: 0, begin: 0, size: 1, head: 0, hit: false, wave: new Float32Array(200), zoom: new Float32Array(200), zoomFrom: 0, zoomTo: 1 };
         return {
-          run(input, { on = false, position = 0, length = seconds, semitones = 0, snap = false, sensitivity = 0.5, restart = false } = {}, { position: movePosition = 0, octaves = 0, semitones: moveSemitones = 0 } = {}) {
+          run(input, { on = false, position = 0, length = seconds, semitones = 0, snap = false, sensitivity = 0.5, restart = false, fromNewest = false } = {}, { position: movePosition = 0, octaves = 0, semitones: moveSemitones = 0 } = {}) {
             const v = at(5);
-            [on, position, length, semitones, movePosition, octaves, moveSemitones, snap, sensitivity, restart].forEach((x, i) => { v[i] = number(x); });
+            [on, position, length, semitones, movePosition, octaves, moveSemitones, snap, sensitivity, restart, fromNewest].forEach((x, i) => { v[i] = number(x); });
             wasm.freeze_set(self);
             at(0).set(input.left); at(1).set(input.right);
             wasm.freeze_run(self, 128);
@@ -133,6 +134,8 @@ Lab.sketch = (() => {
             result.on = r[0] >= 0.5;
             [result.position, result.length, result.semitones, result.begin, result.size, result.head] = [r[1], r[2], r[3], r[4], r[5], r[6]];
             result.hit = r[7] >= 0.5;
+            [result.zoomFrom, result.zoomTo] = [r[208], r[209]];
+            result.zoom.set(r.subarray(210, 410));
             result.wave.set(r.subarray(8, 208));
             return result;
           }
