@@ -5,6 +5,9 @@ The starter's releases: each heading is a tag, `starter-<version>`, on the merge
 
 ## Unreleased
 
+- Library: `Onset.h` hears hits. `Freeze` hears the hits it records (`takeHit`), can start its loop on the nearest one
+  (`snap`, with `sensitivity`), and `restart()` sends the playhead back to the loop's start, joined. In the sketch,
+  `lab.freeze` takes `snap`, `sensitivity` and `restart`, and gives `hit`.
 - Sketch: a trip-hop beat test sound, two bars at 90 BPM made in the page (`Lab.sketch (c, show, { test: "drums" })`).
 - Library: `Rossler.h`, a smooth chaotic modulation source (one loop, no jumps between wings), from Hold Music.
   `planeOf (rossler)` for `Modulation.h`, and `lab.modulation("rossler")` in the sketch.

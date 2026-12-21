@@ -111,10 +111,12 @@
                   Gives charge[4], burst[4], stir (for lorenz.run), thrown[4] of { position, size, semitones, pan } to add to the heads
 
     lab.freeze({ seconds: 4, stereo: false })  always recording the last seconds; frozen, loops a part of them.
-                  const f = s.freeze.run(input, { on, position 0-1 (0 oldest), length seconds, semitones },
+                  const f = s.freeze.run(input, { on, position 0-1 (0 oldest), length seconds, semitones, snap (start on
+                  the nearest hit), sensitivity 0-1 (to hits), restart (playhead back to the start) },
                   { position, octaves, semitones } of modulation, added on). Gives left, right (the loop only, silent
                   when not frozen), on, where modulation took position, length and semitones, and begin, size, head
-                  and wave (200 peaks) for Lab.waveBox. Moving it never bends the pitch; joins are 20 ms.
+                  and wave (200 peaks) for Lab.waveBox, and hit (a hit was heard this block). Moving it never bends the pitch;
+                  joins are 20 ms.
     lab.sloths(seed)  three slow chaotic double scrolls: const m = s.sloths.run(speed 0.1-5); m.x[k], m.y[k], m.z[k]
                   are -1 to 1 for k 0 to 2; s.sloths.kick() throws them to the other side. For modulating many
                   controls, give each kind of control all three in a different order and from a different side.

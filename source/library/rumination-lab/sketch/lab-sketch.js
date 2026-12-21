@@ -115,13 +115,15 @@ Lab.sketch = (() => {
         };
       },
       // Always recording the last `seconds`; frozen, it loops a part of them. moves are modulation, added on.
+      // snap starts the loop on the nearest hit, sensitivity (0 to 1) is to hits, restart sends the playhead back to
+      // the loop's start; result.hit says a hit was heard in this block.
       freeze({ seconds = 4, stereo = false } = {}) {
         const self = wasm.freeze_new(sampleRate, seconds, stereo ? 2 : 1), out = pair();
-        const result = { left: out.left, right: out.right, on: false, position: 0, length: seconds, semitones: 0, begin: 0, size: 1, head: 0, wave: new Float32Array(200) };
+        const result = { left: out.left, right: out.right, on: false, position: 0, length: seconds, semitones: 0, begin: 0, size: 1, head: 0, hit: false, wave: new Float32Array(200) };
         return {
-          run(input, { on = false, position = 0, length = seconds, semitones = 0 } = {}, { position: movePosition = 0, octaves = 0, semitones: moveSemitones = 0 } = {}) {
+          run(input, { on = false, position = 0, length = seconds, semitones = 0, snap = false, sensitivity = 0.5, restart = false } = {}, { position: movePosition = 0, octaves = 0, semitones: moveSemitones = 0 } = {}) {
             const v = at(5);
-            [on, position, length, semitones, movePosition, octaves, moveSemitones].forEach((x, i) => { v[i] = number(x); });
+            [on, position, length, semitones, movePosition, octaves, moveSemitones, snap, sensitivity, restart].forEach((x, i) => { v[i] = number(x); });
             wasm.freeze_set(self);
             at(0).set(input.left); at(1).set(input.right);
             wasm.freeze_run(self, 128);
@@ -130,6 +132,7 @@ Lab.sketch = (() => {
             const r = at(5);
             result.on = r[0] >= 0.5;
             [result.position, result.length, result.semitones, result.begin, result.size, result.head] = [r[1], r[2], r[3], r[4], r[5], r[6]];
+            result.hit = r[7] >= 0.5;
             result.wave.set(r.subarray(8, 208));
             return result;
           }
@@ -290,8 +293,8 @@ Lab.sketch = (() => {
         let phase = 0;
         const click = biquad("low", 3500, 0.7);
         add(kick, start, 0.7, t => {
-          phase += 2 * Math.PI * (47 + 95 * Math.exp(-t * 32) + 40 * Math.exp(-t * 180)) / rate;
-          const body = Math.sin(phase) * (0.75 * Math.exp(-t * 4.2) + 0.25 * Math.exp(-t * 14));
+          phase += 2 * Math.PI * (52 + 95 * Math.exp(-t * 32) + 40 * Math.exp(-t * 180)) / rate;
+          const body = Math.sin(phase) * (0.7 * Math.exp(-t * 7.5) + 0.3 * Math.exp(-t * 16));
           return loud * vary * (Math.tanh(1.8 * body) / Math.tanh(1.8) + (t < 0.004 ? 0.35 * click(noise()) * (1 - t / 0.004) : 0));
         });
       } else if (kind === "S" || kind === "G") {

@@ -157,14 +157,20 @@ EXPORT ("looper_read") int looperRead (Looper* b)
 }
 
 EXPORT ("freeze_new") Freeze* freezeNew (double rate, double seconds, int channels) { auto* b = new Freeze; b->prepare (rate, seconds, channels); return b; }
-EXPORT ("freeze_set") void freezeSet (Freeze* b) { b->set ({ isOn (0), value (1), value (2), value (3) }, { value (4), value (5), value (6) }); }
+EXPORT ("freeze_set") void freezeSet (Freeze* b)
+{
+    b->set ({ isOn (0), value (1), value (2), value (3), isOn (7), value (8) }, { value (4), value (5), value (6) });
+    if (isOn (9))
+        b->restart();
+}
 EXPORT ("freeze_run") void freezeRun (Freeze* b, int n) { run (*b, n); }
 // Where the loop is, and the waveform: what was frozen while it is on, else what is being recorded.
 EXPORT ("freeze_read") void freezeRead (Freeze* b)
 {
     const auto& now = b->where();
     const float readings[] { b->isOn() ? 1.0f : 0.0f, static_cast<float> (now.position), static_cast<float> (now.length), static_cast<float> (now.semitones),
-                             static_cast<float> (b->shownBegin()), static_cast<float> (b->shownLength()), static_cast<float> (b->shownHead()) };
+                             static_cast<float> (b->shownBegin()), static_cast<float> (b->shownLength()), static_cast<float> (b->shownHead()),
+                             b->takeHit() ? 1.0f : 0.0f };
     std::copy (std::begin (readings), std::end (readings), values);
     std::array<float, Freeze::columns> wave;
     b->wave (wave, b->isOn());
