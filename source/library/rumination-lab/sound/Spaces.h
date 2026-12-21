@@ -730,7 +730,7 @@ private:
             tank.set (space.size * size, space.lowRt * decay, mid, high, std::min (toward (space.inputHz, 1200.0, 20000.0), rate * 0.45), space.diffusion, space.wobble, s.freeze);
         walls.set (s.freeze ? 0.0 : space.early, space.earlyFrom, space.earlyTo, space.earlyCount, size, std::min (toward (6000.0, 1500.0, 18000.0), rate * 0.45));
         wantPreDelay = std::clamp ((s.preDelayMs < 0.0f ? space.preDelay : s.preDelayMs / 1000.0) * rate, 0.0, 0.19 * rate);
-        tank.setClimb (type == 6 ? 0.2f + 0.36f * std::clamp (s.shimmer, 0.0f, 1.0f) : 0.0f);
+        tank.setClimb (type == 6 ? 0.12f + 0.4f * std::clamp (s.shimmer, 0.0f, 1.0f) : 0.0f);   // more per trip sounds synthetic
         if (! sounding)
             preDelay = wantPreDelay;   // nothing heard yet: start where it should be
     }
