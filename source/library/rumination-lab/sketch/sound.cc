@@ -16,12 +16,15 @@ struct scoped_lock
 scoped_lock (mutex&) -> scoped_lock<mutex>;
 }
 
+#include "../sound/Breakup.h"
 #include "../sound/Capacitors.h"
 #include "../sound/Echo.h"
+#include "../sound/Freeze.h"
 #include "../sound/Looper.h"
 #include "../sound/Lorenz.h"
 #include "../sound/Reverb.h"
 #include "../sound/Slip.h"
+#include "../sound/Sloths.h"
 
 #define EXPORT(name) __attribute__ ((export_name (name)))
 
@@ -35,6 +38,12 @@ float values[320];                                                // settings in
 float value (int i) { return values[i]; }
 bool isOn (int i) { return values[i] >= 0.5f; }
 int whole (int i) { return static_cast<int> (std::lround (values[i])); }
+
+// Breakup is mono: one for each side, with their own noise.
+struct Breakups
+{
+    Breakup left, right;
+};
 
 template <typename Block>
 void run (Block& block, int n)
@@ -133,5 +142,56 @@ EXPORT ("looper_read") int looperRead (Looper* b)
         values[6 + h] = b->headOn (h) ? 1.0f : 0.0f;
     }
     return b->takeWave (std::span<float, Looper::waveBins> { values + 16, Looper::waveBins }) ? 1 : 0;
+}
+
+EXPORT ("freeze_new") Freeze* freezeNew (double rate, double seconds, int channels) { auto* b = new Freeze; b->prepare (rate, seconds, channels); return b; }
+EXPORT ("freeze_set") void freezeSet (Freeze* b) { b->set ({ isOn (0), value (1), value (2), value (3) }, { value (4), value (5), value (6) }); }
+EXPORT ("freeze_run") void freezeRun (Freeze* b, int n) { run (*b, n); }
+// Where the loop is, and the waveform: what was frozen while it is on, else what is being recorded.
+EXPORT ("freeze_read") void freezeRead (Freeze* b)
+{
+    const auto& now = b->where();
+    const float readings[] { b->isOn() ? 1.0f : 0.0f, static_cast<float> (now.position), static_cast<float> (now.length), static_cast<float> (now.semitones),
+                             static_cast<float> (b->shownBegin()), static_cast<float> (b->shownLength()), static_cast<float> (b->shownHead()) };
+    std::copy (std::begin (readings), std::end (readings), values);
+    std::array<float, Freeze::columns> wave;
+    b->wave (wave, b->isOn());
+    std::copy (wave.begin(), wave.end(), values + 8);
+}
+
+EXPORT ("sloths_new") Sloths* slothsNew (int seed) { auto* b = new Sloths; b->start (static_cast<std::uint32_t> (seed)); return b; }
+EXPORT ("sloths_kick") void slothsKick (Sloths* b) { b->kick(); }
+EXPORT ("sloths_run") void slothsRun (Sloths* b, int n, double rate, double speed)
+{
+    for (int done = 0; done < n; done += tickSamples)
+        b->advance (std::min (tickSamples, n - done) / rate, speed);
+    const auto& s = b->signals();
+    for (std::size_t k = 0; k < Sloths::count; ++k)
+    {
+        values[k] = static_cast<float> (s.x[k]);
+        values[3 + k] = static_cast<float> (s.y[k]);
+        values[6 + k] = static_cast<float> (s.z[k]);
+    }
+}
+
+EXPORT ("breakup_new") Breakups* breakupNew (double rate)
+{
+    auto* b = new Breakups;
+    b->left.prepare (rate, 1);
+    b->right.prepare (rate, 2);
+    return b;
+}
+EXPORT ("breakup_set") void breakupSet (Breakups* b)
+{
+    b->left.set (value (0));
+    b->right.set (value (0));
+}
+EXPORT ("breakup_run") void breakupRun (Breakups* b, int n)
+{
+    for (int i = 0; i < n; ++i)
+    {
+        outL[i] = static_cast<float> (b->left.tick (inL[i]));
+        outR[i] = static_cast<float> (b->right.tick (inR[i]));
+    }
 }
 }

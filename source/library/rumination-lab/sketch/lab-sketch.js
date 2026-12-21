@@ -113,7 +113,41 @@ Lab.sketch = (() => {
             return result;
           }
         };
-      }
+      },
+      // Always recording the last `seconds`; frozen, it loops a part of them. moves are modulation, added on.
+      freeze({ seconds = 4, stereo = false } = {}) {
+        const self = wasm.freeze_new(sampleRate, seconds, stereo ? 2 : 1), out = pair();
+        const result = { left: out.left, right: out.right, on: false, position: 0, length: seconds, semitones: 0, begin: 0, size: 1, head: 0, wave: new Float32Array(200) };
+        return {
+          run(input, { on = false, position = 0, length = seconds, semitones = 0 } = {}, { position: movePosition = 0, octaves = 0, semitones: moveSemitones = 0 } = {}) {
+            const v = at(5);
+            [on, position, length, semitones, movePosition, octaves, moveSemitones].forEach((x, i) => { v[i] = number(x); });
+            wasm.freeze_set(self);
+            at(0).set(input.left); at(1).set(input.right);
+            wasm.freeze_run(self, 128);
+            out.left.set(at(2)); out.right.set(at(3));
+            wasm.freeze_read(self);
+            const r = at(5);
+            result.on = r[0] >= 0.5;
+            [result.position, result.length, result.semitones, result.begin, result.size, result.head] = [r[1], r[2], r[3], r[4], r[5], r[6]];
+            result.wave.set(r.subarray(8, 208));
+            return result;
+          }
+        };
+      },
+      // Three slow chaotic double scrolls, each seen from three sides: x, y and z, -1 to 1.
+      sloths(seed = 1) {
+        const self = wasm.sloths_new(seed), out = { x: [0, 0, 0], y: [0, 0, 0], z: [0, 0, 0] };
+        out.run = (speed = 1.5) => {
+          wasm.sloths_run(self, 128, sampleRate, speed);
+          const v = at(5);
+          for (let k = 0; k < 3; k++) [out.x[k], out.y[k], out.z[k]] = [v[k], v[3 + k], v[6 + k]];
+          return out;
+        };
+        out.kick = () => wasm.sloths_kick(self);
+        return out;
+      },
+      breakup: () => new Block("breakup", { ms: 500 })
     };
 
     let shown = {};

@@ -1,19 +1,24 @@
 // The shared sound blocks (source/library/), on their own. The example capsule uses none of them,
 // so this is what builds and runs them here.
 
+#include "../source/library/rumination-lab/sound/Breakup.h"
 #include "../source/library/rumination-lab/sound/Capacitors.h"
 #include "../source/library/rumination-lab/sound/Drive.h"
 #include "../source/library/rumination-lab/sound/Echo.h"
+#include "../source/library/rumination-lab/sound/Freeze.h"
 #include "../source/library/rumination-lab/sound/Looper.h"
 #include "../source/library/rumination-lab/sound/Lorenz.h"
 #include "../source/library/rumination-lab/sound/Reverb.h"
+#include "../source/library/rumination-lab/sound/Sloths.h"
 #include "../source/library/rumination-lab/sound/Slip.h"
 #include "../source/library/rumination-lab/sound/SpectralNodes.h"
 #include "engine/DryDelay.h"
 #include <algorithm>
 #include <array>
+#include <bit>
 #include <catch2/catch_test_macros.hpp>
 #include <cmath>
+#include <cstdint>
 #include <memory>
 
 namespace
@@ -255,4 +260,193 @@ TEST_CASE ("Library: the spectral gate shuts, and the freeze holds after the sou
         }
         CHECK (shut.peak < 0.01f);
     }
+}
+
+namespace
+{
+// Two notes a fifth apart, one on each side.
+rumination::Frame chord (int i)
+{
+    const auto t = static_cast<float> (i) / 48000.0f;
+    return { 0.5f * std::sin (6.2831853f * 220.0f * t), 0.5f * std::sin (6.2831853f * 330.0f * t) };
+}
+
+// How much of a sine at hz is in what came out, 0 to 1 for a sine of amplitude 0.5. Measured in tenths of a second
+// and averaged, because each time the loop comes round the phase starts again.
+struct Tone
+{
+    double hz, s = 0.0, c = 0.0, n = 0.0, total = 0.0, windows = 0.0;
+    void add (float sample, int i)
+    {
+        const auto phase = 6.283185307179586 * hz * static_cast<double> (i) / 48000.0;
+        s += sample * std::sin (phase);
+        c += sample * std::cos (phase);
+        if (++n < 4800.0)
+            return;
+        total += 4.0 * std::sqrt (s * s + c * c) / n;
+        windows += 1.0;
+        s = c = n = 0.0;
+    }
+    double amount() const { return windows > 0.0 ? total / windows : 0.0; }
+};
+}
+
+TEST_CASE ("Library: freeze loops what was just played, each side its own, and the joins don't click", "[library]")
+{
+    rumination::Freeze freeze;
+    freeze.prepare (rate, 4.0, 2);
+    rumination::Freeze::Settings settings { .on = false, .position = 0.75, .length = 0.5 };
+    int i = 0;
+    for (; i < 2 * second; ++i)
+    {
+        freeze.set (settings);
+        const auto out = freeze.tick (chord (i));
+        CHECK (std::abs (out.left) < 1e-9f);
+    }
+    settings.on = true;
+    Tone left220 { 220.0 }, left330 { 330.0 }, right330 { 330.0 };
+    auto biggestJump = 0.0f, last = 0.0f;
+    for (int k = 0; k < 3 * second; ++k, ++i)
+    {
+        freeze.set (settings);
+        const auto out = freeze.tick ({});   // silence in: only the loop can be heard
+        if (k > second / 10)
+        {
+            biggestJump = std::max (biggestJump, std::abs (out.left - last));
+            left220.add (out.left, i);
+            left330.add (out.left, i);
+            right330.add (out.right, i);
+        }
+        last = out.left;
+    }
+    CHECK (left220.amount() > 0.3);
+    CHECK (left330.amount() < 0.05);
+    CHECK (right330.amount() > 0.3);
+    CHECK (biggestJump < 0.05f);   // a sine of 0.5 at 220 Hz moves 0.014 a sample; a click is ten times that
+}
+
+TEST_CASE ("Library: freeze at 30 s stereo copies out before the spare is recorded over", "[library]")
+{
+    rumination::Freeze freeze;
+    freeze.prepare (rate, 30.0, 2);
+    rumination::Freeze::Settings settings { .on = false, .position = 0.0, .length = 30.0 };
+    for (int i = 0; i < 31 * second; ++i)
+    {
+        freeze.set (settings);
+        freeze.tick ({ 0.5f, -0.5f });
+    }
+    settings.on = true;
+    Heard wrong;
+    // Silence goes in for longer than the buffer: a copy that hadn't finished would loop it.
+    for (int i = 0; i < 40 * second; ++i)
+    {
+        freeze.set (settings);
+        const auto out = freeze.tick ({});
+        if (i > second)
+        {
+            wrong.add (out.left < 0.49f ? 1.0f : 0.0f);
+            wrong.add (out.right > -0.49f ? 1.0f : 0.0f);
+            wrong.add (out);
+        }
+    }
+    CHECK (wrong.sensible);
+    CHECK (wrong.peak <= 0.75f);   // the joins add up to 0.71 of each side at most, and never 1 (a wrong sample)
+}
+
+TEST_CASE ("Library: freeze with nothing recorded is safe, and preparing again the same way keeps the loop", "[library]")
+{
+    rumination::Freeze freeze;
+    freeze.prepare (rate);
+    Heard empty;
+    for (int i = 0; i < second; ++i)
+    {
+        freeze.set ({ .on = true, .position = 1.0, .length = 0.04 }, { .position = 0.5, .octaves = -2.0, .semitones = 30.0 });
+        empty.add (freeze.tick ({}));
+    }
+    CHECK (empty.sensible);
+    CHECK (empty.peak < 1e-9f);
+
+    freeze.prepare (rate);
+    for (int i = 0; i < second; ++i)
+    {
+        freeze.set ({ .on = false, .position = 0.5, .length = 1.0 });
+        freeze.tick (chord (i));
+    }
+    for (int i = 0; i < second / 10; ++i)
+    {
+        freeze.set ({ .on = true, .position = 0.5, .length = 1.0 });
+        freeze.tick ({});
+    }
+    freeze.prepare (rate);   // the host changed its buffer size
+    Heard kept;
+    for (int i = 0; i < second / 2; ++i)
+    {
+        freeze.set ({ .on = true, .position = 0.5, .length = 1.0 });
+        kept.add (freeze.tick ({}));
+    }
+    CHECK (kept.peak > 0.3f);
+    CHECK (freeze.isOn());
+    CHECK (std::abs (freeze.where().length - 1.0) < 1e-9);
+
+    freeze.prepare (rate, 8.0);
+    CHECK_FALSE (freeze.isOn());
+    CHECK (std::abs (freeze.bufferSeconds() - 8.0) < 1e-9);
+}
+
+TEST_CASE ("Library: modulation pushed past an end turns back", "[library]")
+{
+    CHECK (std::abs (rumination::turnBack (1.2, 0.0, 1.0) - 0.8) < 1e-9);
+    CHECK (std::abs (rumination::turnBack (-0.25, 0.0, 1.0) - 0.25) < 1e-9);
+    CHECK (std::abs (rumination::turnBackTime (8.0, 0.04, 4.0) - 2.0) < 1e-9);
+    CHECK (rumination::isSane (1.0));
+    CHECK_FALSE (rumination::isSane (std::bit_cast<double> (std::uint64_t { 0x7ff0000000000000 })));   // infinity, made from its bits: fast maths has none
+}
+
+TEST_CASE ("Library: the sloths wander, stay in bounds, and two seeds go their own ways", "[library]")
+{
+    rumination::Sloths one, two;
+    one.start (1);
+    two.start (2);
+    std::array<double, 3> lowest { 1.0, 1.0, 1.0 }, highest { -1.0, -1.0, -1.0 };
+    auto apart = 0.0;
+    for (int i = 0; i < 6000; ++i)
+    {
+        one.advance (0.01, 1.5);
+        two.advance (0.01, 1.5);
+        for (std::size_t k = 0; k < 3; ++k)
+        {
+            const auto x = one.signals().x[k];
+            lowest[k] = std::min (lowest[k], x);
+            highest[k] = std::max (highest[k], x);
+            CHECK (std::abs (one.signals().y[k]) <= 1.0);
+            CHECK (std::abs (one.signals().z[k]) <= 1.0);
+            apart = std::max (apart, std::abs (x - two.signals().x[k]));
+        }
+    }
+    for (std::size_t k = 0; k < 3; ++k)
+        CHECK (highest[k] - lowest[k] > 0.5);
+    CHECK (apart > 0.5);
+
+    const auto before = one.signals().x[0];
+    one.kick();
+    CHECK (std::abs (one.signals().x[0] + before) < 1e-12);
+}
+
+TEST_CASE ("Library: the break-up leaves a delay alone up to its line, and breaks it past it", "[library]")
+{
+    const auto played = [] (double ms) {
+        rumination::Breakup breakup;
+        breakup.prepare (rate, 7);
+        breakup.set (ms);
+        breakup.jump();
+        auto changed = 0.0f;
+        for (int i = 0; i < second / 2; ++i)
+        {
+            const auto in = chord (i).left;
+            changed = std::max (changed, std::abs (static_cast<float> (breakup.tick (in)) - in));
+        }
+        return changed;
+    };
+    CHECK (played (rumination::Breakup::lineMs * 0.9) < 0.001f);
+    CHECK (played (rumination::Breakup::lineMs * 2.0) > 0.05f);
 }

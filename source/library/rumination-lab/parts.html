@@ -30,15 +30,20 @@
   <section><h2>Lab.reading, Lab.meter</h2><div class="row" id="readings"><div id="meter"></div><span class="clip-light" id="clip">CLIP</span></div></section>
   <section><h2>Lab.slider, Lab.crossfader</h2><div class="row" style="flex-direction:column;align-items:stretch"><input type="range" id="slide" min="0" max="1" step="any" value="0.4"><div id="cross" style="flex:none"></div></div></section>
   <section class="full" style="min-height:0"><h2>Lab.choice</h2><div id="choice"></div></section>
+  <section><h2>Lab.moved (turn the small knob)</h2><div class="row" id="moved"></div></section>
+  <section><h2>Lab.movedFader</h2><div class="row tall" id="movedFader"></div></section>
+  <section><h2>Lab.waveBox</h2><div class="row"><canvas id="wave" width="560" height="200" style="width:280px;height:100px;display:block"></canvas></div></section>
 </main>
 <script>
   const put = (id, part) => document.getElementById(id).appendChild(part.el);
-  const { level, pitch, depth, hold, fine, type } = Lab.controls([
+  const { level, pitch, depth, hold, fine, size, size_mod, type } = Lab.controls([
     { id: "level", name: "Level", def: 0.6, unit: "%", cc: 14 },
     { id: "pitch", name: "Pitch", min: -12, max: 12, def: 0, unit: "st" },
     { id: "depth", name: "Depth", min: -1, max: 1, def: 0.4, unit: "%" },
     { id: "hold", name: "Hold", kind: "toggle", cc: 105 },
     { id: "fine", name: "Fine", kind: "toggle", cc: 99 },
+    { id: "size", name: "Size", def: 0.5, unit: "%" },
+    { id: "size_mod", name: "Size Mod", min: -1, max: 1, def: 0.6, unit: "%" },
     { id: "type", name: "Type", labels: ["Pedal", "Room", "Chamber", "Hall", "Plate", "Spring", "Shimmer"], def: 3, cc: 106 }
   ]);
 
@@ -66,6 +71,13 @@
     return cell;
   });
 
+  const movedKnob = Lab.moved(size, size_mod, { tag: "S1", tagClass: "q1" });
+  put("moved", movedKnob);
+  const movedSlot = Lab.movedFader(level, depth, { tag: "S2", tagClass: "q2", colour: "#5ce1ff" });
+  put("movedFader", movedSlot);
+  const waveCtx = document.getElementById("wave").getContext("2d");
+  const wave = Float32Array.from({ length: 200 }, (_, i) => 0.25 + 0.2 * Math.sin(i / 7) * Math.sin(i / 23));
+
   const draw = Lab.lorenz(document.getElementById("scope"));
   let x = 1, y = 1, z = 20;
   (function frame() {
@@ -74,6 +86,13 @@
       x += dx * 0.003; y += dy * 0.003; z += dz * 0.003;
     }
     draw(x, z, Math.max(...burst));
+    const swing = (size_mod.getNormalisedValue() - 0.5) * 2;
+    movedKnob.show(size.getNormalisedValue() + swing * x / 40);
+    movedSlot.show(level.getNormalisedValue() + (depth.getNormalisedValue() - 0.5) * 2 * y / 50);
+    waveCtx.fillStyle = "#12120e";
+    waveCtx.fillRect(0, 0, 560, 200);
+    const loopAt = 0.3 + 0.2 * Math.sin(z / 30), head = (performance.now() / 4000) % 1;
+    Lab.waveBox(waveCtx, { x: 10, y: 40, w: 540, h: 120 }, { wave, begin: loopAt, size: 0.3, head: loopAt + 0.3 * head, on: hold.isOn() });
     x1.show(Math.max(-1, Math.min(1, x / 20)));
     hit([Math.abs(x) / 24, Math.abs(y) / 30]);
     cells.forEach((cell, i) => {

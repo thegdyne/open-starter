@@ -6,6 +6,8 @@ The starter's releases: each heading is a tag, `starter-<version>`, on the merge
 ## Unreleased
 
 - Library: `Drive.h`, level into a soft ceiling, 4 times oversampled.
+- Library, from Sloth No More: `Freeze.h` (any length, mono or stereo), `Sloths.h`, `Breakup.h`, `Glide.h`,
+  `lab.freeze()`, `lab.sloths()` and `lab.breakup()` for sketches, and `Lab.moved`, `Lab.movedFader`, `Lab.waveBox`.
 - Library: `Spectrum.h` and `SpectralNodes.h`, a reusable FFT base with tilt, bin gate and freeze, and
   `sketch/spectral.html` to start a spectral pedal from.
 - A capsule can have latency (`latencySamples`): the host is told, and bypass is delayed to match.
