@@ -239,9 +239,9 @@ private:
     {
         double b0 = 1, b1 = 0, b2 = 0, a1 = 0, a2 = 0;
         double z1 = 0, z2 = 0;
-        void set (bool low, double hz, double gain, double rate) noexcept
+        void set (bool low, double hz, double gain, double sampleRate) noexcept
         {
-            const auto A = std::sqrt (std::max (gain, 1e-6)), w = 6.283185307179586 * hz / rate, c = std::cos (w);
+            const auto A = std::sqrt (std::max (gain, 1e-6)), w = 6.283185307179586 * hz / sampleRate, c = std::cos (w);
             const auto alpha = std::sin (w) / 2.0 * std::sqrt (2.0), r = 2.0 * std::sqrt (A) * alpha;
             double n0, n1, n2, d0, d1, d2;
             if (low)
@@ -331,9 +331,9 @@ public:
         dark = 0.0f;
     }
 
-    void set (double level, double from, double to, int count, double size) noexcept
+    void set (double level, double from, double to, int howMany, double size) noexcept
     {
-        n = static_cast<std::size_t> (std::clamp (count, 0, static_cast<int> (most)));
+        n = static_cast<std::size_t> (std::clamp (howMany, 0, static_cast<int> (most)));
         std::uint32_t seed = 0x9e3779b9u;
         for (std::size_t i = 0; i < n; ++i)
         {
@@ -529,11 +529,11 @@ public:
     }
 
     // A pedal's own space in place of the type's (Settings still move it); none to go back to the types.
-    void use (const spaces::Space* space) noexcept
+    void use (const spaces::Space* chosen) noexcept
     {
-        own = space != nullptr;
+        own = chosen != nullptr;
         if (own)
-            custom = *space;
+            custom = *chosen;
         set (settings);
     }
 

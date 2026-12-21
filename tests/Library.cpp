@@ -627,19 +627,26 @@ TEST_CASE ("Library: the spring drips: on each trip its highs come back after it
     const auto peakOf = [&] (double hz) {
         const double w = 6.283185307179586 * hz / rate, alpha = std::sin (w) / (2.0 * 4.0), a0 = 1.0 + alpha;
         const double b0 = alpha / a0, b2 = -alpha / a0, a1 = -2.0 * std::cos (w) / a0, a2 = (1.0 - alpha) / a0;
-        double z1 = 0.0, z2 = 0.0, best = 0.0;
-        std::size_t at = 0;
-        for (std::size_t i = 0; i < r.size(); ++i)
+        std::vector<double> band = r;
+        for (int pass = 0; pass < 2; ++pass)   // two in a row: one alone lets in the loud mids of the first arrival
         {
-            const auto y = b0 * r[i] + z1;
-            z1 = -a1 * y + z2;
-            z2 = b2 * r[i] - a2 * y;
-            if (std::abs (y) > best)
+            double z1 = 0.0, z2 = 0.0;
+            for (auto& v : band)
             {
-                best = std::abs (y);
-                at = i;
+                const auto y = b0 * v + z1;
+                z1 = -a1 * y + z2;
+                z2 = b2 * v - a2 * y;
+                v = y;
             }
         }
+        double best = 0.0;
+        std::size_t at = 0;
+        for (std::size_t i = 0; i < band.size(); ++i)
+            if (std::abs (band[i]) > best)
+            {
+                best = std::abs (band[i]);
+                at = i;
+            }
         return static_cast<double> (at) / rate;
     };
     CHECK (peakOf (4000.0) > peakOf (1000.0) + 0.02);
