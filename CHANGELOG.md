@@ -5,6 +5,9 @@ The starter's releases: each heading is a tag, `starter-<version>`, on the merge
 
 ## Unreleased
 
+- Sketches and `parts.html` sit on the faceplates' real walnut: one unmirrored board, raised cheeks with
+  upright grain, wells of their own darker wood, and corner screws (`build_library.py --wood`). `parts.html`
+  also shows `Lab.output` and the Space reverb.
 - Library: `Rossler.h`, a smooth chaotic modulation source (one loop, no jumps between wings), from Hold Music.
   `planeOf (rossler)` for `Modulation.h`, and `lab.modulation("rossler")` in the sketch.
 - Reverb: Space leans to Supermassive. After 40 ms a note swells in over about a second as a run of long

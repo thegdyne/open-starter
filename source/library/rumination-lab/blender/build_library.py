@@ -7,6 +7,9 @@
 #   The parts every pedal shares (parts.json), into page/parts/, with the crops the page uses:
 #     the same, with --parts (or --only <id> for one of them)
 #
+#   The walnut that sketches and parts.html are drawn on (WOOD below), into sketch/:
+#     the same, with --wood
+#
 # What hasn't changed since this machine last rendered it is kept, unless --force.
 import argparse, hashlib, json, math, os, sys
 import bpy
@@ -15,7 +18,15 @@ from mathutils import Matrix
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PARTS = os.path.join(HERE, "..", "page", "parts")
+SKETCH = os.path.join(HERE, "..", "sketch")
 TILE_UNITS = 2.2   # what a tile shows, side to side
+# The wood for sketch.css, in page pixels. Each is cut from its own place in the walnut, so no grain repeats.
+WOOD = [
+    {"id": "walnut_board", "colours": "walnut", "width": 1400, "height": 1400, "at": [0, 0], "upright": False},
+    {"id": "walnut_well", "colours": "walnut_well", "width": 1000, "height": 600, "at": [0, 23], "upright": False},
+    {"id": "walnut_cheek_left", "colours": "walnut_cheek", "width": 26, "height": 1400, "at": [-31, 0], "upright": True},
+    {"id": "walnut_cheek_right", "colours": "walnut_cheek", "width": 26, "height": 1400, "at": [37, 0], "upright": True},
+]
 
 
 def parse_args():
@@ -24,11 +35,12 @@ def parse_args():
     p.add_argument("--panel", default="")
     p.add_argument("--parts", action="store_true")
     p.add_argument("--only", default="")
+    p.add_argument("--wood", action="store_true")
     p.add_argument("--force", action="store_true")
     p.add_argument("--samples", type=int, default=0)
     args = p.parse_args(argv)
-    if not (args.panel or args.parts or args.only):
-        p.error("say what to render: --panel <panel.json>, --parts or --only <id>")
+    if not (args.panel or args.parts or args.only or args.wood):
+        p.error("say what to render: --panel <panel.json>, --parts, --only <id> or --wood")
     return args
 
 
@@ -321,6 +333,13 @@ def cut(obj, *shape, corner=0.0):
     obj.modifiers.move(len(obj.modifiers) - 1, 0)
 
 
+def screw(x, y, radius, floor, angle, brass):
+    head = disc(radius, floor, floor + radius * 0.55, brass, radius * 0.35, sides=48)
+    slot = slab(0, 0, radius * 1.75, radius * 0.26, floor + radius * 0.42, floor + radius * 0.60, plain("#0d0906", 0.9))
+    for part in (head, slot):
+        part.matrix_world = Matrix.Translation((x, y, 0)) @ Matrix.Rotation(math.radians(angle), 4, "Z")
+
+
 # ---- controls ----
 
 def knob(theme, at):
@@ -480,12 +499,6 @@ def render_faceplate(scene, plan_file, theme, force):
 
     screw_brass, frame_brass = metal(colours["brass"], 0.34, aged=0.6), metal(colours["brass_frame"], 0.36, aged=0.55)
 
-    def screw(x, y, radius, floor, angle):
-        head = disc(radius, floor, floor + radius * 0.55, screw_brass, radius * 0.35, sides=48)
-        slot = slab(0, 0, radius * 1.75, radius * 0.26, floor + radius * 0.42, floor + radius * 0.60, plain("#0d0906", 0.9))
-        for part in (head, slot):
-            part.matrix_world = Matrix.Translation((x, y, 0)) @ Matrix.Rotation(math.radians(angle), 4, "Z")
-
     body = slab(0, 0, w - 2 * cheek + 0.04, h, 0, 0.50, walnut(colours["walnut"]), 0.0, 0.02)
     for side in (-1, 1):
         slab(side * (w / 2 - cheek / 2), 0, cheek - 0.02, h, 0, 0.66, walnut(colours["walnut_cheek"], upright=True), 0.03, 0.035)
@@ -506,7 +519,7 @@ def render_faceplate(scene, plan_file, theme, force):
         cut(body, x, y, pw + 0.05, ph + 0.05, 0.30, 1.0, corner=0.08)
         slab(x, y, pw, ph, 0.20, 0.44, paint, 0.07, 0.022)
         for i, (sx, sy) in enumerate(((-1, 1), (1, 1), (-1, -1), (1, -1))):
-            screw(x + sx * (pw / 2 - 0.085), y + sy * (ph / 2 - 0.085), 0.045, 0.43, 35 + 47 * i + 20 * k)
+            screw(x + sx * (pw / 2 - 0.085), y + sy * (ph / 2 - 0.085), 0.045, 0.43, 35 + 47 * i + 20 * k, screw_brass)
 
     # A well in the wood itself.
     for well in plan.get("wells", []):
@@ -515,9 +528,52 @@ def render_faceplate(scene, plan_file, theme, force):
         slab(x, y, pw + 0.02, ph + 0.02, 0.28, 0.38, walnut(colours["walnut_well"]), 0.08)
 
     for i, (sx, sy) in enumerate(((-1, 1), (1, 1), (-1, -1), (1, -1))):
-        screw(sx * (w / 2 - cheek - 0.15), sy * (h / 2 - 0.13), 0.075, 0.50, 40 + 63 * i)
+        screw(sx * (w / 2 - cheek - 0.15), sy * (h / 2 - 0.13), 0.075, 0.50, 40 + 63 * i, screw_brass)
 
     raw = os.path.join(HERE, ".cache", "faceplate.png")
+    scene.render.filepath = raw
+    bpy.ops.render.render(write_still=True)
+    write_rgba(picture, read_rgba(raw))
+    done()
+    print("[built]", picture)
+
+
+def render_wood(scene, theme, force):
+    # Flat pieces of the faceplate's own walnut, in its light, and the four screws from its corners.
+    colours, scale = theme["palette"], int(theme["render"]["faceplate_scale"])
+    for piece in WOOD:
+        picture = os.path.join(SKETCH, piece["id"] + ".jpg")
+        same, done = up_to_date(piece["id"], piece, theme, picture, force)
+        if same:
+            print("[kept]", picture)
+            continue
+        w, h, (x, y) = piece["width"] / 100, piece["height"] / 100, piece["at"]
+        new_scene(scene, max(w, h), sun=2.75, sky=0.55, fill=False)
+        scene.camera.location = (x, y, 20)
+        # Past the picture's edges, so none of them shows.
+        slab(x, y, w + 1, h + 1, 0, 0.50, walnut(colours[piece["colours"]], upright=piece["upright"]))
+        scene.render.resolution_x, scene.render.resolution_y = piece["width"] * scale, piece["height"] * scale
+        image = scene.render.image_settings
+        image.file_format, image.color_mode, image.quality = "JPEG", "RGB", 88
+        scene.render.filepath = picture
+        bpy.ops.render.render(write_still=True)
+        image.file_format, image.color_mode = "PNG", "RGBA"
+        done()
+        print("[built]", picture)
+
+    picture = os.path.join(SKETCH, "panel_screws.png")
+    plan = {"tile": 64, "radius": 0.075}
+    same, done = up_to_date("panel_screws", plan, theme, picture, force)
+    if same:
+        print("[kept]", picture)
+        return
+    # Two by two, each in the corner of the sheet it has on the panel: sketch.css slices it there.
+    new_scene(scene, 0.32, sun=2.75, sky=0.55, fill=False)
+    brass = metal(colours["brass"], 0.34, aged=0.6)
+    for i, (sx, sy) in enumerate(((-1, 1), (1, 1), (-1, -1), (1, -1))):
+        screw(sx * 0.08, sy * 0.08, plan["radius"], 0.0, 40 + 63 * i, brass)
+    scene.render.resolution_x = scene.render.resolution_y = 2 * plan["tile"]
+    raw = os.path.join(HERE, ".cache", "panel_screws.png")
     scene.render.filepath = raw
     bpy.ops.render.render(write_still=True)
     write_rgba(picture, read_rgba(raw))
@@ -556,6 +612,8 @@ def main():
             if args.only in ("", part["id"]):
                 render_strip(scene, part, theme, PARTS, args.force)
         write_crops(parts)
+    if args.wood:
+        render_wood(scene, theme, args.force)
     if args.panel:
         render_faceplate(scene, args.panel, theme, args.force)
 
