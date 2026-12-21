@@ -37,6 +37,7 @@ Header-only C++, namespace `rumination`. Each has `prepare (sampleRate)` and can
 | `Freeze.h` | Always recording the last few seconds, mono or stereo; frozen, loops a part with Position, Size and Pitch. Moves slide and never bend the pitch. `prepare (rate, seconds, channels)` |
 | `Sloths.h` | Three slow chaotic double scrolls, each seen from three sides, seeded so two copies differ |
 | `Breakup.h` | A PT2399 pushed too far: clean up to 1200 ms of delay, then a 1-bit coder whose clock falls away |
+| `Rossler.h` | A smooth chaotic modulation source: one loop, no jumps between wings |
 | `Modulation.h` | The standard modulation: one source (Lorenz by default) as a plane, each modulated control at its own phase of it, through its attenuverter, in its own travel. `Targets<N>` does a capsule's list |
 | `Input.h` | The standard input stage: level in dB and Mute, smoothed, bad samples cleaned out, peaks for the meter |
 | `Glide.h` | Shared small things: `Glide`, `turnBack` (modulation past an end turns back), `glideOver`, `isSane`, `tickSamples` |
@@ -50,7 +51,8 @@ Its attenuverter scales that across the control's own 0 to 1 travel, and past an
 `Modulation.h`'s `Targets` does this for a capsule from a list of `Target { &knob, &knobMod }`, every
 `tickSamples` (32), counted from the start so the host's buffer size doesn't change the sound; `live()`
 sends its normalised values as "moved", and the page calls `Lab.showMoved (c, live.moved)`. `Lorenz` is
-the default source; `planeOf` takes `Sloths` too, and any new source only needs a `planeOf`.
+the default source; `planeOf` takes `Rossler` and `Sloths` too (the sketch's `lab.modulation("rossler")`), and
+any new source only needs a `planeOf`.
 
 **Input.** `input_level` (-24 to 12 dB) and `input_mute`, through `Input.h` before anything else. Bypass
 takes the sound as it came. The page has `Lab.input (c)` in its header.

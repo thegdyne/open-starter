@@ -11,6 +11,7 @@
 #include "../source/library/rumination-lab/sound/Lorenz.h"
 #include "../source/library/rumination-lab/sound/Modulation.h"
 #include "../source/library/rumination-lab/sound/Reverb.h"
+#include "../source/library/rumination-lab/sound/Rossler.h"
 #include "../source/library/rumination-lab/sound/Sloths.h"
 #include "../source/library/rumination-lab/sound/Spaces.h"
 #include "../source/library/rumination-lab/sound/Slip.h"
@@ -461,6 +462,37 @@ inline constexpr params::FloatParameter timeKnob { "time", "Time", 20.0f, 1500.0
 inline constexpr params::FloatParameter levelKnob { "level", "Level", 0.0f, 100.0f, 50.0f, 1.0f, "%", 1 };
 inline constexpr params::FloatParameter timeMod { "time_mod", "Time Mod", -100.0f, 100.0f, 0.0f, 1.0f, "%", 1 };
 inline constexpr params::FloatParameter levelMod { "level_mod", "Level Mod", -100.0f, 100.0f, 0.0f, 1.0f, "%", 1 };
+}
+
+TEST_CASE ("Library: the Rossler loops smoothly through its whole range, at about the turns a second it is given", "[library]")
+{
+    rumination::Rossler rossler;
+    auto lowestX = 1.0, highestX = -1.0, lowestY = 1.0, highestY = -1.0, biggestStep = 0.0;
+    auto lastX = rossler.outX(), lastY = rossler.outY();
+    auto crossings = 0;
+    for (int i = 0; i < 20000; ++i)   // 20 s in 1 ms steps, at 0.5 turns a second
+    {
+        rossler.advance (0.001, 0.5);
+        const auto x = rossler.outX(), y = rossler.outY();
+        lowestX = std::min (lowestX, x);
+        highestX = std::max (highestX, x);
+        lowestY = std::min (lowestY, y);
+        highestY = std::max (highestY, y);
+        biggestStep = std::max ({ biggestStep, std::abs (x - lastX), std::abs (y - lastY) });
+        crossings += lastX < 0.0 && x >= 0.0 ? 1 : 0;
+        lastX = x;
+        lastY = y;
+    }
+    CHECK (lowestX >= -1.0);
+    CHECK (highestX <= 1.0);
+    CHECK (highestX - lowestX > 1.0);
+    CHECK (highestY - lowestY > 1.0);
+    CHECK (biggestStep < 0.01);   // no jumps
+    CHECK (crossings >= 7);   // about 10 turns in 20 s
+    CHECK (crossings <= 13);
+    const auto plane = rumination::planeOf (rossler);
+    CHECK (std::abs (plane.a - rossler.outX()) < 1e-12);
+    CHECK (std::abs (plane.b - rossler.outY()) < 1e-12);
 }
 
 TEST_CASE ("Library: four modulated controls are in quadrature, and more spread evenly round", "[library]")

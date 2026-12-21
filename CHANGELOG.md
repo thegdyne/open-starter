@@ -5,6 +5,8 @@ The starter's releases: each heading is a tag, `starter-<version>`, on the merge
 
 ## Unreleased
 
+- Library: `Rossler.h`, a smooth chaotic modulation source (one loop, no jumps between wings), from Hold Music.
+  `planeOf (rossler)` for `Modulation.h`, and `lab.modulation("rossler")` in the sketch.
 - Reverb: Space leans to Supermassive. After 40 ms a note swells in over about a second as a run of long
   echoes (120 to 340 ms) blurring into the wash, then hangs for about 18 s, wider than the speakers (L/R
   correlation -0.3, was 0). `spaces::Echoes`, `Space::echoes`.

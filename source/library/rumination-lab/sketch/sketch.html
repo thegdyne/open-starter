@@ -100,6 +100,7 @@
                   Use them as: const wet = s.echo.set({ seconds: 0.3 }).run(input);
     lab.modulation()  const m = s.mod.run(c, speed 0.001-4, on = true); m.value.<id> is each modulated control where
                   the modulation has taken it, in its own units. m.q[0] to m.q[3] and m.x, m.z are its Lorenz, to draw.
+                  lab.modulation("rossler") moves them with a Rossler instead: one smooth loop, no jumps; m.x, m.y draw it.
     lab.lorenz()  const l = s.lorenz.run(speed 0.001-4, stir = 0); then l.q[0] to l.q[3] are -1 to 1, and l.x, l.z draw it
     lab.looper()  const loop = s.looper.run(input, { record, clear, heads: [four of { position, size -1 to 1 (minus is
                   backwards), semitones, level 0-1, loop, trigger, pan -1 to 1 }] }, capacitors);
@@ -124,12 +125,12 @@
 <head>
 <meta charset="UTF-8">
 <title>Sketch</title>
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@2303c6c0d87b515978388824b3cf469302b26d57/source/library/rumination-lab/page/lab.css">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@2303c6c0d87b515978388824b3cf469302b26d57/source/library/rumination-lab/sketch/sketch.css">
-<script src="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@2303c6c0d87b515978388824b3cf469302b26d57/source/library/rumination-lab/page/parts/strips.js"></script>
-<script src="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@2303c6c0d87b515978388824b3cf469302b26d57/source/library/rumination-lab/page/lab.js"></script>
-<script src="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@2303c6c0d87b515978388824b3cf469302b26d57/source/library/rumination-lab/sketch/sound.js"></script>
-<script src="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@2303c6c0d87b515978388824b3cf469302b26d57/source/library/rumination-lab/sketch/lab-sketch.js"></script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@20ef2a3547a76c1e1a53e918ff0a6b14e48ed816/source/library/rumination-lab/page/lab.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@20ef2a3547a76c1e1a53e918ff0a6b14e48ed816/source/library/rumination-lab/sketch/sketch.css">
+<script src="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@20ef2a3547a76c1e1a53e918ff0a6b14e48ed816/source/library/rumination-lab/page/parts/strips.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@20ef2a3547a76c1e1a53e918ff0a6b14e48ed816/source/library/rumination-lab/page/lab.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@20ef2a3547a76c1e1a53e918ff0a6b14e48ed816/source/library/rumination-lab/sketch/sound.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@20ef2a3547a76c1e1a53e918ff0a6b14e48ed816/source/library/rumination-lab/sketch/lab-sketch.js"></script>
 </head>
 <body>
 
