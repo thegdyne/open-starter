@@ -78,6 +78,7 @@ struct Space
     double onset = 0.0;                               // the diffused input straight out: a plate is dense at once
     double cloud = 0.0;                               // long diffusers before the tank, so the sound blooms in
     double wobbleHz = 1.0;                            // how fast the tank drifts
+    double metal = 0.0;                               // a plate's sheet: dispersion, sizzle, lean lows (0 to 1)
 };
 
 // The decay times below are set so each space measures as its target (tests/Library.cpp checks them), and the
@@ -88,7 +89,10 @@ struct Space
 //   middle, lean lows (1.1 s), the highs dying sooner (0.9 s).
 // - Hall: a concert hall (Boston Symphony Hall, the Musikverein). A clear 20 ms gap, reflections growing denser
 //   out to 80 ms, wide; 2.1 s in the middle, the lows 1.25 times that, the highs about half.
-// - Plate: an EMT 140 at a medium damper. No gap, dense at once; 2.4 s, the lows full, the highs dark (1.1 s).
+// - Plate: an EMT 140 at a medium damper. No gap, dense at once; 2.4 s, the lows leaner (2.0 s), the highs
+//   ringing (1.8 s). A steel sheet carries highs faster than lows, so every hit arrives as a downward
+//   whoosh and the tail rings metallic: a dispersing chain before the tank and inside it, no drift, a lift in
+//   the top end and little below 100 Hz.
 // - Spring: a long Accutronics tank (three springs, about 33 to 41 ms a trip). Sounds after its travel time,
 //   band-limited to about 150 Hz to 6 kHz, about 2.5 s, every repeat a falling chirp with a jangle over it.
 // - Space: after Strymon's Cloud, Valhalla's Supermassive and Eventide's Blackhole. No walls: the sound blooms
@@ -112,7 +116,8 @@ inline Space spacePreset (std::size_t type) noexcept
             s = { 0.020, 2.488, 2.045, 1.093, 1.55, 7000.0, 1.0, 1.2, 1.0, 0.35, 0.0008, 0.08, 20, 1.0, 0.933, false };
             break;
         case 4:   // Plate
-            s = { 0.0, 2.303, 2.365, 1.142, 1.0, 16000.0, 1.0, 1.0, 1.0, 0.0, 0.0, 0.0, 0, 1.0, 0.684, false, 0.5 };
+            s = { 0.0, 1.850, 2.266, 1.831, 1.0, 16000.0, 1.0, 0.2, 1.0, 0.0, 0.0, 0.0, 0, 1.0, 0.392, false, 0.5 };
+            s.metal = 1.0;
             break;
         case 5:   // Spring
             s.spring = true;
@@ -220,6 +225,51 @@ private:
     std::array<Line, count> lines;
 };
 
+// A plate's sheet. Bending waves in steel travel faster the higher they are, so a hit spreads into a downward
+// whoosh: a chain of first-order allpasses that holds the lows back about 12 ms against the highs. Then a lift
+// above 2.5 kHz for the sizzle and a cut below 100 Hz, as a plate holds little bass.
+class Metal
+{
+public:
+    void prepare (double rate)
+    {
+        const auto perStage = spread * rate / static_cast<double> (stages);   // each stage's delay at DC, samples
+        coefficient = static_cast<float> ((1.0 - perStage) / (1.0 + perStage));
+        presence = onePoleOf (2500.0, rate);
+        bass = onePoleOf (100.0, rate);
+        clear();
+    }
+    void clear() noexcept
+    {
+        state.fill (0.0f);
+        lowPresence = lowBass = 0.0f;
+    }
+    float tick (float x, float amount) noexcept
+    {
+        if (amount <= 0.0f)
+            return x;
+        auto y = x;
+        for (auto& z : state)
+        {
+            const auto out = coefficient * y + z;
+            z = y - coefficient * out;
+            y = out;
+        }
+        lowBass += bass * (y - lowBass);
+        y -= amount * lowBass;
+        lowPresence += presence * (y - lowPresence);
+        y += amount * 1.0f * (y - lowPresence);
+        return y;
+    }
+
+private:
+    static float onePoleOf (double hz, double rate) { return static_cast<float> (1.0 - std::exp (-6.283185307179586 * hz / rate)); }
+    static constexpr std::size_t stages = 48;
+    static constexpr double spread = 0.012;
+    std::array<float, stages> state {};
+    float coefficient = -0.7f, presence = 0.3f, bass = 0.01f, lowPresence = 0.0f, lowBass = 0.0f;
+};
+
 // A two-head octave shifter: each head reads at twice speed and they cross-fade, a window apart. Its window is
 // set in seconds (43 ms), so it shifts the same at any rate.
 class Octave
@@ -298,6 +348,8 @@ public:
         octaveA.clear();
         octaveB.clear();
         lowA = lowB = 0.0f;
+        sheetA.fill (0.0f);
+        sheetB.fill (0.0f);
     }
 
     // size is the tank's scale; rt in seconds; frozen holds the tail.
@@ -351,6 +403,9 @@ public:
     // How fast the tank drifts, in Hz (the paper's is about 1).
     void setWobbleRate (double hz) noexcept { step = 6.283185307179586 * std::clamp (hz, 0.05, 4.0) / rate; }
 
+    // A plate's sheet inside the tank: every trip spreads a little more, highs ahead of lows, so the tail rings.
+    void setMetal (bool on) noexcept { metal = on; }
+
     // How much of every trip climbs an octave (Shimmer); 0 for none.
     void setClimb (float amount) noexcept { climb = std::clamp (amount, 0.0f, 0.6f); }
     static constexpr float shifterMakeUp = 1.33f;   // the octave shifter's grains lose about 2.5 dB a pass
@@ -385,9 +440,13 @@ public:
         auto a = allpass (halfA[0], feedA, nowA[0] + wobA, -diffusion1);
         a = delay (halfA[1], a, nowA[1]);
         a = bandsA.tick (a, gMid);
+        if (metal)
+            a = sheet (sheetA, a);
         auto b = allpass (halfB[0], feedB, nowB[0] + wobB, -diffusion1);
         b = delay (halfB[1], b, nowB[1]);
         b = bandsB.tick (b, gMid);
+        if (metal)
+            b = sheet (sheetB, b);
         if (climb > 0.0f)
         {
             // Shimmer: part of every trip is shifted up an octave, so the tail climbs, trip by trip. No lows in
@@ -416,6 +475,21 @@ public:
     }
 
 private:
+    static constexpr std::size_t sheetStages = 8;
+    static float sheet (std::array<float, sheetStages>& state, float y) noexcept
+    {
+        constexpr float c = -0.7f;
+        for (auto& z : state)
+        {
+            const auto out = c * y + z;
+            z = y - c * out;
+            y = out;
+        }
+        return y;
+    }
+    std::array<float, sheetStages> sheetA {}, sheetB {};
+    bool metal = false;
+
     // A shelf (RBJ's cookbook): gain at one end, unity at the other, so a band's gain is exact.
     struct Shelf
     {
@@ -775,6 +849,7 @@ public:
         tiltL.prepare (rate);
         tiltR.prepare (rate);
         cloud.prepare (rate);
+        metal.prepare (rate);
         glide = 1.0 - std::exp (-1.0 / (0.05 * rate));
         fadeStep = static_cast<float> (1.0 / (0.01 * rate));
         sounding = false;
@@ -811,6 +886,7 @@ private:
             walls.clear();
             springs.clear();
             cloud.clear();
+            metal.clear();
             current = type;
         }
         space = own ? custom : spaces::spacePreset (type);
@@ -836,6 +912,7 @@ private:
         tiltR.set (tilt);
         wantPreDelay = std::clamp ((s.preDelayMs < 0.0f ? space.preDelay : s.preDelayMs / 1000.0) * rate, 0.0, 0.19 * rate);
         tank.setWobbleRate (space.wobbleHz);
+        tank.setMetal (space.metal > 0.0);
         tank.setClimb (type == 6 ? 0.12f + 0.4f * std::clamp (s.shimmer, 0.0f, 1.0f) : 0.0f);   // more per trip sounds synthetic
         if (! sounding)
             preDelay = wantPreDelay;   // nothing heard yet: start where it should be
@@ -877,7 +954,7 @@ public:
         else
         {
             float diffused = 0.0f;
-            tank.tick (cloud.tick (late, static_cast<float> (space.cloud)), l, r, diffused);
+            tank.tick (metal.tick (cloud.tick (late, static_cast<float> (space.cloud)), static_cast<float> (space.metal)), l, r, diffused);
             const auto w = static_cast<float> (space.width);
             const auto mid = 0.5f * (l + r), side = 0.5f * (l - r) * w;
             l = static_cast<float> (space.tank) * (mid + side);
@@ -906,6 +983,7 @@ private:
     spaces::Line pre;
     spaces::Tilt tiltL, tiltR;
     spaces::Cloud cloud;
+    spaces::Metal metal;
 
 };
 }

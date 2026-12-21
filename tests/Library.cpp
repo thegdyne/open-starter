@@ -549,6 +549,32 @@ std::vector<double> impulseOf (int type, double seconds, rumination::Spaces::Set
     return out;
 }
 
+// When a band arrives: the first moment, in the first window seconds, it reaches a quarter of its peak there.
+double arrivalAt (const std::vector<double>& response, double hz, double window)
+{
+    const double w = 6.283185307179586 * hz / rate, alpha = std::sin (w) / (2.0 * 2.0), a0 = 1.0 + alpha;
+    const double b0 = alpha / a0, b2 = -alpha / a0, a1 = -2.0 * std::cos (w) / a0, a2 = (1.0 - alpha) / a0;
+    std::vector<double> band (response.begin(), response.begin() + static_cast<std::ptrdiff_t> (window * rate));
+    for (int pass = 0; pass < 2; ++pass)
+    {
+        double z1 = 0.0, z2 = 0.0;
+        for (auto& v : band)
+        {
+            const auto y = b0 * v + z1;
+            z1 = -a1 * y + z2;
+            z2 = b2 * v - a2 * y;
+            v = y;
+        }
+    }
+    double peak = 0.0;
+    for (auto v : band)
+        peak = std::max (peak, std::abs (v));
+    for (std::size_t i = 0; i < band.size(); ++i)
+        if (std::abs (band[i]) > 0.25 * peak)
+            return static_cast<double> (i) / rate;
+    return window;
+}
+
 // RT60 in an octave round hz: four band-passes, then Schroeder's backward integration from -5 to -35 dB.
 double decayAt (const std::vector<double>& response, double hz)
 {
@@ -588,7 +614,7 @@ TEST_CASE ("Library: each reverb space rings for as long as its space does, in t
         double low, mid, high;   // RT60 at 125 Hz, 500 Hz and 8 kHz
     };
     for (const auto& t : { Target { 1, 0.6, 0.5, 0.3 }, Target { 2, 1.1, 1.6, 0.9 }, Target { 3, 2.6, 2.1, 1.05 },
-                           Target { 4, 2.4, 2.4, 1.1 } })
+                           Target { 4, 2.0, 2.4, 1.8 } })
     {
         const auto response = impulseOf (t.type, 9.0);
         CAPTURE (t.type);
@@ -596,11 +622,13 @@ TEST_CASE ("Library: each reverb space rings for as long as its space does, in t
         CHECK (std::abs (decayAt (response, 500.0) / t.mid - 1.0) < 0.1);
         CHECK (std::abs (decayAt (response, 8000.0) / t.high - 1.0) < 0.1);
     }
-    // A hall's lows outlast its mids; a chamber is lean in the lows; a plate's highs die well before its mids.
+    // A hall's lows outlast its mids; a chamber is lean in the lows; a plate's lows are leaner than its mids and
+    // its highs ring on.
     const auto hall = impulseOf (3, 9.0), chamber = impulseOf (2, 9.0), plate = impulseOf (4, 9.0);
     CHECK (decayAt (hall, 125.0) > 1.15 * decayAt (hall, 500.0));
     CHECK (decayAt (chamber, 125.0) < 0.8 * decayAt (chamber, 500.0));
-    CHECK (decayAt (plate, 8000.0) < 0.6 * decayAt (plate, 500.0));
+    CHECK (decayAt (plate, 125.0) < 0.9 * decayAt (plate, 500.0));
+    CHECK (decayAt (plate, 8000.0) > 0.65 * decayAt (plate, 500.0));
 }
 
 TEST_CASE ("Library: a plate starts at once, a room within a few milliseconds, a hall and a spring after their gaps", "[library]")
@@ -814,4 +842,11 @@ TEST_CASE ("Library: Space blooms in, hangs for about 12 seconds, and drifts smo
     CHECK (decayAt (r, 500.0) > 10.0);
     CHECK (decayAt (r, 500.0) < 15.0);
     CHECK (decayAt (r, 8000.0) < 0.75 * decayAt (r, 500.0));   // its top end is soft
+}
+
+TEST_CASE ("Library: a plate's sheet carries highs ahead of lows, so every hit arrives as a falling whoosh", "[library]")
+{
+    const auto plate = impulseOf (4, 1.0), chamber = impulseOf (2, 1.0);
+    CHECK (arrivalAt (plate, 200.0, 0.01) > arrivalAt (plate, 6000.0, 0.01) + 0.003);
+    CHECK (std::abs (arrivalAt (chamber, 200.0, 0.01) - arrivalAt (chamber, 6000.0, 0.01)) < 0.001);
 }

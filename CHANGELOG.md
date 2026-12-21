@@ -5,6 +5,9 @@ The starter's releases: each heading is a tag, `starter-<version>`, on the merge
 
 ## Unreleased
 
+- Reverb: Plate sounds like steel. Highs reach you before lows (a falling whoosh on every hit, and through the
+  tail), the highs ring for 1.8 s against 2.4 s in the mids, the lows are leaner, the tank holds still, with a
+  lift above 2.5 kHz and little below 100 Hz (`spaces::Metal`, `Space::metal`).
 - Reverb: a Space type (7), after Supermassive, Blackhole and the BigSky's Cloud: a diffusing cloud feeds
   a huge, deeply drifting tank, so it blooms in over half a second and hangs for about 12 s with soft
   highs. The sketch's buttons drop Pedal and end with Space; Pedal stays in the library as type 0.
