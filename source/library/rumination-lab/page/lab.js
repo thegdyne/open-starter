@@ -509,7 +509,8 @@ window.Lab = (() => {
     const el = make("input-strip", `<div class="input-knob" data-param="input_level"><span>INPUT</span><div class="input-dial"></div><span class="input-db" data-value></span></div>`);
     const grab = el.querySelector(".input-knob"), db = el.querySelector(".input-db");
     plainKnob(el.querySelector(".input-dial"), c.input_level, { size: 27, reset: c.input_level.reset, grab });
-    const say = () => { const v = c.input_level.getScaledValue(); db.textContent = (v > 0 ? "+" : "") + v.toFixed(1) + " dB"; };
+    // Rounded before the sign, so a hair off zero, as a plugin sends it, is "0.0" and not "+0.0" or "-0.0".
+    const say = () => { const v = Math.round(c.input_level.getScaledValue() * 10) / 10 || 0; db.textContent = (v > 0 ? "+" : "") + v.toFixed(1) + " dB"; };
     c.input_level.valueChangedEvent.addListener(say);
     say();
     el.append(button(c.input_mute).el);
