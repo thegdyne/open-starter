@@ -37,6 +37,11 @@ state validation and the values it hands the capsule's `read` from those lists, 
 `params/MidiMap.h` checks them against the capsule's `midi-map.json` at compile time. A capsule can have up to
 512 parameters (`MidiLearn::maxControls`); `"cc": null` in the map means no default CC.
 
+`params/Resets.h` is the standard Reset buttons: each puts a list of knobs back to their defaults, or
+sends attenuverters to 0. The capsule keeps a `params::Resets`, feeds it the buttons once a block and
+passes its moves out through `takeMoves`; `params::withResets` adds the buttons to `notSaved`. The page's
+`Lab.resets` does the same on a click.
+
 ## Optional extras
 
 A capsule can have more than `read`, `prepare` and `process`; the list is in a comment in

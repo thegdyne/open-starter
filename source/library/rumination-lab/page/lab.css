@@ -142,6 +142,9 @@ html, body {
   font: 500 11.5px/14px var(--label); letter-spacing: 0.09em; text-transform: uppercase; text-shadow: 0 1px 2px rgba(0,0,0,0.8);
   color: #e0c48f; display: flex; justify-content: space-between; align-items: center; white-space: nowrap;
 }
+.resets { display: flex; gap: 8px; }
+.resets .pill-ctrl { min-width: 74px; }
+.resets .pill-btn { height: 21px; font-size: 10px; }
 .hairline { height: 1px; background: rgba(190, 145, 85, 0.45); box-shadow: 0 1px 0 rgba(0,0,0,0.5); margin: 2px 0; }
 .fader-ctrl { position: relative; display: flex; flex-direction: column; align-items: center; cursor: ns-resize; }
 .fader-track {

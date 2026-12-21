@@ -5,6 +5,8 @@ The starter's releases: each heading is a tag, `starter-<version>`, on the merge
 
 ## Unreleased
 
+- Reset buttons are standard: `params/Resets.h` for the capsule, `Lab.resets` for the page, and Reset and
+  Reset Mod on every section of `sketch.html`.
 - Library: `Drive.h`, level into a soft ceiling, 4 times oversampled.
 - Library, from Sloth No More: `Freeze.h` (any length, mono or stereo), `Sloths.h`, `Breakup.h`, `Glide.h`,
   `lab.freeze()`, `lab.sloths()` and `lab.breakup()` for sketches, and `Lab.moved`, `Lab.movedFader`, `Lab.waveBox`.

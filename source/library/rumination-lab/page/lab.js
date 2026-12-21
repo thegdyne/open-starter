@@ -463,6 +463,23 @@ window.Lab = (() => {
     return { el, fader: faderPart, show };
   }
 
+  // A section's Reset buttons, standard on every pedal (from Sloth No More): Reset puts its knobs back
+  // where they start, Reset Mod sends its attenuverters to 0. Switches stay. list is
+  // [{ id: "delay_reset", knobs: ["time", "feedback"] }, { id: "delay_mod_reset", knobs: ["time_mod"], toZero: true }],
+  // the same lists as the capsule's (params/Resets.h). A click works here as well, so it works while the
+  // host isn't playing. Put el in the section's label: it sits on the right.
+  function resets(controlsById, list) {
+    const el = make("resets");
+    for (const { id, knobs, toZero = false } of list) {
+      const part = button(controlsById[id]);
+      part.button.addEventListener("click", () => {
+        for (const knob of knobs) toZero ? controlsById[knob].setScaledValue(0) : controlsById[knob].reset();
+      });
+      el.append(part.el);
+    }
+    return { el };
+  }
+
   // A recorded buffer on a canvas, oldest on the left, and the box over the part that loops (from Sloth
   // No More). t: { wave (peaks 0 to 1), begin and size (parts of the buffer), head, on (frozen) }.
   function waveBox(ctx, { x, y, w, h }, { wave, begin = 0, size = 1, head = 0, on = false }) {
@@ -484,5 +501,5 @@ window.Lab = (() => {
     }
   }
 
-  return { control, controls, picture, knob, amount, plainKnob, fader, crossfader, slides, slider, fine, pill, button, fineButton, choice, capacitor, lorenz, reading, meter, fit, moved, movedFader, waveBox };
+  return { control, controls, picture, knob, amount, plainKnob, fader, crossfader, slides, slider, fine, pill, button, fineButton, choice, capacitor, lorenz, reading, meter, fit, moved, movedFader, waveBox, resets };
 })();
