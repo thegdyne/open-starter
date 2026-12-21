@@ -67,7 +67,8 @@
 
   WIRING parts (each gives { el }):
     Lab.knob(c.x, { colour })   Lab.fader(c.x)   with an attenuverter beside them when c.x has one (withMods)
-    Lab.input(c)  the input strip: Input, Mute and its meter
+    Lab.input(c)  the input strip: Input, Mute and its meter, on the header's left
+    Lab.output()  the output meter, labelled OUTPUT, on the header's right; .hit(peak.out)
     Lab.amount(c.x, { tag: "Q1", tagClass: "q1" })  a small knob, -1 to 1, on its own
     Lab.resets(c, [{ id, knobs: [ids] }, { id, knobs: [ids], toZero: true }])  a section's Reset buttons, put in its section-label.
     Every section with knobs has a Reset (its knobs back to def); one with attenuverters also a Reset Mod (them to 0).
@@ -126,9 +127,9 @@
 <!-- ===== PANEL ===== -->
 <div class="panel" id="panel" style="width: 1000px;">
   <div class="panel-header">
-    <div class="subbrand">Rumination Lab</div>
+    <div id="input"></div>
     <div class="nameplate">Sketch</div>
-    <div><div id="input"></div><div id="meter" style="width:90px;"></div></div>
+    <div style="gap:28px;"><div class="subbrand">Rumination Lab</div><div id="output"></div></div>
   </div>
 
   <div class="panel-row">
@@ -208,13 +209,13 @@ put("delayLabel", Lab.resets(c, [{ id: "delay_reset", knobs: ["time", "feedback"
 put("reverbLabel", Lab.resets(c, [{ id: "reverb_reset", knobs: ["decay", "bright", "reverb"] }, { id: "reverb_mod_reset", knobs: ["decay_mod", "bright_mod", "reverb_mod"], toZero: true }]));
 
 const drawScope = Lab.lorenz(document.getElementById("scope"));
-const hitMeter = Lab.meter(document.getElementById("meter"), 2);
+const out = put("output", Lab.output());
 
 Lab.fit(document.getElementById("panel"), 40, 100);
 
 // What the sound sends with lab.show() arrives here, 30 times a second.
 Lab.sketch(c, (shown, peak) => {
-  hitMeter(peak.out);
+  out.hit(peak.out);
   if (shown.lorenz) {
     const [x, z, q] = shown.lorenz;
     drawScope(x, z);

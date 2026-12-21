@@ -143,6 +143,7 @@ html, body {
   color: #e0c48f; display: flex; justify-content: space-between; align-items: center; white-space: nowrap;
 }
 .input-strip { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+.output-strip { display: flex; align-items: center; gap: 8px; white-space: nowrap; font: 11px var(--mono); color: var(--cream); }
 .input-knob { display: flex; align-items: center; gap: 6px; cursor: ns-resize; font: 11px var(--mono); color: var(--cream); }
 .input-db { width: 46px; }
 .input-strip .meter { width: 44px; flex: none; }

@@ -520,6 +520,15 @@ window.Lab = (() => {
     return { el };
   }
 
+  // The output meter for the header's right, labelled OUTPUT, as Lab.input is on its left. hit([left, right]).
+  function output({ width = 90 } = {}) {
+    const el = make("output-strip", `<span>OUTPUT</span>`), meterEl = make("output-meter");
+    meterEl.style.width = width + "px";
+    meterEl.title = "What goes out, left and right";
+    el.append(meterEl);
+    return { el, hit: meter(meterEl, 2) };
+  }
+
   // Where modulation has taken each control, in phase order, 0 to 1: what a plugin's live() sends as
   // "moved" (rumination::Targets' normalised values). The sketch does this by itself.
   function showMoved(c, values) {
@@ -547,5 +556,5 @@ window.Lab = (() => {
     }
   }
 
-  return { control, controls, picture, knob, amount, plainKnob, fader, crossfader, slides, slider, fine, pill, button, fineButton, choice, capacitor, lorenz, reading, meter, fit, moved, movedFader, waveBox, resets, withMods, input, showMoved };
+  return { control, controls, picture, knob, amount, plainKnob, fader, crossfader, slides, slider, fine, pill, button, fineButton, choice, capacitor, lorenz, reading, meter, fit, moved, movedFader, waveBox, resets, withMods, input, output, showMoved };
 })();
