@@ -588,7 +588,7 @@ TEST_CASE ("Library: each reverb space rings for as long as its space does, in t
         double low, mid, high;   // RT60 at 125 Hz, 500 Hz and 8 kHz
     };
     for (const auto& t : { Target { 1, 0.6, 0.5, 0.3 }, Target { 2, 1.6, 1.6, 0.9 }, Target { 3, 2.6, 2.1, 1.05 },
-                           Target { 4, 1.5, 2.4, 2.0 }, Target { 6, 2.6, 2.4, 1.5 } })
+                           Target { 4, 1.5, 2.4, 2.0 } })
     {
         const auto response = impulseOf (t.type, 9.0);
         CAPTURE (t.type);
@@ -683,5 +683,77 @@ TEST_CASE ("Library: a reverb space holds when frozen, and stays in bounds at it
         }
         CHECK (held.sensible);
         CHECK (held.peak > 0.001f);
+    }
+}
+
+namespace
+{
+// Energy in a band round hz, in decibels, over a tenth of a second from at seconds.
+double bandEnergy (const std::vector<double>& response, double hz, double at)
+{
+    const double w = 6.283185307179586 * hz / rate, alpha = std::sin (w) / 6.0, a0 = 1.0 + alpha;
+    const double b0 = alpha / a0, b2 = -alpha / a0, a1 = -2.0 * std::cos (w) / a0, a2 = (1.0 - alpha) / a0;
+    double z[2][2] {}, energy = 0.0;
+    const auto from = static_cast<std::size_t> (at * rate), to = from + static_cast<std::size_t> (0.1 * rate);
+    for (std::size_t i = 0; i < to && i < response.size(); ++i)
+    {
+        auto v = response[i];
+        for (auto& stage : z)
+        {
+            const auto y = b0 * v + stage[0];
+            stage[0] = -a1 * y + stage[1];
+            stage[1] = b2 * v - a2 * y;
+            v = y;
+        }
+        if (i >= from)
+            energy += v * v;
+    }
+    return 10.0 * std::log10 (energy + 1e-24);
+}
+
+// A space's answer to a fifth of a second of A440.
+std::vector<double> noteThrough (int type, rumination::Spaces::Settings settings, double seconds)
+{
+    const auto space = std::make_unique<rumination::Spaces>();
+    space->prepare (rate);
+    settings.type = type;
+    space->set (settings);
+    std::vector<double> out (static_cast<std::size_t> (seconds * rate));
+    for (std::size_t i = 0; i < out.size(); ++i)
+    {
+        const auto x = i < static_cast<std::size_t> (0.2 * rate) ? 0.3f * static_cast<float> (std::sin (6.283185307179586 * 440.0 * static_cast<double> (i) / rate)) : 0.0f;
+        const auto o = space->tick ({ x, x });
+        out[i] = 0.5 * (o.left + o.right);
+    }
+    return out;
+}
+}
+
+TEST_CASE ("Library: Shimmer climbs: its octaves overtake the note", "[library]")
+{
+    rumination::Spaces::Settings full;
+    full.shimmer = 1.0f;
+    const auto heard = noteThrough (6, full, 2.2);
+    CHECK (bandEnergy (heard, 880.0, 1.0) > bandEnergy (heard, 440.0, 1.0) + 3.0);
+    CHECK (bandEnergy (heard, 1760.0, 2.0) > bandEnergy (heard, 440.0, 2.0) + 6.0);
+
+    rumination::Spaces::Settings none;
+    none.shimmer = 0.0f;
+    const auto plain = noteThrough (6, none, 1.2);
+    CHECK (bandEnergy (plain, 880.0, 1.0) < bandEnergy (plain, 440.0, 1.0) - 3.0);   // at 0 it still climbs a little: it is still Shimmer
+}
+
+TEST_CASE ("Library: Bright takes every space from dark to fully open", "[library]")
+{
+    for (int type = 1; type <= 6; ++type)
+    {
+        rumination::Spaces::Settings dark, open;
+        dark.highCut = 0.0f;
+        open.highCut = 1.0f;
+        dark.shimmer = open.shimmer = 0.0f;
+        const auto a = impulseOf (type, 1.0, dark), b = impulseOf (type, 1.0, open);
+        const auto tilt = [] (const std::vector<double>& r) { return bandEnergy (r, 8000.0, 0.0) - bandEnergy (r, 1000.0, 0.0); };
+        CAPTURE (type);
+        CHECK (tilt (b) > tilt (a) + 8.0);
     }
 }

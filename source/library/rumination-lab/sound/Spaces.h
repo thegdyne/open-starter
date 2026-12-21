@@ -89,7 +89,9 @@ struct Space
 //   highs, the lows shorter (a plate's lows die first).
 // - Spring: a long Accutronics tank (two springs, about 33 and 41 ms a trip). Band-limited to about 90 Hz to
 //   4.5 kHz, about 2.5 s, every repeat a falling chirp.
-// - Shimmer: a large hall whose tail climbs in octaves.
+// - Shimmer: a long, bright tail (8 s) in which part of every trip round the tank is shifted up an octave,
+//   so the octaves overtake the note within a second and a second octave follows; the shimmer setting sets
+//   how fast.
 inline constexpr std::size_t count = 7;   // 0 is Pedal, the old voicing, played by Reverb.h
 inline Space spacePreset (std::size_t type) noexcept
 {
@@ -114,7 +116,7 @@ inline Space spacePreset (std::size_t type) noexcept
             s.level = 1.88;
             break;
         case 6:   // Shimmer
-            s = { 0.015, 2.329, 2.229, 1.461, 1.6, 9000.0, 1.0, 1.3, 1.0, 0.2, 0.0008, 0.05, 6, 1.0, 0.886, false };
+            s = { 0.015, 5.0, 8.0, 7.0, 1.6, 14000.0, 1.0, 1.3, 1.0, 0.2, 0.0008, 0.05, 6, 1.0, 0.72, false };
             break;
         default:
             break;
@@ -160,6 +162,8 @@ public:
             b->low.z1 = b->low.z2 = b->high.z1 = b->high.z2 = 0.0;
         outA = outB = 0.0f;
         fresh = true;
+        octave.clear();
+        carriedB = carriedUp = 0.0f;
     }
 
     // size is the tank's scale; rt in seconds; frozen holds the tail.
@@ -193,6 +197,10 @@ public:
         excursion = static_cast<float> (16.0 * ratio * wobble);
     }
 
+    // How much of every trip climbs an octave (Shimmer); 0 for none.
+    void setClimb (float amount) noexcept { climb = std::clamp (amount, 0.0f, 0.6f); }
+    static constexpr float shifterMakeUp = 1.33f;   // the octave shifter's grains lose about 2.5 dB a pass
+
     // Mono in; the plate's left and right out.
     void tick (float in, float& left, float& right) noexcept
     {
@@ -214,12 +222,25 @@ public:
         auto a = allpass (halfA[0], feedA, len (lengthA[0]) + wobA, -diffusion1, true);
         a = delay (halfA[1], a, len (lengthA[1]));
         a = bandsA.tick (a, gMid);
+        if (climb > 0.0f)
+        {
+            // Shimmer: part of every trip is shifted up an octave, so the tail climbs, trip by trip.
+            float ua = 0.0f, ub = 0.0f;
+            octave.tick (a, carriedB, ua, ub);
+            a = (1.0f - climb) * a + climb * shifterMakeUp * ua;
+            carriedUp = shifterMakeUp * ub;
+        }
         a = allpass (halfA[2], a, len (lengthA[2]), diffusion2);
         outA = delay (halfA[3], a, len (lengthA[3]));
 
         auto b = allpass (halfB[0], feedB, len (lengthB[0]) + wobB, -diffusion1, true);
         b = delay (halfB[1], b, len (lengthB[1]));
         b = bandsB.tick (b, gMid);
+        if (climb > 0.0f)
+        {
+            carriedB = b;
+            b = (1.0f - climb) * b + climb * carriedUp;
+        }
         b = allpass (halfB[2], b, len (lengthB[2]), diffusion2);
         outB = delay (halfB[3], b, len (lengthB[3]));
 
@@ -311,6 +332,8 @@ private:
     float gLow = 0.5f, gMid = 0.5f, gHigh = 0.5f;
     float diffusion1 = 0.7f, diffusion2 = 0.5f, excursion = 0.0f;
     bool hold = false;
+    timelooper::slot::OctaveShimmer octave;
+    float climb = 0.0f, carriedB = 0.0f, carriedUp = 0.0f;
 };
 
 // The walls: count reflections between from and to seconds, louder the earlier, alternately off the left and the
@@ -331,7 +354,7 @@ public:
         dark = 0.0f;
     }
 
-    void set (double level, double from, double to, int howMany, double size) noexcept
+    void set (double level, double from, double to, int howMany, double size, double darkHz) noexcept
     {
         n = static_cast<std::size_t> (std::clamp (howMany, 0, static_cast<int> (most)));
         std::uint32_t seed = 0x9e3779b9u;
@@ -347,7 +370,7 @@ public:
             gainL[i] = g * side;
             gainR[i] = g * (1.35f - side);
         }
-        darkStep = onePole (6000.0, rate);
+        darkStep = onePole (darkHz, rate);
     }
 
     void tick (float in, float& left, float& right) noexcept
@@ -414,7 +437,7 @@ public:
         untilWobble = 0;
     }
 
-    void set (double rt, double size, bool frozen) noexcept
+    void set (double rt, double size, bool frozen, float jangleBy = 1.0f) noexcept
     {
         const auto t = trip * std::sqrt (size);
         length = std::max (8.0, t * rate);
@@ -422,6 +445,7 @@ public:
         gain = frozen ? 1.0f : static_cast<float> (std::pow (10.0, -3.0 * t / std::max (rt, 0.1)));
         highGain = frozen ? 1.0f : static_cast<float> (std::pow (10.0, -3.0 * t / 2.3 / std::max (rt * 0.6, 0.1)));
         hold = frozen;
+        jangle = jangleLevel * jangleBy;
     }
 
     float tick (float in) noexcept
@@ -472,7 +496,7 @@ public:
         wobble += wobbleStep * (wobbleTarget - wobble);
         back = loop.read (length + static_cast<double> (wobble));
         highBack = highLoop.read (highLength + 0.5 * static_cast<double> (wobble));
-        return drip + jangleLevel * h;
+        return drip + jangle * h;
     }
 
 private:
@@ -482,7 +506,7 @@ private:
     Line loop, highLoop;
     std::array<std::array<float, widest>, stages> xs {}, ys {};
     std::array<float, highStages> highX {}, highY {};
-    float gain = 0.9f, highGain = 0.9f, lowStep = 0.4f, splitStep = 0.4f, wobbleStep = 0.001f;
+    float jangle = jangleLevel, gain = 0.9f, highGain = 0.9f, lowStep = 0.4f, splitStep = 0.4f, wobbleStep = 0.001f;
     float low = 0.0f, dc = 0.0f, back = 0.0f, highBack = 0.0f, wobble = 0.0f, wobbleTarget = 0.0f;
     std::array<float, 4> split {};
     std::uint32_t random = 1;
@@ -494,8 +518,9 @@ private:
 class Springs
 {
 public:
-    void prepare (double rate)
+    void prepare (double newRate)
     {
+        rate = newRate;
         springs[0].prepare (rate, 0.0331, 11u);
         springs[1].prepare (rate, 0.0373, 23u);
         springs[2].prepare (rate, 0.0413, 37u);
@@ -509,10 +534,11 @@ public:
             s.clear();
         lowL = lowR = topL = topR = top2L = top2R = 0.0f;
     }
-    void set (double rt, double size, bool frozen) noexcept
+    void set (double rt, double size, bool frozen, double topHz, float jangleBy) noexcept
     {
         for (auto& s : springs)
-            s.set (rt, size, frozen);
+            s.set (rt, size, frozen, jangleBy);
+        topCut = onePole (std::min (topHz, rate * 0.45), rate);
     }
     void tick (float in, float& outL, float& outR) noexcept
     {
@@ -530,6 +556,7 @@ public:
 
 private:
     std::array<Spring, 3> springs;
+    double rate = 48000.0;
     float lowCut = 0.01f, topCut = 0.5f, lowL = 0.0f, lowR = 0.0f, topL = 0.0f, topR = 0.0f, top2L = 0.0f, top2R = 0.0f;
 };
 }
@@ -542,7 +569,7 @@ public:
     {
         float size = 1.0f, decay = 1.0f;   // times the space's own
         float preDelayMs = -1.0f;          // below 0: the space's own
-        float highCut = 0.5f;              // 0 darkest to 1 brightest, 0.5 the space's own
+        float highCut = 0.5f;              // Bright: 0 dark (about 1.2 kHz), 0.5 the space's own, 1 fully open
         float shimmer = 0.4f;              // the Shimmer space only
         int type = 3;
         bool freeze = false;
@@ -572,16 +599,21 @@ public:
         space = own ? custom : spaces::spacePreset (type);
         const auto size = std::clamp (static_cast<double> (s.size), 0.5, 2.0);
         const auto decay = std::clamp (static_cast<double> (s.decay), 0.25, 4.0);
-        const auto bright = std::exp2 (2.0 * std::clamp (static_cast<double> (s.highCut), 0.0, 1.0) - 1.0);
+        // Bright: the middle is the space's own. Down, the top end closes to about 1.2 kHz and the highs die
+        // quickly; up, it opens fully and the highs ring as long as the mids.
+        const auto k = std::clamp (static_cast<double> (s.highCut), 0.0, 1.0);
+        const auto toward = [k] (double mine, double dark, double open) {
+            return k < 0.5 ? mine * std::pow (dark / mine, 1.0 - 2.0 * k) : mine * std::pow (open / mine, 2.0 * k - 1.0);
+        };
         const auto mid = space.midRt * decay;
-        const auto high = std::min (space.highRt * decay * bright, mid * 1.2);
+        const auto high = std::min (toward (space.highRt * decay, 0.15 * mid, mid), mid * 1.05);
         if (space.spring)
-            springs.set (mid, size, s.freeze);
+            springs.set (mid, size, s.freeze, toward (6500.0, 2500.0, 14000.0), static_cast<float> (toward (1.0, 0.2, 2.2)));
         else
-            tank.set (space.size * size, space.lowRt * decay, mid, high, std::min (space.inputHz * bright, rate * 0.45), space.diffusion, space.wobble, s.freeze);
-        walls.set (s.freeze ? 0.0 : space.early, space.earlyFrom, space.earlyTo, space.earlyCount, size);
+            tank.set (space.size * size, space.lowRt * decay, mid, high, std::min (toward (space.inputHz, 1200.0, 20000.0), rate * 0.45), space.diffusion, space.wobble, s.freeze);
+        walls.set (s.freeze ? 0.0 : space.early, space.earlyFrom, space.earlyTo, space.earlyCount, size, std::min (toward (6000.0, 1500.0, 18000.0), rate * 0.45));
         preDelay = std::clamp ((s.preDelayMs < 0.0f ? space.preDelay : s.preDelayMs / 1000.0) * rate, 0.0, 0.19 * rate);
-        shimmerGain = type == 6 ? 0.45f * std::clamp (s.shimmer, 0.0f, 1.0f) : 0.0f;
+        tank.setClimb (type == 6 ? 0.12f + 0.4f * std::clamp (s.shimmer, 0.0f, 1.0f) : 0.0f);
     }
 
     // A pedal's own space in place of the type's (Settings still move it); none to go back to the types.
@@ -603,7 +635,7 @@ public:
             springs.tick (late, l, r);
         else
         {
-            tank.tick (late + shimmerBack, l, r);
+            tank.tick (late, l, r);
             const auto w = static_cast<float> (space.width);
             const auto mid = 0.5f * (l + r), side = 0.5f * (l - r) * w;
             l = static_cast<float> (space.tank) * (mid + side);
@@ -612,14 +644,6 @@ public:
             walls.tick (late, wl, wr);
             l += wl;
             r += wr;
-            if (shimmerGain > 0.0f)
-            {
-                float ul = 0.0f, ur = 0.0f;
-                octave.tick (l, r, ul, ur);
-                shimmerBack = shimmerGain * 0.5f * (ul + ur);
-            }
-            else
-                shimmerBack = 0.0f;
         }
         const auto level = static_cast<float> (space.level);
         return { level * l, level * r };
@@ -635,7 +659,6 @@ private:
     spaces::Walls walls;
     spaces::Springs springs;
     spaces::Line pre;
-    timelooper::slot::OctaveShimmer octave;
-    float shimmerGain = 0.0f, shimmerBack = 0.0f;
+
 };
 }
