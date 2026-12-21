@@ -252,6 +252,47 @@ Lab.sketch = (() => {
     return buffer;
   }
 
+  // A test sound for anything that catches or follows the beat: two bars of a breakbeat at 120 BPM, made here (kick,
+  // snare with ghost notes, hats), so its hits land exactly on the 16ths. Loops seamlessly.
+  function drums(context) {
+    const rate = context.sampleRate, sixteenth = 0.125, length = Math.round(rate * sixteenth * 32);
+    const buffer = context.createBuffer(2, length, rate), left = buffer.getChannelData(0), right = buffer.getChannelData(1);
+    let seed = 22222;
+    const noise = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 2147483648 - 1; };
+    // Each hit: [16th, kind, loudness]. K kick, S snare, G ghost snare, H closed hat, O open hat.
+    const bar = [[0, "K", 1], [2, "K", 0.8], [4, "S", 1], [7, "G", 0.45], [9, "G", 0.5], [10, "K", 0.9], [11, "K", 0.7],
+      [12, "S", 1], [15, "G", 0.4]];
+    const bar2 = [[0, "K", 1], [2, "K", 0.8], [4, "S", 1], [7, "G", 0.45], [9, "S", 0.7], [10, "K", 0.9], [12, "G", 0.5],
+      [14, "S", 1], [15, "O", 0.6]];
+    const hits = [...bar, ...bar2.map(([at, kind, loud]) => [at + 16, kind, loud])];
+    for (let k = 0; k < 32; k += 2) if (k !== 31) hits.push([k, "H", k % 4 === 0 ? 0.55 : 0.4]);
+    for (const [at, kind, loud] of hits) {
+      const start = Math.round(at * sixteenth * rate), pan = kind === "H" || kind === "O" ? 0.25 : kind === "K" ? 0 : -0.1;
+      const long = { K: 0.45, S: 0.3, G: 0.12, H: 0.06, O: 0.3 }[kind];
+      let phase = 0, hp = 0, last = 0;
+      for (let i = 0; i < long * rate; i++) {
+        const t = i / rate, at2 = (start + i) % length;
+        let v = 0;
+        if (kind === "K") {
+          phase += 2 * Math.PI * (45 + 110 * Math.exp(-t * 28)) / rate;
+          v = Math.sin(phase) * Math.exp(-t * 7) + (t < 0.002 ? noise() * 0.5 : 0);
+        } else if (kind === "S" || kind === "G") {
+          phase += 2 * Math.PI * 185 / rate;
+          v = 0.5 * Math.sin(phase) * Math.exp(-t * 30) + 0.7 * noise() * Math.exp(-t * (kind === "G" ? 35 : 18));
+        } else {
+          const n = noise();
+          hp = 0.6 * (hp + n - last);   // only the top of the noise
+          last = n;
+          v = hp * Math.exp(-t * (kind === "O" ? 9 : 60));
+        }
+        v *= 0.5 * loud * Math.min(1, t * 2000);
+        left[at2] += v * (1 - pan);
+        right[at2] += v * (1 + pan);
+      }
+    }
+    return buffer;
+  }
+
   // Another test sound: a made-up voice, in phrases with pauses between them, for anything that
   // listens for speech. One pause in the middle of the first phrase is only 0.8 s.
   function babble(context) {
@@ -311,7 +352,7 @@ Lab.sketch = (() => {
 
   // Starts the sketch: a bar along the top with the sound source and MIDI, and the sound itself.
   // show(shown, peak), 30 times a second, gets what lab.show sent and the in and out peaks.
-  // { test: "voice" } swaps the test riff for a made-up voice.
+  // { test: "voice" } swaps the test riff for a made-up voice, { test: "drums" } for a breakbeat.
   return (controls, show = () => {}, { test = "riff" } = {}) => {
     const bar = document.createElement("div");
     bar.className = "sketch-bar";
@@ -362,7 +403,7 @@ Lab.sketch = (() => {
       try { say("error", ""); await start(); await what(); lit(which); } catch (error) { say("error", `${error.name}: ${error.message}`); }
     };
     const on = (which, what) => { bar.querySelector(`[data-do="${which}"]`).onclick = what; };
-    on("riff", run("riff", () => play((test === "voice" ? babble : riff)(context))));
+    on("riff", run("riff", () => play(({ voice: babble, drums }[test] ?? riff)(context))));
     on("file", () => file.click());
     file.onchange = run("file", async () => { if (file.files[0]) play(await context.decodeAudioData(await file.files[0].arrayBuffer())); file.value = ""; });
     on("mic", run("mic", async () => {
