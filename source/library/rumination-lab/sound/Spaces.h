@@ -1,0 +1,585 @@
+#pragma once
+
+#include "../../timelooper/TickMath.h"
+#include "../../timelooper/reverbs/SlotStages.h"
+#include "Frame.h"
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <cstddef>
+#include <cstdint>
+#include <vector>
+
+// Rumination Lab's reverb spaces: Room, Chamber, Hall, Plate, Spring and Shimmer, each voiced to measure like the
+// space it is named for. Built on Jon Dattorro's plate ("Effect Design, Part 1", J. Audio Eng. Soc., 1997), the
+// same figure-of-eight tank as Time Looper's, run at the host's rate with one tank and the paper's stereo taps,
+// and with one change: in each half of the tank a crossover sets how long the lows, mids and highs ring, so a
+// hall's lows outlast its mids and a plate's are shorter, as they measure. A space is a pre-delay, its early
+// reflections (the walls), the tank and, for Shimmer, an octave climbing in the tail.
+//
+// The Spring is its own model, after Välimäki, Parker and Abel, "Parametric spring reverberation effect"
+// (J. Audio Eng. Soc., 2010): two springs, each a loop whose every trip goes through a chain of stretched
+// allpasses that hold back the highs under about 4 kHz much longer than the lows. That is the drip: every
+// repeat comes back as a falling chirp.
+//
+// The targets each space is tuned to are in spacePresets; tests/Library.cpp measures them.
+namespace rumination
+{
+namespace spaces
+{
+// A delay line at the host rate. read (k) is the sample written k writes ago, 0 the latest.
+class Line
+{
+public:
+    void prepare (std::size_t longest)
+    {
+        std::size_t n = 1;
+        while (n < longest + 4)
+            n <<= 1;
+        buffer.assign (n, 0.0f);
+        mask = n - 1;
+        at = 0;
+    }
+    void clear() noexcept { std::fill (buffer.begin(), buffer.end(), 0.0f); }
+    void write (float x) noexcept
+    {
+        at = (at + 1) & mask;
+        buffer[at] = x;
+    }
+    float read (std::size_t ago) const noexcept { return buffer[(at - ago) & mask]; }
+    float read (double ago) const noexcept
+    {
+        const auto whole = static_cast<std::size_t> (ago);
+        const auto a = read (whole), b = read (whole + 1);
+        return a + (b - a) * static_cast<float> (ago - static_cast<double> (whole));
+    }
+
+private:
+    std::vector<float> buffer { 0.0f };
+    std::size_t mask = 0, at = 0;
+};
+
+// What a space is. Times in seconds; decay times are RT60, 60 dB down.
+struct Space
+{
+    double preDelay = 0.0;
+    double lowRt = 2.0, midRt = 2.0, highRt = 1.0;   // below 250 Hz, the middle, above 3 kHz
+    double size = 1.0;                                // the tank: 1 is the paper's plate
+    double inputHz = 9000.0;                          // the input's top end
+    double diffusion = 1.0;                           // the input diffusers: 1 is the paper's
+    double wobble = 1.0;                              // the tank's slow pitch drift: 1 is the paper's 16 samples
+    double width = 1.0;                               // stereo: 0 mono, 1 the plate's own
+    // The walls: first reflections spread from earlyFrom to earlyTo seconds, count of them, louder the earlier.
+    double early = 0.0, earlyFrom = 0.0, earlyTo = 0.0;
+    int earlyCount = 0;
+    double tank = 1.0;                                // how loud the tail is against the reflections
+    double level = 1.0;                               // output trim, so every space is as loud
+    bool spring = false;
+};
+
+// The decay times below are set so each space measures as its target (tests/Library.cpp checks them), and the
+// levels so every space is as loud. Targets, from how these spaces measure:
+// - Room: a live room about 5 x 4 x 3 m. Reflections from the first millisecond, dense by 20 ms; RT60 about
+//   0.5 s, the lows a little longer, the highs gone in 0.3 s.
+// - Chamber: a hard-walled echo chamber (Capitol, Abbey Road). A short gap, strong dense reflections; 1.6 s,
+//   flat in the lows, the highs dying sooner.
+// - Hall: a concert hall. A clear 20 ms gap, sparse reflections out to 80 ms, wide; 2.1 s in the middle, the
+//   lows 1.25 times that, the highs about half.
+// - Plate: an EMT 140 at a medium damper. No gap, no walls, dense at once and bright; 2.4 s in the middle and
+//   highs, the lows shorter (a plate's lows die first).
+// - Spring: a long Accutronics tank (two springs, about 33 and 41 ms a trip). Band-limited to about 90 Hz to
+//   4.5 kHz, about 2.5 s, every repeat a falling chirp.
+// - Shimmer: a large hall whose tail climbs in octaves.
+inline constexpr std::size_t count = 7;   // 0 is Pedal, the old voicing, played by Reverb.h
+inline Space spacePreset (std::size_t type) noexcept
+{
+    Space s;
+    switch (type)
+    {
+        case 1:   // Room
+            s = { 0.0, 0.741, 0.444, 0.236, 0.28, 7000.0, 0.9, 0.6, 0.8, 0.85, 0.0007, 0.022, 14, 0.55, 0.934, false };
+            break;
+        case 2:   // Chamber
+            s = { 0.006, 1.465, 1.578, 0.936, 0.75, 8000.0, 1.0, 0.8, 0.85, 0.55, 0.0008, 0.03, 12, 0.85, 0.936, false };
+            break;
+        case 3:   // Hall
+            s = { 0.020, 2.388, 2.035, 1.080, 1.55, 7000.0, 1.0, 1.2, 1.0, 0.4, 0.0008, 0.065, 8, 1.0, 0.911, false };
+            break;
+        case 4:   // Plate
+            s = { 0.0, 1.365, 2.411, 1.997, 1.0, 16000.0, 1.0, 1.0, 1.0, 0.0, 0.0, 0.0, 0, 1.0, 0.692, false };
+            break;
+        case 5:   // Spring
+            s.spring = true;
+            s.lowRt = s.midRt = 2.585;
+            s.level = 1.163;
+            break;
+        case 6:   // Shimmer
+            s = { 0.015, 2.329, 2.229, 1.461, 1.6, 9000.0, 1.0, 1.3, 1.0, 0.2, 0.0008, 0.05, 6, 1.0, 0.886, false };
+            break;
+        default:
+            break;
+    }
+    return s;
+}
+
+// A one-pole low-pass's step for a corner at hz.
+inline float onePole (double hz, double rate) noexcept { return static_cast<float> (1.0 - std::exp (-6.283185307179586 * hz / rate)); }
+
+// Dattorro's tank, with a three-band decay in each half.
+class Tank
+{
+public:
+    static constexpr double paperRate = 29761.0, largest = 3.2;
+
+    void prepare (double newRate)
+    {
+        rate = newRate;
+        const auto most = [&] (double paper) { return static_cast<std::size_t> (paper * rate / paperRate * largest) + 64; };
+        for (std::size_t i = 0; i < 4; ++i)
+            input[i].prepare (static_cast<std::size_t> (inputLength[i] * rate / paperRate) + 8);
+        for (std::size_t i = 0; i < 4; ++i)
+        {
+            halfA[i].prepare (most (lengthA[i]));
+            halfB[i].prepare (most (lengthB[i]));
+        }
+        step = 6.283185307179586 * 1.0 / rate;   // the wobble: about 1 Hz, as in the paper
+        glide = 1.0 - std::exp (-1.0 / (0.1 * rate));   // Size moves over about 0.1 s
+        clear();
+    }
+
+    void clear() noexcept
+    {
+        for (auto& l : input)
+            l.clear();
+        for (auto& l : halfA)
+            l.clear();
+        for (auto& l : halfB)
+            l.clear();
+        bandwidth = 0.0f;
+        for (auto* b : { &bandsA, &bandsB })
+            b->low.z1 = b->low.z2 = b->high.z1 = b->high.z2 = 0.0;
+        outA = outB = 0.0f;
+        fresh = true;
+    }
+
+    // size is the tank's scale; rt in seconds; frozen holds the tail.
+    void set (double size, double lowRt, double midRt, double highRt, double inputHz, double diffusion, double wobble, bool frozen) noexcept
+    {
+        targetScale = std::clamp (size, 0.25, largest);
+        if (fresh)
+        {
+            scale = targetScale;   // a new space starts at its size; a change of Size glides
+            fresh = false;
+        }
+        const auto ratio = rate / paperRate;
+        // One half's trip, in seconds, at the target size.
+        const auto half = (lengthA[0] + lengthA[1] + lengthA[2] + lengthA[3]) * ratio * targetScale / rate;
+        const auto gain = [&] (double rt) { return frozen ? 1.0f : static_cast<float> (std::min (0.9995, std::pow (10.0, -3.0 * half / std::max (rt, 0.05)))); };
+        gLow = gain (lowRt);
+        gMid = gain (midRt);
+        gHigh = gain (highRt);
+        for (auto* bands : { &bandsA, &bandsB })
+        {
+            bands->low.set (true, 250.0, gLow / gMid, rate);
+            bands->high.set (false, 3000.0, gHigh / gMid, rate);
+        }
+        bw = frozen ? 0.0f : onePole (inputHz, rate);
+        hold = frozen;
+        const auto d = static_cast<float> (std::clamp (diffusion, 0.0, 1.13));
+        for (std::size_t i = 0; i < 4; ++i)
+            inputGain[i] = inputGainFull[i] * d;
+        diffusion1 = std::min (0.85f, 0.7f * d);
+        diffusion2 = std::clamp (std::sqrt (gMid) + 0.15f, 0.25f, 0.5f) * std::min (1.0f, d);
+        excursion = static_cast<float> (16.0 * ratio * wobble);
+    }
+
+    // Mono in; the plate's left and right out.
+    void tick (float in, float& left, float& right) noexcept
+    {
+        scale += glide * (targetScale - scale);
+        const auto ratio = rate / paperRate * scale;
+        phase += step;
+        if (phase > 6.283185307179586)
+            phase -= 6.283185307179586;
+        const auto wobA = static_cast<float> (std::sin (phase)) * excursion, wobB = static_cast<float> (std::cos (phase)) * excursion;
+
+        bandwidth += bw * ((hold ? 0.0f : in) - bandwidth);
+        auto x = bandwidth;
+        for (std::size_t i = 0; i < 4; ++i)
+            x = allpass (input[i], x, inputLength[i] * rate / paperRate, inputGain[i]);
+
+        const auto len = [&] (double paper) { return std::max (2.0, paper * ratio); };
+        const auto feedA = safety (x + outB), feedB = safety (x + outA);
+
+        auto a = allpass (halfA[0], feedA, len (lengthA[0]) + wobA, -diffusion1, true);
+        a = delay (halfA[1], a, len (lengthA[1]));
+        a = bandsA.tick (a, gMid);
+        a = allpass (halfA[2], a, len (lengthA[2]), diffusion2);
+        outA = delay (halfA[3], a, len (lengthA[3]));
+
+        auto b = allpass (halfB[0], feedB, len (lengthB[0]) + wobB, -diffusion1, true);
+        b = delay (halfB[1], b, len (lengthB[1]));
+        b = bandsB.tick (b, gMid);
+        b = allpass (halfB[2], b, len (lengthB[2]), diffusion2);
+        outB = delay (halfB[3], b, len (lengthB[3]));
+
+        // The paper's output taps (Table 2), scaled with the tank.
+        const auto at = [&] (double paper) { return static_cast<std::size_t> (std::max (1.0, paper * ratio)); };
+        left = halfB[1].read (at (266.0)) + halfB[1].read (at (2974.0)) - halfB[2].read (at (1913.0)) + halfB[3].read (at (1996.0))
+               - halfA[1].read (at (1990.0)) - halfA[2].read (at (187.0)) - halfA[3].read (at (1066.0));
+        right = halfA[1].read (at (353.0)) + halfA[1].read (at (3627.0)) - halfA[2].read (at (1228.0)) + halfA[3].read (at (2673.0))
+                - halfB[1].read (at (2111.0)) - halfB[2].read (at (335.0)) - halfB[3].read (at (121.0));
+        left *= 0.6f;
+        right *= 0.6f;
+    }
+
+private:
+    // A shelf (RBJ's cookbook): gain at one end, unity at the other, so a band's gain is exact.
+    struct Shelf
+    {
+        double b0 = 1, b1 = 0, b2 = 0, a1 = 0, a2 = 0;
+        double z1 = 0, z2 = 0;
+        void set (bool low, double hz, double gain, double rate) noexcept
+        {
+            const auto A = std::sqrt (std::max (gain, 1e-6)), w = 6.283185307179586 * hz / rate, c = std::cos (w);
+            const auto alpha = std::sin (w) / 2.0 * std::sqrt (2.0), r = 2.0 * std::sqrt (A) * alpha;
+            double n0, n1, n2, d0, d1, d2;
+            if (low)
+            {
+                n0 = A * ((A + 1) - (A - 1) * c + r); n1 = 2 * A * ((A - 1) - (A + 1) * c); n2 = A * ((A + 1) - (A - 1) * c - r);
+                d0 = (A + 1) + (A - 1) * c + r; d1 = -2 * ((A - 1) + (A + 1) * c); d2 = (A + 1) + (A - 1) * c - r;
+            }
+            else
+            {
+                n0 = A * ((A + 1) + (A - 1) * c + r); n1 = -2 * A * ((A - 1) + (A + 1) * c); n2 = A * ((A + 1) + (A - 1) * c - r);
+                d0 = (A + 1) - (A - 1) * c + r; d1 = 2 * ((A - 1) - (A + 1) * c); d2 = (A + 1) - (A - 1) * c - r;
+            }
+            b0 = n0 / d0; b1 = n1 / d0; b2 = n2 / d0; a1 = d1 / d0; a2 = d2 / d0;
+        }
+        float tick (float x) noexcept
+        {
+            const auto y = b0 * x + z1;
+            z1 = b1 * x - a1 * y + z2;
+            z2 = b2 * x - a2 * y;
+            return static_cast<float> (y);
+        }
+    };
+    // In each half: how long the lows, mids and highs ring. The mids' gain per trip through the half, and a low
+    // shelf (250 Hz) and a high shelf (3 kHz) taking the lows and highs to theirs.
+    struct Bands
+    {
+        Shelf low, high;
+        float tick (float x, float gm) noexcept { return gm * high.tick (low.tick (x)); }
+    };
+
+    // Only the two that wobble read between samples, as in the paper: reading between them dulls the highs a
+    // little on every pass, by an amount that depends on the rate.
+    static float allpass (Line& line, float in, double length, float gain, bool moving = false) noexcept
+    {
+        const auto back = std::max (1.0, length) - 1.0;
+        const auto delayed = moving ? line.read (back) : line.read (static_cast<std::size_t> (std::lround (back)));
+        const auto v = in + gain * delayed;
+        line.write (v);
+        return delayed - gain * v;
+    }
+    static float delay (Line& line, float in, double length) noexcept
+    {
+        const auto out = line.read (static_cast<std::size_t> (length) - 1);
+        line.write (in);
+        return out;
+    }
+    static float safety (float x) noexcept
+    {
+        const auto size = std::abs (x);
+        if (size <= 0.6f)
+            return x;
+        const auto bent = 0.6f + 0.4f * std::tanh ((size - 0.6f) / 0.4f);
+        return x < 0.0f ? -bent : bent;
+    }
+
+    static constexpr std::array<double, 4> inputLength { 142.0, 107.0, 379.0, 277.0 };
+    static constexpr std::array<float, 4> inputGainFull { 0.75f, 0.75f, 0.625f, 0.625f };
+    static constexpr std::array<double, 4> lengthA { 672.0, 4453.0, 1800.0, 3720.0 };
+    static constexpr std::array<double, 4> lengthB { 908.0, 4217.0, 2656.0, 3163.0 };
+
+    double rate = 48000.0, scale = 1.0, targetScale = 1.0, phase = 0.0, step = 0.0, glide = 0.0002;
+    bool fresh = true;
+    std::array<Line, 4> input, halfA, halfB;
+    Bands bandsA, bandsB;
+    std::array<float, 4> inputGain {};
+    float bandwidth = 0.0f, bw = 0.5f, outA = 0.0f, outB = 0.0f;
+    float gLow = 0.5f, gMid = 0.5f, gHigh = 0.5f;
+    float diffusion1 = 0.7f, diffusion2 = 0.5f, excursion = 0.0f;
+    bool hold = false;
+};
+
+// The walls: count reflections between from and to seconds, louder the earlier, alternately off the left and the
+// right wall, each a little darker than the last. Fixed by a seed, so a space always sounds the same.
+class Walls
+{
+public:
+    static constexpr std::size_t most = 16;
+
+    void prepare (double newRate)
+    {
+        rate = newRate;
+        line.prepare (static_cast<std::size_t> (0.2 * rate * 2.0));
+    }
+    void clear() noexcept
+    {
+        line.clear();
+        dark = 0.0f;
+    }
+
+    void set (double level, double from, double to, int count, double size) noexcept
+    {
+        n = static_cast<std::size_t> (std::clamp (count, 0, static_cast<int> (most)));
+        std::uint32_t seed = 0x9e3779b9u;
+        for (std::size_t i = 0; i < n; ++i)
+        {
+            seed = seed * 1664525u + 1013904223u;
+            const auto jitter = (static_cast<double> (seed >> 8) / 16777216.0 - 0.5) * 0.6;
+            const auto along = (static_cast<double> (i) + 0.5 + jitter) / static_cast<double> (n);
+            const auto t = (from + (to - from) * along * along) * size;   // closer together early
+            taps[i] = std::max (1.0, t * rate);
+            const auto g = static_cast<float> (level * std::pow (0.82, static_cast<double> (i)));
+            const auto side = (i % 2 == 0) ? 1.0f : 0.35f;
+            gainL[i] = g * side;
+            gainR[i] = g * (1.35f - side);
+        }
+        darkStep = onePole (6000.0, rate);
+    }
+
+    void tick (float in, float& left, float& right) noexcept
+    {
+        dark += darkStep * (in - dark);
+        line.write (dark);
+        left = right = 0.0f;
+        for (std::size_t i = 0; i < n; ++i)
+        {
+            const auto v = line.read (taps[i]);
+            left += gainL[i] * v;
+            right += gainR[i] * v;
+        }
+    }
+
+private:
+    double rate = 48000.0;
+    Line line;
+    std::array<double, most> taps {};
+    std::array<float, most> gainL {}, gainR {};
+    std::size_t n = 0;
+    float dark = 0.0f, darkStep = 0.5f;
+};
+
+// One spring: a loop whose every trip goes through a chain of stretched allpasses (the drip) and a low-pass.
+class Spring
+{
+public:
+    static constexpr std::size_t stages = 100;
+    static constexpr std::size_t widest = 16;   // the most an allpass is stretched
+
+    void prepare (double newRate, double tripSeconds)
+    {
+        rate = newRate;
+        trip = tripSeconds;
+        // Stretched so the chirps sit under about 4.3 kHz.
+        stretch = std::clamp<std::size_t> (static_cast<std::size_t> (std::lround (rate / (2.0 * 4300.0))), 1, widest);
+        loop.prepare (static_cast<std::size_t> (0.08 * rate * 2.0));
+        lowStep = onePole (4300.0, rate);
+        clear();
+    }
+    void clear() noexcept
+    {
+        loop.clear();
+        for (auto& s : xs)
+            s.fill (0.0f);
+        for (auto& s : ys)
+            s.fill (0.0f);
+        at = 0;
+        low1 = low2 = dc = back = 0.0f;
+    }
+
+    void set (double rt, double size, bool frozen) noexcept
+    {
+        length = std::max (8.0, trip * std::sqrt (size) * rate);
+        gain = frozen ? 1.0f : static_cast<float> (std::pow (10.0, -3.0 * trip * std::sqrt (size) / std::max (rt, 0.1)));
+        hold = frozen;
+    }
+
+    float tick (float in) noexcept
+    {
+        auto x = (hold ? 0.0f : 0.5f * in) + gain * back;
+        // y[n] = a x[n] + x[n-K] - a y[n-K]: each stage holds the highs back.
+        const auto k = (at + 1) % stretch;
+        for (std::size_t i = 0; i < stages; ++i)
+        {
+            const auto y = coefficient * x + xs[i][k] - coefficient * ys[i][k];
+            xs[i][k] = x;
+            ys[i][k] = y;
+            x = y;
+        }
+        at = k;
+        // Darker on every trip, no DC build-up.
+        low1 += lowStep * (x - low1);
+        low2 += lowStep * (low1 - low2);
+        const auto shaped = low2 - dc;
+        dc += 0.0005f * shaped;
+        loop.write (std::tanh (shaped));
+        back = loop.read (length);
+        return x;
+    }
+
+private:
+    static constexpr float coefficient = 0.62f;
+    double rate = 48000.0, trip = 0.035, length = 1600.0;
+    std::size_t stretch = 6, at = 0;
+    Line loop;
+    std::array<std::array<float, widest>, stages> xs {}, ys {};
+    float gain = 0.9f, lowStep = 0.4f, low1 = 0.0f, low2 = 0.0f, dc = 0.0f, back = 0.0f;
+    bool hold = false;
+};
+
+// Two springs, band-limited as a tank's pickups are.
+class Springs
+{
+public:
+    void prepare (double rate)
+    {
+        left.prepare (rate, 0.0331);
+        right.prepare (rate, 0.0413);
+        lowCut = onePole (90.0, rate);
+        clear();
+    }
+    void clear() noexcept
+    {
+        left.clear();
+        right.clear();
+        lowL = lowR = 0.0f;
+    }
+    void set (double rt, double size, bool frozen) noexcept
+    {
+        left.set (rt, size, frozen);
+        right.set (rt, size, frozen);
+    }
+    void tick (float in, float& outL, float& outR) noexcept
+    {
+        const auto a = left.tick (in), b = right.tick (in);
+        lowL += lowCut * (a - lowL);
+        lowR += lowCut * (b - lowR);
+        const auto l = a - lowL, r = b - lowR;
+        outL = 0.8f * l + 0.2f * r;
+        outR = 0.8f * r + 0.2f * l;
+    }
+
+private:
+    Spring left, right;
+    float lowCut = 0.01f, lowL = 0.0f, lowR = 0.0f;
+};
+}
+
+// A space, from its preset, moved by the player's Size, Decay, Hi Cut and Pre-delay.
+class Spaces
+{
+public:
+    struct Settings
+    {
+        float size = 1.0f, decay = 1.0f;   // times the space's own
+        float preDelayMs = -1.0f;          // below 0: the space's own
+        float highCut = 0.5f;              // 0 darkest to 1 brightest, 0.5 the space's own
+        float shimmer = 0.4f;              // the Shimmer space only
+        int type = 3;
+        bool freeze = false;
+    };
+
+    void prepare (double newRate)
+    {
+        rate = newRate;
+        tank.prepare (rate);
+        walls.prepare (rate);
+        springs.prepare (rate);
+        pre.prepare (static_cast<std::size_t> (0.2 * rate));
+        set (settings);
+    }
+
+    void set (const Settings& s) noexcept
+    {
+        settings = s;
+        const auto type = static_cast<std::size_t> (std::clamp (s.type, 1, static_cast<int> (spaces::count) - 1));
+        if (type != current)
+        {
+            tank.clear();
+            walls.clear();
+            springs.clear();
+            current = type;
+        }
+        space = own ? custom : spaces::spacePreset (type);
+        const auto size = std::clamp (static_cast<double> (s.size), 0.5, 2.0);
+        const auto decay = std::clamp (static_cast<double> (s.decay), 0.25, 4.0);
+        const auto bright = std::exp2 (2.0 * std::clamp (static_cast<double> (s.highCut), 0.0, 1.0) - 1.0);
+        const auto mid = space.midRt * decay;
+        const auto high = std::min (space.highRt * decay * bright, mid * 1.2);
+        if (space.spring)
+            springs.set (mid, size, s.freeze);
+        else
+            tank.set (space.size * size, space.lowRt * decay, mid, high, std::min (space.inputHz * bright, rate * 0.45), space.diffusion, space.wobble, s.freeze);
+        walls.set (s.freeze ? 0.0 : space.early, space.earlyFrom, space.earlyTo, space.earlyCount, size);
+        preDelay = std::clamp ((s.preDelayMs < 0.0f ? space.preDelay : s.preDelayMs / 1000.0) * rate, 0.0, 0.19 * rate);
+        shimmerGain = type == 6 ? 0.45f * std::clamp (s.shimmer, 0.0f, 1.0f) : 0.0f;
+    }
+
+    // A pedal's own space in place of the type's (Settings still move it); none to go back to the types.
+    void use (const spaces::Space* space) noexcept
+    {
+        own = space != nullptr;
+        if (own)
+            custom = *space;
+        set (settings);
+    }
+
+    Frame tick (Frame in) noexcept
+    {
+        const auto mono = 0.5f * (in.left + in.right);
+        pre.write (mono);
+        const auto late = preDelay >= 1.0 ? pre.read (preDelay - 1.0) : mono;
+        float l = 0.0f, r = 0.0f;
+        if (space.spring)
+            springs.tick (late, l, r);
+        else
+        {
+            tank.tick (late + shimmerBack, l, r);
+            const auto w = static_cast<float> (space.width);
+            const auto mid = 0.5f * (l + r), side = 0.5f * (l - r) * w;
+            l = static_cast<float> (space.tank) * (mid + side);
+            r = static_cast<float> (space.tank) * (mid - side);
+            float wl = 0.0f, wr = 0.0f;
+            walls.tick (late, wl, wr);
+            l += wl;
+            r += wr;
+            if (shimmerGain > 0.0f)
+            {
+                float ul = 0.0f, ur = 0.0f;
+                octave.tick (l, r, ul, ur);
+                shimmerBack = shimmerGain * 0.5f * (ul + ur);
+            }
+            else
+                shimmerBack = 0.0f;
+        }
+        const auto level = static_cast<float> (space.level);
+        return { level * l, level * r };
+    }
+
+private:
+    double rate = 48000.0, preDelay = 0.0;
+    Settings settings;
+    spaces::Space space, custom;
+    std::size_t current = 0;
+    bool own = false;
+    spaces::Tank tank;
+    spaces::Walls walls;
+    spaces::Springs springs;
+    spaces::Line pre;
+    timelooper::slot::OctaveShimmer octave;
+    float shimmerGain = 0.0f, shimmerBack = 0.0f;
+};
+}
