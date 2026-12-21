@@ -5,6 +5,10 @@ The starter's releases: each heading is a tag, `starter-<version>`, on the merge
 
 ## Unreleased
 
+- Reverb, after an independent review: no crackle when Size, Decay or Pre-delay move, a fade when the type
+  changes; Plate instant, dark and full; Room with a strong tail and reflections from 2.5 ms; Chamber lean
+  in the lows; Hall smoother; Spring with three springs, the jangle and its travel time; Shimmer climbing
+  inside the tank; Bright from dark to fully open on every type.
 - Reverb: Room, Chamber, Hall, Plate, Spring and Shimmer rebuilt (`sound/Spaces.h`) to measure like their
   spaces: each band's decay, the gap, the walls; a real dripping spring. Pedal is unchanged. Pre-delay and
   brightness now default to the type's own.

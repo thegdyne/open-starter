@@ -587,8 +587,8 @@ TEST_CASE ("Library: each reverb space rings for as long as its space does, in t
         int type;
         double low, mid, high;   // RT60 at 125 Hz, 500 Hz and 8 kHz
     };
-    for (const auto& t : { Target { 1, 0.6, 0.5, 0.3 }, Target { 2, 1.6, 1.6, 0.9 }, Target { 3, 2.6, 2.1, 1.05 },
-                           Target { 4, 1.5, 2.4, 2.0 } })
+    for (const auto& t : { Target { 1, 0.6, 0.5, 0.3 }, Target { 2, 1.1, 1.6, 0.9 }, Target { 3, 2.6, 2.1, 1.05 },
+                           Target { 4, 2.4, 2.4, 1.1 } })
     {
         const auto response = impulseOf (t.type, 9.0);
         CAPTURE (t.type);
@@ -596,13 +596,14 @@ TEST_CASE ("Library: each reverb space rings for as long as its space does, in t
         CHECK (std::abs (decayAt (response, 500.0) / t.mid - 1.0) < 0.1);
         CHECK (std::abs (decayAt (response, 8000.0) / t.high - 1.0) < 0.1);
     }
-    // A hall's lows outlast its mids; a plate's die first.
-    const auto hall = impulseOf (3, 9.0), plate = impulseOf (4, 9.0);
+    // A hall's lows outlast its mids; a chamber is lean in the lows; a plate's highs die well before its mids.
+    const auto hall = impulseOf (3, 9.0), chamber = impulseOf (2, 9.0), plate = impulseOf (4, 9.0);
     CHECK (decayAt (hall, 125.0) > 1.15 * decayAt (hall, 500.0));
-    CHECK (decayAt (plate, 125.0) < 0.75 * decayAt (plate, 500.0));
+    CHECK (decayAt (chamber, 125.0) < 0.8 * decayAt (chamber, 500.0));
+    CHECK (decayAt (plate, 8000.0) < 0.6 * decayAt (plate, 500.0));
 }
 
-TEST_CASE ("Library: a room and a plate start at once, a hall after its gap", "[library]")
+TEST_CASE ("Library: a plate starts at once, a room within a few milliseconds, a hall and a spring after their gaps", "[library]")
 {
     const auto firstOf = [] (int type) {
         const auto r = impulseOf (type, 0.2);
@@ -614,15 +615,17 @@ TEST_CASE ("Library: a room and a plate start at once, a hall after its gap", "[
                 return static_cast<double> (i) / rate;
         return 1.0;
     };
-    CHECK (firstOf (1) < 0.002);
-    CHECK (firstOf (4) < 0.012);
+    CHECK (firstOf (4) < 0.001);
+    CHECK (firstOf (1) > 0.0015);
+    CHECK (firstOf (1) < 0.004);
     CHECK (firstOf (3) > 0.019);
     CHECK (firstOf (3) < 0.025);
+    CHECK (firstOf (5) > 0.015);   // a spring sounds once the wave has run along it
 }
 
 TEST_CASE ("Library: the spring drips: on each trip its highs come back after its lows", "[library]")
 {
-    const auto r = impulseOf (5, 0.12);
+    const auto r = impulseOf (5, 0.15);
     // When a narrow band round hz is loudest in the first trip.
     const auto peakOf = [&] (double hz) {
         const double w = 6.283185307179586 * hz / rate, alpha = std::sin (w) / (2.0 * 4.0), a0 = 1.0 + alpha;
@@ -734,7 +737,7 @@ TEST_CASE ("Library: Shimmer climbs: its octaves overtake the note", "[library]"
     rumination::Spaces::Settings full;
     full.shimmer = 1.0f;
     const auto heard = noteThrough (6, full, 2.2);
-    CHECK (bandEnergy (heard, 880.0, 1.0) > bandEnergy (heard, 440.0, 1.0) + 3.0);
+    CHECK (bandEnergy (heard, 880.0, 1.5) > bandEnergy (heard, 440.0, 1.5) + 3.0);
     CHECK (bandEnergy (heard, 1760.0, 2.0) > bandEnergy (heard, 440.0, 2.0) + 6.0);
 
     rumination::Spaces::Settings none;
@@ -756,4 +759,44 @@ TEST_CASE ("Library: Bright takes every space from dark to fully open", "[librar
         CAPTURE (type);
         CHECK (tilt (b) > tilt (a) + 8.0);
     }
+}
+
+TEST_CASE ("Library: moving Size, Decay and Pre-delay, or changing type, makes no crackle", "[library]")
+{
+    // A held 220 Hz tone; at 1 s a control jumps. What lies above 6 kHz stays far below the tone.
+    for (int type = 1; type <= 6; ++type)
+        for (int change = 0; change < 4; ++change)
+        {
+            const auto space = std::make_unique<rumination::Spaces>();
+            space->prepare (rate);
+            rumination::Spaces::Settings settings;
+            settings.type = type;
+            settings.shimmer = 0.0f;
+            space->set (settings);
+            const double step = 1.0 - std::exp (-6.283185307179586 * 6000.0 / rate);
+            double z[4] {}, worst = 0.0;
+            for (int i = 0; i < 2 * second; ++i)
+            {
+                if (i == second)
+                {
+                    auto moved = settings;
+                    if (change == 0) moved.size = 1.8f;
+                    if (change == 1) moved.decay = 2.5f;
+                    if (change == 2) moved.preDelayMs = 120.0f;
+                    if (change == 3) moved.type = type == 3 ? 4 : 3;
+                    space->set (moved);
+                }
+                const auto x = 0.3f * static_cast<float> (std::sin (6.283185307179586 * 220.0 * static_cast<double> (i) / rate));
+                auto v = static_cast<double> (space->tick ({ x, x }).left);
+                for (auto& stage : z)
+                {
+                    stage += step * (v - stage);
+                    v -= stage;
+                }
+                if (i > second / 2)
+                    worst = std::max (worst, std::abs (v));
+            }
+            CAPTURE (type, change);
+            CHECK (20.0 * std::log10 (worst + 1e-12) < -50.0);
+        }
 }
