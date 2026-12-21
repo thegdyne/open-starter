@@ -62,7 +62,8 @@ takes the sound as it came. The page has `Lab.input (c)` in its header.
 ## Panel (`page/`)
 
 `lab.js` makes the controls, `lab.css` draws the rest, `parts/` has the rendered pictures.
-Open `parts.html` in a browser to see every part working; its script is the example to copy.
+Open `parts.html` in a browser to see every part working, on the sketches' walnut (`sketch/sketch.css`); its
+script is the example to copy.
 
 `Lab.withMods (list)` adds an attenuverter (`<id>_mod`) for every knob and fader in a control list, and
 `Lab.knob` and `Lab.fader` then draw it beside the control, with its phase as the tag. `Lab.input (c)` is
@@ -91,7 +92,8 @@ C++ for it is `Drive.h`, `Spectrum.h` and `SpectralNodes.h`.
 ## Pictures (`blender/`)
 
 `theme.json` has the colours and `parts.json` the shared parts. A pedal only renders its own
-panel, from the boxes in its `panel.json`. `build_library.py` says how at the top.
+panel, from the boxes in its `panel.json`. `build_library.py` says how at the top. Its `--wood` renders the
+board, cheeks, well and corner screws that sketches are drawn on, from the faceplates' own walnut.
 
 `nameplate.py` burns a pedal's name into a wooden plaque, with its look in `nameplate.json`. The page
 has `<div class="nameplate picture"><img src="./assets/nameplate.png" alt="Canon"></div>`, and
