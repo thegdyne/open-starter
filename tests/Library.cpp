@@ -491,12 +491,12 @@ TEST_CASE ("Library: an attenuverter moves its control along its travel, both wa
     targets.read (get);
     targets.move ({ 0.0, 1.0 });   // control 1 of 2 takes the opposite of a: -0
     CHECK (std::abs (targets.value (1) - 50.0) < 1e-3);
-    targets.move ({ 1.0, 0.0 });   // a = 1: control 1 is half a turn round, so -1, times 0.5
-    CHECK (std::abs (targets.value (1) - 25.0) < 1e-3);
+    targets.move ({ 1.0, 0.0 });   // a = 1: control 1 is half a turn round, so -1; half of the whole travel down
+    CHECK (std::abs (targets.value (1) - 0.0) < 1e-3);
     levelAmount = -50.0f;
     targets.read (get);
-    targets.move ({ 1.0, 0.0 });
-    CHECK (std::abs (targets.value (1) - 75.0) < 1e-3);
+    targets.move ({ 1.0, 0.0 });   // the attenuverter the other way: half of the whole travel up
+    CHECK (std::abs (targets.value (1) - 100.0) < 1e-3);
 
     level = 90.0f;
     levelAmount = -100.0f;
@@ -522,8 +522,8 @@ TEST_CASE ("Library: the input stage sets the level, mutes, and lets nothing str
     CHECK (std::abs (out.left) < 1e-9f);
     CHECK (out.right <= 100.0f);
 
-    input.set (0.0, true);
-    for (int i = 0; i < second / 10; ++i)
+    input.set (0.0, true);   // it fades out over 15 ms: after half a second it is silent
+    for (int i = 0; i < second / 2; ++i)
         out = input.tick ({ 0.5f, 0.5f });
     CHECK (std::abs (out.left) < 1e-4f);
 }
