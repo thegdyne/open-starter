@@ -120,8 +120,8 @@ public:
     std::size_t length() const noexcept { return keep; }
     // Where what was frozen starts, in samples from the oldest place: before it there is nothing.
     std::size_t firstHeld() const noexcept { return keep - have; }
-    // Seconds recorded so far, up to the buffer's length.
-    double recordedSeconds() const noexcept { return static_cast<double> (filled) / rate; }
+    // Seconds recorded so far, up to the buffer's length; frozen, what was frozen.
+    double recordedSeconds() const noexcept { return static_cast<double> (on ? have : filled) / rate; }
 
     // The frozen sound at a place (samples from the oldest), between samples. Nothing outside what was frozen.
     float frozenAt (double place, std::size_t ch) const noexcept
