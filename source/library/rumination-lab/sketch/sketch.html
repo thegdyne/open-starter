@@ -19,7 +19,9 @@
   Rules for whoever edits it, people or AI:
   - Keep it one file with these sections, in order: PANEL, CONTROLS, WIRING, SOUND, NOTES.
   - Every control is one line in CONTROLS. Its id never changes once used. Give each a range, a default and a cc.
-    ids are lower_case_with_underscores. The defaults should sound good as soon as the page is opened.
+    ids are lower_case_with_underscores. The defaults should sound good as soon as the page is opened: the effect
+    is heard at once, and the amounts that shape it (feedback, ping-pong, attenuverters) start at 0, so each one
+    is brought in to taste and its difference is felt.
   - Take each cc from CONTROLLER below, and use each one once.
   - A choice has 2 to 11 labels. Names are short: they have to fit under a knob.
   - The panel can be any size: set its width on the panel element. Group controls by what they do, in plates and
@@ -169,8 +171,8 @@ const c = Lab.controls(Lab.withMods([
   { id: "drive",     name: "Drive",     min: 0,     max: 1,    def: 0.25, unit: "%", cc: 21 },
   { id: "speed",     name: "Drift",     min: 0.001, max: 4,    def: 0.5,  unit: "x", cc: 22, skew: 0.25 },
   { id: "time",      name: "Time",      min: 20,    max: 1500, def: 375,  unit: "ms", cc: 51 },
-  { id: "feedback",  name: "Feedback",  min: 0,     max: 1.1,  def: 0.5,  unit: "%", cc: 52 },
-  { id: "pingpong",  name: "Ping-Pong", min: 0,     max: 1,    def: 0.8,  unit: "%", cc: 53 },
+  { id: "feedback",  name: "Feedback",  min: 0,     max: 1.1,  def: 0,    unit: "%", cc: 52 },
+  { id: "pingpong",  name: "Ping-Pong", min: 0,     max: 1,    def: 0,    unit: "%", cc: 53 },
   { id: "echo",      name: "Level",     min: 0,     max: 1,    def: 0.8,  unit: "%", cc: 54 },
   { id: "hold",      name: "Hold",      kind: "toggle", cc: 81 },
   { id: "throw",     name: "Throw",     kind: "trigger", cc: 82 },
