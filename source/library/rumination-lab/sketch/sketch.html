@@ -19,7 +19,9 @@
   Rules for whoever edits it, people or AI:
   - Keep it one file with these sections, in order: PANEL, CONTROLS, WIRING, SOUND, NOTES.
   - Every control is one line in CONTROLS. Its id never changes once used. Give each a range, a default and a cc.
-    ids are lower_case_with_underscores. The defaults should sound good as soon as the page is opened.
+    ids are lower_case_with_underscores. The defaults should sound good as soon as the page is opened: the effect
+    is heard at once, and the amounts that shape it (feedback, ping-pong, attenuverters) start at 0, so each one
+    is brought in to taste and its difference is felt.
   - Take each cc from CONTROLLER below, and use each one once.
   - A choice has 2 to 11 labels. Names are short: they have to fit under a knob.
   - The panel can be any size: set its width on the panel element. Group controls by what they do, in plates and
@@ -40,6 +42,8 @@
     header. What reaches process() has already been through them, and the strip's meter fills by itself.
   - Reset buttons. Every section with knobs has a Reset, and a Reset Mod for its attenuverters (Lab.resets). Give
     them buttons from the second group, 101 up, in panel order.
+  - Mix. A pedal that adds a wet sound has a Mix on the big fader (59): equal power, the bottom only the dry sound,
+    the top only the wet. The wet never has the dry in it, so Mix at the top with the effects down is silent.
   - The sketch has no host, so no host tempo. If the pedal should follow it, add a Tempo control and say so in NOTES.
 
   CONTROLLER. The sketch is played from a MIDI controller that is already set up, and never changes, so a
@@ -83,9 +87,12 @@
     Lab.waveBox(ctx, { x, y, w, h }, { wave, begin, size, head, on })  a buffer's peaks on a canvas, with the loop box
 
   SOUND blocks, made once in setup(lab, rate). Each run() takes and gives { left, right }, n samples long:
-    lab.reverb()  set({ size 0.5-2, decay 0.5-2, preDelayMs, brightness 0-1, shimmer 0-1, freeze,
-                  type 0 Pedal 1 Room 2 Chamber 3 Hall 4 Plate 5 Spring 6 Shimmer })
-    lab.echo()    set({ seconds 0.002-3, feedback 0-0.95, pingPong 0-1, tone 0-1, flutter 0-1, hold })
+    lab.reverb()  set({ size 0.5-2, decay 0.5-2, preDelayMs (-1 the type's own), brightness 0-1 (0.5 the type's own),
+                  shimmer 0-1, freeze, type 0 Pedal 1 Room 2 Chamber 3 Hall 4 Plate 5 Spring 6 Shimmer })
+                  Each type is voiced to measure like its space: Room 0.5 s, Chamber 1.6 s, Hall 2.1 s with longer lows,
+                  Plate 2.4 s with shorter lows and no gap, Spring a dripping tank, Shimmer a hall climbing in octaves.
+    lab.echo()    set({ seconds 0.002-3, feedback 0-1.1, pingPong 0-1, tone 0-1, flutter 0-1, hold })
+                  feedback 1 repeats for ever; past 1 it builds up and its soft clip holds it there, a delay's top.
     lab.slip()    set({ seconds 0.003-0.5, feedback 0-0.95, semitones, tone 0-1, harmony 0-1, hold,
                   direction 0 forward 1 both 2 reverse, interval 0 Oct Dn 1 Min 3rd 2 Maj 3rd 3 4th 4 5th 5 Oct Up 6 Detune })
                   Use them as: const wet = s.echo.set({ seconds: 0.3 }).run(input);
@@ -115,12 +122,12 @@
 <head>
 <meta charset="UTF-8">
 <title>Sketch</title>
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@aeb6419e413b9c42429be63e9e694ff9311d122c/source/library/rumination-lab/page/lab.css">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@aeb6419e413b9c42429be63e9e694ff9311d122c/source/library/rumination-lab/sketch/sketch.css">
-<script src="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@aeb6419e413b9c42429be63e9e694ff9311d122c/source/library/rumination-lab/page/parts/strips.js"></script>
-<script src="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@aeb6419e413b9c42429be63e9e694ff9311d122c/source/library/rumination-lab/page/lab.js"></script>
-<script src="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@aeb6419e413b9c42429be63e9e694ff9311d122c/source/library/rumination-lab/sketch/sound.js"></script>
-<script src="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@aeb6419e413b9c42429be63e9e694ff9311d122c/source/library/rumination-lab/sketch/lab-sketch.js"></script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@927d7ef095dcbe10f31bf323f431a6e0648abbc4/source/library/rumination-lab/page/lab.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@927d7ef095dcbe10f31bf323f431a6e0648abbc4/source/library/rumination-lab/sketch/sketch.css">
+<script src="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@927d7ef095dcbe10f31bf323f431a6e0648abbc4/source/library/rumination-lab/page/parts/strips.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@927d7ef095dcbe10f31bf323f431a6e0648abbc4/source/library/rumination-lab/page/lab.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@927d7ef095dcbe10f31bf323f431a6e0648abbc4/source/library/rumination-lab/sketch/sound.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@927d7ef095dcbe10f31bf323f431a6e0648abbc4/source/library/rumination-lab/sketch/lab-sketch.js"></script>
 </head>
 <body>
 
@@ -137,6 +144,10 @@
     <div class="plate">
       <div class="section-label" id="driveLabel"><span>Drive and drift</span></div>
       <div class="controls" id="driveRow"></div>
+    </div>
+    <div class="plate" style="flex: 0 0 180px;">
+      <div class="section-label" id="mixLabel"><span>Mix</span></div>
+      <div class="controls faders" id="mixRow" style="height: 170px;"></div>
     </div>
   </div>
 
@@ -162,13 +173,13 @@ const c = Lab.controls(Lab.withMods([
   { id: "drive",     name: "Drive",     min: 0,     max: 1,    def: 0.25, unit: "%", cc: 21 },
   { id: "speed",     name: "Drift",     min: 0.001, max: 4,    def: 0.5,  unit: "x", cc: 22, skew: 0.25 },
   { id: "time",      name: "Time",      min: 20,    max: 1500, def: 375,  unit: "ms", cc: 51 },
-  { id: "feedback",  name: "Feedback",  min: 0,     max: 0.95, def: 0.5,  unit: "%", cc: 52 },
-  { id: "pingpong",  name: "Ping-Pong", min: 0,     max: 1,    def: 0.8,  unit: "%", cc: 53 },
-  { id: "echo",      name: "Level",     min: 0,     max: 1,    def: 0.5,  unit: "%", cc: 54 },
+  { id: "feedback",  name: "Feedback",  min: 0,     max: 1.1,  def: 0,    unit: "%", cc: 52 },
+  { id: "pingpong",  name: "Ping-Pong", min: 0,     max: 1,    def: 0,    unit: "%", cc: 53 },
+  { id: "echo",      name: "Level",     min: 0,     max: 1,    def: 0.8,  unit: "%", cc: 54 },
   { id: "hold",      name: "Hold",      kind: "toggle", cc: 81 },
   { id: "throw",     name: "Throw",     kind: "trigger", cc: 82 },
   { id: "decay",     name: "Decay",     min: 0.5,   max: 2,    def: 1,    unit: "x", cc: 23 },
-  { id: "bright",    name: "Bright",    min: 0,     max: 1,    def: 0.7,  unit: "%", cc: 24 },
+  { id: "bright",    name: "Bright",    min: 0,     max: 1,    def: 0.5,  unit: "%", cc: 24 },
   { id: "reverb",    name: "Level",     min: 0,     max: 1,    def: 0.3,  unit: "%", cc: 25 },
   { id: "type",      name: "Type",      labels: ["Pedal", "Room", "Chamber", "Hall", "Plate", "Spring", "Shimmer"], def: 3, cc: 83 },
   { id: "drive_reset",      name: "Reset",     kind: "trigger", cc: 101 },
@@ -176,7 +187,9 @@ const c = Lab.controls(Lab.withMods([
   { id: "delay_reset",      name: "Reset",     kind: "trigger", cc: 103 },
   { id: "delay_mod_reset",  name: "Reset Mod", kind: "trigger", cc: 104 },
   { id: "reverb_reset",     name: "Reset",     kind: "trigger", cc: 105 },
-  { id: "reverb_mod_reset", name: "Reset Mod", kind: "trigger", cc: 106 }
+  { id: "reverb_mod_reset", name: "Reset Mod", kind: "trigger", cc: 106 },
+  { id: "mix",       name: "Mix",       min: 0,     max: 1,    def: 0.5,  unit: "%", cc: 59 },
+  { id: "mix_reset",        name: "Reset",     kind: "trigger", cc: 107 }
 ], { except: ["speed"] }));
 </script>
 
@@ -201,11 +214,13 @@ put("reverbRow", Lab.knob(c.decay));
 put("reverbRow", Lab.knob(c.bright, { colour: "var(--cyan)" }));
 put("reverbRow", Lab.knob(c.reverb, { colour: "var(--cream)" }));
 put("reverbType", Lab.choice(c.type));
+put("mixRow", Lab.fader(c.mix));
 
 // Every section with knobs has a Reset; one with attenuverters also a Reset Mod.
 put("driveLabel", Lab.resets(c, [{ id: "drive_reset", knobs: ["drive", "speed"] }, { id: "drive_mod_reset", knobs: ["drive_mod"], toZero: true }]));
 put("delayLabel", Lab.resets(c, [{ id: "delay_reset", knobs: ["time", "feedback", "pingpong", "echo"] },
   { id: "delay_mod_reset", knobs: ["time_mod", "feedback_mod", "pingpong_mod", "echo_mod"], toZero: true }]));
+put("mixLabel", Lab.resets(c, [{ id: "mix_reset", knobs: ["mix"] }]));
 put("reverbLabel", Lab.resets(c, [{ id: "reverb_reset", knobs: ["decay", "bright", "reverb"] }, { id: "reverb_mod_reset", knobs: ["decay_mod", "bright_mod", "reverb_mod"], toZero: true }]));
 
 const drawScope = Lab.lorenz(document.getElementById("scope"));
@@ -227,39 +242,51 @@ Lab.sketch(c, (shown, peak) => {
 <!-- ===== SOUND ===== -->
 <script type="text/sound" id="sound">
 function setup(lab, rate) {
-  return { lab, echo: lab.echo(), reverb: lab.reverb(), mod: lab.modulation(), send: { left: new Float32Array(128), right: new Float32Array(128) }, throwing: 0 };
+  const pair = () => ({ left: new Float32Array(128), right: new Float32Array(128) });
+  return { lab, echo: lab.echo(), reverb: lab.reverb(), mod: lab.modulation(), dry: pair(), send: pair(), wet: pair(), throwing: 0 };
 }
 
 function process(s, c, input, output, n) {
   // Every control with an attenuverter, where the modulation has taken it: m.value.time and so on.
   const m = s.mod.run(c, c.speed), v = m.value;
 
-  // Drive: this part is new code, a soft clip that keeps its loudness.
-  const push = 1 + 14 * v.drive * v.drive, back = 1 / Math.sqrt(push);
+  // Drive: this part is new code, a soft clip that keeps its loudness. It is the dry sound.
+  const push = 1 + 14 * v.drive * v.drive, back = 1 / Math.sqrt(push), dry = s.dry, wet = s.wet;
   for (let i = 0; i < n; i++) {
-    output.left[i] = Math.tanh(input.left[i] * push) * back;
-    output.right[i] = Math.tanh(input.right[i] * push) * back;
+    dry.left[i] = Math.tanh(input.left[i] * push) * back;
+    dry.right[i] = Math.tanh(input.right[i] * push) * back;
   }
 
-  // Delay. Throw sends a moment into it at full level.
+  // Delay, fed at full level. Throw sends a moment into it louder still.
   s.echo.set({ seconds: v.time / 1000, feedback: v.feedback, pingPong: v.pingpong, hold: c.hold >= 0.5 });
   for (let i = 0; i < n; i++) {
     s.throwing += ((c.throw >= 0.5 ? 1 : 0) - s.throwing) * 0.002;
-    const level = 0.6 + 0.8 * s.throwing;
-    s.send.left[i] = output.left[i] * level;
-    s.send.right[i] = output.right[i] * level;
+    const level = 1 + 0.8 * s.throwing;
+    s.send.left[i] = dry.left[i] * level;
+    s.send.right[i] = dry.right[i] * level;
   }
   const echo = s.echo.run(s.send);
   for (let i = 0; i < n; i++) {
-    output.left[i] += echo.left[i] * v.echo;
-    output.right[i] += echo.right[i] * v.echo;
+    wet.left[i] = echo.left[i] * v.echo;
+    wet.right[i] = echo.right[i] * v.echo;
+    s.send.left[i] = dry.left[i] + wet.left[i];
+    s.send.right[i] = dry.right[i] + wet.right[i];
   }
 
-  // Reverb, hearing everything before it.
-  const wet = s.reverb.set({ decay: v.decay, brightness: v.bright, type: c.type }).run(output);
+  // Reverb, hearing the dry sound and the echoes. The wet is the echoes and the reverb, never the dry.
+  const verb = s.reverb.set({ decay: v.decay, brightness: v.bright, type: c.type }).run(s.send);
   for (let i = 0; i < n; i++) {
-    output.left[i] += wet.left[i] * v.reverb;
-    output.right[i] += wet.right[i] * v.reverb;
+    wet.left[i] += verb.left[i] * v.reverb;
+    wet.right[i] += verb.right[i] * v.reverb;
+  }
+
+  // Mix: equal power. At the bottom only the dry, at the top only the wet, both at the middle. Then a ceiling, as
+  // Sloth No More's: nothing under 0.7 is touched, and it never reaches 1, so a runaway Feedback stays clean.
+  const angle = c.mix * Math.PI / 2, dryGain = c.mix >= 1 ? 0 : Math.cos(angle), wetGain = Math.sin(angle) * 1.4;
+  const ceiling = x => { const a = Math.abs(x); return a <= 0.7 ? x : Math.sign(x) * (0.7 + 0.28 * Math.tanh((a - 0.7) / 0.28)); };
+  for (let i = 0; i < n; i++) {
+    output.left[i] = ceiling(dry.left[i] * dryGain + wet.left[i] * wetGain);
+    output.right[i] = ceiling(dry.right[i] * dryGain + wet.right[i] * wetGain);
   }
 
   s.lab.show("lorenz", [m.x, m.z, m.q[0]]);

@@ -5,6 +5,9 @@ The starter's releases: each heading is a tag, `starter-<version>`, on the merge
 
 ## Unreleased
 
+- Reverb: Room, Chamber, Hall, Plate, Spring and Shimmer rebuilt (`sound/Spaces.h`) to measure like their
+  spaces: each band's decay, the gap, the walls; a real dripping spring. Pedal is unchanged. Pre-delay and
+  brightness now default to the type's own.
 - Modulation is standard: every knob and fader has an attenuverter, and one source (Lorenz) moves them all at
   phases spread evenly round (`sound/Modulation.h`, `Lab.withMods`, `lab.modulation()`).
 - An input stage is standard: Input in dB, Mute and an input meter (`sound/Input.h`, `Lab.input`), and
