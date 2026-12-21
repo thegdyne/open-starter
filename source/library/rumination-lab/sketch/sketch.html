@@ -56,6 +56,7 @@
 
   WIRING parts (each gives { el }):
     Lab.knob(c.x, { colour })   Lab.fader(c.x)   Lab.amount(c.x, { tag: "Q1", tagClass: "q1" })  a small knob, -1 to 1
+    A modulated fader is always Lab.movedFader, so its attenuverter sits to its right and the fader keeps its full height.
     Lab.button(c.x)  toggle, trigger, or step through labels    Lab.choice(c.x)  a button for each label
     Lab.crossfader(element, c.x)    Lab.capacitor({ name, colour }) with show(charge, burst)
     Lab.lorenz(canvas) returns draw(x, z, stir)    Lab.reading(name, colour) with show(-1 to 1)
@@ -163,8 +164,7 @@ put("driveRow", Lab.knob(c.drive, { colour: "var(--coral)" }));
 put("driveRow", Lab.knob(c.speed, { colour: "var(--cyan)" }));
 const q1 = put("driveRow", Lab.reading("Q1", "var(--amber)"));
 
-const time = put("delayRow", Lab.fader(c.time));
-time.el.appendChild(Lab.amount(c.time_mod, { tag: "Q1", tagClass: "q1" }).el);
+const time = put("delayRow", Lab.movedFader(c.time, c.time_mod, { tag: "Q1", tagClass: "q1" }));
 put("delayRow", Lab.fader(c.feedback));
 put("delayRow", Lab.fader(c.pingpong));
 put("delayRow", Lab.fader(c.echo));
@@ -188,7 +188,7 @@ Lab.sketch(c, (shown, peak) => {
     const [x, z, q] = shown.lorenz;
     drawScope(x, z);
     q1.show(q);
-    time.ghost(shown.time);
+    time.show(shown.time);
   }
 });
 </script>
