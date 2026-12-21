@@ -18,6 +18,7 @@ scoped_lock (mutex&) -> scoped_lock<mutex>;
 }
 
 #include "../sound/Breakup.h"
+#include "../sound/Buffer.h"
 #include "../sound/Capacitors.h"
 #include "../sound/Echo.h"
 #include "../sound/Freeze.h"
@@ -29,6 +30,7 @@ scoped_lock (mutex&) -> scoped_lock<mutex>;
 #include "../sound/Rossler.h"
 #include "../sound/Slip.h"
 #include "../sound/Sloths.h"
+#include "../sound/Window.h"
 
 #define EXPORT(name) __attribute__ ((export_name (name)))
 
@@ -186,6 +188,48 @@ EXPORT ("freeze_read") void freezeRead (Freeze* b)
     values[9] = static_cast<float> (to);
     b->peaks (std::span<float> { values + 16, 800 }, 0.0, 1.0, b->isOn());
     b->peaks (std::span<float> { values + 816, 800 }, from, to, b->isOn());
+}
+
+// One buffer and its windows (Hold Music). The buffer records the block first, then each window plays it.
+EXPORT ("buffer_new") Buffer* bufferNew (double rate, double seconds, int channels) { auto* b = new Buffer; b->prepare (rate, seconds, channels); return b; }
+EXPORT ("buffer_set") void bufferSet (Buffer* b)
+{
+    if (isOn (1))
+        b->clear();
+    b->set (isOn (0));
+}
+EXPORT ("buffer_run") void bufferRun (Buffer* b, int n)
+{
+    for (int i = 0; i < n; ++i)
+        b->record ({ inL[i], inR[i] });
+}
+// The buffer from 0 to 1 and a close-up from 2 to 3 (parts of the whole), each 800 peaks, from 16 and 816; then
+// whether it is frozen and how much is recorded, at 0 and 1.
+EXPORT ("buffer_read") void bufferRead (Buffer* b)
+{
+    const auto wholeFrom = static_cast<double> (value (0)), wholeTo = static_cast<double> (value (1));
+    const auto from = static_cast<double> (value (2)), to = static_cast<double> (value (3));
+    b->peaks (std::span<float> { values + 16, 800 }, wholeFrom, wholeTo);
+    b->peaks (std::span<float> { values + 816, 800 }, from, to);
+    values[0] = b->isOn() ? 1.0f : 0.0f;
+    values[1] = static_cast<float> (b->recordedSeconds());
+}
+EXPORT ("window_new") Window* windowNew (double rate, int seed) { auto* w = new Window; w->prepare (rate, static_cast<std::uint32_t> (seed)); return w; }
+EXPORT ("window_set") void windowSet (Window* w, Buffer* b) { w->set ({ value (0), value (1), value (2), value (3), value (4) }, *b); }
+EXPORT ("window_run") void windowRun (Window* w, Buffer* b, int n)
+{
+    for (int i = 0; i < n; ++i)
+    {
+        const auto out = w->tick (*b);
+        outL[i] = out.left;
+        outR[i] = out.right;
+    }
+}
+EXPORT ("window_read") void windowRead (Window* w, Buffer* b)
+{
+    values[0] = static_cast<float> (w->shownBegin (*b));
+    values[1] = static_cast<float> (w->shownLength (*b));
+    values[2] = static_cast<float> (w->shownHead (*b));
 }
 
 EXPORT ("sloths_new") Sloths* slothsNew (int seed) { auto* b = new Sloths; b->start (static_cast<std::uint32_t> (seed)); return b; }

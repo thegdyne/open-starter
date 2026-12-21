@@ -127,6 +127,12 @@
                   what lies from Position to the newest sound, so Size is never dead. Moving it never bends the pitch;
                   joins are 20 ms. clear: true for one block empties it; a loop playing fades out, and it stays unfrozen
                   until on is false again.
+    lab.buffer({ seconds: 600, stereo: true })  one buffer, always recording up to 10 minutes, and windows into it played
+                  in grains, so speed and pitch are apart. s.buffer.run(input, { on, clear }) each block, then for each
+                  window (made once: s.w = s.buffer.window()) s.w.run({ position 0-1, size 0-1 (of what lies from Position to
+                  the newest sound), semitones, speed -2 to 2 (1 as recorded, 0 holds a spot, below 0 backwards), grain
+                  seconds 0.01-0.5 }): its left, right, begin, size, head. s.buffer.pictures([from, to], [wholeFrom, wholeTo])
+                  about 30 times a second: wave, zoom (800 peaks each), on, recorded (seconds).
     lab.sloths(seed)  three slow chaotic double scrolls: const m = s.sloths.run(speed 0.1-5); m.x[k], m.y[k], m.z[k]
                   are -1 to 1 for k 0 to 2; s.sloths.kick() throws them to the other side. For modulating many
                   controls, give each kind of control all three in a different order and from a different side.

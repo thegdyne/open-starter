@@ -150,6 +150,57 @@ Lab.sketch = (() => {
           }
         };
       },
+      // One buffer, always recording up to 10 minutes, and windows into it played in grains (Hold Music). Each
+      // block: s.buffer.run(input, { on, clear }) records it (clear for one block, like a button's press, forgets
+      // everything; it stays unfrozen until on is false again); then each window's run({ position 0-1, size 0-1 (of
+      // what lies from Position to the newest sound), semitones, speed -2 to 2 (1 as recorded, 0 holds a spot, below 0
+      // backwards), grain seconds 0.01-0.5 }) gives its left, right, and begin, size, head for Lab.waveBox. Windows play
+      // only while it is frozen. s.buffer.pictures(closeUp [from, to], whole [from, to]) gives wave (800 peaks of
+      // whole, all of it unless asked), zoom (800 from the sound itself, of closeUp), on and recorded (seconds): call it
+      // about 30 times a second, not every block. Places are parts of the whole buffer, 0 the oldest.
+      buffer({ seconds = 600, stereo = true } = {}) {
+        const self = wasm.buffer_new(sampleRate, seconds, stereo ? 2 : 1);
+        const picture = { wave: new Float32Array(800), zoom: new Float32Array(800), from: 0, to: 1, wholeFrom: 0, wholeTo: 1, on: false, recorded: 0 };
+        const part = x => Math.max(0, Math.min(1, x));
+        let seeds = 0;
+        return {
+          run(input, { on = false, clear = false } = {}) {
+            const v = at(5);
+            v[0] = number(on); v[1] = number(clear);
+            wasm.buffer_set(self);
+            at(0).set(input.left); at(1).set(input.right);
+            wasm.buffer_run(self, 128);
+          },
+          window() {
+            const w = wasm.window_new(sampleRate, ++seeds), out = pair();
+            const result = { left: out.left, right: out.right, begin: 0, size: 1, head: 0 };
+            return {
+              run({ position = 0, size = 1, semitones = 0, speed = 1, grain = 0.1 } = {}) {
+                const v = at(5);
+                [position, size, semitones, speed, grain].forEach((x, i) => { v[i] = number(x); });
+                wasm.window_set(w, self);
+                wasm.window_run(w, self, 128);
+                out.left.set(at(2)); out.right.set(at(3));
+                wasm.window_read(w, self);
+                const r = at(5);
+                [result.begin, result.size, result.head] = [r[0], r[1], r[2]];
+                return result;
+              }
+            };
+          },
+          pictures([from, to] = [0, 1], [wholeFrom, wholeTo] = [0, 1]) {
+            const v = at(5);
+            [v[0], v[1], v[2], v[3]] = [wholeFrom, wholeTo, from, to];
+            wasm.buffer_read(self);
+            const r = at(5);
+            picture.wave.set(r.subarray(16, 816));
+            picture.zoom.set(r.subarray(816, 1616));
+            [picture.from, picture.to, picture.wholeFrom, picture.wholeTo] = [part(from), part(to), part(wholeFrom), part(wholeTo)];
+            [picture.on, picture.recorded] = [r[0] >= 0.5, r[1]];
+            return picture;
+          }
+        };
+      },
       // Three slow chaotic double scrolls, each seen from three sides: x, y and z, -1 to 1.
       sloths(seed = 1) {
         const self = wasm.sloths_new(seed), out = { x: [0, 0, 0], y: [0, 0, 0], z: [0, 0, 0] };

@@ -5,6 +5,9 @@ The starter's releases: each heading is a tag, `starter-<version>`, on the merge
 
 ## Unreleased
 
+- Library: `Buffer.h`, always recording up to 10 minutes (16-bit, about 230 MB of stereo with its frozen copy), and
+  `Window.h`, a window into it played in grains: Speed (-2 to 2, backwards below 0) is apart from Pitch, and Grain sets
+  the grains' length. From Hold Music. In the sketch, `lab.buffer()` and its `window()`.
 - Library: `Freeze::peaks()` draws any part of the buffer from the sound itself, so a close-up shows every hit.
   `sizeOfRoom` makes Size a part of what lies from Position to the newest sound, so the knob is never dead. In the
   sketch, `lab.freeze` gives 800 peaks for the whole buffer and a close-up (`closeUp`), about 30 times a second.
