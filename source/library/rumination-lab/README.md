@@ -36,43 +36,34 @@ Header-only C++, namespace `rumination`. Each has `prepare (sampleRate)` and can
 | `Freeze.h` | Always recording the last few seconds, mono or stereo; frozen, loops a part with Position, Size and Pitch. Moves slide and never bend the pitch. `prepare (rate, seconds, channels)` |
 | `Sloths.h` | Three slow chaotic double scrolls, each seen from three sides, seeded so two copies differ |
 | `Breakup.h` | A PT2399 pushed too far: clean up to 1200 ms of delay, then a 1-bit coder whose clock falls away |
+| `Modulation.h` | The standard modulation: one source (Lorenz by default) as a plane, each modulated control at its own phase of it, through its attenuverter, in its own travel. `Targets<N>` does a capsule's list |
+| `Input.h` | The standard input stage: level in dB and Mute, smoothed, bad samples cleaned out, peaks for the meter |
 | `Glide.h` | Shared small things: `Glide`, `turnBack` (modulation past an end turns back), `glideOver`, `isSane`, `tickSamples` |
 
-### Modulating many controls
+### Standard on every pedal
 
-From Sloth No More. Work controls and modulation out every `tickSamples` (32), counted from the start, so the host's
-buffer size doesn't change the sound. Each modulated control has an attenuverter, -1 to 1, beside it. Give each kind
-of control (times, levels, places) all the sources in a different order and from a different side (x, y or z), so no
-two controls of a kind move together. Add the movement to the setting and `turnBack` at the ends, so a control set at
-its end still moves. On the page, `Lab.moved` and `Lab.movedFader` show where it went.
+**Modulation.** Every knob and fader has an attenuverter, -1 to 1, except Input, Mix and Output and the
+modulation's own speed. One source moves them all: seen as a pair of signals (a, b), control k of n takes
+a cos θ + b sin θ with θ k/n of a turn, so four controls are in quadrature and more spread evenly round.
+Its attenuverter scales that across the control's own 0 to 1 travel, and past an end it turns back.
+`Modulation.h`'s `Targets` does this for a capsule from a list of `Target { &knob, &knobMod }`, every
+`tickSamples` (32), counted from the start so the host's buffer size doesn't change the sound; `live()`
+sends its normalised values as "moved", and the page calls `Lab.showMoved (c, live.moved)`. `Lorenz` is
+the default source; `planeOf` takes `Sloths` too, and any new source only needs a `planeOf`.
 
-### A spectral pedal
+**Input.** `input_level` (-24 to 12 dB) and `input_mute`, through `Input.h` before anything else. Bypass
+takes the sound as it came. The page has `Lab.input (c)` in its header.
 
-One `Spectrum`, and the nodes you want in the function it calls with the bins:
-
-```cpp
-static constexpr int size = 512, latencySamples = size;   // the host is told, and bypass is as late
-
-const auto wet = spectrum.tick (in, [&] (Bins left, Bins right) {
-    tilt.apply (left, right);
-    gate.apply (left, right);
-    // your own: change left[k] and right[k]
-    freeze.apply (left, right);
-});
-```
-
-Mix the wet with a dry signal from an `engine::DryDelay` (`../../engine/DryDelay.h` from a capsule)
-prepared with the same size. Bigger sizes tell
-low and close notes apart; smaller ones are quicker and keep hits sharp (512 is 11 ms at 48 kHz, 2048 is
-43). Anything that distorts goes before the `Spectrum`, where it can add harmonics: `Drive.h` does
-that. Add its `latencySamples` to the `Spectrum`'s, for the host and for the dry signal.
+**Resets.** Each section with knobs has a Reset and a Reset Mod (`params/Resets.h`, `Lab.resets`).
 
 ## Panel (`page/`)
 
 `lab.js` makes the controls, `lab.css` draws the rest, `parts/` has the rendered pictures.
 Open `parts.html` in a browser to see every part working; its script is the example to copy.
 
-`Lab.resets` puts a section's Reset and Reset Mod buttons in its label.
+`Lab.withMods (list)` adds an attenuverter (`<id>_mod`) for every knob and fader in a control list, and
+`Lab.knob` and `Lab.fader` then draw it beside the control, with its phase as the tag. `Lab.input (c)` is
+the input strip. `Lab.resets` puts a section's Reset and Reset Mod buttons in its label.
 `Lab.moved` and `Lab.movedFader` put an attenuverter beside a knob or fader, and a dot and line to
 where modulation took it. `Lab.waveBox` draws a recorded buffer and its loop box on a canvas.
 
