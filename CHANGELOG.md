@@ -5,6 +5,10 @@ The starter's releases: each heading is a tag, `starter-<version>`, on the merge
 
 ## Unreleased
 
+- Reverb: Room is livelier. Its first reflections were 13 to 16 dB under the first bounce, with nothing from
+  3 to 11 ms; now they are spread evenly and as strong as one another through the first 15 ms, brighter
+  (hard walls), and the highs last 0.4 s. Space is clearer: nothing below 140 Hz feeds its tank, its lows die
+  in 8 s, and its highs ring nearly as long as its mids (it measured flat to 63 Hz and 12 dB down at 8 kHz).
 - Reverb: Plate sounds like steel. Highs reach you before lows (a falling whoosh on every hit, and through the
   tail), the highs ring for 1.8 s against 2.4 s in the mids, the lows are leaner, the tank holds still, with a
   lift above 2.5 kHz and little below 100 Hz (`spaces::Metal`, `Space::metal`).

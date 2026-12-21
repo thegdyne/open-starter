@@ -613,7 +613,7 @@ TEST_CASE ("Library: each reverb space rings for as long as its space does, in t
         int type;
         double low, mid, high;   // RT60 at 125 Hz, 500 Hz and 8 kHz
     };
-    for (const auto& t : { Target { 1, 0.6, 0.5, 0.3 }, Target { 2, 1.1, 1.6, 0.9 }, Target { 3, 2.6, 2.1, 1.05 },
+    for (const auto& t : { Target { 1, 0.6, 0.5, 0.4 }, Target { 2, 1.1, 1.6, 0.9 }, Target { 3, 2.6, 2.1, 1.05 },
                            Target { 4, 2.0, 2.4, 1.8 } })
     {
         const auto response = impulseOf (t.type, 9.0);
@@ -829,7 +829,7 @@ TEST_CASE ("Library: moving Size, Decay and Pre-delay, or changing type, makes n
         }
 }
 
-TEST_CASE ("Library: Space blooms in, hangs for about 12 seconds, and drifts smoothly", "[library]")
+TEST_CASE ("Library: Space blooms in, hangs for about 12 seconds, its lows going first", "[library]")
 {
     const auto r = impulseOf (7, 14.0);
     const auto windowEnergy = [&] (double from, double to) {
@@ -841,7 +841,7 @@ TEST_CASE ("Library: Space blooms in, hangs for about 12 seconds, and drifts smo
     CHECK (windowEnergy (0.4, 0.5) > windowEnergy (0.0, 0.1) + 6.0);   // it blooms
     CHECK (decayAt (r, 500.0) > 10.0);
     CHECK (decayAt (r, 500.0) < 15.0);
-    CHECK (decayAt (r, 8000.0) < 0.75 * decayAt (r, 500.0));   // its top end is soft
+    CHECK (decayAt (r, 125.0) < 0.8 * decayAt (r, 500.0));   // not woolly: the lows go first
 }
 
 TEST_CASE ("Library: a plate's sheet carries highs ahead of lows, so every hit arrives as a falling whoosh", "[library]")
@@ -849,4 +849,19 @@ TEST_CASE ("Library: a plate's sheet carries highs ahead of lows, so every hit a
     const auto plate = impulseOf (4, 1.0), chamber = impulseOf (2, 1.0);
     CHECK (arrivalAt (plate, 200.0, 0.01) > arrivalAt (plate, 6000.0, 0.01) + 0.003);
     CHECK (std::abs (arrivalAt (chamber, 200.0, 0.01) - arrivalAt (chamber, 6000.0, 0.01)) < 0.001);
+}
+
+TEST_CASE ("Library: a room's first reflections are strong and spread through its first 15 ms", "[library]")
+{
+    const auto room = impulseOf (1, 1.0);
+    const auto energyIn = [&] (double from, double to) {
+        double e = 0.0;
+        for (auto i = static_cast<std::size_t> (from * rate); i < static_cast<std::size_t> (to * rate); ++i)
+            e += room[i] * room[i];
+        return e;
+    };
+    const auto first = energyIn (0.002, 0.004);
+    CHECK (10.0 * std::log10 (energyIn (0.005, 0.010) / first) > -6.0);   // no gap after the first bounce
+    CHECK (10.0 * std::log10 (energyIn (0.010, 0.015) / first) > -6.0);
+    CHECK (10.0 * std::log10 (energyIn (0.0, 0.08) / energyIn (0.08, 1.0)) > 9.0);   // more early than late
 }

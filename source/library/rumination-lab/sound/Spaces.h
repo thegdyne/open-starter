@@ -79,12 +79,16 @@ struct Space
     double cloud = 0.0;                               // long diffusers before the tank, so the sound blooms in
     double wobbleHz = 1.0;                            // how fast the tank drifts
     double metal = 0.0;                               // a plate's sheet: dispersion, sizzle, lean lows (0 to 1)
+    double earlyShape = 1.0 / 3.0;                    // how the reflections spread: 1/3 sparse then dense, 1 even
+    double wallsHz = 6000.0;                          // the reflections' top end: hard walls keep more
+    double lowCutHz = 0.0;                            // what feeds the tank loses its lows below this (0: none)
 };
 
 // The decay times below are set so each space measures as its target (tests/Library.cpp checks them), and the
 // levels so every space is as loud. Targets, from how these spaces measure (and an independent review of them):
-// - Room: a live room about 5 x 4 x 3 m. First reflections from 2.5 ms, growing denser, the tail strong; RT60
-//   about 0.5 s, the lows 0.6, the highs gone in 0.3 s.
+// - Room: a live, hard-walled room about 5 x 4 x 3 m. Strong first reflections from 2.5 ms, about as loud as
+//   one another through the first 15 ms, then denser; the tail strong; RT60 about 0.5 s, the lows 0.6, the highs
+//   0.4.
 // - Chamber: a hard-walled echo chamber (Capitol, Abbey Road). A short gap, dense reflections; 1.6 s in the
 //   middle, lean lows (1.1 s), the highs dying sooner (0.9 s).
 // - Hall: a concert hall (Boston Symphony Hall, the Musikverein). A clear 20 ms gap, reflections growing denser
@@ -97,7 +101,8 @@ struct Space
 //   band-limited to about 150 Hz to 6 kHz, about 2.5 s, every repeat a falling chirp with a jangle over it.
 // - Space: after Strymon's Cloud, Valhalla's Supermassive and Eventide's Blackhole. No walls: the sound blooms
 //   in over about half a second through long diffusers, into the largest tank, and hangs for about 12 s,
-//   drifting slowly and deeply, wide, the top end soft. Decay at the top is near-infinite.
+//   drifting slowly and deeply, wide. Clear, not woolly: nothing below 140 Hz feeds the tank, the lows die
+//   sooner (8 s) and the highs ring nearly as long as the mids.
 // - Shimmer: a long, bright tail (8 s) in which part of every trip round the tank is shifted up an octave,
 //   so the octaves overtake the note and a second octave follows; the shimmer setting sets how fast.
 inline constexpr std::size_t count = 8;   // 0 is Pedal, the old voicing, played by Reverb.h
@@ -107,7 +112,9 @@ inline Space spacePreset (std::size_t type) noexcept
     switch (type)
     {
         case 1:   // Room
-            s = { 0.0, 0.598, 0.494, 0.315, 0.28, 7000.0, 0.9, 0.6, 0.8, 0.5, 0.0025, 0.025, 24, 1.6, 0.631, false };
+            s = { 0.0, 0.583, 0.480, 0.408, 0.28, 7000.0, 0.9, 0.6, 0.8, 1.2, 0.0025, 0.025, 24, 1.6, 0.461, false };
+            s.earlyShape = 0.6;
+            s.wallsHz = 9000.0;
             break;
         case 2:   // Chamber
             s = { 0.006, 1.015, 1.624, 0.944, 0.75, 8000.0, 1.0, 0.8, 0.85, 0.5, 0.001, 0.03, 20, 0.85, 0.970, false };
@@ -129,7 +136,8 @@ inline Space spacePreset (std::size_t type) noexcept
             s = { 0.015, 5.0, 8.0, 7.0, 1.6, 14000.0, 1.0, 1.3, 1.0, 0.2, 0.0008, 0.05, 12, 1.0, 0.72, false };
             break;
         case 7:   // Space
-            s = { 0.0, 11.0, 12.0, 7.0, 3.0, 9000.0, 1.0, 4.0, 1.0, 0.0, 0.0, 0.0, 0, 1.0, 1.3, false };
+            s = { 0.0, 8.0, 12.0, 11.0, 3.0, 18000.0, 1.0, 4.0, 1.0, 0.0, 0.0, 0.0, 0, 1.0, 1.14, false };
+            s.lowCutHz = 140.0;
             s.cloud = 0.75;
             s.wobbleHz = 0.3;
             break;
@@ -599,7 +607,7 @@ public:
 
     // Reflections come further apart at first and closer together later, as the walls' second and third
     // bounces arrive, until the tail takes over.
-    void set (double level, double from, double to, int howMany, double size, double darkHz) noexcept
+    void set (double level, double from, double to, int howMany, double size, double darkHz, double shape = 1.0 / 3.0) noexcept
     {
         n = static_cast<std::size_t> (std::clamp (howMany, 0, static_cast<int> (most)));
         std::uint32_t seed = 0x9e3779b9u;
@@ -608,7 +616,7 @@ public:
             seed = seed * 1664525u + 1013904223u;
             const auto jitter = i == 0 ? 0.0 : (static_cast<double> (seed >> 8) / 16777216.0 - 0.5) * 0.6;
             const auto along = n < 2 ? 0.0 : std::clamp ((static_cast<double> (i) + jitter) / static_cast<double> (n - 1), 0.0, 1.0);
-            const auto t = (from + (to - from) * std::cbrt (along)) * size;
+            const auto t = (from + (to - from) * std::pow (along, shape)) * size;
             wantTap[i] = std::max (1.0, t * rate);
             if (fresh)
                 taps[i] = wantTap[i];
@@ -887,6 +895,7 @@ private:
             springs.clear();
             cloud.clear();
             metal.clear();
+            lowCut1 = lowCut2 = 0.0f;
             current = type;
         }
         space = own ? custom : spaces::spacePreset (type);
@@ -904,7 +913,8 @@ private:
             springs.set (mid, size, s.freeze, toward (6500.0, 1800.0, 14000.0), static_cast<float> (toward (1.0, 0.15, 2.2)));
         else
             tank.set (space.size * size, space.lowRt * decay, mid, high, std::min (toward (space.inputHz, 800.0, 20000.0), rate * 0.45), space.diffusion, space.wobble, s.freeze);
-        walls.set (s.freeze ? 0.0 : space.early, space.earlyFrom, space.earlyTo, space.earlyCount, size, std::min (toward (6000.0, 1000.0, 18000.0), rate * 0.45));
+        walls.set (s.freeze ? 0.0 : space.early, space.earlyFrom, space.earlyTo, space.earlyCount, size,
+                   std::min (toward (space.wallsHz, 1000.0, 18000.0), rate * 0.45), space.earlyShape);
         // And a tilt on what comes out: flat in the middle, 14 dB less above 2.5 kHz at the bottom, 12 dB more at
         // the top.
         const auto tilt = k < 0.5 ? -28.0 * (0.5 - k) : 24.0 * (k - 0.5);
@@ -913,6 +923,7 @@ private:
         wantPreDelay = std::clamp ((s.preDelayMs < 0.0f ? space.preDelay : s.preDelayMs / 1000.0) * rate, 0.0, 0.19 * rate);
         tank.setWobbleRate (space.wobbleHz);
         tank.setMetal (space.metal > 0.0);
+        lowCutStep = static_cast<float> (1.0 - std::exp (-6.283185307179586 * std::max (space.lowCutHz, 1.0) / rate));
         tank.setClimb (type == 6 ? 0.12f + 0.4f * std::clamp (s.shimmer, 0.0f, 1.0f) : 0.0f);   // more per trip sounds synthetic
         if (! sounding)
             preDelay = wantPreDelay;   // nothing heard yet: start where it should be
@@ -954,7 +965,15 @@ public:
         else
         {
             float diffused = 0.0f;
-            tank.tick (metal.tick (cloud.tick (late, static_cast<float> (space.cloud)), static_cast<float> (space.metal)), l, r, diffused);
+            auto feed = late;
+            if (space.lowCutHz > 0.0)
+            {
+                lowCut1 += lowCutStep * (feed - lowCut1);   // two poles: no rumble in a long tank
+                feed -= lowCut1;
+                lowCut2 += lowCutStep * (feed - lowCut2);
+                feed -= lowCut2;
+            }
+            tank.tick (metal.tick (cloud.tick (feed, static_cast<float> (space.cloud)), static_cast<float> (space.metal)), l, r, diffused);
             const auto w = static_cast<float> (space.width);
             const auto mid = 0.5f * (l + r), side = 0.5f * (l - r) * w;
             l = static_cast<float> (space.tank) * (mid + side);
@@ -984,6 +1003,7 @@ private:
     spaces::Tilt tiltL, tiltR;
     spaces::Cloud cloud;
     spaces::Metal metal;
+    float lowCut1 = 0.0f, lowCut2 = 0.0f, lowCutStep = 0.0f;
 
 };
 }
