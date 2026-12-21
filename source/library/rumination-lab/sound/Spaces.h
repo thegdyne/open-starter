@@ -18,9 +18,9 @@
 // reflections (the walls), the tank and, for Shimmer, an octave climbing in the tail.
 //
 // The Spring is its own model, after Välimäki, Parker and Abel, "Parametric spring reverberation effect"
-// (J. Audio Eng. Soc., 2010): two springs, each a loop whose every trip goes through a chain of stretched
-// allpasses that hold back the highs under about 4 kHz much longer than the lows. That is the drip: every
-// repeat comes back as a falling chirp.
+// (J. Audio Eng. Soc., 2010): three springs, each with the drip (stretched allpasses holding back the highs
+// under about 4 kHz, so every repeat comes back as a falling chirp) and the jangle (the highs above it,
+// dispersed the other way in a shorter loop), and a coil's unevenness smearing each trip.
 //
 // The targets each space is tuned to are in spacePresets; tests/Library.cpp measures them.
 namespace rumination
@@ -111,7 +111,7 @@ inline Space spacePreset (std::size_t type) noexcept
         case 5:   // Spring
             s.spring = true;
             s.lowRt = s.midRt = 2.585;
-            s.level = 1.163;
+            s.level = 1.88;
             break;
         case 6:   // Shimmer
             s = { 0.015, 2.329, 2.229, 1.461, 1.6, 9000.0, 1.0, 1.3, 1.0, 0.2, 0.0008, 0.05, 6, 1.0, 0.886, false };
@@ -372,109 +372,165 @@ private:
     float dark = 0.0f, darkStep = 0.5f;
 };
 
-// One spring: a loop whose every trip goes through a chain of stretched allpasses (the drip) and a low-pass.
+// One spring, after Välimäki, Parker and Abel. Two loops share its input:
+// - the drip: every trip goes through 100 stretched allpasses that hold back the highs under about 4.3 kHz,
+//   so each repeat comes back as a falling chirp;
+// - the jangle: above 5.5 kHz, 120 plain allpasses dispersing the other way, in a shorter loop of its own,
+//   quieter: the metallic shimmer over the top.
+// A slow random wobble in the length smears every trip, as a real coil's unevenness does.
 class Spring
 {
 public:
-    static constexpr std::size_t stages = 100;
+    static constexpr std::size_t stages = 100, highStages = 120;
     static constexpr std::size_t widest = 16;   // the most an allpass is stretched
 
-    void prepare (double newRate, double tripSeconds)
+    void prepare (double newRate, double tripSeconds, std::uint32_t seed)
     {
         rate = newRate;
         trip = tripSeconds;
+        random = seed;
         // Stretched so the chirps sit under about 4.3 kHz.
         stretch = std::clamp<std::size_t> (static_cast<std::size_t> (std::lround (rate / (2.0 * 4300.0))), 1, widest);
-        loop.prepare (static_cast<std::size_t> (0.08 * rate * 2.0));
-        lowStep = onePole (4300.0, rate);
+        loop.prepare (static_cast<std::size_t> (0.09 * rate * 2.0));
+        highLoop.prepare (static_cast<std::size_t> (0.05 * rate * 2.0));
+        lowStep = onePole (5200.0, rate);
+        splitStep = onePole (5500.0, rate);
+        wobbleStep = onePole (3.0, rate);
         clear();
     }
     void clear() noexcept
     {
         loop.clear();
+        highLoop.clear();
         for (auto& s : xs)
             s.fill (0.0f);
         for (auto& s : ys)
             s.fill (0.0f);
+        highX.fill (0.0f);
+        highY.fill (0.0f);
         at = 0;
-        low1 = low2 = dc = back = 0.0f;
+        low = dc = back = highBack = wobble = wobbleTarget = 0.0f;
+        split.fill (0.0f);
+        untilWobble = 0;
     }
 
     void set (double rt, double size, bool frozen) noexcept
     {
-        length = std::max (8.0, trip * std::sqrt (size) * rate);
-        gain = frozen ? 1.0f : static_cast<float> (std::pow (10.0, -3.0 * trip * std::sqrt (size) / std::max (rt, 0.1)));
+        const auto t = trip * std::sqrt (size);
+        length = std::max (8.0, t * rate);
+        highLength = std::max (8.0, t / 2.3 * rate);
+        gain = frozen ? 1.0f : static_cast<float> (std::pow (10.0, -3.0 * t / std::max (rt, 0.1)));
+        highGain = frozen ? 1.0f : static_cast<float> (std::pow (10.0, -3.0 * t / 2.3 / std::max (rt * 0.6, 0.1)));
         hold = frozen;
     }
 
     float tick (float in) noexcept
     {
-        auto x = (hold ? 0.0f : 0.5f * in) + gain * back;
-        // y[n] = a x[n] + x[n-K] - a y[n-K]: each stage holds the highs back.
+        const auto fed = hold ? 0.0f : 0.5f * in;
+
+        // The drip. y[n] = a x[n] + x[n-K] - a y[n-K]: each stage holds the highs under 4.3 kHz back.
+        auto x = fed + gain * back;
         const auto k = (at + 1) % stretch;
         for (std::size_t i = 0; i < stages; ++i)
         {
-            const auto y = coefficient * x + xs[i][k] - coefficient * ys[i][k];
+            const auto y = dripCoefficient * x + xs[i][k] - dripCoefficient * ys[i][k];
             xs[i][k] = x;
             ys[i][k] = y;
             x = y;
         }
         at = k;
-        // Darker on every trip, no DC build-up.
-        low1 += lowStep * (x - low1);
-        low2 += lowStep * (low1 - low2);
-        const auto shaped = low2 - dc;
+        const auto drip = x;
+        low += lowStep * (x - low);   // a little darker on every trip
+        const auto shaped = low - dc;
         dc += 0.0005f * shaped;
         loop.write (std::tanh (shaped));
-        back = loop.read (length);
-        return x;
+
+        // The jangle: only what is above 4.3 kHz, through allpasses that disperse the other way.
+        auto above = fed;   // four one-pole high-passes at 5.5 kHz: the drip keeps everything under it
+        for (auto& state : split)
+        {
+            state += splitStep * (above - state);
+            above -= state;
+        }
+        auto h = above + highGain * highBack;
+        for (std::size_t i = 0; i < highStages; ++i)
+        {
+            const auto y = jangleCoefficient * h + highX[i] - jangleCoefficient * highY[i];
+            highX[i] = h;
+            highY[i] = y;
+            h = y;
+        }
+        highLoop.write (std::tanh (h));
+
+        // The coil's unevenness: the length wanders by up to about 0.3 ms, slowly.
+        if (untilWobble-- <= 0)
+        {
+            random = random * 1664525u + 1013904223u;
+            wobbleTarget = (static_cast<float> (random >> 8) / 16777216.0f - 0.5f) * 0.0006f * static_cast<float> (rate);
+            untilWobble = static_cast<int> (0.05 * rate);
+        }
+        wobble += wobbleStep * (wobbleTarget - wobble);
+        back = loop.read (length + static_cast<double> (wobble));
+        highBack = highLoop.read (highLength + 0.5 * static_cast<double> (wobble));
+        return drip + jangleLevel * h;
     }
 
 private:
-    static constexpr float coefficient = 0.62f;
-    double rate = 48000.0, trip = 0.035, length = 1600.0;
+    static constexpr float dripCoefficient = 0.7f, jangleCoefficient = -0.6f, jangleLevel = 0.22f;
+    double rate = 48000.0, trip = 0.035, length = 1600.0, highLength = 700.0;
     std::size_t stretch = 6, at = 0;
-    Line loop;
+    Line loop, highLoop;
     std::array<std::array<float, widest>, stages> xs {}, ys {};
-    float gain = 0.9f, lowStep = 0.4f, low1 = 0.0f, low2 = 0.0f, dc = 0.0f, back = 0.0f;
+    std::array<float, highStages> highX {}, highY {};
+    float gain = 0.9f, highGain = 0.9f, lowStep = 0.4f, splitStep = 0.4f, wobbleStep = 0.001f;
+    float low = 0.0f, dc = 0.0f, back = 0.0f, highBack = 0.0f, wobble = 0.0f, wobbleTarget = 0.0f;
+    std::array<float, 4> split {};
+    std::uint32_t random = 1;
+    int untilWobble = 0;
     bool hold = false;
 };
 
-// Two springs, band-limited as a tank's pickups are.
+// A long tank's three springs, a little different in length, band-limited as its pickup is.
 class Springs
 {
 public:
     void prepare (double rate)
     {
-        left.prepare (rate, 0.0331);
-        right.prepare (rate, 0.0413);
+        springs[0].prepare (rate, 0.0331, 11u);
+        springs[1].prepare (rate, 0.0373, 23u);
+        springs[2].prepare (rate, 0.0413, 37u);
         lowCut = onePole (90.0, rate);
+        topCut = onePole (6500.0, rate);
         clear();
     }
     void clear() noexcept
     {
-        left.clear();
-        right.clear();
-        lowL = lowR = 0.0f;
+        for (auto& s : springs)
+            s.clear();
+        lowL = lowR = topL = topR = top2L = top2R = 0.0f;
     }
     void set (double rt, double size, bool frozen) noexcept
     {
-        left.set (rt, size, frozen);
-        right.set (rt, size, frozen);
+        for (auto& s : springs)
+            s.set (rt, size, frozen);
     }
     void tick (float in, float& outL, float& outR) noexcept
     {
-        const auto a = left.tick (in), b = right.tick (in);
-        lowL += lowCut * (a - lowL);
-        lowR += lowCut * (b - lowR);
-        const auto l = a - lowL, r = b - lowR;
-        outL = 0.8f * l + 0.2f * r;
-        outR = 0.8f * r + 0.2f * l;
+        const auto a = springs[0].tick (in), b = springs[1].tick (in), c = springs[2].tick (in);
+        const auto l = a + 0.5f * b, r = c + 0.5f * b;
+        lowL += lowCut * (l - lowL);
+        lowR += lowCut * (r - lowR);
+        topL += topCut * ((l - lowL) - topL);   // the pickup's top end, two poles
+        topR += topCut * ((r - lowR) - topR);
+        top2L += topCut * (topL - top2L);
+        top2R += topCut * (topR - top2R);
+        outL = 0.67f * top2L;
+        outR = 0.67f * top2R;
     }
 
 private:
-    Spring left, right;
-    float lowCut = 0.01f, lowL = 0.0f, lowR = 0.0f;
+    std::array<Spring, 3> springs;
+    float lowCut = 0.01f, topCut = 0.5f, lowL = 0.0f, lowR = 0.0f, topL = 0.0f, topR = 0.0f, top2L = 0.0f, top2R = 0.0f;
 };
 }
 
