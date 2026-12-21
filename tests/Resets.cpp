@@ -4,7 +4,7 @@
 #include <array>
 #include <catch2/catch_test_macros.hpp>
 #include <cmath>
-#include <string_view>
+#include <string>
 #include <vector>
 
 namespace
@@ -44,7 +44,7 @@ TEST_CASE ("Reset puts its knobs back where they start, Reset Mod sends its atte
     resets.take ({ true, false });   // still held: one press
     const auto first = movesOf (resets);
     REQUIRE (first.size() == 2);
-    CHECK (std::string_view (first[0].id) == "time");
+    CHECK (std::string (first[0].id) == "time");
     CHECK (std::abs (first[0].value - 340.0f) < 1e-6f);
     CHECK (std::abs (first[1].value - 80.0f) < 1e-6f);
     CHECK (movesOf (resets).empty());
@@ -52,7 +52,7 @@ TEST_CASE ("Reset puts its knobs back where they start, Reset Mod sends its atte
     resets.take ({ false, true });
     const auto second = movesOf (resets);
     REQUIRE (second.size() == 1);
-    CHECK (std::string_view (second[0].id) == "time_mod");
+    CHECK (std::string (second[0].id) == "time_mod");
     CHECK (std::abs (second[0].value) < 1e-6f);
 }
 
@@ -68,7 +68,7 @@ TEST_CASE ("Reset buttons are added to notSaved", "[resets]")
 {
     constexpr auto notSaved = params::withResets (std::array { fine.id }, buttons);
     STATIC_REQUIRE (notSaved.size() == 3);
-    CHECK (std::string_view (notSaved[0]) == "fine");
-    CHECK (std::string_view (notSaved[1]) == "reset");
-    CHECK (std::string_view (notSaved[2]) == "reset_mod");
+    CHECK (std::string (notSaved[0]) == "fine");
+    CHECK (std::string (notSaved[1]) == "reset");
+    CHECK (std::string (notSaved[2]) == "reset_mod");
 }
