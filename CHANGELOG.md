@@ -5,6 +5,10 @@ The starter's releases: each heading is a tag, `starter-<version>`, on the merge
 
 ## Unreleased
 
+- Library: every reverb space (Room to Space, and Spring) is stereo in. What differs between the sides goes through
+  the same pre-delay, walls and tank with its sign kept, so a sound from the left is answered first from the left and
+  the tail spreads from there; Spring's outer springs hear their own side. Mono or centred input is exactly as before,
+  sample for sample, and costs nothing more. Pedal is unchanged. Tested.
 - Library: `Buffer.h`, always recording up to 10 minutes (16-bit, about 230 MB of stereo with its frozen copy), and
   `Window.h`, a window into it played in grains: Speed (-2 to 2, backwards below 0) is apart from Pitch, and Grain sets
   the grains' length. From Hold Music. In the sketch, `lab.buffer()` and its `window()`. Two engines: Clean (grains lined up on the
