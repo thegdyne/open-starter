@@ -4,5 +4,11 @@
   { "id": "fader_cap_bronze", "type": "fader_cap", "frames": 1, "tile": 256 },
   { "id": "slider_cap_brass", "type": "slider_cap", "frames": 1, "tile": 256 },
   { "id": "valve", "type": "valve", "frames": 16, "tile": 256 },
-  { "id": "led_amber", "type": "led", "frames": 2, "tile": 128 }
+  { "id": "led_amber", "type": "led", "frames": 2, "tile": 128 },
+  { "id": "key_rec", "type": "key", "as": "key_rec", "symbol": "rec", "colour": "red", "frames": 2, "tile": 256 },
+  { "id": "key_stop", "type": "key", "as": "key_stop", "symbol": "stop", "colour": "white", "frames": 2, "tile": 256 },
+  { "id": "key_play", "type": "key", "as": "key_play", "symbol": "play", "colour": "amber", "frames": 2, "tile": 256 },
+  { "id": "key_rev", "type": "key", "as": "key_rev", "symbol": "rev", "colour": "amber", "frames": 2, "tile": 256 },
+  { "id": "key_rtz", "type": "key", "as": "key_rtz", "symbol": "rtz", "colour": "white", "frames": 2, "tile": 256 },
+  { "id": "key_eject", "type": "key", "as": "key_eject", "symbol": "eject", "colour": "white", "frames": 2, "tile": 256 }
 ]

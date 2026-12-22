@@ -418,7 +418,69 @@ def led(theme, at):
     return parts
 
 
-CONTROLS = {"knob": knob, "knob_small": knob_small, "fader_cap": fader_cap, "slider_cap": slider_cap, "valve": valve, "led": led}
+def prism(points, bottom, top, mat):
+    # A flat shape, its corners anticlockwise, stood up from bottom to top.
+    count = len(points)
+    mesh = bpy.data.meshes.new("Prism")
+    mesh.from_pydata([(x, y, z) for z in (bottom, top) for x, y in points], [],
+                     [tuple(reversed(range(count))), tuple(range(count, 2 * count))]
+                     + [(i, (i + 1) % count, count + (i + 1) % count, count + i) for i in range(count)])
+    mesh.update()
+    obj = bpy.data.objects.new("Prism", mesh)
+    bpy.context.collection.objects.link(obj)
+    obj.data.materials.append(mat)
+    return obj
+
+
+# The symbols on the transport keys, a little under half a key high, centred.
+def symbol(name, bottom, top, mat):
+    tri = lambda pts: prism(pts, bottom, top, mat)
+    bar = lambda x0, y0, x1, y1: tri([(x0, y0), (x1, y0), (x1, y1), (x0, y1)])
+    if name == "rec":
+        return [disc(0.17, bottom, top, mat, sides=64)]
+    if name == "stop":
+        return [bar(-0.15, -0.15, 0.15, 0.15)]
+    if name == "play":
+        return [tri([(-0.14, -0.18), (0.18, 0.0), (-0.14, 0.18)])]
+    if name == "rev":
+        return [tri([(0.14, 0.18), (-0.18, 0.0), (0.14, -0.18)])]
+    if name == "rtz":   # back to the start: a bar, and a triangle pointing at it
+        return [bar(-0.22, -0.16, -0.16, 0.16), tri([(0.20, 0.17), (-0.13, 0.0), (0.20, -0.17)])]
+    if name == "eject":
+        return [tri([(-0.19, -0.03), (0.19, -0.03), (0.0, 0.18)]), bar(-0.19, -0.18, 0.19, -0.10)]
+    return []
+
+
+def key(theme, at, comp):
+    # A transport key, as on a tape deck: a satin metal collar with a dark recess, and in it a deep key with its
+    # symbol set into the face. Lit (the second frame), the key is latched down, its symbol glows in its colour, and
+    # so does the lamp in the collar above it.
+    lit = at > 0.5
+    glow = theme[comp.get("colour", "amber")]
+    collar = metal(theme["nickel"], 0.24)
+    body = slab(0, 0, 2.04, 1.40, 0.0, 0.22, collar, 0.18, 0.05)
+    cut(body, 0, -0.05, 1.74, 1.06, 0.06, 0.40, corner=0.10)
+    parts = [body, slab(0, -0.05, 1.74, 1.06, 0.0, 0.07, plain("#050403", 0.9), 0.10)]
+    # The lamp: a lens across the top of the collar.
+    parts.append(slab(0, 0.585, 0.70, 0.07, 0.20, 0.245, plain(glow, 0.2, glow=6.0) if lit else plain("#2a241c", 0.15, coat=0.8), 0.03, 0.01))
+    # The key: proud of the collar up, nearly flush down.
+    top = 0.46 if lit else 0.62
+    cap = theme["key_rec"] if comp.get("symbol") == "rec" else theme["key"]
+    parts.append(slab(0, -0.05, 1.62, 0.96, 0.04, top, plain(cap, 0.38, coat=0.55), 0.09, 0.07))
+    face = plain(glow, 0.3, glow=7.0) if lit else plain(theme["cream"], 0.45, glow=0.06)
+    for part in symbol(comp.get("symbol", ""), top - 0.03, top + 0.012, face):
+        part.matrix_world = Matrix.Translation((0, -0.05, 0)) @ part.matrix_world
+        parts.append(part)
+    if lit:
+        bpy.ops.object.light_add(type="POINT", location=(0, -0.05, top + 0.25))
+        lamp = bpy.context.active_object
+        lamp.data.energy = 3.0
+        lamp.data.color = srgb(glow)[:3]
+        lamp.data.shadow_soft_size = 0.3
+    return parts
+
+
+CONTROLS = {"knob": knob, "knob_small": knob_small, "fader_cap": fader_cap, "slider_cap": slider_cap, "valve": valve, "led": led, "key": key}
 TURNS = ("knob", "knob_small")
 ROUND = ("knob", "knob_small", "led")
 
@@ -461,7 +523,8 @@ def render_strip(scene, comp, theme, out_dir, force):
     for i in range(comp["frames"]):
         at = i / max(1, comp["frames"] - 1)
         new_scene(scene, TILE_UNITS)
-        parts = CONTROLS[comp["type"]](theme["palette"], at)
+        make = CONTROLS[comp["type"]]
+        parts = make(theme["palette"], at, comp) if comp["type"] == "key" else make(theme["palette"], at)
         if comp["type"] in TURNS:
             # All of it turns round the middle of the tile, clockwise, -135 to +135 degrees.
             bpy.context.view_layer.update()
@@ -591,7 +654,7 @@ def solid_part(path, tile):
 
 def write_crops(parts):
     # What lab.js needs to know about each picture.
-    page = {p["type"]: {"file": p["id"] + "_strip.png", "frames": p["frames"],
+    page = {p.get("as", p["type"]): {"file": p["id"] + "_strip.png", "frames": p["frames"],
                         "part": solid_part(os.path.join(PARTS, p["id"] + "_strip.png"), p["tile"]), "round": p["type"] in ROUND}
             for p in parts}
     with open(os.path.join(PARTS, "strips.js"), "w") as f:

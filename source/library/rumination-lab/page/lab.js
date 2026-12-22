@@ -286,6 +286,30 @@ window.Lab = (() => {
     return part;
   }
 
+  // A transport key, as on a tape deck (parts/key_<symbol>_strip.png: up, then latched down and lit): rec,
+  // stop, play, rev, rtz (back to the start) or eject, with its name under it. On its own it works its control as
+  // button() does. A transport whose keys light by what is happening, not only by their own control (Stop lit
+  // while stopped, say), gives lit: () => true or false, and calls the returned show() when that changes.
+  function key(state, { symbol, lit = null, width = 84, ...options } = {}) {
+    const { label, badge } = said(state, options);
+    const el = make("key-ctrl", `${badgeHtml(badge)}<div class="key-face" role="button" tabindex="0"></div><div class="key-label">${label}</div>`);
+    const face = el.querySelector(".key-face");
+    const [, , w, h] = pictures["key_" + symbol].part;
+    const frame = picture(face, "key_" + symbol, Math.round(width * h / w), width);
+    const show = () => frame(lit ? (lit() ? 1 : 0) : (state.kind === "trigger" ? (state.isOn() ? 1 : 0) : state.isOn() ? 1 : 0));
+    follow(state, show);
+    face.addEventListener("pointerdown", e => {
+      if (e.button !== 0) return;
+      if (state.kind === "trigger") {
+        state.setNormalisedValue(1);
+        window.addEventListener("pointerup", () => setTimeout(() => state.setNormalisedValue(0), 120), { once: true });
+      } else state.setNormalisedValue(state.isOn() ? 0 : 1);
+    });
+    if (state.help) face.title = state.help;
+    belongs(el, state);
+    return { el, show };
+  }
+
   // Fine: on only while it, the computer's Shift or its MIDI button is held. Its control is the
   // capsule's midiFine parameter, which makes a MIDI controller's knobs move finely.
   function fineButton(state, options = {}) {
@@ -566,5 +590,5 @@ window.Lab = (() => {
     }
   }
 
-  return { control, controls, picture, knob, amount, plainKnob, fader, crossfader, slides, slider, fine, pill, button, fineButton, choice, capacitor, lorenz, reading, meter, fit, moved, movedFader, waveBox, resets, withMods, input, output, showMoved };
+  return { control, controls, picture, key, knob, amount, plainKnob, fader, crossfader, slides, slider, fine, pill, button, fineButton, choice, capacitor, lorenz, reading, meter, fit, moved, movedFader, waveBox, resets, withMods, input, output, showMoved };
 })();

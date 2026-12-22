@@ -5,6 +5,10 @@ The starter's releases: each heading is a tag, `starter-<version>`, on the merge
 
 ## Unreleased
 
+- Library: transport keys, as on a tape deck (`key` in `blender/build_library.py`, six in `parts.json`: rec, stop,
+  play, rev, rtz, eject). A satin collar with a lamp, a deep key with its symbol set in; lit, it is latched down and
+  its symbol and lamp glow (red for Rec, amber for Play and Rev, white for the rest). `Lab.key` places one and works
+  its control; `parts.html` has a working transport.
 - A capsule can keep its own data with a project: `saveData` and `loadData`, saved after the parameters, compressed
   (`engine/StateData.h`). Older builds still load the parameters and skip it. For a frozen buffer's audio.
 - Library: `Buffer::saved()` works at once after Freeze (it reads what isn't copied aside yet where it was recorded),
