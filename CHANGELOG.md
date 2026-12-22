@@ -5,6 +5,8 @@ The starter's releases: each heading is a tag, `starter-<version>`, on the merge
 
 ## Unreleased
 
+- Page: a control can be finer than 12 times with Shift: `state.finer(travel)` says how many times (Hold Music's
+  Position and Size use it for a millisecond a pixel).
 - MIDI map checks fit a capsule with a few hundred parameters under Clang's limit on compile-time steps (plain
   character comparisons; ids listed twice are already stopped at configure).
 - Slice deck page: `{ sound: true }` for a plugin, where the capsule keeps Rec, Play and Rev one at a time, turns Rec on

@@ -141,16 +141,19 @@ window.Lab = (() => {
 
   // Shift makes every drag `fineBy` times finer. It can be pressed or let go at any point of the
   // drag: each movement counts for what Shift was then, so nothing jumps. fine() is whether a
-  // control is being moved that way now, so a readout can show more of the number.
+  // control is being moved that way now, so a readout can show more of the number. A control can
+  // be finer still: state.finer(travel) says how many times, for a knob with `travel` pixels end
+  // to end (Hold Music's Position and Size: a millisecond a pixel, however long the recording).
   const fineBy = 12;
   let fineNow = false;
   const fine = () => fineNow;
-  function nudges(e, state, along) {
+  function nudges(e, state, along, travel = 0) {
     let last = along(e), at = state.getNormalisedValue();
+    const finer = () => Math.max(fineBy, (travel && state.finer?.(travel)) || fineBy);
     return ev => {
       const now = along(ev);
       fineNow = ev.shiftKey;
-      at = unit01(at + (now - last) / (fineNow ? fineBy : 1));
+      at = unit01(at + (now - last) / (fineNow ? finer() : 1));
       last = now;
       state.setNormalisedValue(at);
     };
@@ -158,7 +161,7 @@ window.Lab = (() => {
 
   // Drag up for more: `travel` pixels from end to end. Double-click resets.
   function turns(el, state, travel, reset) {
-    dragging(el, e => nudges(e, state, ev => -ev.clientY / travel));
+    dragging(el, e => nudges(e, state, ev => -ev.clientY / travel, travel));
     el.title = (state.help ? state.help + "\n" : "") + "Hold Shift while dragging for fine control";
     if (!reset) return;
     el.title += ". Double-click to reset";
