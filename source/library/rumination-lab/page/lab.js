@@ -228,7 +228,14 @@ window.Lab = (() => {
     const [ghostCap, cap] = el.querySelectorAll(".fader-cap");
     scale(el.querySelector(".fader-track"));
     const put = (c, n) => { c.style.bottom = (8 + unit01(n) * 84) + "%"; };
-    for (const c of [ghostCap, cap]) picture(c, "fader_cap", 21);
+    // Lab.look({ fader: { track, cap: [width, height] } }) makes them bigger.
+    const [capWidth, capHeight] = look.fader?.cap ?? [28, 21];
+    if (look.fader?.track) el.querySelector(".fader-track").style.width = look.fader.track + "px";
+    for (const c of [ghostCap, cap]) {
+      c.style.width = capWidth + "px";
+      c.style.height = capHeight + "px";
+      picture(c, "fader_cap", capHeight);
+    }
     follow(state, () => { put(cap, state.getNormalisedValue()); put(ghostCap, state.getNormalisedValue()); });
     turns(el, state, 180, reset);
     belongs(el, state, el.querySelector(".ctrl-label"));
@@ -323,13 +330,15 @@ window.Lab = (() => {
   // stop, play, rev, rtz (back to the start) or eject, with its name under it. On its own it works its control as
   // button() does. A transport whose keys light by what is happening, not only by their own control (Stop lit
   // while stopped, say), gives lit: () => true or false, and calls the returned show() when that changes.
-  function key(state, { symbol, lit = null, width = 84, ...options } = {}) {
+  // A slice key has four frames (up, lit, muted, lit while muted): give it frame: () => 0 to 3.
+  function key(state, { symbol, lit = null, frame: which = null, width = 84, ...options } = {}) {
     const { label, badge } = said(state, options);
     const el = make("key-ctrl", `${badgeHtml(badge)}<div class="key-face" role="button" tabindex="0"></div><div class="key-label">${label}</div>`);
     const face = el.querySelector(".key-face");
     const [, , w, h] = pictures["key_" + symbol].part;
     const frame = picture(face, "key_" + symbol, Math.round(width * h / w), width);
-    const show = () => frame(lit ? (lit() ? 1 : 0) : (state.kind === "trigger" ? (state.isOn() ? 1 : 0) : state.isOn() ? 1 : 0));
+    const frames = pictures["key_" + symbol].frames;
+    const show = () => frame(which ? which() / (frames - 1) : (lit ? lit() : state.isOn()) ? 1 : 0);
     follow(state, show);
     face.addEventListener("pointerdown", e => {
       if (e.button !== 0) return;

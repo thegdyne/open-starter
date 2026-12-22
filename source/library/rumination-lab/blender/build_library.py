@@ -455,25 +455,51 @@ def symbol(name, bottom, top, mat):
     return []
 
 
+FONT = os.path.join(HERE, "..", "page", "fonts", "BarlowSemiCondensed-Medium.ttf")
+
+
+def engraved(text, size, bottom, top, mat):
+    # Lettering in the panel's font (Barlow Semi Condensed, close to what TEAC engraved), centred, set into a face.
+    curve = bpy.data.curves.new("Text", "FONT")
+    curve.body = text
+    curve.font = bpy.data.fonts.load(FONT, check_existing=True)
+    curve.align_x, curve.align_y = "CENTER", "CENTER"
+    curve.size = size
+    curve.extrude = (top - bottom) / 2
+    obj = bpy.data.objects.new("Text", curve)
+    obj.location = (0, 0, (bottom + top) / 2)
+    bpy.context.collection.objects.link(obj)
+    obj.data.materials.append(mat)
+    return obj
+
+
 def key(theme, at, comp):
     # A transport key, as on a tape deck: a satin metal collar with a dark recess, and in it a deep key with its
-    # symbol set into the face. Lit (the second frame), the key is latched down, its symbol glows in its colour, and
-    # so does the lamp in the collar above it.
-    lit = at > 0.5
+    # symbol (or "text", engraved) set into the face. Lit, the key is latched down, its symbol glows in its colour, and
+    # so does the lamp in the collar above it. With four frames (a slice key): up, lit, muted (up, its lamp red and its
+    # number dim) and lit while muted (down, lamp red, number lit).
+    frame = round(at * (comp["frames"] - 1))
+    lit = frame in (1, 3)
+    muted = comp["frames"] == 4 and frame >= 2
     glow = theme[comp.get("colour", "amber")]
     collar = metal(theme["nickel"], 0.24)
     body = slab(0, 0, 2.04, 1.40, 0.0, 0.22, collar, 0.18, 0.05)
     cut(body, 0, -0.05, 1.74, 1.06, 0.06, 0.40, corner=0.10)
     parts = [body, slab(0, -0.05, 1.74, 1.06, 0.0, 0.07, plain("#050403", 0.9), 0.10)]
     # The lamp: a lens across the top of the collar.
-    parts.append(slab(0, 0.585, 0.70, 0.07, 0.20, 0.245, plain(glow, 0.2, glow=6.0) if lit else plain("#2a241c", 0.15, coat=0.8), 0.03, 0.01))
+    lamp_mat = plain(theme["red"], 0.2, glow=5.0) if muted else plain(glow, 0.2, glow=6.0) if lit else plain("#2a241c", 0.15, coat=0.8)
+    parts.append(slab(0, 0.585, 0.70, 0.07, 0.20, 0.245, lamp_mat, 0.03, 0.01))
     # The key: proud of the collar up, nearly flush down.
     top = 0.46 if lit else 0.62
     cap = theme["key_rec"] if comp.get("symbol") == "rec" else theme["key"]
     parts.append(slab(0, -0.05, 1.62, 0.96, 0.04, top, plain(cap, 0.38, coat=0.55), 0.09, 0.07))
-    face = plain(glow, 0.3, glow=7.0) if lit else plain(theme["cream"], 0.45, glow=0.06)
-    for part in symbol(comp.get("symbol", ""), top - 0.03, top + 0.012, face):
-        part.matrix_world = Matrix.Translation((0, -0.05, 0)) @ part.matrix_world
+    face = plain(glow, 0.3, glow=7.0) if lit else plain("#6d6455", 0.5) if muted else plain(theme["cream"], 0.45, glow=0.06)
+    shapes = [engraved(comp["text"], comp.get("size", 0.52), top - 0.03, top + 0.012, face)] if "text" in comp else symbol(comp.get("symbol", ""), top - 0.03, top + 0.012, face)
+    for part in shapes:
+        if part.type == "FONT":
+            part.location.y -= 0.05
+        else:
+            part.matrix_world = Matrix.Translation((0, -0.05, 0)) @ part.matrix_world
         parts.append(part)
     if lit:
         bpy.ops.object.light_add(type="POINT", location=(0, -0.05, top + 0.25))

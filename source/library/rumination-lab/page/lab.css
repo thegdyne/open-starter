@@ -1,3 +1,4 @@
+@font-face { font-family: "Barlow Semi Condensed"; font-weight: 500; src: url("fonts/BarlowSemiCondensed-Medium.ttf") format("truetype"); }
 /* The Rumination Lab panel parts: what lab.js makes, and the panel they sit on. */
 :root {
   --walnut: #2a160b;
@@ -265,7 +266,7 @@ input[type="range"]::-webkit-slider-thumb {
 /* Transport keys (Lab.key): the rendered key, its name under it, close together in a row. */
 .key-ctrl { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; }
 .key-face { cursor: pointer; outline: none; }
-.key-label { font-size: 10px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--cream-dim, #b8a98a); }
+.key-label { font: 500 10.5px "Barlow Semi Condensed", var(--label); letter-spacing: 0.16em; text-transform: uppercase; color: var(--cream-dim, #b8a98a); }
 .key-ctrl > .cc-badge { top: -8px; right: 0; }
 .transport { display: flex; gap: 2px; justify-content: center; align-items: flex-start; }
 

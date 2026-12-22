@@ -5,6 +5,9 @@ The starter's releases: each heading is a tag, `starter-<version>`, on the merge
 
 ## Unreleased
 
+- Library: slice keys 1 to 16 (four frames: up, lit, muted, lit while muted), MUTE and ALL keys, engraved in Barlow
+  Semi Condensed (`page/fonts/`, OFL), close to TEAC's lettering; key labels use it too. `Lab.key` takes `frame` for
+  the four-frame keys. `Lab.look({ fader: { track, cap } })` makes faders bigger.
 - Library: the deck set, to go with the transport keys: `knob_deck`, `knob_deck_small` and `fader_cap_deck` (satin
   nickel, the keys' dark caps, an index lit amber). `Lab.look({ knob: "knob_deck", knob_small: "knob_deck_small",
   fader_cap: "fader_cap_deck" })` before a panel is made uses them; pages that don't ask keep the brass set.
