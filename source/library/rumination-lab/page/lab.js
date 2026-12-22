@@ -94,8 +94,9 @@ window.Lab = (() => {
   // Which pictures stand for which parts: Lab.look({ knob: "knob_deck", knob_small: "knob_deck_small", fader_cap:
   // "fader_cap_deck" }) before the panel is made gives it the deck set, to go with the transport keys. It also takes
   // knobSize (the main knobs' size in pixels, 43 unless asked), ticks and track (the colours of the marks and the
-  // line round a knob), amountSize (the attenuverters', 24 unless asked) and amountLabel (a word before each
-  // attenuverter's amount, such as "MOD", so it says what it is).
+  // line round a knob, and a fader's scale), amountSize (the attenuverters', 24 unless asked), amountLabel (a word
+  // before each attenuverter's amount, such as "MOD", so it says what it is) and readable (true: the small print,
+  // CC badges, attenuverter amounts and tags, a size up).
   const look = {};
   function picture(el, kind, height, width) {
     if (look[kind] && pictures[look[kind]]) kind = look[kind];
@@ -222,12 +223,31 @@ window.Lab = (() => {
     const { label, badge, reset } = said(state, options);
     const el = make("fader-ctrl", `${badgeHtml(badge)}<div class="fader-track"><div class="fader-slot"></div><div class="fader-cap mod-ghost"></div><div class="fader-cap"></div></div><div class="ctrl-label" data-value>${label}</div>`);
     const [ghostCap, cap] = el.querySelectorAll(".fader-cap");
+    scale(el.querySelector(".fader-track"));
     const put = (c, n) => { c.style.bottom = (8 + unit01(n) * 84) + "%"; };
     for (const c of [ghostCap, cap]) picture(c, "fader_cap", 21);
     follow(state, () => { put(cap, state.getNormalisedValue()); put(ghostCap, state.getNormalisedValue()); });
     turns(el, state, 180, reset);
     belongs(el, state, el.querySelector(".ctrl-label"));
     return { el, label: el.querySelector(".ctrl-label"), ghost: n => put(ghostCap, n) };
+  }
+
+  // A fader's scale, both sides: a long mark at each quarter, a short one every twentieth. Each mark is put on a whole
+  // pixel, so they are all as sharp and as bright as each other at any size.
+  function scale(track) {
+    const el = make("fader-scale"), marks = [];
+    for (let i = 0; i <= 20; i++)
+      for (const side of ["l", "r"]) {
+        const mark = make(`${side}${i % 5 ? "" : " long"}`, "", "i");
+        if (look.ticks) mark.style.background = look.ticks;
+        el.appendChild(mark);
+        marks.push([mark, i]);
+      }
+    track.classList.add("scaled");
+    track.appendChild(el);
+    const place = () => { const h = el.clientHeight - 1; marks.forEach(([mark, i]) => { mark.style.top = Math.round(i * h / 20) + "px"; }); };
+    place();
+    if (window.ResizeObserver) new ResizeObserver(place).observe(el);
   }
 
   // Drag along `track`, whose ends are `edge` pixels in. A press moves the control there, unless
@@ -600,5 +620,5 @@ window.Lab = (() => {
     }
   }
 
-  return { look: parts => Object.assign(look, parts), control, controls, picture, key, knob, amount, plainKnob, fader, crossfader, slides, slider, fine, pill, button, fineButton, choice, capacitor, lorenz, reading, meter, fit, moved, movedFader, waveBox, resets, withMods, input, output, showMoved };
+  return { look: parts => { Object.assign(look, parts); document.documentElement.classList.toggle("lab-readable", !!look.readable); }, control, controls, picture, key, knob, amount, plainKnob, fader, crossfader, slides, slider, fine, pill, button, fineButton, choice, capacitor, lorenz, reading, meter, fit, moved, movedFader, waveBox, resets, withMods, input, output, showMoved };
 })();
