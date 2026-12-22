@@ -422,8 +422,9 @@ window.Lab = (() => {
     window.addEventListener("keyup", e => { if (e.key === "Shift") hold("shift", false); });
     window.addEventListener("blur", () => hold("shift", false));
     follow(state, () => part.lit(state.isOn()));
+    b.title = withCc(b.title, state);
+    part.el.title = b.title;
     belongs(part.el, state);
-    if (part.button) part.button.title = part.el.title;   // on the button itself too, so hovering it always shows it
     return part;
   }
 
