@@ -583,7 +583,9 @@ window.Lab = (() => {
       const cs = getComputedStyle(el);
       const own = [...el.childNodes].some(n => n.nodeType === 3 && n.textContent.trim());
       const lh = parseFloat(cs.lineHeight);
-      if (own && lh && lh < parseFloat(cs.fontSize) * 1.05) note(el, "writing taller than its line, so its top or bottom is cut");
+      const clips = s => s.overflow !== "visible";
+      if (own && lh && lh < parseFloat(cs.fontSize) * 0.95 && (clips(cs) || clips(getComputedStyle(el.parentElement))))
+        note(el, "writing taller than its line, so its top or bottom is cut");
       else if (cs.overflow !== "visible" && (el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1)) note(el, "writing cut off by its box");
     }
     // Labels on top of each other: two control or key labels in a section that touch.
@@ -614,7 +616,9 @@ window.Lab = (() => {
       found.forEach(f => f.el.classList.add("lab-check-fail"));
       let badge = document.getElementById("lab-check");
       if (!badge) { badge = make("lab-check-badge"); badge.id = "lab-check"; document.body.appendChild(badge); }
-      badge.textContent = found.length ? `Panel check: ${found.length} to fix (outlined red; Lab.check() in the console lists them)` : "Panel check: all good";
+      const kinds = {};
+      for (const f of found) { const k = f.why.replace(/[\d.]+ px/, "n px").replace(/^touches .*/, "touches other writing"); kinds[k] = (kinds[k] || 0) + 1; }
+      badge.textContent = found.length ? `Panel check: ${found.length} to fix (outlined red): ` + Object.entries(kinds).map(([k, n]) => `${n} ${k}`).join("; ") : "Panel check: all good";
       badge.classList.toggle("ok", !found.length);
       console.table(found.map(({ why, what }) => ({ why, what })));
     }
