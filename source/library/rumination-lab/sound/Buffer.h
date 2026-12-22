@@ -118,8 +118,9 @@ public:
     double sampleRate() const noexcept { return rate; }
     double bufferSeconds() const noexcept { return seconds; }
     std::size_t length() const noexcept { return keep; }
-    // Where what was frozen starts, in samples from the oldest place: before it there is nothing.
-    std::size_t firstHeld() const noexcept { return keep - have; }
+    // Where what was frozen starts, in samples from the oldest place: before it there is nothing. Not frozen, where
+    // what is recorded starts, so a window shows where it would be.
+    std::size_t firstHeld() const noexcept { return keep - (on ? have : filled); }
     // Seconds recorded so far, up to the buffer's length; frozen, what was frozen.
     double recordedSeconds() const noexcept { return static_cast<double> (on ? have : filled) / rate; }
 
