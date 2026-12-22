@@ -303,8 +303,8 @@ public:
     // The part of the buffer a close-up of the loop shows: the loop, a quarter of its length either side.
     std::pair<double, double> zoomAround() const noexcept
     {
-        const auto begin = shownBegin(), length = shownLength();
-        return { std::max (0.0, begin - 0.25 * length), std::min (1.0, begin + 1.25 * length) };
+        const auto from = shownBegin(), span = shownLength();
+        return { std::max (0.0, from - 0.25 * span), std::min (1.0, from + 1.25 * span) };
     }
 
 private:

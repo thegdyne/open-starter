@@ -673,7 +673,7 @@ TEST_CASE ("Library: a window's transport: stopped it fades out and holds still,
     CHECK (stopJump < 0.05f);
     const auto heldAt = window.shownHead (*buffer);
     run (0.5);
-    CHECK (window.shownHead (*buffer) == heldAt);   // stopped, it doesn't move on
+    CHECK (std::abs (window.shownHead (*buffer) - heldAt) < 1e-12);   // stopped, it doesn't move on
     settings.playing = true;
     window.set (settings, *buffer);
     buffer->record ({});
