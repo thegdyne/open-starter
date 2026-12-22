@@ -559,6 +559,52 @@ window.Lab = (() => {
     scale();
   }
 
+  // The standard every panel is held to, checked on the page as it is shown (Lab.check(panel)): on screen, no
+  // writing smaller than minText pixels (at the size the panel is shown, after Lab.fit), nothing spilling out of its
+  // section, and every button, key and knob with a tooltip. With ?check in the address it runs by itself, outlines
+  // what fails in red and says how many; Lab.check() returns the list either way.
+  function check(panel = document.querySelector(".panel"), { minText = 10, show = /[?&]check\b/.test(location.search) } = {}) {
+    if (!panel) return [];
+    const scale = panel.getBoundingClientRect().width / (panel.offsetWidth || 1);
+    const seen = el => el.offsetParent !== null && getComputedStyle(el).visibility !== "hidden";
+    const found = [];
+    const note = (el, why) => { found.push({ why, what: (el.textContent || el.title || el.className).trim().slice(0, 40), el }); };
+    for (const el of panel.querySelectorAll("*")) {
+      if (!seen(el)) continue;
+      const own = [...el.childNodes].some(n => n.nodeType === 3 && n.textContent.trim());
+      if (own) {
+        const px = parseFloat(getComputedStyle(el).fontSize) * scale;
+        if (px < minText) note(el, `writing ${px.toFixed(1)} px on screen, under ${minText}`);
+      }
+    }
+    for (const box of panel.querySelectorAll(".plate, .well, .panel-header")) {
+      const r = box.getBoundingClientRect();
+      for (const el of box.querySelectorAll(".ctrl, .key-ctrl, .pill-ctrl, .att-wrap, .resets, .choice-row")) {
+        if (!seen(el)) continue;
+        const e = el.getBoundingClientRect();
+        if (e.left < r.left - 1 || e.right > r.right + 1 || e.top < r.top - 1 || e.bottom > r.bottom + 1) note(el, "spills out of its section");
+      }
+    }
+    for (const el of panel.querySelectorAll("button, .key-face, .knob-wrap, .att-dial")) {
+      if (!seen(el)) continue;
+      let up = el, told = false;
+      while (up && up !== panel) { if (up.title && !/^CC \d+$/.test(up.title)) { told = true; break; } up = up.parentElement; }
+      if (!told) note(el, "no tooltip");
+    }
+    if (show) {
+      document.querySelectorAll(".lab-check-fail").forEach(el => el.classList.remove("lab-check-fail"));
+      found.forEach(f => f.el.classList.add("lab-check-fail"));
+      let badge = document.getElementById("lab-check");
+      if (!badge) { badge = make("lab-check-badge"); badge.id = "lab-check"; document.body.appendChild(badge); }
+      badge.textContent = found.length ? `Panel check: ${found.length} to fix (outlined red; Lab.check() in the console lists them)` : "Panel check: all good";
+      badge.classList.toggle("ok", !found.length);
+      console.table(found.map(({ why, what }) => ({ why, what })));
+    }
+    return found;
+  }
+  if (/[?&]check\b/.test(location.search))
+    window.addEventListener("load", () => setTimeout(() => { check(); window.addEventListener("resize", () => check()); }, 300));
+
   // A knob with its attenuverter beside it, tagged with what moves it (from Sloth No More). show(0 to 1)
   // puts a dot on the ring where modulation has taken it, and a line to it from where the knob is set.
   // live() says whether to show them: say false while the amount is 0 or modulation is off.
@@ -690,5 +736,5 @@ window.Lab = (() => {
     root.toggle("lab-readable", !!look.readable);
     root.toggle("lab-large", look.readable === "large");
     root.toggle("lab-inline-headers", look.headers === "inline");
-  }, ccSwitch, presets, control, controls, picture, key, knob, amount, plainKnob, fader, crossfader, slides, slider, fine, pill, button, fineButton, choice, capacitor, lorenz, reading, meter, fit, moved, movedFader, waveBox, resets, withMods, input, output, showMoved };
+  }, ccSwitch, presets, check, control, controls, picture, key, knob, amount, plainKnob, fader, crossfader, slides, slider, fine, pill, button, fineButton, choice, capacitor, lorenz, reading, meter, fit, moved, movedFader, waveBox, resets, withMods, input, output, showMoved };
 })();

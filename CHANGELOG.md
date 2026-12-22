@@ -5,6 +5,9 @@ The starter's releases: each heading is a tag, `starter-<version>`, on the merge
 
 ## Unreleased
 
+- Page: `Lab.check()`, the panel standard checked on the page as shown: no writing under 10 px on screen (after
+  `Lab.fit`), nothing spilling out of its section, a tooltip on every button, key and knob. With `?check` in the
+  address it runs by itself, outlines what fails and shows a count.
 - Parts: `key_sync`, a transport key with a chain link and SYNC under it, for a Sync that follows the song's clock.
   A key can now have both a symbol and a word on its face.
 - Page: `Lab.ccSwitch()`, a CC pill (and the C key) that shows or hides every CC tag, hidden by default and

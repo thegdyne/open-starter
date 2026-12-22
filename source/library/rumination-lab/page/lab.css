@@ -326,3 +326,9 @@ input[type="range"]::-webkit-slider-thumb {
 
 /* Presets (Lab.presets): a row of pills, usually under a knob. */
 .presets { margin: 0 auto; }
+
+/* Lab.check: what fails the panel standard, outlined, and the count. */
+.lab-check-fail { outline: 2px solid #ff3b30 !important; outline-offset: 1px; }
+.lab-check-badge { position: fixed; left: 12px; bottom: 12px; z-index: 99; padding: 6px 10px; border-radius: 6px;
+  font: 600 14px var(--mono, monospace); background: #ff3b30; color: #fff; }
+.lab-check-badge.ok { background: #2e8b57; }
