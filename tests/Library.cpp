@@ -1072,7 +1072,7 @@ TEST_CASE ("Library: a slice's own Pitch, Level, Reverse and Retrig, and nothing
     {
         INFO ("pass at " << pass);
         CHECK (noteIn (out, 220.0, pass + 0.135, pass + 0.235) > 0.6);   // the first note again where the second was
-        CHECK (noteIn (out, 247.0, pass + 0.135, pass + 0.235) < 0.1);
+        CHECK (noteIn (out, 247.0, pass + 0.135, pass + 0.235) < 0.15);   // 220 alone measures about 0.1 here
         CHECK (noteIn (out, 294.0, pass + 0.26, pass + 0.36) > 0.6);     // reversed: the second note first
         CHECK (noteIn (out, 277.0, pass + 0.385, pass + 0.485) > 0.6);
         CHECK (noteIn (out, 660.0, pass + 0.51, pass + 0.61) > 0.6);     // an octave up
@@ -1081,6 +1081,49 @@ TEST_CASE ("Library: a slice's own Pitch, Level, Reverse and Retrig, and nothing
         CHECK (half > 0.4);
         CHECK (half < 0.6);
     }
+}
+
+TEST_CASE ("Library: Nudge moves where a slot starts: late, the one before plays on; early, it cuts in", "[library]")
+{
+    std::array<rumination::Window::Slice, 4> late {}, early {};
+    late[1].nudge = 0.5;      // slot 1 (277, 294) starts at 0.375: 277 heard where 294 was
+    early[2].nudge = -0.5;    // slot 2 (330, 370) starts at 0.375: 330 heard where 294 was
+    const auto outLate = slicedNotes (late, 3.0), outEarly = slicedNotes (early, 3.0);
+    for (const auto pass : { 1.0, 2.0 })
+    {
+        INFO ("pass at " << pass);
+        CHECK (noteIn (outLate, 277.0, pass + 0.385, pass + 0.485) > 0.6);
+        CHECK (noteIn (outLate, 277.0, pass + 0.26, pass + 0.36) > 0.6);   // slot 0 playing on, into what follows
+        CHECK (noteIn (outEarly, 330.0, pass + 0.385, pass + 0.485) > 0.6);
+        CHECK (noteIn (outEarly, 294.0, pass + 0.385, pass + 0.485) < 0.15);
+        CHECK (noteIn (outEarly, 370.0, pass + 0.51, pass + 0.61) > 0.6);     // its second note an eighth on
+    }
+}
+
+TEST_CASE ("Library: in sync, a window is whole beats long and its playhead follows the clock", "[library]")
+{
+    auto buffer = std::make_unique<rumination::Buffer>();
+    buffer->prepare (rate, 4.0, 2);
+    for (int i = 0; i < second; ++i)
+    {
+        buffer->set (false);
+        buffer->record (chord (i));
+    }
+    buffer->set (true);
+    rumination::Window window;
+    window.prepare (rate);
+    const auto beat = rate / 4.0;
+    window.set ({ .size = 0.9, .beat = beat }, *buffer);
+    for (int i = 0; i < second / 10; ++i)
+    {
+        buffer->record ({});
+        window.tick (*buffer);
+    }
+    CHECK (std::abs (window.shownLength (*buffer) * 4.0 * rate - 4.0 * beat) < 1.0);   // 0.9 of a second is 4 beats
+    window.set ({ .size = 0.9, .beat = beat, .clock = 10.5 }, *buffer);                 // 10.5 beats in: 2.5 into the loop
+    buffer->record ({});
+    window.tick (*buffer);
+    CHECK (std::abs ((window.shownHead (*buffer) - window.shownBegin (*buffer)) * 4.0 * rate - 2.5 * beat) < 3.0);
 }
 
 TEST_CASE ("Library: a slice's Chance is rolled each time round: never at 0, always at 1, sometimes at a half", "[library]")

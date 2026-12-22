@@ -5,6 +5,9 @@ The starter's releases: each heading is a tag, `starter-<version>`, on the merge
 
 ## Unreleased
 
+- Library: `Window` slices are slots the playhead passes through, as an Octatrack's trigs. Nudge moves where a slot
+  starts (micro-timing, half a slice either way); a slot that doesn't carry on from the one before starts sharp on its
+  own first sound. Sync: `beat` makes the length whole beats, `clock` keeps the playhead in step with the song. Tested.
 - Library: each slice of a `Window` has its own settings, as an Octatrack's parameter locks (`Window::slice()`):
   Chance (rolled each time round), Pitch, Level, Reverse (within the slice) and Retrig (its first part repeated);
   tested. In the sketch, `window().run({ locks })`.

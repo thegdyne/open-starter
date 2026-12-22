@@ -22,12 +22,16 @@
 // Cloud overlaps more grains (2 to 8 deep) and sprays where they start, from a smear to a wash; Shimmer moves each
 // grain's pitch a little, then sends some up an octave; Width pans each grain somewhere across the stereo field.
 //
-// Slices cut the window into equal parts, which can each be turned off: an off slice is never heard. Each grain fades
-// out in 3 ms as it reads into an off slice and back in as it leaves, so slices are cut where they are in the sound,
-// at any Speed, Pitch or direction. Each slice also has its own settings, as an Octatrack's parameter locks
-// (slice()): Chance, rolled each time the playhead comes into it; Pitch, on top of the window's; Level; Reverse,
-// played backwards within itself; and Retrig, its first part repeated 2 to 8 times. A grain of a reversed or retrigged
-// slice stays in it.
+// Slices cut the window into equal parts, each a slot the playhead passes through, as an Octatrack's trigs. A slot can
+// be turned off (never heard), and has its own settings, its parameter locks (slice()): Chance, rolled each time the
+// playhead comes into it; Pitch, on top of the window's; Level; Reverse, played backwards within itself; Retrig, its
+// first part repeated 2 to 8 times; and Nudge, its start earlier or later by up to half a slice (micro-timing), the
+// slot before it ending there. Where a slot plays on from the one before (plain, not nudged), the sound carries on as
+// it was; where it doesn't, it starts sharp on its own first sound, and what was playing goes in 3 ms. Muting and
+// Level fade in 3 ms. A reversed or retrigged slot is heard only from its own part of the sound.
+//
+// Sync: given a beat (in samples), the window's length is a whole number of beats, and given a clock (in beats, the
+// host's position), the playhead follows it, so the loop stays in step with the song however it is started.
 //
 // Position is where the window starts, across what was frozen, oldest on the left. Size is the part of what lies from
 // there to the newest sound, so the knob is never dead. The window is a loop: a grain that reaches its end carries on
@@ -49,6 +53,7 @@ public:
         double level = 1.0;       // 0 to 1
         bool reverse = false;
         int retrig = 1;           // 1 to 8: its first 1/retrig repeated that many times
+        double nudge = 0.0;       // -0.5 to 0.5 of a slice: its start earlier or later
     };
 
     struct Settings
@@ -64,6 +69,8 @@ public:
         int slices = 0;           // 0 (none), or how many equal parts, up to 32
         std::uint32_t off = 0;    // slice k is off where bit k is set
         std::uint32_t restarts = 0;   // each time it goes up, back to the start (RTZ), the grains playing cut in 2 ms
+        double beat = 0.0;        // samples in a beat: the length is whole beats. 0: free
+        double clock = -1.0;      // where the song is, in beats: the playhead follows it. Below 0: free
     };
 
     void prepare (double newRate, std::uint32_t seed = 1)
@@ -93,7 +100,8 @@ public:
         if (k < 0 || k >= 32)
             return;
         pattern[static_cast<std::size_t> (k)] = { std::clamp (s.chance, 0.0, 1.0), std::clamp (s.semitones, -24.0, 24.0),
-                                                  std::clamp (s.level, 0.0, 1.0), s.reverse, std::clamp (s.retrig, 1, 8) };
+                                                  std::clamp (s.level, 0.0, 1.0), s.reverse, std::clamp (s.retrig, 1, 8),
+                                                  std::clamp (s.nudge, -0.5, 0.5) };
     }
     void clearSlices() noexcept { pattern = {}; }
 
@@ -111,7 +119,17 @@ public:
         const auto least = std::round (shortest * rate);
         toBegin = std::min (std::round (first + std::clamp (s.position, 0.0, 1.0) * (whole - first)), whole - least);
         toLength = std::round (least + std::clamp (s.size, 0.0, 1.0) * std::max (0.0, whole - toBegin - least));
+        if (s.beat >= 1.0)
+        {
+            // Whole beats, as many as fit.
+            auto beats = std::max (1.0, std::round (toLength / s.beat));
+            while (beats > 1.0 && beats * s.beat > whole - toBegin)
+                beats -= 1.0;
+            if (beats * s.beat <= whole - toBegin)
+                toLength = beats * s.beat;
+        }
         step = std::exp2 (std::clamp (s.semitones, -24.0, 24.0) / 12.0);
+        clockFresh = s.clock >= 0.0 && s.beat >= 1.0;
     }
 
     // One frame of the window, after the buffer has recorded it. Nothing while the buffer isn't frozen.
@@ -134,8 +152,8 @@ public:
             lastStart = -1.0;
             playedHit = -1e18;
             restarted = settings.restarts;
-            inSlice = -1;
             heard.fill (true);
+            freshStart();
         }
         if (settings.restarts != restarted)
         {
@@ -148,7 +166,7 @@ public:
             untilNext = 0.0;
             lastStart = -1.0;
             playedHit = -1e18;
-            inSlice = -1;
+            freshStart();
         }
         const auto level = gain.tick (fade);
         if (level < 1e-5 && ! play)
@@ -160,16 +178,38 @@ public:
         if (std::abs (settings.speed - speed) < 1e-6)
             speed = settings.speed;
 
-        // Coming into a slice: its Chance is rolled, for this time round.
-        const auto now = sliceIndex (scan);
-        if (now != inSlice)
+        // Following the song: where the clock says the playhead is. Far from it (a start, a jump), it goes there.
+        if (clockFresh && std::abs (settings.speed) > 1e-6 && std::abs (toLength - length) < 1.0 && std::abs (toBegin - begin) < 1.0)
         {
-            inSlice = now;
-            if (now >= 0)
+            clockFresh = false;
+            const auto span = std::max (1.0, length);
+            const auto due = begin + std::fmod (std::fmod (settings.clock * settings.beat * settings.speed, span) + span, span);
+            auto off = std::fmod (due - scan, span);
+            if (off > span / 2.0) off -= span;
+            if (off < -span / 2.0) off += span;
+            if (std::abs (off) > 0.01 * rate)
             {
-                const auto chance = pattern[static_cast<std::size_t> (now)].chance;
-                heard[static_cast<std::size_t> (now)] = chance >= 1.0 || noise() < chance;
+                scan = due;
+                freshStart();
             }
+        }
+
+        // Which slot the playhead is in, and where in the sound that is. Coming into a slot, its Chance is rolled; where
+        // it doesn't carry on from the one before, it starts sharp, on its own.
+        here = locate (scan);
+        if (here.k != owner || here.part != part)
+        {
+            const auto joined = here.k != owner ? wasPlain && here.plain : false;
+            if (here.k != owner && here.k >= 0)
+            {
+                const auto chance = pattern[static_cast<std::size_t> (here.k)].chance;
+                heard[static_cast<std::size_t> (here.k)] = chance >= 1.0 || noise() < chance;
+            }
+            if (! joined && owner != -2)
+                cutHere();
+            owner = here.k;
+            part = here.part;
+            wasPlain = here.plain;
         }
 
         untilNext -= 1.0;
@@ -193,8 +233,9 @@ public:
             }
             if (settings.slices > 1)
             {
-                // Towards how loud the slice it reads 1.5 ms from now is (0 if off), so it is half faded at the cut.
-                const auto to = sliceGain (g.at + 0.0015 * rate * g.step, g);
+                // Towards how loud its slot is (0 if off, or if the grain is from before a cut, or reads 1.5 ms from now
+                // outside the slot's part of the sound), so it is half faded at the edge.
+                const auto to = gainOf (g, g.at + 0.0015 * rate * g.step);
                 g.open = to > g.open ? std::min (to, g.open + gate) : std::max (to, g.open - gate);
                 shape *= g.open;
             }
@@ -232,8 +273,8 @@ private:
         double at = 0.0, step = 1.0, age = 0.0, span = 1.0, remaining = 0.0, weight = 0.5, cut = -1.0;
         bool sharp = false;
         double left = 1.0, right = 1.0, open = 1.0;   // its pan, and its slice gate
-        int home = -1;                                // the slice it was started in
-        bool confined = false;                        // kept to it (reversed or retrigged)
+        std::uint32_t run = 0;                        // since which cut
+        double lo = -1e18, hi = 1e18;                 // the part of the sound its slot may be heard from
         bool filtered = false;                        // pitched up: read through its filter
         double fed = 0.0;
         std::array<std::array<double, 5>, 4> filter {};
@@ -241,54 +282,95 @@ private:
         std::array<Frame, 4> history {};
     };
 
-    // Whether the slice under a place is on.
-    int sliceIndex (double place) const noexcept
+    // Where the playhead is: its slot, the place in the sound it plays (target), which way and at what pitch, the
+    // part of the sound it may be heard from, which retrig part, and whether it simply carries on (plain).
+    struct Where
     {
-        if (settings.slices < 2)
-            return -1;
-        const auto span = std::max (1.0, length);
-        const auto into = std::fmod (std::fmod (place - begin, span) + span, span) / span;
-        return std::min (settings.slices - 1, static_cast<int> (into * settings.slices));
+        int k = -1, part = 0;
+        double target = 0.0, moving = 1.0, pitch = 1.0, lo = -1e18, hi = 1e18;
+        bool plain = true;
+    };
+    Where locate (double at) const noexcept
+    {
+        Where w { -1, 0, at, speed, step, -1e18, 1e18, true };
+        const auto n = settings.slices;
+        if (n < 2)
+            return w;
+        const auto span = std::max (1.0, length), wide = span / n;
+        const auto into = std::fmod (std::fmod (at - begin, span) + span, span);
+        const auto edge = [&] (int k) { return (k + pattern[static_cast<std::size_t> (k)].nudge) * wide; };
+        // Its slot: the last whose (nudged) start it has passed, going round.
+        auto k = n - 1;
+        auto offset = 0.0;
+        if (edge (0) < 0.0 && into >= span + edge (0))
+        {
+            k = 0;
+            offset = into - (span + edge (0));
+        }
+        else
+        {
+            while (k > 0 && edge (k) > into)
+                --k;
+            offset = edge (k) <= into ? into - edge (k) : into + span - edge (n - 1);
+            if (edge (k) > into)
+                k = n - 1;
+        }
+        const auto& own = pattern[static_cast<std::size_t> (k)];
+        const auto from = begin + k * wide, partLength = wide / own.retrig;
+        w.k = k;
+        w.plain = ! own.reverse && own.retrig == 1 && own.nudge == 0.0;
+        auto o = offset;
+        if (own.retrig > 1)
+        {
+            w.part = std::min (own.retrig - 1, static_cast<int> (offset / partLength));
+            o = std::fmod (offset, partLength);
+        }
+        if (own.reverse)
+        {
+            o = partLength - 1.0 - o;
+            w.moving = -speed;
+        }
+        w.target = from + o;
+        w.pitch = step * std::exp2 (own.semitones / 12.0);
+        if (! w.plain)
+            w.lo = from;
+        if (own.reverse || own.retrig > 1)
+            w.hi = from + partLength;
+        return w;
     }
 
-    // How loud a grain is where it reads: 0 in a slice that is off or lost its Chance, or outside its own slice if
-    // that is reversed or retrigged; else the slice's Level.
-    double sliceGain (double place, const Grain& g) const noexcept
+    // How loud a grain is in the slot the playhead is in: 0 if the slot is off or lost its Chance, if the grain is from
+    // before a cut, or if it reads outside the slot's part of the sound; else the slot's Level.
+    double gainOf (const Grain& g, double reading) const noexcept
     {
-        const auto k = sliceIndex (place);
-        if (k < 0)
+        if (here.k < 0)
             return 1.0;
-        if ((g.confined && k != g.home) || ((settings.off >> k) & 1u) != 0u || ! heard[static_cast<std::size_t> (k)])
+        if (g.run != run || reading < g.lo || reading >= g.hi || ((settings.off >> here.k) & 1u) != 0u || ! heard[static_cast<std::size_t> (here.k)])
             return 0.0;
-        return pattern[static_cast<std::size_t> (k)].level;
+        return pattern[static_cast<std::size_t> (here.k)].level;
+    }
+
+    // A cut: what is playing goes in 3 ms, and the next grain starts now, sharp, where the playhead is.
+    void cutHere() noexcept
+    {
+        ++run;
+        lastStart = -1.0;
+        untilNext = 0.0;
+        sharpNext = true;
+    }
+    void freshStart() noexcept
+    {
+        owner = -2;
+        part = 0;
+        wasPlain = true;
+        cutHere();
     }
 
     // The next grain: how long, how often, where (lined up, then sprayed by Cloud), its pitch and its pan.
     void startNext (const Buffer& buffer) noexcept
     {
-        // Where the scan is, through its slice's settings: retrigged, its first part over again; reversed, read
-        // backwards; pitched, on top of the window's.
-        auto target = scan, moving = speed, pitch = step;
-        auto home = -1;
-        auto confined = false;
-        if (const auto k = sliceIndex (scan); k >= 0)
-        {
-            const auto& own = pattern[static_cast<std::size_t> (k)];
-            const auto wide = std::max (1.0, length) / settings.slices, from = begin + k * wide;
-            const auto part = wide / own.retrig;
-            auto into = std::fmod (std::fmod (scan - from, wide) + wide, wide);
-            if (own.retrig > 1)
-                into = std::fmod (into, part);
-            if (own.reverse)
-            {
-                into = part - 1.0 - into;
-                moving = -speed;
-            }
-            target = from + into;
-            pitch = step * std::exp2 (own.semitones / 12.0);
-            home = k;
-            confined = own.reverse || own.retrig > 1;
-        }
+        // Where the playhead is, through its slot's settings (locate()).
+        const auto target = here.target, moving = here.moving, pitch = here.pitch;
         const auto backwards = moving < 0.0;
         const auto on = settings.grains;
         const auto span = on ? std::max (0.01 * rate, settings.grain * rate) : cleanSpan;
@@ -315,14 +397,22 @@ private:
             right = std::sqrt (1.0 + pan);
         }
         const auto spray = cloud * std::max (0.5 * span, 0.02 * rate);
+        if (sharpNext)
+        {
+            // After a cut: straight where the playhead is, rising in 2 ms.
+            sharpNext = false;
+            start (target, span, grainStep, weight, true, left, right);
+            lastStart = target;
+            return;
+        }
         if (cloud > 0.25)
         {
             // Sprayed this far, lining up is lost in it: placed by the scan alone.
-            start (target + spray * (noise() * 2.0 - 1.0), span, grainStep, weight, false, left, right, home, confined);
+            start (target + spray * (noise() * 2.0 - 1.0), span, grainStep, weight, false, left, right);
             lastStart = -1.0;
             return;
         }
-        place (buffer, target, moving, baseStep, span, hop, grainStep, weight, left, right, spray, home, confined);
+        place (buffer, target, moving, baseStep, span, hop, grainStep, weight, left, right, spray);
     }
 
     // One mono sample of the window as a loop, for lining grains up.
@@ -337,7 +427,7 @@ private:
     // and once the scan has reached it, it starts a grain of its own.
     // `target` is where the grain should be, moving at `moving` (Speed, turned round in a reversed slice).
     void place (const Buffer& buffer, double target, double moving, double baseStep, double span, double hop, double grainStep, double weight,
-                double left, double right, double spray, int home, bool confined) noexcept
+                double left, double right, double spray) noexcept
     {
         const auto reach = std::min (widest, std::max (16.0, span / 2.0));
         const auto sprayed = [&] (double at) { return spray > 0.0 ? at + spray * (noise() * 2.0 - 1.0) : at; };
@@ -348,7 +438,7 @@ private:
         {
             // The first grain, one after a jump (the window moved, or went round), or Speed 1 at Pitch 0: no searching.
             const auto at = jumped ? target : natural;
-            start (sprayed (at), span, grainStep, weight, false, left, right, home, confined);
+            start (sprayed (at), span, grainStep, weight, false, left, right);
             lastStart = at;
             return;
         }
@@ -369,7 +459,7 @@ private:
                 for (auto& g : grains)
                     if (g.remaining > 0.0 && g.cut < 0.0)
                         g.cut = 0.002 * rate;
-                start (hit, span, grainStep, weight, true, left, right, home, confined);
+                start (hit, span, grainStep, weight, true, left, right);
                 lastStart = hit;
                 playedHit = hit;
                 return;
@@ -432,7 +522,7 @@ private:
                 chosen = at;
             }
         }
-        start (sprayed (chosen), span, grainStep, weight, false, left, right, home, confined);
+        start (sprayed (chosen), span, grainStep, weight, false, left, right);
         lastStart = chosen;
     }
 
@@ -476,13 +566,13 @@ private:
         const auto span = std::max (1.0, length);
         place = begin + std::fmod (std::fmod (place - begin, span) + span, span);
         const auto join = std::min (0.01 * rate, 0.5 * span), left = begin + span - place;
-        const Frame here { buffer.frozenAt (place, 0), buffer.frozenAt (place, 1) };
+        const Frame at { buffer.frozenAt (place, 0), buffer.frozenAt (place, 1) };
         if (left >= join)
-            return here;
+            return at;
         const Frame before { buffer.frozenAt (place - span, 0), buffer.frozenAt (place - span, 1) };
         const auto x = left / join;   // 1 where the join starts, 0 at the end
         const auto keep = static_cast<float> (std::sin (1.5707963267948966 * x)), take = static_cast<float> (std::cos (1.5707963267948966 * x));
-        return { here.left * keep + before.left * take, here.right * keep + before.right * take };
+        return { at.left * keep + before.left * take, at.right * keep + before.right * take };
     }
 
     // One sample of a grain. Pitched up, what it reads is filtered first, at the buffer's own rate, below what can be
@@ -522,7 +612,7 @@ private:
         return { cubic (h[0].left, h[1].left, h[2].left, h[3].left), cubic (h[0].right, h[1].right, h[2].right, h[3].right) };
     }
 
-    void start (double at, double span, double grainStep, double weight, bool sharp, double left, double right, int home = -1, bool confined = false) noexcept
+    void start (double at, double span, double grainStep, double weight, bool sharp, double left, double right) noexcept
     {
         auto* free = &grains[0];
         for (auto& g : grains)
@@ -546,10 +636,11 @@ private:
             // Run in over what comes before it, so the filter has settled when the grain begins.
             g.fed = std::floor (grainStep > 0.0 ? at : -at) - 1.0 - std::ceil (24.0 * std::abs (grainStep));
         }
-        g.home = home;
-        g.confined = confined;
+        g.run = run;
+        g.lo = here.lo;
+        g.hi = here.hi;
         if (settings.slices > 1)
-            g.open = sliceGain (at + 0.0015 * rate * grainStep, g);
+            g.open = gainOf (g, at + 0.0015 * rate * grainStep);
     }
 
     double noise() noexcept
@@ -565,7 +656,10 @@ private:
     std::uint32_t seen = 0, random = 1, restarted = 0;
     std::array<Slice, 32> pattern {};
     std::array<bool, 32> heard = [] { std::array<bool, 32> all {}; all.fill (true); return all; }();   // won its Chance this time round
-    int inSlice = -1;
+    Where here;
+    int owner = -2, part = 0;
+    bool wasPlain = true, sharpNext = false, clockFresh = false;
+    std::uint32_t run = 0;
     bool wasPlaying = false;
     double cleanSpan = 2048.0, widest = 512.0, lastStart = -1.0, playedHit = -1e18;
     std::array<float, 4096> region {};
