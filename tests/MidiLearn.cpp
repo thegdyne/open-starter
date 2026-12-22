@@ -85,7 +85,8 @@ struct Engine
     {
         learn->handle (channel - 1, controller, v,
                        [this] (int target) { return values[static_cast<std::size_t> (target)]; },
-                       [this] (int target, float value) { values[static_cast<std::size_t> (target)] = value; }, {}, fine);
+                       [this] (int target, float value) { values[static_cast<std::size_t> (target)] = value; }, {}, fine,
+                       [this] (int) { return finer; });
     }
     void teach (int target, int channel, int controller, int v)
     {
@@ -98,6 +99,7 @@ struct Engine
     std::unique_ptr<engine::MidiLearn> learn;
     std::vector<float> values;
     bool fine = false;
+    float finer = engine::MidiLearn::fineBy;   // what the plugin says for this control
 };
 }
 
@@ -296,6 +298,20 @@ TEST_CASE ("MIDI learn engine: one CC can drive several controls", "[midi][engin
     e.cc (1, 30, 127);
     CHECK (e[0] == Catch::Approx (1.0f));
     CHECK (e[1] == Catch::Approx (1.0f));
+}
+
+TEST_CASE ("MIDI learn engine: a control can be finer than a twelfth, never coarser", "[midi][engine]")
+{
+    constexpr auto step = 1.0f / 127.0f;
+    Engine e { { engine::MidiTarget::continuous, 0, 30 } };
+    e.cc (1, 30, 64);
+    e.fine = true;
+    e.finer = 100.0f;
+    e.cc (1, 30, 74);
+    CHECK (e[0] == Catch::Approx (64.0f * step + 10.0f * step / 100.0f));
+    e.finer = 2.0f;   // asked for coarser: still a twelfth
+    e.cc (1, 30, 86);
+    CHECK (e[0] == Catch::Approx (64.0f * step + 10.0f * step / 100.0f + 12.0f * step / 12.0f));
 }
 
 TEST_CASE ("MIDI learn engine: fine moves a knob a twelfth as far, and letting go jumps nothing", "[midi][engine]")

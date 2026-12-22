@@ -5,6 +5,9 @@ The starter's releases: each heading is a tag, `starter-<version>`, on the merge
 
 ## Unreleased
 
+- MIDI: a capsule can make FINE finer than 12 times for a control (`midiFineBy (id)`), never coarser.
+- Slice deck page: Reset becomes Reset Slice; Reset All becomes Clear, named for the count (Clear 8). `Lab.resets` also
+  returns its buttons (`parts`).
 - Slice deck: Rec marks the loop, from the first hit after Rec is pressed to Rec let go of, snapped to hits within
   30 ms; the buffer never stops recording. `Deck::Settings::marks`, `Reading::markedPosition` and `markedSize`.
 - Slice deck: Size is the window's length as a part of all that is recorded, so Position slides the window and keeps

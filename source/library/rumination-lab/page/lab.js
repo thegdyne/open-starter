@@ -699,7 +699,7 @@ window.Lab = (() => {
   // the same lists as the capsule's (params/Resets.h). A click works here as well, so it works while the
   // host isn't playing. Put el in the section's label: it sits on the right.
   function resets(controlsById, list) {
-    const el = make("resets");
+    const el = make("resets"), parts = [];
     for (const { id, knobs, toZero = false } of list) {
       const part = button(controlsById[id]);
       part.el.title ||= toZero ? "Turns this section's small modulation knobs back to 0, so nothing here moves"
@@ -708,8 +708,9 @@ window.Lab = (() => {
         for (const knob of knobs) toZero ? controlsById[knob].setScaledValue(0) : controlsById[knob].reset();
       });
       el.append(part.el);
+      parts.push(part);
     }
-    return { el };
+    return { el, parts };
   }
 
   // The standard input stage, for the header: Input in dB (drag it, double-click for 0 dB), Mute and a meter.

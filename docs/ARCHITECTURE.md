@@ -77,7 +77,8 @@ audio thread, and `takeLearned` on a 10 ms message-thread timer.
 A capsule whose page shows one control for several parameters lists them in `midiShared`, with the
 stepped parameter that picks between them in `midiSelector`: a CC for any of them then moves the
 one that is picked. While a capsule's `midiFine` parameter (a bool) is on, CCs move knobs finely
-(`MidiLearn::turn`).
+(`MidiLearn::turn`): 12 times finer, or finer still where the capsule's `midiFineBy (id)` says (Hold Music: Position
+and Size a fixed time a step, however long the recording).
 
 ## UI
 

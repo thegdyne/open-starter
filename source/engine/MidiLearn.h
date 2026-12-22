@@ -71,8 +71,13 @@ public:
     // against this (static_assert next to midiTargets in PluginProcessor.cpp); for more, add words.
     static constexpr std::size_t maskWords = 8;
     static constexpr std::size_t maxControls = 64 * maskWords;
-    // How much less a knob does while the capsule's fine button is held.
+    // How much less a knob does while the capsule's fine button is held: fineBy, unless the plugin says a control
+    // goes finer still (finer (target), for example a fixed time a step on a long buffer).
     static constexpr float fineBy = 12.0f;
+    struct Twelfth
+    {
+        float operator() (int) const noexcept { return fineBy; }
+    };
 
     struct Mapping
     {
@@ -188,8 +193,9 @@ public:
     // Audio thread: one CC, in the order they arrive. current (target) is the control's
     // value 0..1; set (target, value 0..1) changes it. channel 0..15. follow (target), if given,
     // is the control to move in that one's place. fine: the fine button is held.
-    template <typename Current, typename Set, typename Follow = std::identity>
-    void handle (int channel, int controller, int value, Current&& current, Set&& set, Follow&& follow = {}, bool fine = false) noexcept
+    template <typename Current, typename Set, typename Follow = std::identity, typename Finer = Twelfth>
+    void handle (int channel, int controller, int value, Current&& current, Set&& set, Follow&& follow = {}, bool fine = false,
+                 Finer&& finer = {}) noexcept
     {
         if (channel < 0 || channel >= midiChannels || controller < 0 || controller >= midiControllers)
             return;
@@ -220,14 +226,14 @@ public:
             {
                 const auto target = static_cast<int> (word * 64) + std::countr_zero (mask);
                 mask &= mask - 1;
-                move (follow (target), v, before, fine, current, set);
+                move (follow (target), v, before, fine ? std::max (fineBy, finer (follow (target))) : 1.0f, current, set);
             }
         }
         if (anyLearned)
             return;
         if (const auto target = defaultTarget[static_cast<std::size_t> (controller)];
             target >= 0 && (learnedTargets[wordOf (target)].load (std::memory_order_acquire) & bit (target)) == 0)
-            move (follow (target), v, before, fine, current, set);
+            move (follow (target), v, before, fine ? std::max (fineBy, finer (follow (target))) : 1.0f, current, set);
     }
 
 private:
@@ -286,11 +292,12 @@ private:
     // apart, so that nothing jumps when fine is let go: the control goes on from where it is, at
     // full speed, until the knob reaches either end. `before` is -1 for a knob not heard from yet.
     template <typename Set>
-    void turn (int target, int value, int before, bool fine, float now, Set& set) noexcept
+    void turn (int target, int value, int before, float fineness, float now, Set& set) noexcept
     {
         const auto& control = targets[static_cast<std::size_t> (target)];
         const auto place = [&] (int v) { return control.zoneTops.empty() ? static_cast<float> (v) / 127.0f : zonePosition (control.zoneTops, v); };
         auto& isApart = apart[static_cast<std::size_t> (target)];
+        const auto fine = fineness > 1.0f;
         if (!fine && (isApart == 0 || value == 0 || value == 127))
         {
             isApart = 0;
@@ -299,11 +306,11 @@ private:
         }
         isApart = 1;
         if (before >= 0)
-            set (target, std::clamp (now + (place (value) - place (before)) / (fine ? fineBy : 1.0f), 0.0f, 1.0f));
+            set (target, std::clamp (now + (place (value) - place (before)) / fineness, 0.0f, 1.0f));
     }
 
     template <typename Current, typename Set>
-    void move (int target, int value, int last, bool fine, Current& current, Set& set) noexcept
+    void move (int target, int value, int last, float fineness, Current& current, Set& set) noexcept
     {
         const auto before = std::max (last, 0);
         const auto& control = targets[static_cast<std::size_t> (target)];
@@ -311,7 +318,7 @@ private:
         switch (control.kind)
         {
             case MidiTarget::continuous:
-                turn (target, value, last, fine, now, set);
+                turn (target, value, last, fineness, now, set);
                 return;
             case MidiTarget::switch3:
             {

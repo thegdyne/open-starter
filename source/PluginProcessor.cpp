@@ -175,6 +175,8 @@ namespace
 //                                                  parameter) says which of each list a CC moves
 //   static constexpr midiFine                      a bool parameter: while it is on, CCs move knobs
 //                                                  finely (engine/MidiLearn.h)
+//   float midiFineBy (id) const                    with the fine button held, how many times finer a CC moves
+//                                                  that control (12 at least): a fixed time a step, say
 //   void setTempo (beats per minute)               the host's tempo, before each process
 //   void takeMoves (out)                         calls out (parameter, value) after each process, for
 //                                                  controls the capsule moves itself
@@ -193,6 +195,8 @@ template <typename C>
 concept SharesMidi = requires { C::midiShared.begin(); C::midiSelector->id; };
 template <typename C>
 concept HasMidiFine = requires { C::midiFine->id; };
+template <typename C>
+concept FinesMidi = requires (const C& c) { { c.midiFineBy (std::string_view {}) } -> std::convertible_to<float>; };
 template <typename C>
 concept TakesTempo = requires (C& c) { c.setTempo (120.0); };
 template <typename C>
@@ -507,7 +511,17 @@ void PluginProcessor::receiveMidi (const juce::MidiBuffer& midi) noexcept
                     const auto at = std::clamp (juce::roundToInt (value (sharedSelector)), 0, static_cast<int> (shared.size()) - 1);
                     return shared[static_cast<std::size_t> (at)];
                 },
-                fine != nullptr && value (fine) > 0.5f);
+                fine != nullptr && value (fine) > 0.5f,
+                [&] (int index) {
+                    if constexpr (FinesMidi<capsule::Capsule>)
+                    {
+                        if (const auto* p = dynamic_cast<const juce::AudioProcessorParameterWithID*> (all.getUnchecked (index)))
+                            return static_cast<float> (dsp.midiFineBy (std::string_view (p->paramID.toRawUTF8())));
+                    }
+                    else
+                        juce::ignoreUnused (index);
+                    return engine::MidiLearn::fineBy;
+                });
 }
 
 PluginProcessor::~PluginProcessor() = default;

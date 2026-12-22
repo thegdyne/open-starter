@@ -80,8 +80,8 @@
 
     { id: "slice_clear", name: "Unselect", kind: "trigger", cc: 91, help: "Unselects every slice: the knobs change nothing until you pick one. Esc on the keyboard too" },
     { id: "slice_invert", name: "Invert", kind: "trigger", cc: 92, help: "Selects every slice that isn't selected, and unselects those that are. I on the keyboard too" },
-    { id: "lock_reset",  name: "Reset",     kind: "trigger", cc: 93, help: "Puts the selected slice back to plain (with All, every slice)" },
-    { id: "lock_reset_all", name: "Reset All", kind: "trigger", cc: 94, help: "Puts every slice back to plain, and unmutes them" },
+    { id: "lock_reset",  name: "Reset Slice", kind: "trigger", cc: 93, help: "Puts the selected slices back to plain (with All, every slice), in this count only. Modulation and the window are left alone" },
+    { id: "lock_reset_all", name: "Clear", kind: "trigger", cc: 94, help: "Clears this count's setup: every slice back to plain and unmuted. The other counts keep theirs; modulation and the window are left alone" },
     ...(clock ? clockControls() : []),
     // Each slice's own settings, for the sound (hidden; set from slices.locks)
     ...Array.from({ length: 16 }, (_, k) => [
@@ -191,6 +191,7 @@
     const header = into.querySelector(".section-label"), titleEl = $("slice-title"), keysEl = $("slice-keys");
     const countsEl = $("counts"), lockRow = $("locks"), modes = $("modes");
 
+    let clearPart = null;   // the Clear button, named for the count
     const sliceCount = () => SLICES[Math.round(c.slices_1.getScaledValue())] || 0;
     const offBits = () => Math.round(c.off_1.getScaledValue());
     const selected = () => Math.round(c.selected.getScaledValue());
@@ -317,6 +318,7 @@
     put(modes, allKey);
     function showSlices() {
       const n = sliceCount();
+      clearPart?.text(n ? "Clear " + n : "Clear");
       sliceKeys.forEach((key, k) => { key.show(); key.el.classList.toggle("dim-key", k >= n); });
       // Until the window is cut into slices, the slice controls have nothing to work on: dim, with a hint.
       for (const el of [lockRow, modes]) el.classList.toggle("dim-key", n === 0);
@@ -341,6 +343,8 @@
     }
     const headerButtons = Lab.resets(c, [{ id: "slice_clear", knobs: [] }, { id: "slice_invert", knobs: [] }, { id: "lock_reset", knobs: [] }, { id: "lock_reset_all", knobs: [] }]);
     header.appendChild(headerButtons.el);
+    // Clear says which count it clears.
+    clearPart = headerButtons.parts[3];
     // Unselect: nothing selected, so the knobs change nothing until a slice is picked.
     const unselect = () => { if (sliceCount() > 0) { chosen = 0; c.selected.setScaledValue(-2); showEditing(); } };
     // Invert: the slices not selected become the selection (from All, nothing; from nothing, all of them, one by one).
