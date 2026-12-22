@@ -178,6 +178,9 @@ namespace
 //   float midiFineBy (id) const                    with the fine button held, how many times finer a CC moves
 //                                                  that control (12 at least): a fixed time a step, say
 //   void setTempo (beats per minute)               the host's tempo, before each process
+//   void setTransport (playing, bpm, beats,        the host's transport, before each process: whether it plays,
+//                      barStart, beatsPerBar)      its tempo, where it is and where its last bar began (in quarter
+//                                                  notes), and a bar's length (quarter notes). 0 bpm: none given
 //   void takeMoves (out)                         calls out (parameter, value) after each process, for
 //                                                  controls the capsule moves itself
 //   void live (out)                                calls out (name, span of floats) for its page
@@ -197,6 +200,8 @@ template <typename C>
 concept HasMidiFine = requires { C::midiFine->id; };
 template <typename C>
 concept FinesMidi = requires (const C& c) { { c.midiFineBy (std::string_view {}) } -> std::convertible_to<float>; };
+template <typename C>
+concept TakesTransport = requires (C& c) { c.setTransport (false, 120.0, 0.0, 0.0, 4.0); };
 template <typename C>
 concept TakesTempo = requires (C& c) { c.setTempo (120.0); };
 template <typename C>
@@ -285,6 +290,29 @@ constexpr const void* midiFineOf()
         return C::midiFine;
     else
         return nullptr;
+}
+
+template <typename C>
+void passTransport (C& c, juce::AudioPlayHead* playHead) noexcept
+{
+    if constexpr (TakesTransport<C>)
+    {
+        bool playing = false;
+        double bpm = 0.0, beats = 0.0, barStart = 0.0, beatsPerBar = 4.0;
+        if (playHead != nullptr)
+            if (const auto position = playHead->getPosition())
+            {
+                playing = position->getIsPlaying();
+                bpm = position->getBpm().orFallback (0.0);
+                beats = position->getPpqPosition().orFallback (0.0);
+                barStart = position->getPpqPositionOfLastBarStart().orFallback (0.0);
+                if (const auto signature = position->getTimeSignature(); signature && signature->denominator > 0)
+                    beatsPerBar = 4.0 * signature->numerator / signature->denominator;
+            }
+        c.setTransport (playing, bpm, beats, barStart, beatsPerBar);
+    }
+    else
+        juce::ignoreUnused (c, playHead);
 }
 
 template <typename C>
@@ -653,6 +681,7 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
     delayDry (buffer, false);
 
     passTempo (dsp, getPlayHead());
+    passTransport (dsp, getPlayHead());
     dsp.process (left, right, samples, capsule::Capsule::read (getter()));
     // `values` is in the host's parameter order.
     passMoves (dsp, [this] (const auto& entry, float value) {

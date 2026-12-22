@@ -164,6 +164,12 @@ go of Rec freezes and plays, and marks its end: a hit up to 30 ms before, else t
 to that stretch (`Reading::markedPosition`, `markedSize`, counted by `marked`; the deck plays it at once), and can be
 moved after. `Settings::marks` turns it off.
 
+**On the host's grid.** Following the host (not free, sync on, the host playing; `Clock::beatsPerBar` from its time
+signature), Rec let go of ends the loop a whole number of bars after its start (whole beats under three quarters of a
+bar), the start on the beat nearest the first hit. Let go of early, the buffer records on to that bar line and only
+then freezes and plays (`Reading::waitingForBar`); late, it ends on the bar just passed. The loop plays in step with
+the host from the beat it began on.
+
 **Saved with the project.** Every control, each slice's own settings (hidden controls `lock_<k>_<what>`), and, frozen,
 the buffer itself (`Buffer::saved()` and `restore()`), so it reopens frozen and playing.
 

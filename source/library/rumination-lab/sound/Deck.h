@@ -24,6 +24,11 @@ namespace rumination
 // backwards from its end; neither: stopped, the window fades out in 15 ms. RTZ and Eject are presses: RTZ sends the
 // window back to its start; Eject empties the buffer (the page turns Rec back on with it).
 //
+// Rec's marks on the host's grid: following the host (sync on, the host playing), Rec let go of ends the loop a whole
+// number of bars after its start (or beats, under a bar), the start put on the nearest beat. Let go of early, the
+// buffer goes on recording and the loop starts, frozen, on that bar line; late, it ends on the bar line just passed.
+// The loop then plays in step with the host from where it began.
+//
 // The clock (who keeps time, and whether there is a beat at all). Free is the start, and all Hold Music v1 uses:
 //   - free: no beat. Size is in seconds and Speed is smooth, whatever else is set.
 //   - otherwise a beat: Size is whole beats, Speed steps (x-2, -1, -0.5, -0.25, 0, 0.25, 0.5, 1, 2), and the playhead
@@ -46,6 +51,7 @@ public:
         bool hostPlaying = false;
         double hostBpm = 120.0;
         double hostBeats = 0.0;   // where the host is, in beats, at the start of this block
+        double beatsPerBar = 4.0; // a bar, in beats (the host's time signature)
     };
 
     struct Settings
@@ -88,6 +94,7 @@ public:
         // start is (seconds; the press while waiting).
         bool armed = false, waiting = false;
         double startAgo = 0.0;
+        bool waitingForBar = false;   // Rec let go of, following the host: recording on to the loop's last bar line
     };
 
     static double stepped (double speed) noexcept
@@ -127,6 +134,8 @@ public:
         startSet = waitingForHit = recordWas = false;
         lastHitSeen = false;
         holdMark = 0;
+        freezeAtBeat = -1.0;
+        gridStart = clockOrigin = 0.0;
     }
 
     void set (const Settings& s) noexcept { settings = s; }
@@ -153,9 +162,17 @@ public:
             buffer.clear();
         const bool pressed = (s.record && ! recordWas) || eject, letGo = ! s.record && recordWas;
         recordWas = s.record;
-        buffer.set (! s.record);
-        if (s.marks)
+        const auto& hostClock = s.clock;
+        const bool onGrid = s.marks && ! hostClock.free && hostClock.sync && hostClock.hostPlaying && hostClock.hostBpm > 1.0;
+        if (pressed)
+            freezeAtBeat = -1.0;
+        buffer.set (! s.record && freezeAtBeat < 0.0 && ! (letGo && startSet && onGrid));
+        if (letGo && startSet && onGrid)
+            markOnGrid (hostClock);
+        else if (s.marks)
             markLoop (pressed, letGo);
+        if (freezeAtBeat >= 0.0 && (s.record || ! onGrid || hostClock.hostBeats >= freezeAtBeat - 1e-9))
+            freezeOnBar (hostClock, onGrid && ! s.record);
         const auto early = static_cast<std::uint64_t> (Onset::reactsWithin * rate);
         for (std::size_t i = 0; i < count; ++i)
         {
@@ -174,7 +191,7 @@ public:
         }
 
         // The clock.
-        const bool running = s.play || s.reverse;
+        const bool running = (s.play || s.reverse) && freezeAtBeat < 0.0;   // waiting for the bar: not yet
         const auto& c = s.clock;
         const bool following = ! c.free && c.sync && c.hostPlaying;
         if (wasFollowing && ! following && c.sync && ! c.hostPlaying)
@@ -225,7 +242,7 @@ public:
         w.off = s.off;
         w.restarts = restarts;
         w.beat = beat;
-        w.clock = grid && running ? beats : -1.0;
+        w.clock = grid && running ? beats - clockOrigin : -1.0;   // the loop's start where it was recorded
         w.send = 0.0;
         for (int k = 0; k < slots; ++k)
             window.slice (k, s.locks[static_cast<std::size_t> (k)]);
@@ -286,9 +303,11 @@ public:
             outR[i] = ceiling (inR[i] * live + right * loop);
         }
 
+        reading.waitingForBar = freezeAtBeat >= 0.0;
         reading.armed = startSet;
         reading.waiting = startSet && waitingForHit;
-        reading.startAgo = startSet ? static_cast<double> (counted - startAt) / rate : 0.0;
+        reading.startAgo = startSet ? static_cast<double> (counted - startAt) / rate
+                         : freezeAtBeat >= 0.0 && s.clock.hostBpm > 1.0 ? (s.clock.hostBeats - gridStart) * 60.0 / s.clock.hostBpm : 0.0;
         reading.begin = window.shownBegin (buffer);
         reading.size = window.shownLength (buffer);
         reading.head = window.shownHead (buffer);
@@ -309,6 +328,47 @@ private:
     // a hit up to 30 ms before (else now), and Position and Size are worked out for that stretch of the frozen buffer.
     std::uint64_t snapSamples() const noexcept { return static_cast<std::uint64_t> (0.03 * rate); }
 
+    // Rec let go of while following the host: the start on the nearest beat, the length whole bars (whole beats under
+    // three quarters of a bar), the end where that falls: passed, it freezes now; to come, it records on until then.
+    void markOnGrid (const Clock& c) noexcept
+    {
+        const auto beat = 60.0 / c.hostBpm * rate, bar = std::max (1.0, c.beatsPerBar);
+        const auto beatOf = [&] (std::uint64_t at) { return c.hostBeats - static_cast<double> (counted - at) / beat; };
+        const auto start = std::round (beatOf (startAt)), heard = beatOf (counted) - start;
+        const auto length = heard >= 0.75 * bar ? std::max (1.0, std::round (heard / bar)) * bar : std::max (1.0, std::round (heard));
+        gridStart = start;
+        freezeAtBeat = start + length;
+        startSet = waitingForHit = false;
+    }
+
+    // The loop's end reached (or the host stopped, or Rec pressed again): frozen now and marked from its start beat to
+    // its end beat; with the host stopped it ends now. Rec pressed again: nothing is marked.
+    void freezeOnBar (const Clock& c, bool onTime) noexcept
+    {
+        const auto end = freezeAtBeat;
+        freezeAtBeat = -1.0;
+        if (c.hostBpm <= 1.0)
+            return;
+        const auto beat = 60.0 / c.hostBpm * rate;
+        const auto ago = [&] (double at) { return std::max (0.0, (c.hostBeats - at) * beat); };
+        buffer.set (true);
+        setMarked (ago (gridStart), onTime ? ago (end) : 0.0);
+        clockOrigin = gridStart;
+    }
+
+    void setMarked (double fromStart, double fromEnd) noexcept
+    {
+        const auto whole = static_cast<double> (buffer.length()), first = static_cast<double> (buffer.firstHeld());
+        const auto least = std::round (Window::shortest * rate), span = whole - first;
+        if (span <= least)
+            return;
+        const auto begin = std::max (first, whole - fromStart);
+        reading.markedPosition = std::clamp ((begin - first) / span, 0.0, 1.0);
+        reading.markedSize = std::clamp ((std::max (0.0, (whole - fromEnd) - begin) - least) / std::max (1.0, span - least), 0.0, 1.0);
+        ++reading.marked;
+        holdMark = static_cast<std::uint64_t> (0.25 * rate);
+    }
+
     void markLoop (bool pressed, bool letGo) noexcept
     {
         if (pressed)
@@ -326,16 +386,8 @@ private:
             return;
         startSet = waitingForHit = false;
         const auto endAt = lastHitSeen && lastHit > startAt && lastHit + snapSamples() >= counted ? lastHit : counted;
-        const auto whole = static_cast<double> (buffer.length()), first = static_cast<double> (buffer.firstHeld());
-        const auto least = std::round (Window::shortest * rate), span = whole - first;
-        if (span <= least)
-            return;
-        const auto fromStart = static_cast<double> (counted - startAt), fromEnd = static_cast<double> (counted - endAt);
-        const auto begin = std::max (first, whole - fromStart);
-        reading.markedPosition = std::clamp ((begin - first) / span, 0.0, 1.0);
-        reading.markedSize = std::clamp ((std::max (0.0, (whole - fromEnd) - begin) - least) / std::max (1.0, span - least), 0.0, 1.0);
-        ++reading.marked;
-        holdMark = static_cast<std::uint64_t> (0.25 * rate);
+        setMarked (static_cast<double> (counted - startAt), static_cast<double> (counted - endAt));
+        clockOrigin = 0.0;
     }
 
     static float ceiling (double sum) noexcept
@@ -351,6 +403,7 @@ private:
     Window window;
     Onset onset;
     std::uint64_t counted = 0, startAt = 0, lastHit = 0, holdMark = 0;   // samples since prepared
+    double freezeAtBeat = -1.0, gridStart = 0.0, clockOrigin = 0.0;      // in the host's beats
     bool startSet = false, waitingForHit = false, recordWas = false, lastHitSeen = false;
     Reverb space;
     Settings settings;

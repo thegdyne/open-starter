@@ -5,6 +5,10 @@ The starter's releases: each heading is a tag, `starter-<version>`, on the merge
 
 ## Unreleased
 
+- Framework: a capsule can take the host's transport (`setTransport`: playing, tempo, position in quarter notes,
+  last bar start, bar length).
+- Slice deck: following the host, Rec marks the loop on its grid: whole bars, from the beat nearest the first hit; let
+  go of early, it records on to the bar line. The loop plays in step with the host from where it began.
 - MIDI: a capsule can make FINE finer than 12 times for a control (`midiFineBy (id)`), never coarser.
 - Slice deck page: Reset becomes Reset Slice; Reset All becomes Clear, named for the count (Clear 8). `Lab.resets` also
   returns its buttons (`parts`).
