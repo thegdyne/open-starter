@@ -53,6 +53,7 @@ public:
         bool rtz = false, eject = false;   // held while pressed: the deck acts on the press
         Clock clock;
         // The window
+        // Size is the window's length as a part of all that is recorded: Position slides it.
         double position = 0.0, size = 1.0, pitch = 0.0, speed = 1.0, grain = 0.0427;
         double pan = 0.0, level = 1.0, send = 0.0;
         int slices = 0;                    // 0, 2, 4, 8 or 16
@@ -167,6 +168,7 @@ public:
         Window::Settings w;
         w.position = s.position;
         w.size = s.size;
+        w.keepLength = true;   // Position slides the window; Size is its length
         w.semitones = std::round (s.pitch);
         w.speed = speed;
         w.grain = s.grain;

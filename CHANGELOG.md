@@ -5,6 +5,8 @@ The starter's releases: each heading is a tag, `starter-<version>`, on the merge
 
 ## Unreleased
 
+- Slice deck: Size is the window's length as a part of all that is recorded, so Position slides the window and keeps
+  its length (cut short at the newest sound). `Window::Settings::keepLength`; other windows are unchanged.
 - Window: stopped and silent, it takes Position and Size at once, so a screen showing where it is follows them while
   stopped (it used to keep showing where it last played). Nothing heard changes.
 - Page: a control can be finer than 12 times with Shift: `state.finer(travel)` says how many times (Hold Music's

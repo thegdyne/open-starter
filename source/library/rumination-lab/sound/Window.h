@@ -85,6 +85,9 @@ public:
         double beat = 0.0;        // samples in a beat: the length is whole beats. 0: free
         double clock = -1.0;      // where the song is, in beats: the playhead follows it. Below 0: free
         double send = 0.0;        // 0 to 1: unsliced, how much goes to sent()
+        // Size as a part of all that is recorded, so moving Position slides the window and keeps its length (up to the
+        // newest sound, where it is cut short). Off: a part of what lies from Position to the newest sound.
+        bool keepLength = false;
     };
 
     void prepare (double newRate, std::uint32_t seed = 1)
@@ -139,7 +142,10 @@ public:
         const auto whole = static_cast<double> (buffer.length()), first = static_cast<double> (buffer.firstHeld());
         const auto least = std::round (shortest * rate);
         toBegin = std::min (std::round (first + std::clamp (s.position, 0.0, 1.0) * (whole - first)), whole - least);
-        toLength = std::round (least + std::clamp (s.size, 0.0, 1.0) * std::max (0.0, whole - toBegin - least));
+        if (s.keepLength)
+            toLength = std::min (std::round (least + std::clamp (s.size, 0.0, 1.0) * std::max (0.0, whole - first - least)), whole - toBegin);
+        else
+            toLength = std::round (least + std::clamp (s.size, 0.0, 1.0) * std::max (0.0, whole - toBegin - least));
         if (s.beat >= 1.0)
         {
             // Whole beats, as many as fit.

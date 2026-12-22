@@ -36,7 +36,7 @@ Header-only C++, namespace `rumination`. Each has `prepare (sampleRate)` and can
 | `Capacitors.h` | Charge up as heads go round, then burst: fold, ring, throw the head and kick the Lorenz |
 | `Freeze.h` | Always recording the last few seconds, mono or stereo; frozen, loops a part with Position, Size and Pitch. Moves slide and never bend the pitch. `prepare (rate, seconds, channels)`. Position from the oldest or the newest (`fromNewest`), a close-up around the loop (`zoom`), hits (`snap`, `takeHit`) and `restart` |
 | `Buffer.h` | Always recording up to 10 minutes, mono or stereo (16-bit); frozen, holds what it had and carries on recording. `clear()`, `peaks()` for a close-up drawn from the sound itself, and `saved()` / `restore()` so a frozen buffer comes back with its project |
-| `Window.h` | A window into a frozen `Buffer`, played in grains: Position, Size (of what lies from Position to the newest sound), Pitch, Speed (-2 to 2, backwards below 0, gliding) apart from Pitch, and a transport. Every grain is lined up on the waveform (WSOLA), so a held chord stays pure at any speed and grain size, and each hit plays once, on time and sharp. Pitched up, grains are read through a filter so they don't alias. Grains on: Grain's length, Cloud, Shimmer and Width, all clean at 0. Slices: up to 32 equal parts, each one on or off. A loop of exactly its length |
+| `Window.h` | A window into a frozen `Buffer`, played in grains: Position, Size (of what lies from Position to the newest sound, or with `keepLength` of all that is recorded, so Position slides it), Pitch, Speed (-2 to 2, backwards below 0, gliding) apart from Pitch, and a transport. Every grain is lined up on the waveform (WSOLA), so a held chord stays pure at any speed and grain size, and each hit plays once, on time and sharp. Pitched up, grains are read through a filter so they don't alias. Grains on: Grain's length, Cloud, Shimmer and Width, all clean at 0. Slices: up to 32 equal parts, each one on or off. A loop of exactly its length |
 | `Deck.h` | The slice deck, whole: a `Buffer` worked like a tape deck, one `Window` cut into slices, its Level, Pan and FX Send, the slices' sends, a Space (`Reverb`), Balance and the ceiling, with the clock rule. Hold Music's sound; see The slice deck below |
 | `Sloths.h` | Three slow chaotic double scrolls, each seen from three sides, seeded so two copies differ |
 | `Breakup.h` | A PT2399 pushed too far: clean up to 1200 ms of delay, then a 1-bit coder whose clock falls away |
@@ -127,7 +127,7 @@ window's start (Position) doesn't snap to the beat, so a synced loop of recorded
 but off the downbeat. When it comes back it should be one key (off: free; on: the host's tempo while it plays, else
 Tempo's) with Position snapping in the same release.
 
-**The window.** Position (its start, oldest on the left), Size (of what lies from Position to the newest sound),
+**The window.** Position (its start, oldest on the left: it slides the window, keeping its length up to the newest sound), Size (its length, a part of all that is recorded),
 Speed (-2 to 2, apart from pitch), Pitch, Grain (10 to 500 ms; Tight 20, Normal 43, Smooth 150 under it), Pan
 (equal power), FX Send, then Level. Each has an attenuverter (MOD). Hold End (or Ctrl or Alt held): Position moves
 the start and the end stays put.
