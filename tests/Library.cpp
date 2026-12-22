@@ -4,6 +4,7 @@
 #include "../source/library/rumination-lab/sound/Breakup.h"
 #include "../source/library/rumination-lab/sound/Buffer.h"
 #include "../source/library/rumination-lab/sound/Capacitors.h"
+#include "../source/library/rumination-lab/sound/Deck.h"
 #include "../source/library/rumination-lab/sound/Drive.h"
 #include "../source/library/rumination-lab/sound/Echo.h"
 #include "../source/library/rumination-lab/sound/Freeze.h"
@@ -1884,4 +1885,148 @@ TEST_CASE ("Library: every reverb space is stereo in: a sound from one side is a
             CHECK ((fromLeft ? lean : -lean) > 2.0);
         }
     }
+}
+
+namespace
+{
+// A deck with four seconds of a chord in it, frozen.
+struct DeckRig
+{
+    rumination::Deck deck;
+    rumination::Deck::Settings s;
+    std::vector<float> inL = std::vector<float> (128), inR = std::vector<float> (128), outL = std::vector<float> (128), outR = std::vector<float> (128);
+    float peak = 0.0f;
+
+    DeckRig()
+    {
+        deck.prepare (48000.0, 128, 10.0);
+        s.clock.free = true;
+        run (4.0, true);
+        s.record = false;
+    }
+
+    void run (double seconds, bool sound = false, float loud = 0.3f)
+    {
+        static int at = 0;
+        for (int b = 0; b < static_cast<int> (seconds * 48000.0 / 128.0); ++b)
+        {
+            for (int i = 0; i < 128; ++i, ++at)
+            {
+                const auto t = static_cast<float> (at) / 48000.0f;
+                inL[static_cast<std::size_t> (i)] = sound ? loud * std::sin (6.2831853f * 220.0f * t) : 0.0f;
+                inR[static_cast<std::size_t> (i)] = sound ? loud * std::sin (6.2831853f * 330.0f * t) : 0.0f;
+            }
+            deck.set (s);
+            deck.process (inL.data(), inR.data(), outL.data(), outR.data(), 128);
+            for (int i = 0; i < 128; ++i)
+                peak = std::max ({ peak, std::abs (outL[static_cast<std::size_t> (i)]), std::abs (outR[static_cast<std::size_t> (i)]) });
+        }
+    }
+
+    double lengthInSamples() const { return deck.read().size * static_cast<double> (deck.tape().length()); }
+};
+}
+
+TEST_CASE ("Library: Deck, free, Size is any length; with a tempo, whole beats", "[library]")
+{
+    DeckRig rig;
+    rig.s.play = true;
+    rig.s.position = 0.0;
+    rig.s.size = 0.33;
+    rig.run (1.0);
+    const auto free = rig.lengthInSamples();
+    CHECK (std::abs (std::fmod (free, 24000.0)) > 100.0);
+    CHECK (std::abs (std::fmod (free, 24000.0) - 24000.0) > 100.0);
+    CHECK_FALSE (rig.deck.read().beat);
+
+    rig.s.clock.free = false;
+    rig.s.clock.tempo = 120.0;
+    rig.run (1.0);
+    const auto beats = rig.lengthInSamples() / 24000.0;
+    CHECK (std::abs (beats - std::round (beats)) < 0.001);
+    CHECK (rig.deck.read().beat);
+}
+
+TEST_CASE ("Library: Deck, Sync follows the host while it plays and keeps its tempo when it stops", "[library]")
+{
+    DeckRig rig;
+    rig.s.play = true;
+    rig.s.clock.free = false;
+    rig.s.clock.tempo = 90.0;
+    rig.s.clock.sync = true;
+    rig.run (0.2);
+    CHECK_FALSE (rig.deck.read().following);
+    CHECK (std::abs (rig.deck.read().bpm - 90.0) < 1e-9);
+
+    rig.s.clock.hostPlaying = true;
+    rig.s.clock.hostBpm = 100.0;
+    rig.s.clock.hostBeats = 8.0;
+    rig.run (0.2);
+    CHECK (rig.deck.read().following);
+    CHECK (std::abs (rig.deck.read().bpm - 100.0) < 1e-9);
+
+    rig.s.clock.hostPlaying = false;
+    rig.run (0.2);
+    CHECK_FALSE (rig.deck.read().following);
+    CHECK (std::abs (rig.deck.read().bpm - 100.0) < 1e-9);   // the host's last, until Tempo is touched
+
+    rig.s.clock.tempo = 91.0;
+    rig.run (0.1);
+    CHECK (std::abs (rig.deck.read().bpm - 91.0) < 1e-9);
+}
+
+TEST_CASE ("Library: Deck, with Sync off the host is ignored", "[library]")
+{
+    DeckRig rig;
+    rig.s.play = true;
+    rig.s.clock.free = false;
+    rig.s.clock.tempo = 90.0;
+    rig.s.clock.sync = false;
+    rig.s.clock.hostPlaying = true;
+    rig.s.clock.hostBpm = 140.0;
+    rig.run (0.2);
+    CHECK_FALSE (rig.deck.read().following);
+    CHECK (std::abs (rig.deck.read().bpm - 90.0) < 1e-9);
+}
+
+TEST_CASE ("Library: Deck, FREE wins over a playing host", "[library]")
+{
+    DeckRig rig;
+    rig.s.play = true;
+    rig.s.clock.free = true;
+    rig.s.clock.hostPlaying = true;
+    rig.s.clock.hostBpm = 140.0;
+    rig.run (0.2);
+    CHECK_FALSE (rig.deck.read().following);
+    CHECK_FALSE (rig.deck.read().beat);
+}
+
+TEST_CASE ("Library: Deck, Eject empties the buffer once per press", "[library]")
+{
+    DeckRig rig;
+    CHECK (rig.deck.read().recorded > 3.9);
+    rig.s.eject = true;
+    rig.run (0.1);
+    CHECK (rig.deck.read().ejects == 1);
+    rig.s.eject = false;
+    rig.s.record = true;
+    rig.run (0.1);
+    CHECK (rig.deck.read().ejects == 1);
+    CHECK (rig.deck.read().recorded < 0.2);
+}
+
+TEST_CASE ("Library: Deck, stopped is silent from the window, and the ceiling never reaches 1", "[library]")
+{
+    DeckRig rig;
+    rig.s.balance = 1.0;   // only the window
+    rig.peak = 0.0f;
+    rig.run (0.5);
+    CHECK (rig.peak < 1e-4f);
+
+    rig.s.balance = 0.5;
+    rig.s.record = true;
+    rig.peak = 0.0f;
+    rig.run (0.5, true, 3.0f);
+    CHECK (rig.peak > 0.9f);
+    CHECK (rig.peak < 1.0f);
 }

@@ -222,6 +222,59 @@ Lab.sketch = (() => {
           }
         };
       },
+      // The slice deck (Deck.h): Hold Music's sound whole. One buffer, one window cut into slices, its Level, Pan and
+      // FX Send, the slices' sends, the Space, Balance with the input and the ceiling. Each block:
+      // s.deck.run(input, { record, play, reverse, rtz, eject (held while pressed), free, tempo, sync, hostPlaying,
+      // hostBpm, hostBeats, position, size, pitch, speed, grain, pan, level, send, slices (0, 2, 4, 8, 16), off (slice
+      // numbers), locks (as a window's), spaceType (1 Room .. 7 Space), spaceSize, spaceDecay, spaceTone, spaceReturn,
+      // balance }) gives left, right and reading { begin, size, head, heard, frozen, recorded, beat, following, bpm,
+      // speed, ejects }. s.deck.pictures(closeUp, whole) as a buffer's. The behaviour: the library README, The slice deck.
+      deck({ seconds = 600 } = {}) {
+        const self = wasm.deck_new(sampleRate, seconds), tape = wasm.deck_tape(self), out = pair();
+        const reading = { begin: 0, size: 1, head: 0, heard: false, frozen: false, recorded: 0, beat: false, following: false, bpm: 120, speed: 1, ejects: 0 };
+        const result = { left: out.left, right: out.right, reading };
+        const picture = { wave: new Float32Array(800), zoom: new Float32Array(800), from: 0, to: 1, wholeFrom: 0, wholeTo: 1, on: false, recorded: 0 };
+        const part = x => Math.max(0, Math.min(1, x));
+        return {
+          run(input, { record = true, play = false, reverse = false, rtz = false, eject = false, free = false, tempo = 120, sync = true,
+                hostPlaying = false, hostBpm = 120, hostBeats = 0, position = 0, size = 1, pitch = 0, speed = 1, grain = 0.0427, pan = 0,
+                level = 1, send = 0, slices = 0, off = [], locks = [], spaceType = 3, spaceSize = 1.15, spaceDecay = 1.6, spaceTone = 0.5,
+                spaceReturn = 1, balance = 0.5 } = {}) {
+            const v = at(5);
+            let bits = 0;
+            for (const k of off) if (k >= 0 && k < 32) bits |= 1 << k;
+            [record, play, reverse, rtz, eject, free, tempo, sync, hostPlaying, hostBpm, hostBeats, position, size, pitch, speed, grain,
+             pan, level, send, slices, bits & 0xffff, (bits >>> 16) & 0xffff, spaceType, spaceSize, spaceDecay, spaceTone, spaceReturn,
+             balance].forEach((x, i) => { v[i] = number(x); });
+            for (let k = 0; k < 16; k++) {
+              const s = locks[k] || {};
+              v.set([s.chance ?? 1, s.semitones ?? 0, s.level ?? 1, s.reverse ? 1 : 0, s.retrig ?? 1, s.nudge ?? 0, s.send ?? 0,
+                     s.pitchVary ?? 0, s.levelVary ?? 0, s.retrigVary ?? 0, s.nudgeVary ?? 0, s.sendVary ?? 0, s.reverseVary ?? 0], 40 + 13 * k);
+            }
+            wasm.deck_set(self);
+            at(0).set(input.left); at(1).set(input.right);
+            wasm.deck_run(self, 128);
+            out.left.set(at(2)); out.right.set(at(3));
+            wasm.deck_read(self);
+            const r = at(5);
+            [reading.begin, reading.size, reading.head] = [r[0], r[1], r[2]];
+            [reading.heard, reading.frozen, reading.recorded, reading.beat, reading.following] = [r[3] >= 0.5, r[4] >= 0.5, r[5], r[6] >= 0.5, r[7] >= 0.5];
+            [reading.bpm, reading.speed, reading.ejects] = [r[8], r[9], r[10]];
+            return result;
+          },
+          pictures([from, to] = [0, 1], [wholeFrom, wholeTo] = [0, 1]) {
+            const v = at(5);
+            [v[0], v[1], v[2], v[3]] = [wholeFrom, wholeTo, from, to];
+            wasm.buffer_read(tape);
+            const r = at(5);
+            picture.wave.set(r.subarray(16, 816));
+            picture.zoom.set(r.subarray(816, 1616));
+            [picture.from, picture.to, picture.wholeFrom, picture.wholeTo] = [part(from), part(to), part(wholeFrom), part(wholeTo)];
+            [picture.on, picture.recorded] = [r[0] >= 0.5, r[1]];
+            return picture;
+          }
+        };
+      },
       // Three slow chaotic double scrolls, each seen from three sides: x, y and z, -1 to 1.
       sloths(seed = 1) {
         const self = wasm.sloths_new(seed), out = { x: [0, 0, 0], y: [0, 0, 0], z: [0, 0, 0] };

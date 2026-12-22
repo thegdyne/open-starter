@@ -20,6 +20,7 @@ scoped_lock (mutex&) -> scoped_lock<mutex>;
 #include "../sound/Breakup.h"
 #include "../sound/Buffer.h"
 #include "../sound/Capacitors.h"
+#include "../sound/Deck.h"
 #include "../sound/Echo.h"
 #include "../sound/Freeze.h"
 #include "../sound/Input.h"
@@ -252,6 +253,42 @@ EXPORT ("window_read") void windowRead (Window* w, Buffer* b)
     values[1] = static_cast<float> (w->shownLength (*b));
     values[2] = static_cast<float> (w->shownHead (*b));
 }
+
+// The slice deck (Deck.h): one buffer, one window, its sends, the Space, Balance and the ceiling.
+EXPORT ("deck_new") Deck* deckNew (double rate, double seconds) { auto* d = new Deck; d->prepare (rate, static_cast<int> (most), seconds); return d; }
+// record, play, reverse, rtz, eject, then the clock: free, tempo, sync, host playing, host bpm, host beats; then the
+// window: position, size, pitch, speed, grain, pan, level, send, slices, off as two 16-bit halves; the Space: type,
+// size, decay, tone, return; balance. Each slice's own settings from 40, 13 each, as window_set's.
+EXPORT ("deck_set") void deckSet (Deck* d)
+{
+    Deck::Settings s;
+    s.record = isOn (0); s.play = isOn (1); s.reverse = isOn (2); s.rtz = isOn (3); s.eject = isOn (4);
+    s.clock = { isOn (5), value (6), isOn (7), isOn (8), value (9), value (10) };
+    s.position = value (11); s.size = value (12); s.pitch = value (13); s.speed = value (14); s.grain = value (15);
+    s.pan = value (16); s.level = value (17); s.send = value (18); s.slices = whole (19);
+    s.off = static_cast<std::uint32_t> (whole (20)) | (static_cast<std::uint32_t> (whole (21)) << 16);
+    s.spaceType = whole (22); s.spaceSize = value (23); s.spaceDecay = value (24); s.spaceTone = value (25);
+    s.spaceReturn = value (26); s.balance = value (27);
+    for (int k = 0; k < Deck::slots; ++k)
+    {
+        const auto* v = values + 40 + 13 * k;
+        s.locks[static_cast<std::size_t> (k)] = { v[0], v[1], v[2], v[3] >= 0.5f, static_cast<int> (std::lround (v[4])), v[5], v[6],
+                                                  v[7], v[8], v[9], v[10], v[11], v[12] };
+    }
+    d->set (s);
+}
+EXPORT ("deck_run") void deckRun (Deck* d, int n) { d->process (inL, inR, outL, outR, n); }
+// begin, size, head, heard, frozen, recorded (seconds), beat, following, bpm, speed (as played), ejects
+EXPORT ("deck_read") void deckRead (Deck* d)
+{
+    const auto& r = d->read();
+    const double out[] { r.begin, r.size, r.head, r.heard ? 1.0 : 0.0, r.frozen ? 1.0 : 0.0, r.recorded, r.beat ? 1.0 : 0.0,
+                         r.following ? 1.0 : 0.0, r.bpm, r.speed, static_cast<double> (r.ejects) };
+    for (std::size_t i = 0; i < std::size (out); ++i)
+        values[i] = static_cast<float> (out[i]);
+}
+// Its buffer, for buffer_read's pictures.
+EXPORT ("deck_tape") Buffer* deckTape (Deck* d) { return &d->tape(); }
 
 EXPORT ("sloths_new") Sloths* slothsNew (int seed) { auto* b = new Sloths; b->start (static_cast<std::uint32_t> (seed)); return b; }
 EXPORT ("sloths_kick") void slothsKick (Sloths* b) { b->kick(); }

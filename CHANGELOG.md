@@ -5,6 +5,9 @@ The starter's releases: each heading is a tag, `starter-<version>`, on the merge
 
 ## Unreleased
 
+- Sound: `Deck.h`, the slice deck: Hold Music's sound whole (Buffer, Window, transport, the clock rule, Level, Pan,
+  FX Send and the slices' sends, the Space, Balance, the ceiling), for any instrument built the same way. In the
+  sketch as `lab.deck()`. Matches the Hold Music v38.12 sketch to within 1e-4 (the beat count is kept in double now).
 - Page: large look, attenuverters are narrower and steady: the word (MOD, VAR) sits over the amount, the amount is in
   Barlow Semi Condensed with figures all one width in a box of fixed size, and the knob is closer to it. A long value
   under a knob no longer pushes its neighbours along. `Lab.check` measures touching labels by their writing.
