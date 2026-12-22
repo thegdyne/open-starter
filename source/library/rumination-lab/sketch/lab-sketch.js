@@ -154,9 +154,10 @@ Lab.sketch = (() => {
       // block: s.buffer.run(input, { on, clear }) records it (clear for one block, like a button's press, forgets
       // everything; it stays unfrozen until on is false again); then each window's run({ position 0-1, size 0-1 (of
       // what lies from Position to the newest sound), semitones, speed -2 to 2 (1 as recorded, 0 holds a spot, below 0
-      // backwards), grain seconds 0.01-0.5, playing (its transport: off fades it out, on again starts it from its
-      // start), engine (0 Clean: a stretch that sounds like the sound, hits once and sharp; 1 Grain: grains of grain's
-      // length) }) gives its left, right, and begin, size, head for Lab.waveBox. Windows play only while it is frozen. s.buffer.pictures(closeUp [from, to], whole [from, to]) gives wave (800 peaks of
+      // backwards), playing (its transport: off fades it out, on again starts it from its start), grains (off: a
+      // stretch that sounds like the sound, hits once and sharp; on: grains of grain's length, seconds 0.01-0.5, with
+      // cloud, shimmer and width 0-1, all clean at 0), slices (0, or how many equal parts) and off (an array of the
+      // slices turned off, by number from 0) }) gives its left, right, and begin, size, head for Lab.waveBox. Windows play only while it is frozen. s.buffer.pictures(closeUp [from, to], whole [from, to]) gives wave (800 peaks of
       // whole, all of it unless asked), zoom (800 from the sound itself, of closeUp), on and recorded (seconds): call it
       // about 30 times a second, not every block. Places are parts of the whole buffer, 0 the oldest.
       buffer({ seconds = 600, stereo = true } = {}) {
@@ -176,9 +177,14 @@ Lab.sketch = (() => {
             const w = wasm.window_new(sampleRate, ++seeds), out = pair();
             const result = { left: out.left, right: out.right, begin: 0, size: 1, head: 0 };
             return {
-              run({ position = 0, size = 1, semitones = 0, speed = 1, grain = 0.1, playing = true, engine = 0 } = {}) {
+              run({ position = 0, size = 1, semitones = 0, speed = 1, grain = 0.1, playing = true, grains = false,
+                    cloud = 0, shimmer = 0, width = 0, slices = 0, off = [] } = {}) {
                 const v = at(5);
-                [position, size, semitones, speed, grain, playing, engine].forEach((x, i) => { v[i] = number(x); });
+                [position, size, semitones, speed, grain, playing, grains, cloud, shimmer, width, slices].forEach((x, i) => { v[i] = number(x); });
+                let bits = 0;
+                for (const k of off) if (k >= 0 && k < 32) bits |= 1 << k;
+                v[11] = bits & 0xffff;
+                v[12] = (bits >>> 16) & 0xffff;
                 wasm.window_set(w, self);
                 wasm.window_run(w, self, 128);
                 out.left.set(at(2)); out.right.set(at(3));
