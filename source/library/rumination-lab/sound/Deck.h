@@ -84,6 +84,10 @@ public:
         // The last loop Rec marked, as Position and Size (0 to 1) would give it; marked counts them, so a new one shows.
         double markedPosition = 0.0, markedSize = 1.0;
         std::uint32_t marked = 0;
+        // While Rec is on: whether a start is marked, whether it still waits for the first hit, and how long ago the
+        // start is (seconds; the press while waiting).
+        bool armed = false, waiting = false;
+        double startAgo = 0.0;
     };
 
     static double stepped (double speed) noexcept
@@ -282,6 +286,9 @@ public:
             outR[i] = ceiling (inR[i] * live + right * loop);
         }
 
+        reading.armed = startSet;
+        reading.waiting = startSet && waitingForHit;
+        reading.startAgo = startSet ? static_cast<double> (counted - startAt) / rate : 0.0;
         reading.begin = window.shownBegin (buffer);
         reading.size = window.shownLength (buffer);
         reading.head = window.shownHead (buffer);
