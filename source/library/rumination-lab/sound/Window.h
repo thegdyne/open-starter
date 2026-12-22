@@ -14,8 +14,9 @@
 //
 // Position is where the window starts, across what was frozen, oldest on the left. Size is the part of what lies from
 // there to the newest sound, so the knob is never dead. Grains overlap four deep with a raised-cosine shape, so at
-// Speed 1 and Pitch 0 they add up to the sound itself. Going round, the grains that started near the end play on past
-// it as new ones start at the beginning: the join needs no crossfade of its own.
+// Speed 1 and Pitch 0 they add up to the sound itself. The window is a loop: a grain that reaches its end carries on
+// from its start, so nothing past the end is heard, and the last 10 ms crossfade (equal power) into what leads into the
+// start, so the join doesn't click wherever it falls. The loop is exactly the window's length.
 namespace rumination
 {
 class Window
@@ -99,8 +100,9 @@ public:
             if (g.left <= 0.0)
                 continue;
             const auto shape = 0.5 - 0.5 * std::cos (6.283185307179586 * g.age / g.span);
-            out.left += static_cast<float> (shape) * buffer.frozenAt (g.at, 0);
-            out.right += static_cast<float> (shape) * buffer.frozenAt (g.at, 1);
+            const auto heard = looped (buffer, g.at);
+            out.left += static_cast<float> (shape) * heard.left;
+            out.right += static_cast<float> (shape) * heard.right;
             g.at += g.step;
             g.age += 1.0;
             g.left -= 1.0;
@@ -129,6 +131,22 @@ private:
     {
         double at = 0.0, step = 1.0, age = 0.0, span = 1.0, left = 0.0;
     };
+
+    // The window as a loop: a place wrapped into it, and near its end crossfaded into what comes just before its start,
+    // so the end runs into the start as if they were joined.
+    Frame looped (const Buffer& buffer, double place) const noexcept
+    {
+        const auto span = std::max (1.0, length);
+        place = begin + std::fmod (std::fmod (place - begin, span) + span, span);
+        const auto join = std::min (0.01 * rate, 0.5 * span), left = begin + span - place;
+        const Frame here { buffer.frozenAt (place, 0), buffer.frozenAt (place, 1) };
+        if (left >= join)
+            return here;
+        const Frame before { buffer.frozenAt (place - span, 0), buffer.frozenAt (place - span, 1) };
+        const auto x = left / join;   // 1 where the join starts, 0 at the end
+        const auto keep = static_cast<float> (std::sin (1.5707963267948966 * x)), take = static_cast<float> (std::cos (1.5707963267948966 * x));
+        return { here.left * keep + before.left * take, here.right * keep + before.right * take };
+    }
 
     void start (double at, double span, double grainStep) noexcept
     {

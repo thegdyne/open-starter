@@ -597,6 +597,47 @@ TEST_CASE ("Library: a window plays the frozen buffer as recorded, each side its
     CHECK (heard.biggestJump < 0.05f);
 }
 
+TEST_CASE ("Library: a window is a loop of exactly its length: nothing past its end is heard, and the join doesn't click", "[library]")
+{
+    // Half-second notes, 220, 330, 440 and 550 Hz over and over; the window is the first two, cut mid-cycle.
+    const auto note = [] (int i) {
+        const auto hz = std::array { 220.0, 330.0, 440.0, 550.0 }[static_cast<std::size_t> (i / (second / 2)) % 4];
+        const auto v = static_cast<float> (0.5 * std::sin (6.283185307179586 * hz * static_cast<double> (i) / rate));
+        return rumination::Frame { v, v };
+    };
+    auto buffer = std::make_unique<rumination::Buffer>();
+    buffer->prepare (rate, 4.0, 2);
+    rumination::Window window;
+    window.prepare (rate);
+    for (int i = 0; i < 4 * second; ++i)
+    {
+        buffer->set (false);
+        buffer->record (note (i));
+    }
+    buffer->set (true);
+    const auto least = rumination::Window::shortest * rate;   // Size 0; the window is one second, the first two notes
+    const rumination::Window::Settings settings { .position = 0.0, .size = (rate - least) / (4.0 * rate - least), .speed = 1.0, .grain = 0.1 };
+    window.set (settings, *buffer);
+    Tone tone440 { 440.0 }, tone220 { 220.0 };
+    auto biggestJump = 0.0f, last = 0.0f;
+    for (int i = 0; i < 4 * second; ++i)
+    {
+        buffer->record ({});
+        const auto out = window.tick (*buffer);
+        if (i > second)
+        {
+            biggestJump = std::max (biggestJump, std::abs (out.left - last));
+            tone440.add (out.left, i);
+            tone220.add (out.left, i);
+        }
+        last = out.left;
+    }
+    CHECK (std::abs (window.shownLength (*buffer) * 4.0 - 1.0) < 0.002);
+    CHECK (tone220.amount() > 0.2);
+    CHECK (tone440.amount() < 0.02);   // the third note, just past the end, is never heard
+    CHECK (biggestJump < 0.08f);
+}
+
 TEST_CASE ("Library: a window's speed is apart from its pitch: slower, held and backwards keep the pitch", "[library]")
 {
     for (const auto speed : { 0.5, 0.0, -1.0, 2.0 })
