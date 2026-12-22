@@ -133,6 +133,8 @@
                   the newest sound), semitones, speed -2 to 2 (1 as recorded, 0 holds a spot, below 0 backwards), grain
                   seconds 0.01-0.5 }): its left, right, begin, size, head. s.buffer.pictures([from, to], [wholeFrom, wholeTo])
                   about 30 times a second: wave, zoom (800 peaks each), on, recorded (seconds).
+                  A window is a loop of exactly its length: nothing past its end is heard, and the join is a 10 ms
+                  crossfade, so it never clicks. Use it for any buffer played in grains; don't write another.
     lab.sloths(seed)  three slow chaotic double scrolls: const m = s.sloths.run(speed 0.1-5); m.x[k], m.y[k], m.z[k]
                   are -1 to 1 for k 0 to 2; s.sloths.kick() throws them to the other side. For modulating many
                   controls, give each kind of control all three in a different order and from a different side.
