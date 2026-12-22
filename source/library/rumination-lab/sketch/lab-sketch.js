@@ -19,7 +19,7 @@ Lab.sketch = (() => {
     const at = i => {
       if (memory !== wasm.memory.buffer) {
         memory = wasm.memory.buffer;
-        view = [0, 1, 2, 3, 4, 5].map(k => new Float32Array(memory, wasm.buffers(k), k === 5 ? 512 : 128));
+        view = [0, 1, 2, 3, 4, 5].map(k => new Float32Array(memory, wasm.buffers(k), k === 5 ? 2048 : 128));
       }
       return view[i];
     };
@@ -117,27 +117,88 @@ Lab.sketch = (() => {
       // Always recording the last `seconds`; frozen, it loops a part of them. moves are modulation, added on.
       // snap starts the loop on the nearest hit, sensitivity (0 to 1) is to hits, restart sends the playhead back to
       // the loop's start; result.hit says a hit was heard in this block. fromNewest measures Position from the newest
-      // sound. result.zoom is a close-up around the loop, from result.zoomFrom to result.zoomTo of the buffer.
+      // sound. sizeOfRoom: length is 0 to 1, the part of what lies from Position to the newest sound. clear (for one
+      // block, like a button's press) empties the buffer: a loop playing fades out, and it stays unfrozen until on is
+      // false again. About 30 times a second: result.wave, the whole buffer in 800 peaks, and result.zoom, 800 peaks
+      // from result.zoomFrom to result.zoomTo of it: closeUp [from, to], or around the loop.
       freeze({ seconds = 4, stereo = false } = {}) {
         const self = wasm.freeze_new(sampleRate, seconds, stereo ? 2 : 1), out = pair();
-        const result = { left: out.left, right: out.right, on: false, position: 0, length: seconds, semitones: 0, begin: 0, size: 1, head: 0, hit: false, wave: new Float32Array(200), zoom: new Float32Array(200), zoomFrom: 0, zoomTo: 1 };
+        const result = { left: out.left, right: out.right, on: false, position: 0, length: seconds, semitones: 0, begin: 0, size: 1, head: 0, hit: false, wave: new Float32Array(800), zoom: new Float32Array(800), zoomFrom: 0, zoomTo: 1 };
+        let block = 0;
         return {
-          run(input, { on = false, position = 0, length = seconds, semitones = 0, snap = false, sensitivity = 0.5, restart = false, fromNewest = false } = {}, { position: movePosition = 0, octaves = 0, semitones: moveSemitones = 0 } = {}) {
+          run(input, { on = false, position = 0, length = seconds, semitones = 0, snap = false, sensitivity = 0.5, restart = false, fromNewest = false, clear = false, sizeOfRoom = false, closeUp = null } = {}, { position: movePosition = 0, octaves = 0, semitones: moveSemitones = 0 } = {}) {
             const v = at(5);
-            [on, position, length, semitones, movePosition, octaves, moveSemitones, snap, sensitivity, restart, fromNewest].forEach((x, i) => { v[i] = number(x); });
+            [on, position, length, semitones, movePosition, octaves, moveSemitones, snap, sensitivity, restart, fromNewest, clear, sizeOfRoom].forEach((x, i) => { v[i] = number(x); });
             wasm.freeze_set(self);
             at(0).set(input.left); at(1).set(input.right);
             wasm.freeze_run(self, 128);
             out.left.set(at(2)); out.right.set(at(3));
+            const pictures = block++ % 12 === 0;
+            const w = at(5);
+            [w[13], w[14], w[15]] = [number(pictures), closeUp ? closeUp[0] : -1, closeUp ? closeUp[1] : 1];
             wasm.freeze_read(self);
             const r = at(5);
             result.on = r[0] >= 0.5;
             [result.position, result.length, result.semitones, result.begin, result.size, result.head] = [r[1], r[2], r[3], r[4], r[5], r[6]];
             result.hit = r[7] >= 0.5;
-            [result.zoomFrom, result.zoomTo] = [r[208], r[209]];
-            result.zoom.set(r.subarray(210, 410));
-            result.wave.set(r.subarray(8, 208));
+            if (pictures) {
+              [result.zoomFrom, result.zoomTo] = [r[8], r[9]];
+              result.wave.set(r.subarray(16, 816));
+              result.zoom.set(r.subarray(816, 1616));
+            }
             return result;
+          }
+        };
+      },
+      // One buffer, always recording up to 10 minutes, and windows into it played in grains (Hold Music). Each
+      // block: s.buffer.run(input, { on, clear }) records it (clear for one block, like a button's press, forgets
+      // everything; it stays unfrozen until on is false again); then each window's run({ position 0-1, size 0-1 (of
+      // what lies from Position to the newest sound), semitones, speed -2 to 2 (1 as recorded, 0 holds a spot, below 0
+      // backwards), grain seconds 0.01-0.5, playing (its transport: off fades it out, on again starts it from its
+      // start), engine (0 Clean: a stretch that sounds like the sound, hits once and sharp; 1 Grain: grains of grain's
+      // length) }) gives its left, right, and begin, size, head for Lab.waveBox. Windows play only while it is frozen. s.buffer.pictures(closeUp [from, to], whole [from, to]) gives wave (800 peaks of
+      // whole, all of it unless asked), zoom (800 from the sound itself, of closeUp), on and recorded (seconds): call it
+      // about 30 times a second, not every block. Places are parts of the whole buffer, 0 the oldest.
+      buffer({ seconds = 600, stereo = true } = {}) {
+        const self = wasm.buffer_new(sampleRate, seconds, stereo ? 2 : 1);
+        const picture = { wave: new Float32Array(800), zoom: new Float32Array(800), from: 0, to: 1, wholeFrom: 0, wholeTo: 1, on: false, recorded: 0 };
+        const part = x => Math.max(0, Math.min(1, x));
+        let seeds = 0;
+        return {
+          run(input, { on = false, clear = false } = {}) {
+            const v = at(5);
+            v[0] = number(on); v[1] = number(clear);
+            wasm.buffer_set(self);
+            at(0).set(input.left); at(1).set(input.right);
+            wasm.buffer_run(self, 128);
+          },
+          window() {
+            const w = wasm.window_new(sampleRate, ++seeds), out = pair();
+            const result = { left: out.left, right: out.right, begin: 0, size: 1, head: 0 };
+            return {
+              run({ position = 0, size = 1, semitones = 0, speed = 1, grain = 0.1, playing = true, engine = 0 } = {}) {
+                const v = at(5);
+                [position, size, semitones, speed, grain, playing, engine].forEach((x, i) => { v[i] = number(x); });
+                wasm.window_set(w, self);
+                wasm.window_run(w, self, 128);
+                out.left.set(at(2)); out.right.set(at(3));
+                wasm.window_read(w, self);
+                const r = at(5);
+                [result.begin, result.size, result.head] = [r[0], r[1], r[2]];
+                return result;
+              }
+            };
+          },
+          pictures([from, to] = [0, 1], [wholeFrom, wholeTo] = [0, 1]) {
+            const v = at(5);
+            [v[0], v[1], v[2], v[3]] = [wholeFrom, wholeTo, from, to];
+            wasm.buffer_read(self);
+            const r = at(5);
+            picture.wave.set(r.subarray(16, 816));
+            picture.zoom.set(r.subarray(816, 1616));
+            [picture.from, picture.to, picture.wholeFrom, picture.wholeTo] = [part(from), part(to), part(wholeFrom), part(wholeTo)];
+            [picture.on, picture.recorded] = [r[0] >= 0.5, r[1]];
+            return picture;
           }
         };
       },
@@ -370,14 +431,31 @@ Lab.sketch = (() => {
   function midi(controls, say) {
     if (!navigator.requestMIDIAccess) { say("no MIDI in this browser"); return; }
     navigator.requestMIDIAccess().then(access => {
-      const before = {};
+      const before = {}, apart = new Set();
+      // FINE (CC 99, the control "fine"): held, knobs move from where they are by a twelfth of what the controller's
+      // knob did, as the plugin does (engine/MidiLearn.h). Let go, a knob that was moved finely carries on from where it
+      // is at full speed until the controller's knob reaches an end, so nothing jumps.
+      const fineBy = 12, fine = controls.fine;
       const hear = ({ data: [status, cc, value] }) => {
         if ((status & 0xf0) !== 0xb0) return;
         say(`CC ${cc}: ${value}`);
         const pressed = value >= 64 && !(before[cc] >= 64), steps = value === 127 && (before[cc] ?? 0) === 0;
+        const previous = before[cc];
         before[cc] = value;
+        if (fine && cc === fine.cc) { fine.setNormalisedValue(value >= 64 ? 1 : 0); return; }
+        const finely = fine?.isOn() ?? false;
         for (const c of Object.values(controls)) {
           if (c.cc !== cc) continue;
+          if (!c.kind || c.kind === "continuous") {
+            if (!finely && (!apart.has(c) || value === 0 || value === 127)) {
+              apart.delete(c);
+              c.setNormalisedValue(value === 64 ? 0.5 : value / 127);   // 64 is exactly noon
+            } else {
+              apart.add(c);
+              if (previous !== undefined) c.setNormalisedValue(Math.min(1, Math.max(0, c.getNormalisedValue() + (value - previous) / 127 / (finely ? fineBy : 1))));
+            }
+            continue;
+          }
           const last = c.labels ? c.labels.length - 1 : 1;
           if (c.kind === "toggle") { if (pressed) c.setNormalisedValue(c.isOn() ? 0 : 1); }
           else if (c.kind === "trigger") c.setNormalisedValue(value >= 64 ? 1 : 0);
@@ -398,11 +476,13 @@ Lab.sketch = (() => {
 
   // Starts the sketch: a bar along the top with the sound source and MIDI, and the sound itself.
   // show(shown, peak), 30 times a second, gets what lab.show sent and the in and out peaks.
-  // { test: "voice" } swaps the test riff for a made-up voice, { test: "drums" } for a breakbeat.
+  // { test: "voice" } swaps the test riff for a made-up voice, { test: "drums" } for a breakbeat. A list gives a button
+  // for each: { test: ["riff", "drums"] }.
   return (controls, show = () => {}, { test = "riff" } = {}) => {
+    const tests = [test].flat();
     const bar = document.createElement("div");
     bar.className = "sketch-bar";
-    bar.innerHTML = `<button type="button" data-do="riff">&#9654; Test ${test}</button><button type="button" data-do="file">Audio file</button><button type="button" data-do="mic">Mic / interface</button><button type="button" data-do="stop">Stop</button><span data-say="midi"></span><span data-say="error"></span><input type="file" accept="audio/*" hidden>`;
+    bar.innerHTML = `${tests.map(name => `<button type="button" data-do="test-${name}">&#9654; Test ${name}</button>`).join("")}<button type="button" data-do="file">Audio file</button><button type="button" data-do="mic">Mic / interface</button><button type="button" data-do="stop">Stop</button><span data-say="midi"></span><span data-say="error"></span><input type="file" accept="audio/*" hidden>`;
     document.body.appendChild(bar);
     const say = (what, text) => { bar.querySelector(`[data-say="${what}"]`).textContent = text; };
     const file = bar.querySelector("input");
@@ -449,7 +529,7 @@ Lab.sketch = (() => {
       try { say("error", ""); await start(); await what(); lit(which); } catch (error) { say("error", `${error.name}: ${error.message}`); }
     };
     const on = (which, what) => { bar.querySelector(`[data-do="${which}"]`).onclick = what; };
-    on("riff", run("riff", () => play(({ voice: babble, drums }[test] ?? riff)(context))));
+    for (const name of tests) on("test-" + name, run("test-" + name, () => play(({ voice: babble, drums }[name] ?? riff)(context))));
     on("file", () => file.click());
     file.onchange = run("file", async () => { if (file.files[0]) play(await context.decodeAudioData(await file.files[0].arrayBuffer())); file.value = ""; });
     on("mic", run("mic", async () => {

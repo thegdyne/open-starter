@@ -9,6 +9,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <span>
 #include <utility>
 #include <vector>
 
@@ -18,7 +19,10 @@
 // nearest where Position puts it. restart() sends the playhead back to the loop's start, joined like the loop's end.
 // fromNewest measures from the newest sound instead: Position 0 is the loop ending at the moment of the freeze, and
 // turning it reaches further back, only as far as the loop can go, so the knob never squeezes the loop. zoom() shows
-// a close-up of any part of the buffer, for a loop that is a small slice of it.
+// a close-up of any part of the buffer, for a loop that is a small slice of it. clear() empties it: a loop playing fades
+// out first, and it stays unfrozen until set() is called with on false. sizeOfRoom makes Size a part (0 to 1) of what
+// lies between Position and the newest sound, so the knob is never dead. peaks() draws any part of the buffer from the
+// sound itself, for a close-up where you can see the beats.
 namespace rumination
 {
 class Freeze
@@ -37,6 +41,7 @@ public:
         bool snap = false;          // the loop starts on the nearest hit, within a quarter of a second
         double sensitivity = 0.5;   // to hits, 0 to 1 (Onset.h)
         bool fromNewest = false;    // Position 0 is the newest sound, 1 the oldest the loop can reach
+        bool sizeOfRoom = false;    // length is 0 to 1: the part of what lies from Position to the newest sound
     };
     // Modulation, added to the settings. Octaves are of the length: 1 is twice as long.
     struct Moves
@@ -69,7 +74,7 @@ public:
         recorded = frozeAt = 0;
         hits = {};
         hitCount = 0;
-        heard = again = false;
+        heard = again = clearing = wiped = false;
         onset.prepare (rate);
         sensitivity = 0.5;
         copied = keep;
@@ -104,6 +109,13 @@ public:
     void set (const Settings& s) noexcept { set (s, Moves {}); }
     void set (const Settings& s, const Moves& m) noexcept
     {
+        if (clearing || wiped)
+        {
+            wiped = wiped && s.on;   // a freeze still held when Clear came waits for its release
+            frozen.to = 0.0;
+            on = false;
+            return;
+        }
         const auto starting = s.on && ! on;
         sensitivity = s.sensitivity;
         if (starting)
@@ -123,7 +135,7 @@ public:
         frozen.to = on ? 1.0 : 0.0;
 
         now.position = turnBack (s.position + m.position, 0.0, 1.0);
-        now.length = turnBackTime (s.length * std::exp2 (m.octaves), shortest, seconds);
+        now.length = s.sizeOfRoom ? std::clamp (s.length * std::exp2 (m.octaves), 0.0, 1.0) : turnBackTime (s.length * std::exp2 (m.octaves), shortest, seconds);
         now.semitones = std::round (turnBack (s.semitones + m.semitones, -24.0, 24.0));
         step = std::exp2 (now.semitones / 12.0);
 
@@ -142,7 +154,10 @@ public:
             toBegin = std::min (std::round (first + now.position * (whole - first)), whole - least);
         if (s.snap)
             toBegin = nearestHit (toBegin, first, whole - least);
-        toLength = s.fromNewest ? std::clamp (toLength, least, whole - toBegin) : std::clamp (std::round (now.length * rate), least, whole - toBegin);
+        if (s.sizeOfRoom)
+            toLength = std::round (least + now.length * std::max (0.0, whole - toBegin - least));
+        else
+            toLength = s.fromNewest ? std::clamp (toLength, least, whole - toBegin) : std::clamp (std::round (now.length * rate), least, whole - toBegin);
         if (starting)
         {
             begin = head = toBegin;
@@ -156,6 +171,8 @@ public:
     // Records one frame of what came in, and gives the loop's: nothing when it isn't frozen.
     Frame tick (Frame live) noexcept
     {
+        if (clearing && frozen.now <= 0.0001)
+            wipe();
         record (live);
         Frame looped;
         if (on || frozen.now > 0.0001)
@@ -192,6 +209,15 @@ public:
         frozen.tick (fadeIn);
         return looped;
     }
+
+    // Empties the buffer. A loop playing fades out first (15 ms), then everything recorded and frozen is gone.
+    void clear() noexcept
+    {
+        clearing = wiped = true;
+        on = false;
+        frozen.to = 0.0;
+    }
+    bool isClearing() const noexcept { return clearing; }
 
     // Back to the loop's start, crossfaded as at its end: for a loop kept in time by a clock.
     void restart() noexcept { again = on; }
@@ -236,6 +262,44 @@ public:
         }
     }
 
+    // The peaks of the buffer between from and to (parts of the whole, 0 the oldest), as many as out holds. Where a
+    // column is a fine column or less, from the sound itself, so a close-up shows every hit; else from the fine tape.
+    // Reads the buffer: call it between ticks (the sketch does), not from another thread. ofLoop: what was frozen.
+    void peaks (std::span<float> out, double from, double to, bool ofLoop) const noexcept
+    {
+        if (out.empty())
+            return;
+        from = std::clamp (from, 0.0, 1.0);
+        to = std::clamp (to, from, 1.0);
+        const auto whole = static_cast<double> (keep), count = static_cast<double> (out.size());
+        if ((to - from) * whole / count > static_cast<double> (fineLength))
+        {
+            const auto first = ofLoop ? 0 : fineAt.load (std::memory_order_acquire);
+            const auto& shown = ofLoop ? fineLoop : fineTape;
+            for (std::size_t i = 0; i < out.size(); ++i)
+            {
+                auto j = std::min (static_cast<std::size_t> ((from + (to - from) * static_cast<double> (i) / count) * fineColumns), fineColumns - 1);
+                const auto last = std::min (std::max (j, static_cast<std::size_t> ((from + (to - from) * static_cast<double> (i + 1) / count) * fineColumns)), fineColumns - 1);
+                auto peak = 0.0f;
+                for (; j <= last; ++j)
+                    peak = std::max (peak, shown[(first + j) % fineColumns].load (std::memory_order_relaxed));
+                out[i] = peak;
+            }
+            return;
+        }
+        const auto start = (at + size - keep) % size;   // the oldest sample recorded, live
+        for (std::size_t i = 0; i < out.size(); ++i)
+        {
+            auto j = static_cast<std::size_t> ((from + (to - from) * static_cast<double> (i) / count) * whole);
+            const auto last = std::max (j + 1, std::min (keep, static_cast<std::size_t> ((from + (to - from) * static_cast<double> (i + 1) / count) * whole)));
+            auto peak = 0.0;
+            for (; j < last && j < keep; ++j)
+                for (std::size_t ch = 0; ch < channels; ++ch)
+                    peak = std::max (peak, std::abs (ofLoop ? held (j, ch) : static_cast<double> (ring[((start + j) % size) * channels + ch])));
+            out[i] = static_cast<float> (peak);
+        }
+    }
+
     // The part of the buffer a close-up of the loop shows: the loop, a quarter of its length either side.
     std::pair<double, double> zoomAround() const noexcept
     {
@@ -268,6 +332,26 @@ private:
             }
         }
         return best;
+    }
+
+    void wipe() noexcept
+    {
+        std::fill (ring.begin(), ring.end(), 0.0f);
+        std::fill (loop.begin(), loop.end(), 0.0f);
+        filled = have = 0;
+        copied = keep;
+        hits = {};
+        hitCount = 0;
+        heard = again = false;
+        loudest = fineLoudest = 0.0;
+        for (auto* shown : { &shownTape, &shownLoop })
+            for (auto& value : *shown)
+                value.store (0.0f, std::memory_order_relaxed);
+        for (auto* shown : { &fineTape, &fineLoop })
+            for (auto& value : *shown)
+                value.store (0.0f, std::memory_order_relaxed);
+        old = -1.0;
+        clearing = false;
     }
 
     void record (Frame live) noexcept
@@ -330,7 +414,7 @@ private:
     std::size_t keep = 1, size = 1, at = 0, filled = 0, oldest = 0, have = 0, copied = 1;
 
     Now now;
-    bool on = false, heard = false, again = false;
+    bool on = false, heard = false, again = false, clearing = false, wiped = false;
     Onset onset;
     double sensitivity = 0.5;
     // Hits, as counts of samples recorded, the last 512 of them: a few a second for the whole buffer.

@@ -1,5 +1,6 @@
 // The library's sound blocks for a browser: plain functions over them, compiled to WebAssembly by
 // build.sh and called by lab-sketch.js. Not part of any plugin (the plugin build takes .cpp files).
+#include <tuple>
 #include <mutex>
 
 // WebAssembly has one thread here, and its C++ library leaves locks out. These do nothing.
@@ -17,6 +18,7 @@ scoped_lock (mutex&) -> scoped_lock<mutex>;
 }
 
 #include "../sound/Breakup.h"
+#include "../sound/Buffer.h"
 #include "../sound/Capacitors.h"
 #include "../sound/Echo.h"
 #include "../sound/Freeze.h"
@@ -28,6 +30,7 @@ scoped_lock (mutex&) -> scoped_lock<mutex>;
 #include "../sound/Rossler.h"
 #include "../sound/Slip.h"
 #include "../sound/Sloths.h"
+#include "../sound/Window.h"
 
 #define EXPORT(name) __attribute__ ((export_name (name)))
 
@@ -36,7 +39,7 @@ namespace
 using namespace rumination;
 constexpr std::size_t most = 128;
 float inL[most], inR[most], outL[most], outR[most], extra[most];   // a block in and out
-float values[512];                                                // settings in, readings out
+float values[2048];                                                // settings in, readings out
 
 float value (int i) { return values[i]; }
 bool isOn (int i) { return values[i] >= 0.5f; }
@@ -159,28 +162,74 @@ EXPORT ("looper_read") int looperRead (Looper* b)
 EXPORT ("freeze_new") Freeze* freezeNew (double rate, double seconds, int channels) { auto* b = new Freeze; b->prepare (rate, seconds, channels); return b; }
 EXPORT ("freeze_set") void freezeSet (Freeze* b)
 {
-    b->set ({ isOn (0), value (1), value (2), value (3), isOn (7), value (8), isOn (10) }, { value (4), value (5), value (6) });
+    b->set ({ isOn (0), value (1), value (2), value (3), isOn (7), value (8), isOn (10), isOn (12) }, { value (4), value (5), value (6) });
     if (isOn (9))
         b->restart();
+    if (isOn (11))
+        b->clear();
 }
 EXPORT ("freeze_run") void freezeRun (Freeze* b, int n) { run (*b, n); }
-// Where the loop is, and the waveform: what was frozen while it is on, else what is being recorded.
+// Where the loop is, every block. With pictures (13 on): the whole buffer and a close-up from 14 to 15 (parts of the whole;
+// 14 below 0 is around the loop), each 800 peaks: what was frozen while it is on, else what is being recorded.
 EXPORT ("freeze_read") void freezeRead (Freeze* b)
 {
+    const auto pictures = isOn (13);
+    auto from = static_cast<double> (value (14)), to = static_cast<double> (value (15));
     const auto& now = b->where();
     const float readings[] { b->isOn() ? 1.0f : 0.0f, static_cast<float> (now.position), static_cast<float> (now.length), static_cast<float> (now.semitones),
                              static_cast<float> (b->shownBegin()), static_cast<float> (b->shownLength()), static_cast<float> (b->shownHead()),
                              b->takeHit() ? 1.0f : 0.0f };
     std::copy (std::begin (readings), std::end (readings), values);
-    std::array<float, Freeze::columns> wave;
-    b->wave (wave, b->isOn());
-    std::copy (wave.begin(), wave.end(), values + 8);
-    // A close-up around the loop: where it starts and ends in the buffer, then its peaks.
-    const auto around = b->zoomAround();
-    values[208] = static_cast<float> (around.first);
-    values[209] = static_cast<float> (around.second);
-    b->zoom (wave, around.first, around.second, b->isOn());
-    std::copy (wave.begin(), wave.end(), values + 210);
+    if (! pictures)
+        return;
+    if (from < 0.0)
+        std::tie (from, to) = b->zoomAround();
+    values[8] = static_cast<float> (from);
+    values[9] = static_cast<float> (to);
+    b->peaks (std::span<float> { values + 16, 800 }, 0.0, 1.0, b->isOn());
+    b->peaks (std::span<float> { values + 816, 800 }, from, to, b->isOn());
+}
+
+// One buffer and its windows (Hold Music). The buffer records the block first, then each window plays it.
+EXPORT ("buffer_new") Buffer* bufferNew (double rate, double seconds, int channels) { auto* b = new Buffer; b->prepare (rate, seconds, channels); return b; }
+EXPORT ("buffer_set") void bufferSet (Buffer* b)
+{
+    if (isOn (1))
+        b->clear();
+    b->set (isOn (0));
+}
+EXPORT ("buffer_run") void bufferRun (Buffer* b, int n)
+{
+    for (int i = 0; i < n; ++i)
+        b->record ({ inL[i], inR[i] });
+}
+// The buffer from 0 to 1 and a close-up from 2 to 3 (parts of the whole), each 800 peaks, from 16 and 816; then
+// whether it is frozen and how much is recorded, at 0 and 1.
+EXPORT ("buffer_read") void bufferRead (Buffer* b)
+{
+    const auto wholeFrom = static_cast<double> (value (0)), wholeTo = static_cast<double> (value (1));
+    const auto from = static_cast<double> (value (2)), to = static_cast<double> (value (3));
+    b->peaks (std::span<float> { values + 16, 800 }, wholeFrom, wholeTo);
+    b->peaks (std::span<float> { values + 816, 800 }, from, to);
+    values[0] = b->isOn() ? 1.0f : 0.0f;
+    values[1] = static_cast<float> (b->recordedSeconds());
+}
+EXPORT ("window_new") Window* windowNew (double rate, int seed) { auto* w = new Window; w->prepare (rate, static_cast<std::uint32_t> (seed)); return w; }
+EXPORT ("window_set") void windowSet (Window* w, Buffer* b) { w->set ({ value (0), value (1), value (2), value (3), value (4), isOn (5), static_cast<int> (std::lround (value (6))) }, *b); }
+EXPORT ("window_run") void windowRun (Window* w, Buffer* b, int n)
+{
+    for (int i = 0; i < n; ++i)
+    {
+        const auto out = w->tick (*b);
+        outL[i] = out.left;
+        outR[i] = out.right;
+    }
+}
+EXPORT ("window_read") void windowRead (Window* w, Buffer* b)
+{
+    values[0] = static_cast<float> (w->shownBegin (*b));
+    values[1] = static_cast<float> (w->shownLength (*b));
+    values[2] = static_cast<float> (w->shownHead (*b));
 }
 
 EXPORT ("sloths_new") Sloths* slothsNew (int seed) { auto* b = new Sloths; b->start (static_cast<std::uint32_t> (seed)); return b; }

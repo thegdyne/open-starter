@@ -31,7 +31,8 @@
   - Use the ready-made blocks for reverb, delay, pitch and looping. Write new code only for what is new.
   - Don't edit, copy in or replace the library files loaded from the web below. Load nothing else from the web.
   - The page's bar already has a test sound, an audio file, the microphone and MIDI. Don't add your own. For a pedal
-    that catches or follows the beat, Lab.sketch(c, show, { test: "drums" }) makes the test sound a breakbeat.
+    that catches or follows the beat, Lab.sketch(c, show, { test: "drums" }) makes the test sound a breakbeat;
+    { test: ["riff", "drums"] } gives a button for each.
   STANDARD ON EVERY PEDAL. Keep these, whatever the pedal is:
   - Modulation. The control list is wrapped in Lab.withMods(...), which gives every knob and fader an attenuverter
     (<id>_mod, no cc), except Input, Mix and Output and any ids in its except. Lab.knob and Lab.fader draw it
@@ -59,7 +60,9 @@
     no gaps: five knobs are 21, 22, 23, 24, 25.
   - Lab.knob takes an encoder, Lab.fader a fader, Lab.button and Lab.choice a button. The big fader suits the main mix.
   - A button that belongs to a knob can be that encoder's push: the same last digit (knob 23, push 113).
-  - Use no other numbers. 99 is the plugin's FINE button. If these run out, leave cc out of the least important ones.
+  - Use no other numbers. 99 is FINE: keep the template's fine control and its button in the header. While it is
+    held (or Shift), knobs from the controller move 12 times less, as in the plugin. If these run out, leave cc out of
+    the least important ones.
   - Once a control has its cc it keeps it. A new control takes the next free one.
 
   PANEL pieces (CSS classes):
@@ -67,7 +70,8 @@
     display (black glass, brass frame; put a canvas in it), controls (a spaced row), controls faders (for faders), controls big (large buttons),
     section-label, hairline, nameplate, subbrand.
 
-  CONTROLS fields: id, name, min, max, def, unit ("%", "ms", "Hz", "st", "dB", ""), cc,
+  CONTROLS fields: id, name, min, max, def, unit ("%", "ms", "Hz", "st", "dB", ""), cc, help (a line on what it is for,
+    shown when the pointer rests on it; give every control one),
     skew (0.3 gives the low end more travel), labels: [...] for a choice, kind: "toggle" or "trigger" for a button.
 
   WIRING parts (each gives { el }):
@@ -85,7 +89,8 @@
     A knob or fader also has ghost(0 to 1), which shows where modulation has moved it.
     Lab.moved(c.x, c.y, { tag, tagClass, live }), Lab.movedFader(...)  what Lab.knob and Lab.fader use for an
                   attenuverter; only for one that isn't from withMods.
-    Lab.waveBox(ctx, { x, y, w, h }, { wave, begin, size, head, on })  a buffer's peaks on a canvas, with the loop box
+    Lab.waveBox(ctx, { x, y, w, h }, { wave, begin, size, head, on, colour, bars })  a buffer's peaks on a canvas, with the
+                  loop box. Several loops on one buffer: draw the first, then the others with bars: false and colour "r, g, b"
 
   SOUND blocks, made once in setup(lab, rate). Each run() takes and gives { left, right }, n samples long:
     lab.reverb()  set({ size 0.5-2, decay 0.5-2, preDelayMs (-1 the type's own), brightness 0-1 (0.5 the type's own),
@@ -116,9 +121,22 @@
                   newest sound, reaching back only as far as the loop can go) },
                   { position, octaves, semitones } of modulation, added on). Gives left, right (the loop only, silent
                   when not frozen), on, where modulation took position, length and semitones, and begin, size, head
-                  and wave (200 peaks) for Lab.waveBox, hit (a hit was heard this block), and zoom (200 peaks) from zoomFrom to zoomTo of the
-                  buffer: a close-up around the loop, for a second Lab.waveBox. Moving it never bends the pitch;
-                  joins are 20 ms.
+                  and hit (a hit was heard this block). About 30 times a second, wave (the whole buffer in 800 peaks) for
+                  Lab.waveBox, and zoom (800 peaks, from the sound itself) from zoomFrom to zoomTo of the buffer: closeUp
+                  [from, to], or around the loop, for a second Lab.waveBox. sizeOfRoom: length is 0 to 1, the part of
+                  what lies from Position to the newest sound, so Size is never dead. Moving it never bends the pitch;
+                  joins are 20 ms. clear: true for one block empties it; a loop playing fades out, and it stays unfrozen
+                  until on is false again.
+    lab.buffer({ seconds: 600, stereo: true })  one buffer, always recording up to 10 minutes, and windows into it played
+                  in grains, so speed and pitch are apart. s.buffer.run(input, { on, clear }) each block, then for each
+                  window (made once: s.w = s.buffer.window()) s.w.run({ position 0-1, size 0-1 (of what lies from Position to
+                  the newest sound), semitones, speed -2 to 2 (1 as recorded, 0 holds a spot, below 0 backwards), grain
+                  seconds 0.01-0.5, playing (its transport: off fades out, on again starts from its start), engine
+                  (0 Clean: sounds like the sound, only slower or faster, hits once and sharp; 1 Grain: grains of
+                  grain's length) }): its left, right, begin, size, head. s.buffer.pictures([from, to], [wholeFrom, wholeTo])
+                  about 30 times a second: wave, zoom (800 peaks each), on, recorded (seconds).
+                  A window is a loop of exactly its length: nothing past its end is heard, and the join is a 10 ms
+                  crossfade, so it never clicks. Use it for any buffer played in grains; don't write another.
     lab.sloths(seed)  three slow chaotic double scrolls: const m = s.sloths.run(speed 0.1-5); m.x[k], m.y[k], m.z[k]
                   are -1 to 1 for k 0 to 2; s.sloths.kick() throws them to the other side. For modulating many
                   controls, give each kind of control all three in a different order and from a different side.
@@ -130,12 +148,12 @@
 <head>
 <meta charset="UTF-8">
 <title>Sketch</title>
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@7ea3229c1364ed805b42737b018b55f2a2df05bd/source/library/rumination-lab/page/lab.css">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@7ea3229c1364ed805b42737b018b55f2a2df05bd/source/library/rumination-lab/sketch/sketch.css">
-<script src="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@7ea3229c1364ed805b42737b018b55f2a2df05bd/source/library/rumination-lab/page/parts/strips.js"></script>
-<script src="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@7ea3229c1364ed805b42737b018b55f2a2df05bd/source/library/rumination-lab/page/lab.js"></script>
-<script src="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@7ea3229c1364ed805b42737b018b55f2a2df05bd/source/library/rumination-lab/sketch/sound.js"></script>
-<script src="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@7ea3229c1364ed805b42737b018b55f2a2df05bd/source/library/rumination-lab/sketch/lab-sketch.js"></script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@6983b10a4702133309f1947a15bd3415d7110173/source/library/rumination-lab/page/lab.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@6983b10a4702133309f1947a15bd3415d7110173/source/library/rumination-lab/sketch/sketch.css">
+<script src="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@6983b10a4702133309f1947a15bd3415d7110173/source/library/rumination-lab/page/parts/strips.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@6983b10a4702133309f1947a15bd3415d7110173/source/library/rumination-lab/page/lab.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@6983b10a4702133309f1947a15bd3415d7110173/source/library/rumination-lab/sketch/sound.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@6983b10a4702133309f1947a15bd3415d7110173/source/library/rumination-lab/sketch/lab-sketch.js"></script>
 </head>
 <body>
 
@@ -144,7 +162,7 @@
   <div class="panel-header">
     <div id="input"></div>
     <div class="nameplate">Sketch</div>
-    <div style="gap:28px;"><div class="subbrand">Rumination Lab</div><div id="output"></div></div>
+    <div style="gap:28px;"><div class="subbrand">Rumination Lab</div><div id="fineButton"></div><div id="output"></div></div>
   </div>
 
   <div class="panel-row">
@@ -197,7 +215,8 @@ const c = Lab.controls(Lab.withMods([
   { id: "reverb_reset",     name: "Reset",     kind: "trigger", cc: 105 },
   { id: "reverb_mod_reset", name: "Reset Mod", kind: "trigger", cc: 106 },
   { id: "mix",       name: "Mix",       min: 0,     max: 1,    def: 0.5,  unit: "%", cc: 59 },
-  { id: "mix_reset",        name: "Reset",     kind: "trigger", cc: 107 }
+  { id: "mix_reset",        name: "Reset",     kind: "trigger", cc: 107 },
+  { id: "fine",             name: "Fine",      kind: "toggle",  cc: 99 }
 ], { except: ["speed"] }));
 </script>
 
@@ -233,6 +252,7 @@ put("reverbLabel", Lab.resets(c, [{ id: "reverb_reset", knobs: ["decay", "bright
 
 const drawScope = Lab.lorenz(document.getElementById("scope"));
 const out = put("output", Lab.output());
+put("fineButton", Lab.fineButton(c.fine));
 
 Lab.fit(document.getElementById("panel"), 40, 100);
 

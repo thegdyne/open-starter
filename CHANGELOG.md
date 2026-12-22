@@ -5,6 +5,25 @@ The starter's releases: each heading is a tag, `starter-<version>`, on the merge
 
 ## Unreleased
 
+- Library: `Buffer.h`, always recording up to 10 minutes (16-bit, about 230 MB of stereo with its frozen copy), and
+  `Window.h`, a window into it played in grains: Speed (-2 to 2, backwards below 0) is apart from Pitch, and Grain sets
+  the grains' length. From Hold Music. In the sketch, `lab.buffer()` and its `window()`. Two engines: Clean (grains lined up on the
+  waveform, so a chord stretched to any speed stays pure, and each hit plays once, on time, sharp; tested) and Grain.
+  Samples are read with a cubic between them. A frozen buffer can be saved with a
+  project (`saved()`) and come back frozen (`restore()`), converted if the rate has changed. A window has a transport (`playing`): stopped
+  it fades out and holds still, played again it starts from its start. A window is a loop of exactly its length:
+  nothing past its end is heard, and the join is a 10 ms equal-power crossfade, so it doesn't click wherever it falls.
+- Library: `Freeze::peaks()` draws any part of the buffer from the sound itself, so a close-up shows every hit.
+  `sizeOfRoom` makes Size a part of what lies from Position to the newest sound, so the knob is never dead. In the
+  sketch, `lab.freeze` gives 800 peaks for the whole buffer and a close-up (`closeUp`), about 30 times a second.
+- Page: a control's `help` shows when the pointer rests on it, on knobs, faders and buttons, and every attenuverter and
+  Reset has one of its own.
+- Library: `Freeze::clear()` empties the buffer; a loop playing fades out first, and it stays unfrozen until Freeze is
+  let go. In the sketch, `lab.freeze` takes `clear`.
+- Sketch: `Lab.waveBox` takes `colour` and `bars: false`, for several loops over one buffer. `Lab.sketch` takes a list
+  of test sounds, a button each (`{ test: ["riff", "drums"] }`).
+- Sketch: FINE. CC 99 (or Shift, or the header's Fine button) makes knobs from the controller move 12 times less,
+  as in the plugin, and nothing jumps when it is let go. The template has the `fine` control and `Lab.fineButton`.
 - Hover over the nameplate for the version and build number. The build number is the commit's date and time.
 - Library: `Lab.input` says "0.0 dB" at zero in a plugin, not "+0.0 dB".
 - Library: `Freeze` can measure Position from the newest sound (`fromNewest`): 0 is the loop ending at the freeze,

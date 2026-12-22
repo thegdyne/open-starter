@@ -24,14 +24,15 @@ window.Lab = (() => {
 
   // A control's value: min to max, or a list of labels, or on and off (kind "toggle", or "trigger"
   // for one that is on while pressed). `def` is where it starts and resets to; skew below 1 gives
-  // more of the travel to the low end, as JUCE's does. id, name, unit and cc are for showing it.
-  function control({ id = "", name = "", min = 0, max = 1, def = min, unit = "", cc = null, skew = 1, labels = null, kind = null } = {}) {
+  // more of the travel to the low end, as JUCE's does. id, name, unit and cc are for showing it; help is a line on
+  // what it is for, shown when the pointer rests on it.
+  function control({ id = "", name = "", min = 0, max = 1, def = min, unit = "", cc = null, skew = 1, labels = null, kind = null, help = "" } = {}) {
     if (labels) [min, max] = [0, labels.length - 1];
     const toUnit = v => (max > min ? Math.pow(unitOf(v, min, max), skew) : 0);
     const home = toUnit(Number(def)), listeners = new Set();
     let at = home;
     const self = {
-      id, name, cc, labels, kind: kind ?? (labels ? "choice" : "continuous"), range: { min, max, skew },
+      id, name, cc, help, labels, kind: kind ?? (labels ? "choice" : "continuous"), range: { min, max, skew },
       getNormalisedValue: () => at,
       setNormalisedValue(v) { if (unit01(v) !== at) { at = unit01(v); listeners.forEach(fn => fn(at)); } },
       getScaledValue() { const v = min + Math.pow(at, 1 / skew) * (max - min); return labels ? Math.round(v) : v; },
@@ -65,7 +66,8 @@ window.Lab = (() => {
   function withMods(list, { except = [] } = {}) {
     const ids = new Set(list.map(c => c.id)), still = [...keepStill, ...except];
     const moves = list.filter(c => !c.labels && !c.kind && !c.id.endsWith("_mod") && !still.includes(c.id) && !ids.has(c.id + "_mod"));
-    return [...list, ...moves.map(c => ({ id: c.id + "_mod", name: c.name + " Mod", min: -1, max: 1, def: 0, unit: "%", modOf: c.id }))];
+    return [...list, ...moves.map(c => ({ id: c.id + "_mod", name: c.name + " Mod", min: -1, max: 1, def: 0, unit: "%", modOf: c.id,
+      help: `How far the modulation moves ${c.name}, and which way. At 0 it stays where it is set` }))];
   }
   const phaseTag = state => ({ tag: Math.round(360 * state.phase / state.phases) + "\u00b0", tagClass: "q" + (1 + Math.floor(4 * state.phase / state.phases)) });
 
@@ -76,6 +78,7 @@ window.Lab = (() => {
   // Marks a part as its control's, and shows the value in place of the name while it moves.
   function belongs(el, state, label = null) {
     if (state.id) el.dataset.param = state.id;
+    if (state.help && !el.title) el.title = state.help;
     if (!label || !state.text) return;
     let back = 0;
     state.valueChangedEvent.addListener(() => {
@@ -143,7 +146,7 @@ window.Lab = (() => {
   // Drag up for more: `travel` pixels from end to end. Double-click resets.
   function turns(el, state, travel, reset) {
     dragging(el, e => nudges(e, state, ev => -ev.clientY / travel));
-    el.title = "Hold Shift while dragging for fine control";
+    el.title = (state.help ? state.help + "\n" : "") + "Hold Shift while dragging for fine control";
     if (!reset) return;
     el.title += ". Double-click to reset";
     el.addEventListener("dblclick", reset);
@@ -494,6 +497,8 @@ window.Lab = (() => {
     const el = make("resets");
     for (const { id, knobs, toZero = false } of list) {
       const part = button(controlsById[id]);
+      part.el.title ||= toZero ? "Turns this section's small modulation knobs back to 0, so nothing here moves"
+        : "Puts this section's knobs back where they start";
       part.button.addEventListener("click", () => {
         for (const knob of knobs) toZero ? controlsById[knob].setScaledValue(0) : controlsById[knob].reset();
       });
@@ -538,21 +543,25 @@ window.Lab = (() => {
 
   // A recorded buffer on a canvas, oldest on the left, and the box over the part that loops (from Sloth
   // No More). t: { wave (peaks 0 to 1), begin and size (parts of the buffer), head, on (frozen) }.
-  function waveBox(ctx, { x, y, w, h }, { wave, begin = 0, size = 1, head = 0, on = false }) {
-    const bar = w / wave.length;
-    for (let i = 0; i < wave.length; i++) {
-      const tall = Math.max(2, Math.min(1, wave[i] * 1.3) * h), inside = i / wave.length >= begin && i / wave.length <= begin + size;
-      ctx.fillStyle = inside ? (on ? "rgba(242, 235, 217, 0.9)" : "rgba(242, 235, 217, 0.5)") : "rgba(242, 235, 217, 0.2)";
-      ctx.fillRect(x + i * bar, y + (h - tall) / 2, Math.max(1, bar - 2), tall);
+  // A waveform with a loop box over it. With several loops on one waveform: draw it once, then each box with
+  // bars: false and a colour of its own ("r, g, b").
+  function waveBox(ctx, { x, y, w, h }, { wave, begin = 0, size = 1, head = 0, on = false, colour = "244, 184, 72", bars = true }) {
+    if (bars) {
+      const bar = w / wave.length;
+      for (let i = 0; i < wave.length; i++) {
+        const tall = Math.max(2, Math.min(1, wave[i] * 1.3) * h), inside = i / wave.length >= begin && i / wave.length <= begin + size;
+        ctx.fillStyle = inside ? (on ? "rgba(242, 235, 217, 0.9)" : "rgba(242, 235, 217, 0.5)") : "rgba(242, 235, 217, 0.2)";
+        ctx.fillRect(x + i * bar, y + (h - tall) / 2, Math.max(1, bar - 2), tall);
+      }
     }
     const boxAt = x + begin * w, boxWide = Math.max(4, Math.min(size, 1 - begin) * w);
-    ctx.fillStyle = on ? "rgba(244, 184, 72, 0.24)" : "rgba(244, 184, 72, 0.10)";
+    ctx.fillStyle = `rgba(${colour}, ${on ? 0.24 : 0.10})`;
     ctx.fillRect(boxAt, y - 6, boxWide, h + 12);
-    ctx.strokeStyle = on ? "#f4b848" : "rgba(244, 184, 72, 0.5)";
+    ctx.strokeStyle = `rgba(${colour}, ${on ? 1 : 0.5})`;
     ctx.lineWidth = 3;
     ctx.strokeRect(boxAt, y - 6, boxWide, h + 12);
     if (on) {
-      ctx.fillStyle = "#ff8f5a";
+      ctx.fillStyle = bars ? "#ff8f5a" : `rgb(${colour})`;
       ctx.fillRect(x + head * w - 2, y, 4, h);
     }
   }
