@@ -1019,6 +1019,87 @@ TEST_CASE ("Library: RTZ sends a window back to its start, forwards or backwards
     }
 }
 
+namespace
+{
+// Eight notes of an eighth of a second, a second in all, frozen; a window of all of it, in four slices of two notes.
+// Then what comes out, `seconds` of it, with the settings of slice 0 to 3 given.
+std::vector<float> slicedNotes (const std::array<rumination::Window::Slice, 4>& slices, double seconds, double speed = 1.0)
+{
+    auto buffer = std::make_unique<rumination::Buffer>();
+    buffer->prepare (rate, 4.0, 2);
+    for (int i = 0; i < second; ++i)
+    {
+        const auto hz = std::array { 220.0, 247.0, 277.0, 294.0, 330.0, 370.0, 415.0, 440.0 }[static_cast<std::size_t> (i / (second / 8))];
+        const auto v = static_cast<float> (0.5 * std::sin (6.283185307179586 * hz * static_cast<double> (i) / rate));
+        buffer->set (false);
+        buffer->record ({ v, v });
+    }
+    buffer->set (true);
+    rumination::Window window;
+    window.prepare (rate);
+    for (int k = 0; k < 4; ++k)
+        window.slice (k, slices[static_cast<std::size_t> (k)]);
+    std::vector<float> out;
+    for (int i = 0; i < static_cast<int> (seconds * rate); ++i)
+    {
+        window.set ({ .speed = speed, .slices = 4 }, *buffer);
+        buffer->record ({});
+        out.push_back (window.tick (*buffer).left);
+    }
+    return out;
+}
+
+// How much of a note is in sound[from, to) seconds, as Tone measures it.
+double noteIn (const std::vector<float>& sound, double hz, double from, double to)
+{
+    Tone tone { hz };
+    const auto first = static_cast<int> (std::lround (from * rate)), count = static_cast<int> (std::lround ((to - from) * rate));
+    for (auto i = first; i < first + count; ++i)
+        tone.add (sound[static_cast<std::size_t> (i)], i);
+    return tone.amount();
+}
+}
+
+TEST_CASE ("Library: a slice's own Pitch, Level, Reverse and Retrig, and nothing else changes", "[library]")
+{
+    std::array<rumination::Window::Slice, 4> slices {};
+    slices[0].retrig = 2;          // 220 then 220: 247 never heard
+    slices[1].reverse = true;      // 294 then 277
+    slices[2].semitones = 12.0;    // 330 and 370 an octave up
+    slices[3].level = 0.5;         // 415 and 440 at half
+    const auto out = slicedNotes (slices, 3.0);
+    for (const auto pass : { 1.0, 2.0 })
+    {
+        INFO ("pass at " << pass);
+        CHECK (noteIn (out, 220.0, pass + 0.135, pass + 0.235) > 0.6);   // the first note again where the second was
+        CHECK (noteIn (out, 247.0, pass + 0.135, pass + 0.235) < 0.1);
+        CHECK (noteIn (out, 294.0, pass + 0.26, pass + 0.36) > 0.6);     // reversed: the second note first
+        CHECK (noteIn (out, 277.0, pass + 0.385, pass + 0.485) > 0.6);
+        CHECK (noteIn (out, 660.0, pass + 0.51, pass + 0.61) > 0.6);     // an octave up
+        CHECK (noteIn (out, 330.0, pass + 0.51, pass + 0.61) < 0.1);
+        const auto half = noteIn (out, 415.0, pass + 0.76, pass + 0.86);
+        CHECK (half > 0.4);
+        CHECK (half < 0.6);
+    }
+}
+
+TEST_CASE ("Library: a slice's Chance is rolled each time round: never at 0, always at 1, sometimes at a half", "[library]")
+{
+    std::array<rumination::Window::Slice, 4> slices {};
+    slices[1].chance = 0.0;
+    slices[2].chance = 0.5;
+    const auto out = slicedNotes (slices, 41.0);
+    auto heard = 0;
+    for (int pass = 1; pass < 41; ++pass)
+    {
+        CHECK (noteIn (out, 277.0, pass + 0.26, pass + 0.36) < 0.05);
+        CHECK (noteIn (out, 220.0, pass + 0.01, pass + 0.11) > 0.6);
+        heard += noteIn (out, 330.0, pass + 0.51, pass + 0.61) > 0.5 ? 1 : 0;
+    }
+    CHECK (heard > 8);
+    CHECK (heard < 32);
+}
+
 TEST_CASE ("Library: a buffer holds 10 minutes of stereo, its window is Position then a part of the rest, and clear forgets", "[library]")
 {
     auto buffer = std::make_unique<rumination::Buffer>();

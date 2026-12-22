@@ -157,7 +157,8 @@ Lab.sketch = (() => {
       // backwards), playing (its transport: off fades it out, on again starts it from its start), grains (off: a
       // stretch that sounds like the sound, hits once and sharp; on: grains of grain's length, seconds 0.01-0.5, with
       // cloud, shimmer and width 0-1, all clean at 0), slices (0, or how many equal parts), off (an array of the
-      // slices turned off, by number from 0) and restarts (add 1 to send it back to its start: RTZ) }) gives its left, right, and begin, size, head for Lab.waveBox. Windows play only while it is frozen. s.buffer.pictures(closeUp [from, to], whole [from, to]) gives wave (800 peaks of
+      // slices turned off, by number from 0) restarts (add 1 to send it back to its start: RTZ) and locks
+      // (each slice's own settings, up to 16: { chance 0-1, semitones, level 0-1, reverse, retrig 1-8 }) }) gives its left, right, and begin, size, head for Lab.waveBox. Windows play only while it is frozen. s.buffer.pictures(closeUp [from, to], whole [from, to]) gives wave (800 peaks of
       // whole, all of it unless asked), zoom (800 from the sound itself, of closeUp), on and recorded (seconds): call it
       // about 30 times a second, not every block. Places are parts of the whole buffer, 0 the oldest.
       buffer({ seconds = 600, stereo = true } = {}) {
@@ -178,7 +179,7 @@ Lab.sketch = (() => {
             const result = { left: out.left, right: out.right, begin: 0, size: 1, head: 0 };
             return {
               run({ position = 0, size = 1, semitones = 0, speed = 1, grain = 0.1, playing = true, grains = false,
-                    cloud = 0, shimmer = 0, width = 0, slices = 0, off = [], restarts = 0 } = {}) {
+                    cloud = 0, shimmer = 0, width = 0, slices = 0, off = [], restarts = 0, locks = [] } = {}) {
                 const v = at(5);
                 [position, size, semitones, speed, grain, playing, grains, cloud, shimmer, width, slices].forEach((x, i) => { v[i] = number(x); });
                 let bits = 0;
@@ -186,6 +187,10 @@ Lab.sketch = (() => {
                 v[11] = bits & 0xffff;
                 v[12] = (bits >>> 16) & 0xffff;
                 v[13] = restarts;
+                for (let k = 0; k < 16; k++) {
+                  const s = locks[k] || {};
+                  v.set([s.chance ?? 1, s.semitones ?? 0, s.level ?? 1, s.reverse ? 1 : 0, s.retrig ?? 1], 16 + 5 * k);
+                }
                 wasm.window_set(w, self);
                 wasm.window_run(w, self, 128);
                 out.left.set(at(2)); out.right.set(at(3));

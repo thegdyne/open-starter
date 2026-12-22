@@ -5,6 +5,9 @@ The starter's releases: each heading is a tag, `starter-<version>`, on the merge
 
 ## Unreleased
 
+- Library: each slice of a `Window` has its own settings, as an Octatrack's parameter locks (`Window::slice()`):
+  Chance (rolled each time round), Pitch, Level, Reverse (within the slice) and Retrig (its first part repeated);
+  tested. In the sketch, `window().run({ locks })`.
 - Library: slice keys 1 to 16 (four frames: up, lit, muted, lit while muted), MUTE and ALL keys, engraved in Barlow
   Semi Condensed (`page/fonts/`, OFL), close to TEAC's lettering; key labels use it too. `Lab.key` takes `frame` for
   the four-frame keys. `Lab.look({ fader: { track, cap } })` makes faders bigger.
