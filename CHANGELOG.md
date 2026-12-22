@@ -5,6 +5,8 @@ The starter's releases: each heading is a tag, `starter-<version>`, on the merge
 
 ## Unreleased
 
+- MIDI map checks fit a capsule with a few hundred parameters under Clang's limit on compile-time steps (plain
+  character comparisons; ids listed twice are already stopped at configure).
 - Slice deck page: `{ sound: true }` for a plugin, where the capsule keeps Rec, Play and Rev one at a time, turns Rec on
   after Eject and cuts the window on a count key; the page only shows them. Each slice's settings follow their hidden
   controls when something else moves them, and the Slice knobs change no slice until the window is cut. A sketch is
