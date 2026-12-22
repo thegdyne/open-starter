@@ -560,8 +560,8 @@ window.Lab = (() => {
   }
 
   // The standard every panel is held to, checked on the page as it is shown (Lab.check(panel)): on screen, no
-  // writing smaller than minText pixels (at the size the panel is shown, after Lab.fit), nothing spilling out of its
-  // section, and every button, key and knob with a tooltip. With ?check in the address it runs by itself, outlines
+  // writing smaller than minText pixels (at the size the panel is shown, after Lab.fit), no writing cut off or
+  // touching other writing, nothing spilling out of its section, and every button, key and knob with a tooltip. With ?check in the address it runs by itself, outlines
   // what fails in red and says how many; Lab.check() returns the list either way.
   function check(panel = document.querySelector(".panel"), { minText = 10, show = /[?&]check\b/.test(location.search) } = {}) {
     if (!panel) return [];
@@ -575,6 +575,24 @@ window.Lab = (() => {
       if (own) {
         const px = parseFloat(getComputedStyle(el).fontSize) * scale;
         if (px < minText) note(el, `writing ${px.toFixed(1)} px on screen, under ${minText}`);
+      }
+    }
+    // Writing cut off: taller than its line, or clipped by a box that hides what spills.
+    for (const el of panel.querySelectorAll("*")) {
+      if (!seen(el) || !el.textContent.trim()) continue;
+      const cs = getComputedStyle(el);
+      const own = [...el.childNodes].some(n => n.nodeType === 3 && n.textContent.trim());
+      const lh = parseFloat(cs.lineHeight);
+      if (own && lh && lh < parseFloat(cs.fontSize) * 1.05) note(el, "writing taller than its line, so its top or bottom is cut");
+      else if (cs.overflow !== "visible" && (el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1)) note(el, "writing cut off by its box");
+    }
+    // Labels on top of each other: two control or key labels in a section that touch.
+    for (const box of panel.querySelectorAll(".plate, .well")) {
+      const labels = [...box.querySelectorAll(".ctrl-label, .key-label, .att-word")].filter(seen).map(el => [el, el.getBoundingClientRect()]);
+      for (let i = 0; i < labels.length; i++) for (let j = i + 1; j < labels.length; j++) {
+        const [a, ra] = labels[i], [b, rb] = labels[j];
+        const gap = 3 * scale;
+        if (ra.left < rb.right + gap && rb.left < ra.right + gap && ra.top < rb.bottom && rb.top < ra.bottom) note(b, `touches ${a.textContent.trim()}`);
       }
     }
     for (const box of panel.querySelectorAll(".plate, .well, .panel-header")) {

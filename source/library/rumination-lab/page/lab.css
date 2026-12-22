@@ -308,7 +308,7 @@ input[type="range"]::-webkit-slider-thumb {
 .lab-large .att-word { font-size: 20.5px; color: #d8c8a6; }
 .lab-large .att-num { width: 4.2ch; }
 .lab-large .key-label { font-size: 21px; }
-.lab-large .section-label { font-size: 20px; }
+.lab-large .section-label { font-size: 20px; line-height: 28px; }
 .lab-large .pill-btn, .lab-large .resets .pill-btn { font-size: 20.5px; }
 .lab-large .section-label .resets .pill-btn { height: 32px; }
 .lab-large .choice-row .pill-btn { font-size: 20.5px; height: 34px; }
@@ -327,7 +327,7 @@ input[type="range"]::-webkit-slider-thumb {
 .lab-inline-headers .float-label { position: relative; }
 .lab-inline-headers .float-label > .section-label { position: absolute; top: 16px; left: 16px; z-index: 2; }
 .section-label.fixed-buttons { width: 100%; }
-.section-label.fixed-buttons > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.section-label.fixed-buttons > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; line-height: inherit; padding: 2px 0; }
 .section-label.fixed-buttons > .resets { margin-left: auto; }
 
 /* Presets (Lab.presets): a row of pills, usually under a knob. */

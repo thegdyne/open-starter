@@ -5,6 +5,8 @@ The starter's releases: each heading is a tag, `starter-<version>`, on the merge
 
 ## Unreleased
 
+- Page: `Lab.check()` also finds writing cut off (taller than its line, or clipped by its box) and control or key
+  labels touching each other. Large section titles get a 28 px line, so they are no longer cut at the top.
 - Page: `Lab.check()`, the panel standard checked on the page as shown: no writing under 10 px on screen (after
   `Lab.fit`), nothing spilling out of its section, a tooltip on every button, key and knob. With `?check` in the
   address it runs by itself, outlines what fails and shows a count.
