@@ -317,6 +317,7 @@ input[type="range"]::-webkit-slider-thumb {
 /* Large: the attenuverters' source tags (which phase of the modulation each takes) are left off; their colour on
    the dial says the same, and the room goes to readable writing. */
 .lab-large .att-top-row .src-badge { display: none; }
+.lab-large .input-db { width: 96px; font-size: 20.5px; }
 
 /* Headers inline (Lab.look({ headers: "inline" })): a section's name and its buttons share one line at the top
    left, with room above for the buttons' CC tags. In a plate with the class float-label the line floats over the
