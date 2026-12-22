@@ -17,6 +17,9 @@
 // Freezing copies what was recorded aside, a little each sample, while recording carries on into a spare stretch of
 // the ring; it is finished before the spare is used up. clear() forgets everything recorded; the frozen copy stays for a
 // window still fading out, and it stays unfrozen until set() is given on false.
+//
+// Frozen, it can be saved with a project and come back as it was: saved() gives what was frozen (16-bit, oldest
+// first, at the rate it was recorded), restore() puts it back frozen, at this buffer's rate, so the windows carry on.
 namespace rumination
 {
 class Buffer
@@ -46,7 +49,8 @@ public:
         at = filled = oldest = have = 0;
         copied = keep;
         on = clearing = false;
-        freezes = 0;
+        freezes.store (0, std::memory_order_relaxed);
+        copyDone.store (true, std::memory_order_relaxed);
         fineLength = std::max (std::size_t { 1 }, keep / fineColumns);
         fineIn = fineLength;
         loudest = 0.0f;
@@ -69,10 +73,11 @@ public:
             oldest = (at + size - keep) % size;
             have = std::min (filled, keep);
             copied = 0;
+            copyDone.store (false, std::memory_order_release);
             const auto first = fineAt.load (std::memory_order_relaxed);
             for (std::size_t i = 0; i < fineColumns; ++i)
                 fineHeld[i].store (fineTape[(first + i) % fineColumns].load (std::memory_order_relaxed), std::memory_order_relaxed);
-            ++freezes;
+            freezes.fetch_add (1, std::memory_order_acq_rel);
         }
         on = freeze;
     }
@@ -100,6 +105,8 @@ public:
             for (std::size_t i = 0; i < n; ++i, ++copied)
                 for (std::size_t ch = 0; ch < channels; ++ch)
                     held[copied * channels + ch] = ring[((oldest + copied) % size) * channels + ch];
+            if (copied == keep)
+                copyDone.store (true, std::memory_order_release);
         }
         const auto peak = channels == 2 ? std::max (std::abs (live.left), std::abs (live.right)) : std::abs (live.left);
         loudest = std::max (loudest, peak);
@@ -114,7 +121,7 @@ public:
 
     bool isOn() const noexcept { return on; }
     // Counts freezes, so a window knows to start again from its beginning.
-    std::uint32_t freezeCount() const noexcept { return freezes; }
+    std::uint32_t freezeCount() const noexcept { return freezes.load (std::memory_order_acquire); }
     double sampleRate() const noexcept { return rate; }
     double bufferSeconds() const noexcept { return seconds; }
     std::size_t length() const noexcept { return keep; }
@@ -123,6 +130,74 @@ public:
     std::size_t firstHeld() const noexcept { return keep - (on ? have : filled); }
     // Seconds recorded so far, up to the buffer's length; frozen, what was frozen.
     double recordedSeconds() const noexcept { return static_cast<double> (on ? have : filled) / rate; }
+
+    // What was frozen, to save with a project.
+    struct Saved
+    {
+        double rate = 48000.0;
+        int channels = 1;
+        std::vector<std::int16_t> samples;   // interleaved, oldest first
+    };
+
+    // What is frozen, once its copy is made; false if it isn't frozen or the copy isn't finished (a fraction of a second
+    // after Freeze). Called from another thread than the audio's: it reads the frozen copy, which nothing writes until
+    // the next freeze, and checks that no freeze began while it read.
+    bool saved (Saved& out) const
+    {
+        const auto before = freezes.load (std::memory_order_acquire);
+        if (! on || ! copyDone.load (std::memory_order_acquire) || have == 0)
+            return false;
+        const auto n = have;
+        out.rate = rate;
+        out.channels = static_cast<int> (channels);
+        out.samples.assign (held.begin() + static_cast<std::ptrdiff_t> ((keep - n) * channels), held.begin() + static_cast<std::ptrdiff_t> (keep * channels));
+        return freezes.load (std::memory_order_acquire) == before && on;
+    }
+
+    // Puts saved audio back, frozen, after prepare(): at this buffer's rate (converted if it was saved at another),
+    // mono or stereo as this buffer is, up to its length (the newest kept). The windows start again from their starts.
+    // Not while the audio thread is using the buffer: hold it off first (suspendProcessing in a plugin).
+    void restore (const Saved& in)
+    {
+        const auto inChannels = static_cast<std::size_t> (std::clamp (in.channels, 1, 2));
+        const auto frames = in.samples.size() / inChannels;
+        if (frames < 2 || in.rate <= 0.0)
+            return;
+        const auto ratio = in.rate / rate;
+        const auto n = std::min (keep, static_cast<std::size_t> (static_cast<double> (frames - 1) / ratio));
+        const auto read = [&] (std::size_t frame, std::size_t ch) {
+            return static_cast<float> (in.samples[frame * inChannels + std::min (ch, inChannels - 1)]);
+        };
+        const auto skip = static_cast<double> (frames - 1) - static_cast<double> (n) * ratio;   // drop the oldest if too long
+        for (std::size_t i = 0; i < n; ++i)
+        {
+            const auto place = skip + static_cast<double> (i) * ratio;
+            const auto j = static_cast<std::size_t> (place);
+            const auto k = std::min (j + 1, frames - 1);
+            const auto x = static_cast<float> (place - static_cast<double> (j));
+            for (std::size_t ch = 0; ch < channels; ++ch)
+            {
+                auto v = channels == 1 && inChannels == 2 ? 0.5f * (read (j, 0) + read (j, 1)) + x * 0.5f * (read (k, 0) + read (k, 1) - read (j, 0) - read (j, 1))
+                                                          : read (j, ch) + x * (read (k, ch) - read (j, ch));
+                held[(keep - n + i) * channels + ch] = static_cast<std::int16_t> (std::lround (std::clamp (v, -32767.0f, 32767.0f)));
+            }
+        }
+        have = n;
+        copied = keep;
+        copyDone.store (true, std::memory_order_release);
+        on = true;
+        clearing = false;
+        // The picture of what was frozen, from the sound.
+        for (std::size_t c = 0; c < fineColumns; ++c)
+        {
+            auto peak = 0.0f;
+            for (auto i = c * fineLength; i < std::min (keep, (c + 1) * fineLength); ++i)
+                for (std::size_t ch = 0; ch < channels; ++ch)
+                    peak = std::max (peak, std::abs (sampleAt (i, ch)));
+            fineHeld[c].store (peak, std::memory_order_relaxed);
+        }
+        freezes.fetch_add (1, std::memory_order_acq_rel);
+    }
 
     // The frozen sound at a place (samples from the oldest), between samples. Nothing outside what was frozen.
     float frozenAt (double place, std::size_t ch) const noexcept
@@ -194,7 +269,8 @@ private:
     std::vector<std::int16_t> ring { 0 }, held { 0 };
     std::size_t keep = 1, spare = 1, size = 1, at = 0, filled = 0, oldest = 0, have = 0, copied = 1;
     bool on = false, clearing = false;
-    std::uint32_t freezes = 0;
+    std::atomic<std::uint32_t> freezes { 0 };
+    std::atomic<bool> copyDone { true };
 
     std::size_t fineLength = 1, fineIn = 1;
     float loudest = 0.0f;

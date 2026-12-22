@@ -683,6 +683,55 @@ TEST_CASE ("Library: a window's transport: stopped it fades out and holds still,
     CHECK (playJump < 0.05f);
 }
 
+TEST_CASE ("Library: a frozen buffer saved with a project comes back frozen, at another rate, playing as it was", "[library]")
+{
+    auto buffer = std::make_unique<rumination::Buffer>();
+    buffer->prepare (rate, 4.0, 2);
+    rumination::Buffer::Saved saved;
+    for (int i = 0; i < 2 * second; ++i)
+    {
+        buffer->set (false);
+        buffer->record (chord (i));
+    }
+    buffer->set (true);
+    CHECK_FALSE (buffer->saved (saved));   // the copy isn't made yet
+    for (int i = 0; i < second; ++i)
+        buffer->record ({});
+    REQUIRE (buffer->saved (saved));
+    CHECK (saved.channels == 2);
+    CHECK (saved.samples.size() == static_cast<std::size_t> (2 * second * 2));
+
+    // Opened again at 44.1 kHz: frozen, two seconds of it, and the window plays the chord at its pitch.
+    const auto other = 44100.0;
+    auto again = std::make_unique<rumination::Buffer>();
+    again->prepare (other, 4.0, 2);
+    again->restore (saved);
+    CHECK (again->isOn());
+    CHECK (std::abs (again->recordedSeconds() - 2.0) < 0.001);
+    rumination::Window window;
+    window.prepare (other);
+    Tone left220 { 220.0 * rate / other }, right330 { 330.0 * rate / other }, left440 { 440.0 * rate / other };
+    for (int i = 0; i < 2 * static_cast<int> (other); ++i)
+    {
+        window.set ({ .position = 0.0, .size = 1.0 }, *again);
+        again->record ({});
+        const auto out = window.tick (*again);
+        if (i > static_cast<int> (other) / 5)
+        {
+            left220.add (out.left, i);
+            right330.add (out.right, i);
+            left440.add (out.left, i);
+        }
+    }
+    CHECK (left220.amount() > 0.3);
+    CHECK (right330.amount() > 0.3);
+    CHECK (left440.amount() < 0.05);
+
+    // Not frozen, there is nothing to save.
+    again->set (false);
+    CHECK_FALSE (again->saved (saved));
+}
+
 TEST_CASE ("Library: a window's speed is apart from its pitch: slower, held and backwards keep the pitch", "[library]")
 {
     for (const auto speed : { 0.5, 0.0, -1.0, 2.0 })
