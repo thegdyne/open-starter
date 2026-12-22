@@ -55,3 +55,7 @@ A review finding is either **blocking** (a bug, a test failure, a broken constra
 **suggestion**. At most two AI review rounds on a PR, then escalate to a human.
 
 Don't add process, rules or requirements unless a human asks for them.
+
+## Panel check
+
+Before a sketch is handed over, open it with `?check` and fix everything until it says all good.
