@@ -694,10 +694,12 @@ TEST_CASE ("Library: a frozen buffer saved with a project comes back frozen, at 
         buffer->record (chord (i));
     }
     buffer->set (true);
-    CHECK_FALSE (buffer->saved (saved));   // the copy isn't made yet
+    REQUIRE (buffer->saved (saved));   // at once: what isn't copied aside yet is read where it was recorded
     for (int i = 0; i < second; ++i)
         buffer->record ({});
-    REQUIRE (buffer->saved (saved));
+    rumination::Buffer::Saved later;
+    REQUIRE (buffer->saved (later));
+    CHECK (later.samples == saved.samples);   // and the same once it is
     CHECK (saved.channels == 2);
     CHECK (saved.samples.size() == static_cast<std::size_t> (2 * second * 2));
 

@@ -1,5 +1,6 @@
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
+#include "engine/StateData.h"
 #include "params/MidiMap.h"
 #include "params/TypedValue.h"
 #include <algorithm>
@@ -178,6 +179,10 @@ namespace
 //   void takeMoves (out)                         calls out (parameter, value) after each process, for
 //                                                  controls the capsule moves itself
 //   void live (out)                                calls out (name, span of floats) for its page
+//   void saveData (std::vector<std::uint8_t>&) const   its own data, saved with the project after the
+//                                                  parameters (engine/StateData.h): on the message thread
+//   void loadData (std::span<const std::uint8_t>)  given that back when a project opens (empty if it
+//                                                  has none), with processing held off
 template <typename C>
 concept HasTail = requires { { C::tailSeconds } -> std::convertible_to<double>; };
 template <typename C>
@@ -194,6 +199,34 @@ template <typename C>
 concept MovesControls = requires (C& c) { c.takeMoves ([] (const auto&, float) {}); };
 template <typename C>
 concept ShowsLive = requires (C& c) { c.live ([] (const char*, std::span<const float>) {}); };
+template <typename C>
+concept KeepsData = requires (C& c, const C& k, std::vector<std::uint8_t>& out) {
+    k.saveData (out);
+    c.loadData (std::span<const std::uint8_t> {});
+};
+
+template <typename C>
+void saveDataOf (const C& c, juce::MemoryBlock& state)
+{
+    if constexpr (KeepsData<C>)
+    {
+        std::vector<std::uint8_t> data;
+        c.saveData (data);
+        engine::appendData (state, data);
+    }
+}
+
+template <typename C>
+void loadDataOf (C& c, const void* state, std::size_t size, juce::AudioProcessor& processor)
+{
+    if constexpr (KeepsData<C>)
+    {
+        const auto kept = engine::dataAfter (state, size);
+        processor.suspendProcessing (true);
+        c.loadData (kept);
+        processor.suspendProcessing (false);
+    }
+}
 
 template <typename C>
 constexpr double tailOf()
@@ -662,6 +695,7 @@ void PluginProcessor::getStateInformation (juce::MemoryBlock& destData)
             entry->setAttribute ("cc", engine::midiControllerOf (m.slot));
         }
         copyXmlToBinary (*xml, destData);
+        saveDataOf (dsp, destData);
     }
 }
 
@@ -701,6 +735,7 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
             child = next;
         }
         parameters.replaceState (juce::ValueTree::fromXml (*xml));
+        loadDataOf (dsp, data, static_cast<std::size_t> (sizeInBytes), *this);
     }
 }
 

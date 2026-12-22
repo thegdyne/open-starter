@@ -5,6 +5,10 @@ The starter's releases: each heading is a tag, `starter-<version>`, on the merge
 
 ## Unreleased
 
+- A capsule can keep its own data with a project: `saveData` and `loadData`, saved after the parameters, compressed
+  (`engine/StateData.h`). Older builds still load the parameters and skip it. For a frozen buffer's audio.
+- Library: `Buffer::saved()` works at once after Freeze (it reads what isn't copied aside yet where it was recorded),
+  and Freeze copies only what was recorded, so a short freeze is copied in a moment.
 - Library: `Buffer.h`, always recording up to 10 minutes (16-bit, about 230 MB of stereo with its frozen copy), and
   `Window.h`, a window into it played in grains: Speed (-2 to 2, backwards below 0) is apart from Pitch, and Grain sets
   the grains' length. From Hold Music. In the sketch, `lab.buffer()` and its `window()`. Two engines: Clean (grains lined up on the

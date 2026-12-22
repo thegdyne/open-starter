@@ -72,8 +72,11 @@ public:
         {
             oldest = (at + size - keep) % size;
             have = std::min (filled, keep);
-            copied = 0;
-            copyDone.store (false, std::memory_order_release);
+            copied = keep - have;   // only what was recorded needs keeping
+            if (copied == keep)
+                copyDone.store (true, std::memory_order_release);
+            if (copied < keep)
+                copyDone.store (false, std::memory_order_release);
             const auto first = fineAt.load (std::memory_order_relaxed);
             for (std::size_t i = 0; i < fineColumns; ++i)
                 fineHeld[i].store (fineTape[(first + i) % fineColumns].load (std::memory_order_relaxed), std::memory_order_relaxed);
@@ -139,18 +142,21 @@ public:
         std::vector<std::int16_t> samples;   // interleaved, oldest first
     };
 
-    // What is frozen, once its copy is made; false if it isn't frozen or the copy isn't finished (a fraction of a second
-    // after Freeze). Called from another thread than the audio's: it reads the frozen copy, which nothing writes until
-    // the next freeze, and checks that no freeze began while it read.
+    // What is frozen; false if it isn't frozen. At once after Freeze: what isn't copied aside yet is read where it was
+    // recorded, which the ring doesn't reach again until the copy is done. Called from another thread than the
+    // audio's: it checks that no freeze began while it read.
     bool saved (Saved& out) const
     {
         const auto before = freezes.load (std::memory_order_acquire);
-        if (! on || ! copyDone.load (std::memory_order_acquire) || have == 0)
+        if (! on || have == 0)
             return false;
         const auto n = have;
         out.rate = rate;
         out.channels = static_cast<int> (channels);
-        out.samples.assign (held.begin() + static_cast<std::ptrdiff_t> ((keep - n) * channels), held.begin() + static_cast<std::ptrdiff_t> (keep * channels));
+        out.samples.resize (n * channels);
+        for (std::size_t i = 0; i < n; ++i)
+            for (std::size_t ch = 0; ch < channels; ++ch)
+                out.samples[i * channels + ch] = toShort (sampleAt (keep - n + i, ch));
         return freezes.load (std::memory_order_acquire) == before && on;
     }
 

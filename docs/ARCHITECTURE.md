@@ -51,7 +51,8 @@ A capsule can have more than `read`, `prepare` and `process`; the list is in a c
 `PluginProcessor.cpp` ("What a capsule may have"). Leaving one out costs nothing. One with
 `setTempo` is given the host's tempo before each `process`, when the host has one. One with
 `takeMoves` is asked after each `process` which parameters it wants set, and the plugin sets them
-as it does for a CC.
+as it does for a CC. One with `saveData` and `loadData` keeps data of its own with the project
+(see State).
 
 ## State
 
@@ -60,6 +61,11 @@ plus the learned MIDI mappings. `setStateInformation` rejects the whole state, k
 current values, if the tag or schema version differs, a parameter appears twice, or a value
 is not a finite number in range. Unknown parameter ids are dropped. Controls in the capsule's
 optional `notSaved` list (a record button, triggers) are neither saved nor loaded.
+
+A capsule with `saveData` and `loadData` keeps data of its own with the project (Hold Music's
+frozen audio): `engine/StateData.h` puts it after the parameters' XML, as the tag `RLDT`, its size
+and the data compressed. `loadData` gets it back, or nothing if the state has none, with
+processing suspended. A build without it reads the XML as before and ignores what follows.
 
 ## MIDI
 
