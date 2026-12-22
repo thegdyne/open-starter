@@ -192,7 +192,13 @@ public:
         const auto level = gain.tick (fade);
         sentOut = {};
         if (level < 1e-5 && ! play)
+        {
+            // Silent and stopped: the window is where it is set, at once, so the screen follows Position and Size
+            // while stopped. Nothing is heard, so nothing jumps.
+            begin = toBegin;
+            length = toLength;
             return {};
+        }
 
         begin += (toBegin - begin) * slide;
         length += (toLength - length) * slide;
