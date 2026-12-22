@@ -32,5 +32,6 @@
   { "id": "key_n15", "type": "key", "as": "key_n15", "text": "15", "colour": "amber", "frames": 4, "tile": 192 },
   { "id": "key_n16", "type": "key", "as": "key_n16", "text": "16", "colour": "amber", "frames": 4, "tile": 192 },
   { "id": "key_mute", "type": "key", "as": "key_mute", "text": "MUTE", "size": 0.36, "colour": "red", "frames": 2, "tile": 256 },
-  { "id": "key_all", "type": "key", "as": "key_all", "text": "ALL", "size": 0.40, "colour": "amber", "frames": 2, "tile": 256 }
+  { "id": "key_all", "type": "key", "as": "key_all", "text": "ALL", "size": 0.40, "colour": "amber", "frames": 2, "tile": 256 },
+  { "id": "key_sync", "type": "key", "as": "key_sync", "symbol": "link", "text": "SYNC", "size": 0.26, "colour": "amber", "frames": 2, "tile": 256 }
 ]

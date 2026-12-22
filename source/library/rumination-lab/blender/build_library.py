@@ -432,6 +432,34 @@ def prism(points, bottom, top, mat):
     return obj
 
 
+def band(outer, inner, bottom, top, mat):
+    # A flat ring (outer and inner outlines, the same count of corners, anticlockwise), stood up from bottom to top.
+    count = len(outer)
+    verts = [(x, y, z) for z in (bottom, top) for x, y in outer] + [(x, y, z) for z in (bottom, top) for x, y in inner]
+    o0, o1, i0, i1 = 0, count, 2 * count, 3 * count
+    faces = []
+    for i in range(count):
+        j = (i + 1) % count
+        faces += [(o1 + i, o1 + j, i1 + j, i1 + i), (o0 + j, o0 + i, i0 + i, i0 + j),
+                  (o0 + i, o0 + j, o1 + j, o1 + i), (i0 + j, i0 + i, i1 + i, i1 + j)]
+    mesh = bpy.data.meshes.new("Band")
+    mesh.from_pydata(verts, [], faces)
+    mesh.update()
+    obj = bpy.data.objects.new("Band", mesh)
+    bpy.context.collection.objects.link(obj)
+    obj.data.materials.append(mat)
+    return obj
+
+
+def stadium(cx, cy, length, height, turn, steps=16):
+    # A rounded bar's outline (ends half circles), centred at cx, cy and turned by turn degrees, anticlockwise.
+    r, half = height / 2, (length - height) / 2
+    pts = [(half + r * math.cos(math.radians(a)), r * math.sin(math.radians(a))) for a in [-90 + 180 * k / steps for k in range(steps + 1)]]
+    pts += [(-half + r * math.cos(math.radians(a)), r * math.sin(math.radians(a))) for a in [90 + 180 * k / steps for k in range(steps + 1)]]
+    c, s = math.cos(math.radians(turn)), math.sin(math.radians(turn))
+    return [(cx + x * c - y * s, cy + x * s + y * c) for x, y in pts]
+
+
 # The symbols on the transport keys, a little under half a key high, centred.
 def symbol(name, bottom, top, mat):
     tri = lambda pts: prism(pts, bottom, top, mat)
@@ -450,6 +478,13 @@ def symbol(name, bottom, top, mat):
         ring = [(0.17 * math.cos(math.radians(a)), 0.17 * math.sin(math.radians(a))) for a in range(120, 421, 10)]
         ring += [(0.115 * math.cos(math.radians(a)), 0.115 * math.sin(math.radians(a))) for a in range(420, 119, -10)]
         return [tri(ring), bar(-0.028, -0.01, 0.028, 0.22)]
+    if name == "link":   # sync: two links of a chain, through each other, tilted
+        rings = []
+        for cx in (-0.105, 0.105):
+            outer = stadium(cx, 0.0, 0.36, 0.20, 25)
+            inner = stadium(cx, 0.0, 0.36 - 0.09, 0.20 - 0.09, 25)
+            rings.append(band(outer, inner, bottom, top, mat))
+        return rings
     if name == "eject":
         return [tri([(-0.19, -0.03), (0.19, -0.03), (0.0, 0.18)]), bar(-0.19, -0.18, 0.19, -0.10)]
     return []
@@ -475,7 +510,7 @@ def engraved(text, size, bottom, top, mat):
 
 def key(theme, at, comp):
     # A transport key, as on a tape deck: a satin metal collar with a dark recess, and in it a deep key with its
-    # symbol (or "text", engraved) set into the face. Lit, the key is latched down, its symbol glows in its colour, and
+    # symbol (or "text", engraved) set into the face; with both, the symbol above and the word under it. Lit, the key is latched down, its symbol glows in its colour, and
     # so does the lamp in the collar above it. With four frames (a slice key): up, lit, muted (up, its lamp red and its
     # number dim) and lit while muted (down, lamp red, number lit).
     frame = round(at * (comp["frames"] - 1))
@@ -494,12 +529,14 @@ def key(theme, at, comp):
     cap = theme["key_rec"] if comp.get("symbol") == "rec" else theme["key"]
     parts.append(slab(0, -0.05, 1.62, 0.96, 0.04, top, plain(cap, 0.38, coat=0.55), 0.09, 0.07))
     face = plain(glow, 0.3, glow=7.0) if lit else plain("#6d6455", 0.5) if muted else plain(theme["cream"], 0.45, glow=0.06)
-    shapes = [engraved(comp["text"], comp.get("size", 0.52), top - 0.03, top + 0.012, face)] if "text" in comp else symbol(comp.get("symbol", ""), top - 0.03, top + 0.012, face)
+    both = "text" in comp and "symbol" in comp
+    shapes = [engraved(comp["text"], comp.get("size", 0.52), top - 0.03, top + 0.012, face)] if "text" in comp else []
+    shapes += symbol(comp.get("symbol", ""), top - 0.03, top + 0.012, face) if "symbol" in comp else []
     for part in shapes:
         if part.type == "FONT":
-            part.location.y -= 0.05
+            part.location.y -= 0.05 + (0.27 if both else 0.0)
         else:
-            part.matrix_world = Matrix.Translation((0, -0.05, 0)) @ part.matrix_world
+            part.matrix_world = Matrix.Translation((0, -0.05 + (0.11 if both else 0.0), 0)) @ part.matrix_world
         parts.append(part)
     if lit:
         bpy.ops.object.light_add(type="POINT", location=(0, -0.05, top + 0.25))

@@ -5,6 +5,8 @@ The starter's releases: each heading is a tag, `starter-<version>`, on the merge
 
 ## Unreleased
 
+- Parts: `key_sync`, a transport key with a chain link and SYNC under it, for a Sync that follows the song's clock.
+  A key can now have both a symbol and a word on its face.
 - Page: `Lab.ccSwitch()`, a CC pill (and the C key) that shows or hides every CC tag, hidden by default and
   remembered; every control's tooltip now ends with its CC. `Lab.presets(state, [[label, value], ...])`, a row of
   pills that set a control and light while it is there. `Lab.look` takes `readable: "large"` (the small print large
