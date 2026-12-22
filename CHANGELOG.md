@@ -5,6 +5,7 @@ The starter's releases: each heading is a tag, `starter-<version>`, on the merge
 
 ## Unreleased
 
+- Page: with `readable: "large"` the main knobs are 60 px unless `knobSize` says otherwise.
 - Page: `Lab.check()` also finds writing cut off (taller than its line, or clipped by its box) and control or key
   labels touching each other. Large section titles get a 28 px line, so they are no longer cut at the top.
 - Page: `Lab.check()`, the panel standard checked on the page as shown: no writing under 10 px on screen (after
