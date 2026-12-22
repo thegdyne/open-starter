@@ -189,22 +189,23 @@ window.Lab = (() => {
     return { el, label: el.querySelector(".ctrl-label"), lamp: dot, ghost: n => draw(ghostRing, n) };
   }
 
-  // The small black knob for an amount either side of noon, with a tag for what it listens to.
+  // The small black knob for an amount either side of noon, with a tag for what it listens to. word puts another word
+  // on its readout than the look's (MOD); rest is where it does nothing (0.5, noon; 0 for an amount from fully left).
   // Put it in a knob's el (Lab.moved does): dragging it doesn't move its parent. For a fader use
   // Lab.movedFader, which puts it to the right so the fader keeps its height.
-  function amount(state, { tag = "", tagClass = "", text = n => Math.round(n * 200 - 100) + "%", reset = state.reset ?? null } = {}) {
+  function amount(state, { tag = "", tagClass = "", text = n => Math.round(n * 200 - 100) + "%", reset = state.reset ?? null, word = look.amountLabel, rest = 0.5 } = {}) {
     const el = make("att-wrap", `<div class="att-top-row"><div class="att-dial"></div>${tag ? `<span class="src-badge ${tagClass}">${tag}</span>` : ""}</div><div class="att-val" data-value></div>`);
     const small = look.amountSize ?? 24;
     const dial = el.querySelector(".att-dial"), value = el.querySelector(".att-val"), turn = picture(dial, "knob_small", small, small);
     dial.style.width = dial.style.height = small + "px";
     follow(state, () => {
-      const n = state.getNormalisedValue(), on = Math.abs(n - 0.5) > 1e-6;
+      const n = state.getNormalisedValue(), on = Math.abs(n - rest) > 1e-6;
       turn(n);
       dial.classList.toggle("active", on);
       value.classList.toggle("nz", on);
       // With a word on it, the amount is in a small readout of its own, right-aligned and always as wide, so neither
       // moves as it changes.
-      if (look.amountLabel) value.innerHTML = `<span class="att-word">${look.amountLabel}</span><span class="att-num">${text(n)}</span>`;
+      if (word) value.innerHTML = `<span class="att-word">${word}</span><span class="att-num">${text(n)}</span>`;
       else value.textContent = text(n);
     });
     el.addEventListener("pointerdown", e => e.stopPropagation());

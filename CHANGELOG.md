@@ -5,6 +5,8 @@ The starter's releases: each heading is a tag, `starter-<version>`, on the merge
 
 ## Unreleased
 
+- Page: `Lab.amount` takes `word` (another word than the look's on its readout) and `rest` (where it does nothing:
+  0 for an amount from fully left, as a Vary).
 - Library: `Window` Vary: each slice's Pitch, Level, Retrig, Nudge, Send and Reverse can move by a random amount,
   rolled anew each time round and held while the slice plays; rolls lean small, Pitch is cents below 1 semitone and
   whole semitones from 1 up. At 0 nothing is rolled. Tested.
