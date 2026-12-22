@@ -329,6 +329,7 @@ window.Lab = (() => {
       else state.setNormalisedValue(state.isOn() ? 0 : 1);
     });
     belongs(part.el, state);
+    if (part.button) part.button.title = part.el.title;   // on the button itself too, so hovering it always shows it
     return part;
   }
 
@@ -337,7 +338,8 @@ window.Lab = (() => {
   // still ends with its CC. Remembered in this browser where it can be.
   function ccSwitch({ key: letter = "c" } = {}) {
     const part = pill({ label: "CC" });
-    part.el.title = "Shows or hides the CC numbers on the controls (" + letter.toUpperCase() + " on the keyboard)";
+    part.el.title = part.button.title = "CC: shows or hides the MIDI CC number on every control, for setting up a " +
+      "controller. Hidden, each control's tooltip still ends with its CC. " + letter.toUpperCase() + " on the keyboard does the same";
     let shown = false;
     try { shown = localStorage.getItem("lab-cc-shown") === "1"; } catch {}
     const show = on => {
@@ -421,6 +423,7 @@ window.Lab = (() => {
     window.addEventListener("blur", () => hold("shift", false));
     follow(state, () => part.lit(state.isOn()));
     belongs(part.el, state);
+    if (part.button) part.button.title = part.el.title;   // on the button itself too, so hovering it always shows it
     return part;
   }
 
