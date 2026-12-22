@@ -93,8 +93,9 @@ window.Lab = (() => {
   // the width is too, or all of `el` when left out.
   // Which pictures stand for which parts: Lab.look({ knob: "knob_deck", knob_small: "knob_deck_small", fader_cap:
   // "fader_cap_deck" }) before the panel is made gives it the deck set, to go with the transport keys. It also takes
-  // knobSize (the main knobs' size in pixels, 43 unless asked), and ticks and track (the colours of the marks and
-  // the line round a knob).
+  // knobSize (the main knobs' size in pixels, 43 unless asked), ticks and track (the colours of the marks and the
+  // line round a knob), amountSize (the attenuverters', 24 unless asked) and amountLabel (a word before each
+  // attenuverter's amount, such as "MOD", so it says what it is).
   const look = {};
   function picture(el, kind, height, width) {
     if (look[kind] && pictures[look[kind]]) kind = look[kind];
@@ -192,13 +193,15 @@ window.Lab = (() => {
   // Lab.movedFader, which puts it to the right so the fader keeps its height.
   function amount(state, { tag = "", tagClass = "", text = n => Math.round(n * 200 - 100) + "%", reset = state.reset ?? null } = {}) {
     const el = make("att-wrap", `<div class="att-top-row"><div class="att-dial"></div>${tag ? `<span class="src-badge ${tagClass}">${tag}</span>` : ""}</div><div class="att-val" data-value></div>`);
-    const dial = el.querySelector(".att-dial"), value = el.querySelector(".att-val"), turn = picture(dial, "knob_small", 24, 24);
+    const small = look.amountSize ?? 24;
+    const dial = el.querySelector(".att-dial"), value = el.querySelector(".att-val"), turn = picture(dial, "knob_small", small, small);
+    dial.style.width = dial.style.height = small + "px";
     follow(state, () => {
       const n = state.getNormalisedValue(), on = Math.abs(n - 0.5) > 1e-6;
       turn(n);
       dial.classList.toggle("active", on);
       value.classList.toggle("nz", on);
-      value.textContent = text(n);
+      value.textContent = (look.amountLabel ? look.amountLabel + " " : "") + text(n);
     });
     el.addEventListener("pointerdown", e => e.stopPropagation());
     el.addEventListener("dblclick", e => e.stopPropagation());

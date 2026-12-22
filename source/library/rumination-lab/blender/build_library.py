@@ -513,11 +513,13 @@ def knob_deck(theme, at):
 
 
 def knob_deck_small(theme, at):
+    # The big one made small: a nickel collar, a dark fluted cap, a lit line from a nickel centre to the edge. Its
+    # line is cyan, the modulation's colour, so an attenuverter reads as one.
     nickel, cap = metal(theme["nickel"], 0.24, spun=True), plain(theme["key"], 0.38, coat=0.5)
-    return [disc(1.0, 0.0, 0.10, metal(theme["nickel"], 0.30), 0.03),
-            fluted(0.84, 0.10, 0.50, 0.80, 24, 0.04, cap),
-            disc(0.58, 0.48, 0.56, nickel, 0.03),
-            slab(0, 0.40, 0.10, 0.36, 0.54, 0.58, plain(theme["amber"], 0.3, glow=5.0), 0.04, 0.01)]
+    return [disc(1.0, 0.0, 0.12, metal(theme["nickel"], 0.30), 0.04),
+            fluted(0.86, 0.10, 0.52, 0.82, 24, 0.04, cap),
+            disc(0.30, 0.50, 0.60, nickel, 0.03),
+            slab(0, 0.58, 0.11, 0.42, 0.51, 0.555, plain(theme["cyan"], 0.3, glow=6.0), 0.04, 0.01)]
 
 
 def fader_cap_deck(theme, at):
