@@ -14,7 +14,7 @@
 //
 // Every grain is placed where its waveform best continues the one before (WSOLA: searched up to 11 ms either way), so
 // held notes don't beat or cancel, and a stretch sounds like the sound itself, only slower or faster. A hit is played
-// once, sharp: the grain before it stops where the hit begins, and the hit starts its own grain, which rises in 2 ms.
+// once, sharp: the grain before it stops where the hit begins, and the hit starts its own grain, which rises in 3 ms.
 // At Speed 1 and Pitch 0 every grain continues the last exactly: the sound itself. Pitched up, each grain is read
 // through a filter as wide as its step, so it doesn't alias. Speed glides, so turning it never jumps.
 //
@@ -223,7 +223,7 @@ public:
                 continue;
             auto shape = 0.5 - 0.5 * std::cos (6.283185307179586 * g.age / g.span);
             if (g.sharp && g.age < g.span / 2.0)
-                shape = std::min (1.0, g.age / (0.002 * rate));   // a hit: up in 2 ms, then down as any grain
+                shape = std::min (1.0, g.age / (0.003 * rate));   // a hit or a cut: up in 3 ms, as what it cuts goes down
             if (g.cut >= 0.0)
             {
                 shape *= g.cut / (0.002 * rate);   // stopped where a hit begins: down in 2 ms
