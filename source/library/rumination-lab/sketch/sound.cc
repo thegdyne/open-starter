@@ -215,7 +215,7 @@ EXPORT ("buffer_read") void bufferRead (Buffer* b)
     values[1] = static_cast<float> (b->recordedSeconds());
 }
 EXPORT ("window_new") Window* windowNew (double rate, int seed) { auto* w = new Window; w->prepare (rate, static_cast<std::uint32_t> (seed)); return w; }
-EXPORT ("window_set") void windowSet (Window* w, Buffer* b) { w->set ({ value (0), value (1), value (2), value (3), value (4), isOn (5) }, *b); }
+EXPORT ("window_set") void windowSet (Window* w, Buffer* b) { w->set ({ value (0), value (1), value (2), value (3), value (4), isOn (5), static_cast<int> (std::lround (value (6))) }, *b); }
 EXPORT ("window_run") void windowRun (Window* w, Buffer* b, int n)
 {
     for (int i = 0; i < n; ++i)

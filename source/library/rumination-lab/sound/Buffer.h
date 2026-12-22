@@ -205,9 +205,13 @@ public:
         const auto first = static_cast<double> (keep - have);
         if (place < first || place >= static_cast<double> (keep) - 1.0)
             return 0.0f;
-        const auto i = static_cast<std::size_t> (place);
-        const auto a = sampleAt (i, ch), b = sampleAt (i + 1, ch);
-        return a + (b - a) * static_cast<float> (place - static_cast<double> (i));
+        // Between samples, a cubic through the four around it (Hermite), so a grain played higher or lower stays clean.
+        const auto i = static_cast<std::size_t> (place), firstAt = keep - have;
+        const auto x = static_cast<float> (place - static_cast<double> (i));
+        const auto y0 = sampleAt (i > firstAt ? i - 1 : i, ch), y1 = sampleAt (i, ch), y2 = sampleAt (i + 1, ch);
+        const auto y3 = sampleAt (i + 2 < keep ? i + 2 : i + 1, ch);
+        const auto c1 = 0.5f * (y2 - y0), c2 = y0 - 2.5f * y1 + 2.0f * y2 - 0.5f * y3, c3 = 0.5f * (y3 - y0) + 1.5f * (y1 - y2);
+        return ((c3 * x + c2) * x + c1) * x + y1;
     }
 
     // The peaks between from and to (parts of the whole, 0 the oldest), as many as out holds: what was frozen while it

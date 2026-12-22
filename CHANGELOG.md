@@ -7,7 +7,9 @@ The starter's releases: each heading is a tag, `starter-<version>`, on the merge
 
 - Library: `Buffer.h`, always recording up to 10 minutes (16-bit, about 230 MB of stereo with its frozen copy), and
   `Window.h`, a window into it played in grains: Speed (-2 to 2, backwards below 0) is apart from Pitch, and Grain sets
-  the grains' length. From Hold Music. In the sketch, `lab.buffer()` and its `window()`. A frozen buffer can be saved with a
+  the grains' length. From Hold Music. In the sketch, `lab.buffer()` and its `window()`. Two engines: Clean (grains lined up on the
+  waveform, so a chord stretched to any speed stays pure, and each hit plays once, on time, sharp; tested) and Grain.
+  Samples are read with a cubic between them. A frozen buffer can be saved with a
   project (`saved()`) and come back frozen (`restore()`), converted if the rate has changed. A window has a transport (`playing`): stopped
   it fades out and holds still, played again it starts from its start. A window is a loop of exactly its length:
   nothing past its end is heard, and the join is a 10 ms equal-power crossfade, so it doesn't click wherever it falls.

@@ -732,6 +732,89 @@ TEST_CASE ("Library: a frozen buffer saved with a project comes back frozen, at 
     CHECK_FALSE (again->saved (saved));
 }
 
+TEST_CASE ("Library: the Clean engine stretches a held chord without beating, at any speed, forwards and backwards", "[library]")
+{
+    // Purity: how much of what comes out is the 220 Hz note, 1 being all of it. Grains sprayed at random give about
+    // 0.4; lined up they should give the note itself.
+    for (const auto speed : { 0.5, 0.25, 0.0, 1.5, 2.0, -0.5 })
+    {
+        auto buffer = std::make_unique<rumination::Buffer>();
+        buffer->prepare (rate, 4.0, 2);
+        for (int i = 0; i < 4 * second; ++i)
+        {
+            buffer->set (false);
+            buffer->record (chord (i));
+        }
+        buffer->set (true);
+        rumination::Window window;
+        window.prepare (rate);
+        Tone note { 220.0 };
+        auto energy = 0.0;
+        for (int i = 0; i < 3 * second; ++i)
+        {
+            window.set ({ .position = 0.0, .size = 1.0, .speed = speed, .engine = 0 }, *buffer);
+            buffer->record ({});
+            const auto out = window.tick (*buffer);
+            if (i > second / 5)
+            {
+                note.add (out.left, i);
+                energy += static_cast<double> (out.left) * out.left;
+            }
+        }
+        const auto rms = std::sqrt (energy / (2.8 * second)), amplitude = note.amount() * 0.5;
+        INFO ("speed " << speed);
+        CHECK (amplitude * amplitude / 2.0 / (rms * rms) > 0.95);
+    }
+}
+
+TEST_CASE ("Library: the Clean engine plays each hit once and on time, slower or faster", "[library]")
+{
+    // A drum every half second; at Speed s each should come every 0.5 / s seconds, within 2 ms, and only once.
+    const auto drum = [] (int i) {
+        const auto t = static_cast<double> (i % (second / 2)) / rate;
+        const auto v = static_cast<float> (0.8 * std::min (1.0, t / 0.0005) * std::exp (-t * 12.0) * std::sin (6.283185307179586 * 70.0 * t));
+        return rumination::Frame { v, v };
+    };
+    for (const auto speed : { 0.5, 0.25, 0.75, 1.5 })
+    {
+        auto buffer = std::make_unique<rumination::Buffer>();
+        buffer->prepare (rate, 5.0, 2);
+        for (int i = 0; i < 4 * second; ++i)
+        {
+            buffer->set (false);
+            buffer->record (drum (i));
+        }
+        buffer->set (true);
+        rumination::Window window;
+        window.prepare (rate);
+        std::vector<float> out;
+        for (int i = 0; i < 6 * second; ++i)
+        {
+            window.set ({ .position = 0.0, .size = 1.0, .speed = speed, .engine = 0 }, *buffer);
+            buffer->record ({});
+            out.push_back (window.tick (*buffer).left);
+        }
+        // A hit: sound after 20 ms of quiet, reaching 0.3 within 5 ms.
+        std::vector<double> hits;
+        auto quiet = 0;
+        for (std::size_t i = 0; i < out.size(); ++i)
+        {
+            if (std::abs (out[i]) < 0.05f)
+            {
+                ++quiet;
+                continue;
+            }
+            if (quiet > second / 50 && *std::max_element (out.begin() + static_cast<std::ptrdiff_t> (i), out.begin() + static_cast<std::ptrdiff_t> (std::min (out.size(), i + 240)), [] (float a, float b) { return std::abs (a) < std::abs (b); }) > 0.3f)
+                hits.push_back (static_cast<double> (i) / rate);
+            quiet = 0;
+        }
+        INFO ("speed " << speed);
+        REQUIRE (hits.size() == static_cast<std::size_t> (std::floor (6.0 * speed / 0.5 - 1e-9)));
+        for (std::size_t k = 0; k < hits.size(); ++k)
+            CHECK (std::abs (hits[k] - static_cast<double> (k + 1) * 0.5 / speed) < 0.002);
+    }
+}
+
 TEST_CASE ("Library: a window's speed is apart from its pitch: slower, held and backwards keep the pitch", "[library]")
 {
     for (const auto speed : { 0.5, 0.0, -1.0, 2.0 })
