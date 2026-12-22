@@ -19,61 +19,65 @@
   // The clock's two controls, only with { clock: true }: free time (no beat) is the start, and all Hold Music v1 has.
   const clockControls = () => [
     // The clock: SYNC says whose clock (the host's or Tempo's), Tempo what tempo, or FREE for none (the README: The slice deck)
-    { id: "tempo",       name: "Tempo",  min: 55, max: 180, def: 120, unit: "", cc: 45,
+    { id: "tempo",       name: "Tempo",  min: 55, max: 180, def: 120, unit: "", cc: 47,
       help: "The tempo the loop keeps, from 60 to 180 bpm. Fully anticlockwise, FREE: no beat grid, Size in seconds and Speed smooth. Greyed while SYNC follows the host, showing the host's tempo" },
-    { id: "sync",        name: "Sync",   kind: "toggle", def: 1, cc: 85,
+    { id: "sync",        name: "Sync",   kind: "toggle", def: 1, cc: 98,
       help: "Whose clock. On (the start): the host's while it plays, lit; with nothing to follow (Logic stopped, the standalone) it blinks slowly and Tempo keeps time. Off: always Tempo, the host ignored" },
   ];
-  const controls = ({ clock = false } = {}) => [
+  // The CCs are the fixed set (UC4 setup 15, one plugin's two groups) in panel order: the slices' knobs on the second
+  // group's encoders 41 to 46, their VARs on its faders 71 to 76, Cut into, Rev, Mute and All on its green buttons 101 to
+  // 107, Unselect, Invert, Reset and Reset All on its encoder pushes 91 to 94; the transport on the first group's green
+  // buttons 81 to 86. { cc: { id: number } } moves any of them.
+  const controls = ({ clock = false, cc = {} } = {}) => withCcs(cc, [
     // Transport: Rec on its own; Stop, Play and Rev one at a time (Stop is lit while neither plays)
     { id: "rec",         name: "Rec",       kind: "toggle", def: 1, cc: 81,
       help: "Records what comes in, always keeping the last 10 minutes. Press again, or Play, to stop recording and play what was recorded; Stop to stop recording and hold it" },
-    { id: "stop",        name: "Stop",      kind: "trigger", cc: 83, help: "Stops recording or playing. What was recorded is kept" },
-    { id: "play",        name: "Play",      kind: "toggle", def: 0, cc: 86,
+    { id: "stop",        name: "Stop",      kind: "trigger", cc: 82, help: "Stops recording or playing. What was recorded is kept" },
+    { id: "play",        name: "Play",      kind: "toggle", def: 0, cc: 83,
       help: "Plays the window forwards, from its start. Pressed while recording, stops recording first" },
-    { id: "rev",         name: "Rev",       kind: "toggle", def: 0, cc: 94,
+    { id: "rev",         name: "Rev",       kind: "toggle", def: 0, cc: 84,
       help: "Plays the window backwards, from its end, at the pitch it was recorded. Pressed while recording, stops recording first" },
-    { id: "rtz",         name: "RTZ",       kind: "trigger", cc: 84, help: "Return to zero: back to the start of the window (its end, playing backwards)" },
-    { id: "eject",       name: "Eject",     kind: "trigger", cc: 82, help: "Empties the buffer and starts recording again, from nothing" },
+    { id: "rtz",         name: "RTZ",       kind: "trigger", cc: 85, help: "Return to zero: back to the start of the window (its end, playing backwards)" },
+    { id: "eject",       name: "Eject",     kind: "trigger", cc: 86, help: "Empties the buffer and starts recording again, from nothing" },
 
     // Slices: how many (the count keys), which is selected (the slice keys, or All), and which are muted (Mute, then
     // slice keys). slices_1 and off_1 are what the count keys and Mute set; they aren't on the panel.
     { id: "slices_1",    name: "Slices", labels: ["None", "2", "4", "8", "16"], def: 0, help: "How many equal slices the window is cut into. Set by the count keys" },
     { id: "off_1",       name: "Off slices", min: 0, max: 65535, def: 0, help: "Which slices are muted, one bit each. Set by Mute" },
-    { id: "count_2",     name: "2",  kind: "trigger", cc: 111, help: "Cuts the window into 2 slices. Pressed again, no slices" },
-    { id: "count_4",     name: "4",  kind: "trigger", cc: 112, help: "Cuts the window into 4 slices. Pressed again, no slices" },
-    { id: "count_8",     name: "8",  kind: "trigger", cc: 113, help: "Cuts the window into 8 slices. Pressed again, no slices" },
-    { id: "count_16",    name: "16", kind: "trigger", cc: 114, help: "Cuts the window into 16 slices. Pressed again, no slices" },
-    { id: "mute",        name: "Mute", kind: "trigger", cc: 115,
+    { id: "count_2",     name: "2",  kind: "trigger", cc: 101, help: "Cuts the window into 2 slices. Pressed again, no slices" },
+    { id: "count_4",     name: "4",  kind: "trigger", cc: 102, help: "Cuts the window into 4 slices. Pressed again, no slices" },
+    { id: "count_8",     name: "8",  kind: "trigger", cc: 103, help: "Cuts the window into 8 slices. Pressed again, no slices" },
+    { id: "count_16",    name: "16", kind: "trigger", cc: 104, help: "Cuts the window into 16 slices. Pressed again, no slices" },
+    { id: "mute",        name: "Mute", kind: "trigger", cc: 106,
       help: "Mutes or unmutes the selected slice (with All, every slice). Held, from a controller, slice keys pressed mute or unmute those" },
-    { id: "all",         name: "All",  kind: "trigger", cc: 116, help: "Lit: the Slice knobs change every slice at once. Pressed again, back to the slice you had selected" },
+    { id: "all",         name: "All",  kind: "trigger", cc: 107, help: "Lit: the Slice knobs change every slice at once. Pressed again, back to the slice you had selected" },
     { id: "selected",    name: "Selected", min: -2, max: 15, def: -1 },
 
     // The selected slice's own settings (its parameter locks), or every slice's with All
-    { id: "lock_chance", name: "Chance", min: 0, max: 1, def: 1, unit: "%", cc: 26,
+    { id: "lock_chance", name: "Chance", min: 0, max: 1, def: 1, unit: "%", cc: 41,
       help: "How likely this slice is to play, each time round. 100% always" },
-    { id: "lock_pitch",  name: "Pitch",  min: -24, max: 24, def: 0, unit: "st", cc: 27, help: "This slice higher or lower, on top of the window's Pitch" },
-    { id: "lock_level",  name: "Level",  min: 0, max: 1, def: 1, unit: "%", cc: 28, help: "How loud this slice is" },
-    { id: "lock_retrig", name: "Retrig", labels: ["1", "2", "3", "4", "8"], def: 0, cc: 42,
+    { id: "lock_pitch",  name: "Pitch",  min: -24, max: 24, def: 0, unit: "st", cc: 42, help: "This slice higher or lower, on top of the window's Pitch" },
+    { id: "lock_level",  name: "Level",  min: 0, max: 1, def: 1, unit: "%", cc: 45, help: "How loud this slice is" },
+    { id: "lock_retrig", name: "Retrig", labels: ["1", "2", "3", "4", "8"], def: 0, cc: 43,
       help: "Repeats the start of this slice: 2 plays its first half twice, 4 its first quarter four times" },
-    { id: "lock_rev",    name: "Rev",    kind: "toggle", def: 0, cc: 117, help: "Plays this slice backwards, inside the loop" },
-    { id: "lock_send",   name: "FX Send",   min: 0, max: 1, def: 0, unit: "%", cc: 48,
+    { id: "lock_rev",    name: "Rev",    kind: "toggle", def: 0, cc: 105, help: "Plays this slice backwards, inside the loop" },
+    { id: "lock_send",   name: "FX Send",   min: 0, max: 1, def: 0, unit: "%", cc: 46,
       help: "How much more of this slice goes to the Space, on top of the window's FX Send" },
     // Vary: the small knob beside each Slice knob, a random amount rolled each time round (see VARY below).
-    { id: "lock_vpitch",  name: "Pitch Vary",  min: 0, max: 12, def: 0, skew: 0.35, cc: 61,
+    { id: "lock_vpitch",  name: "Pitch Vary",  min: 0, max: 12, def: 0, skew: 0.35, cc: 71,
       help: "Each time round, this slice's pitch moves by a random amount up to this, mostly small. Below 1, a detune in cents; from 1, whole semitones" },
-    { id: "lock_vlevel",  name: "Level Vary",  min: 0, max: 1, def: 0, cc: 62, help: "Each time round, this slice plays up to this much quieter, mostly a little" },
-    { id: "lock_vretrig", name: "Retrig Vary", min: 0, max: 1, def: 0, cc: 63, help: "How often, round to round, this slice repeats more than its Retrig" },
-    { id: "lock_vnudge",  name: "Nudge Vary",  min: 0, max: 0.25, def: 0, skew: 0.5, cc: 64, help: "Each time round, this slice comes early or late by up to this much of a slice, mostly a little" },
-    { id: "lock_vsend",   name: "Send Vary",   min: 0, max: 1, def: 0, cc: 65, help: "Each time round, up to this much more of this slice goes to the Space" },
-    { id: "lock_vrev",    name: "Rev Vary",    min: 0, max: 1, def: 0, cc: 66, help: "How often, round to round, this slice plays the other way" },
-    { id: "lock_nudge",  name: "Nudge",  min: -0.5, max: 0.5, def: 0, unit: "", cc: 46,
+    { id: "lock_vlevel",  name: "Level Vary",  min: 0, max: 1, def: 0, cc: 74, help: "Each time round, this slice plays up to this much quieter, mostly a little" },
+    { id: "lock_vretrig", name: "Retrig Vary", min: 0, max: 1, def: 0, cc: 72, help: "How often, round to round, this slice repeats more than its Retrig" },
+    { id: "lock_vnudge",  name: "Nudge Vary",  min: 0, max: 0.25, def: 0, skew: 0.5, cc: 73, help: "Each time round, this slice comes early or late by up to this much of a slice, mostly a little" },
+    { id: "lock_vsend",   name: "Send Vary",   min: 0, max: 1, def: 0, cc: 75, help: "Each time round, up to this much more of this slice goes to the Space" },
+    { id: "lock_vrev",    name: "Rev Vary",    min: 0, max: 1, def: 0, cc: 76, help: "How often, round to round, this slice plays the other way" },
+    { id: "lock_nudge",  name: "Nudge",  min: -0.5, max: 0.5, def: 0, unit: "", cc: 44,
       help: "Micro-timing: this slice starts earlier or later, up to half a slice. Shift with the arrow keys nudges finely, Alt coarsely" },
 
-    { id: "slice_clear", name: "Unselect", kind: "trigger", cc: 119, help: "Unselects every slice: the knobs change nothing until you pick one. Esc on the keyboard too" },
-    { id: "slice_invert", name: "Invert", kind: "trigger", cc: 120, help: "Selects every slice that isn't selected, and unselects those that are. I on the keyboard too" },
-    { id: "lock_reset",  name: "Reset",     kind: "trigger", cc: 118, help: "Puts the selected slice back to plain (with All, every slice)" },
-    { id: "lock_reset_all", name: "Reset All", kind: "trigger", cc: 92, help: "Puts every slice back to plain, and unmutes them" },
+    { id: "slice_clear", name: "Unselect", kind: "trigger", cc: 91, help: "Unselects every slice: the knobs change nothing until you pick one. Esc on the keyboard too" },
+    { id: "slice_invert", name: "Invert", kind: "trigger", cc: 92, help: "Selects every slice that isn't selected, and unselects those that are. I on the keyboard too" },
+    { id: "lock_reset",  name: "Reset",     kind: "trigger", cc: 93, help: "Puts the selected slice back to plain (with All, every slice)" },
+    { id: "lock_reset_all", name: "Reset All", kind: "trigger", cc: 94, help: "Puts every slice back to plain, and unmutes them" },
     ...(clock ? clockControls() : []),
     // Each slice's own settings, for the sound (hidden; set from slices.locks)
     ...Array.from({ length: 16 }, (_, k) => [
@@ -85,7 +89,8 @@
       { id: `lock_${k}_nudge`, name: "Nudge", min: -0.5, max: 0.5, def: 0, kind: "hidden" },
       { id: `lock_${k}_send`, name: "Send", min: 0, max: 1, def: 0, kind: "hidden" },
       ...["vpitch", "vlevel", "vretrig", "vnudge", "vsend", "vrev"].map(v => ({ id: `lock_${k}_${v}`, name: v, min: 0, max: v === "vpitch" ? 12 : v === "vnudge" ? 0.25 : 1, def: 0, kind: "hidden" }))]).flat()
-  ];
+  ]);
+  const withCcs = (cc, list) => list.map(d => (d.id in cc ? { ...d, cc: cc[d.id] } : d));
   // The deck's controls with no attenuverter (Lab.withMods except).
   const unmodded = ["edge", "off_1", "slices_1", "selected", "lock_chance", "lock_pitch", "lock_level", "lock_nudge", "lock_send", "tempo",
     "lock_vpitch", "lock_vlevel", "lock_vretrig", "lock_vnudge", "lock_vsend", "lock_vrev"];

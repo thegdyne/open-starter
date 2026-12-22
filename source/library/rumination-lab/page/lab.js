@@ -561,7 +561,8 @@ window.Lab = (() => {
 
   // The standard every panel is held to, checked on the page as it is shown (Lab.check(panel)): on screen, no
   // writing smaller than minText pixels (at the size the panel is shown, after Lab.fit), no writing cut off or
-  // touching other writing, nothing spilling out of its section, and every button, key and knob with a tooltip. With ?check in the address it runs by itself, outlines
+  // touching other writing, nothing moving when a control shows its value, nothing spilling out of its section, and
+  // every button, key and knob with a tooltip. With ?check in the address it runs by itself, outlines
   // what fails in red and says how many; Lab.check() returns the list either way.
   function check(panel = document.querySelector(".panel"), { minText = 10, show = /[?&]check\b/.test(location.search) } = {}) {
     if (!panel) return [];
@@ -598,6 +599,20 @@ window.Lab = (() => {
         if (ra.left < rb.right + gap && rb.left < ra.right + gap && ra.top < rb.bottom && rb.top < ra.bottom) note(b, `touches ${a.textContent.trim()}`);
       }
     }
+    // Steady: a control showing its value in place of its name (as it does while it moves) moves nothing else.
+    const parts = [...panel.querySelectorAll(".ctrl, .fader-ctrl, .key-ctrl, .pill-ctrl, .choice-row")].filter(seen);
+    const where = () => parts.map(el => { const r = el.getBoundingClientRect(); return r.left + "," + r.top; });
+    const still = where();
+    for (const label of panel.querySelectorAll(".ctrl-label[data-value]")) {
+      if (!seen(label)) continue;
+      const was = label.textContent;
+      label.textContent = "early 50%";
+      const now = where();
+      label.textContent = was;
+      const owner = label.closest(".ctrl, .fader-ctrl");
+      const pushed = parts.filter((el, i) => now[i] !== still[i] && el !== owner && !el.contains(label));
+      if (pushed.length) note(label, `showing its value moves ${pushed.length} other control${pushed.length > 1 ? "s" : ""}`);
+    }
     for (const box of panel.querySelectorAll(".plate, .well, .panel-header")) {
       const r = box.getBoundingClientRect();
       for (const el of box.querySelectorAll(".ctrl, .key-ctrl, .pill-ctrl, .att-wrap, .resets, .choice-row")) {
@@ -618,7 +633,7 @@ window.Lab = (() => {
       let badge = document.getElementById("lab-check");
       if (!badge) { badge = make("lab-check-badge"); badge.id = "lab-check"; document.body.appendChild(badge); }
       const kinds = {};
-      for (const f of found) { const k = f.why.replace(/[\d.]+ px/, "n px").replace(/^touches .*/, "touches other writing"); kinds[k] = (kinds[k] || 0) + 1; }
+      for (const f of found) { const k = f.why.replace(/[\d.]+ px/, "n px").replace(/^touches .*/, "touches other writing").replace(/moves \d+ other controls?/, "moves other controls"); kinds[k] = (kinds[k] || 0) + 1; }
       badge.textContent = found.length ? `Panel check: ${found.length} to fix (outlined red): ` + Object.entries(kinds).map(([k, n]) => `${n} ${k}`).join("; ") : "Panel check: all good";
       badge.classList.toggle("ok", !found.length);
       console.table(found.map(({ why, what }) => ({ why, what })));

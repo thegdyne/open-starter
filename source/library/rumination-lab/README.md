@@ -147,6 +147,14 @@ Hall, Size 1.15, Decay 1.60, Tone 50%, Return 100%, FX Sends 0%; free time; no s
 **Mix.** Balance: both at full in the middle, down only the input, up only the window. Then a ceiling that leaves
 anything under 0.9 alone and never reaches 1.
 
+**MIDI.** The fixed set (UC4 setup 15, the plugin's two groups) in panel order. First group: encoders 21 to 28 the
+window (Position, Size, Speed, Pitch, Grain, Pan, FX Send, then Input), faders 51 to 57 Level, the Space's Size, Decay,
+Tone and Return, Balance and Rate, green 81 to 87 Rec, Stop, Play, Rev, RTZ, Eject and Hold End, pushes 111 to 118 the
+window's Reset and Reset Mod, Tight, Normal, Smooth, Input Mute, Space Type and Mix Reset; 99 FINE. Second group:
+encoders 41 to 46 the slices' Chance, Pitch, Retrig, Nudge, Level and FX Send, faders 71 to 76 their VARs in the same
+order, green 101 to 107 Cut into 2, 4, 8, 16, Rev, Mute and All, pushes 91 to 97 Unselect, Invert, Reset, Reset All,
+the Space's Reset and Reset Mod, and Mix Reset Mod. The deck's own are in `deck.js`; the rest are the plugin's.
+
 **Saved with the project.** Every control, each slice's own settings (hidden controls `lock_<k>_<what>`), and, frozen,
 the buffer itself (`Buffer::saved()` and `restore()`), so it reopens frozen and playing.
 

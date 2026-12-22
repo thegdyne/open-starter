@@ -5,6 +5,11 @@ The starter's releases: each heading is a tag, `starter-<version>`, on the merge
 
 ## Unreleased
 
+- Slice deck CCs are the fixed set (UC4 setup 15) in panel order: slice knobs 41 to 46, VARs 71 to 76, Cut into, Rev,
+  Mute and All 101 to 107, Unselect, Invert, Reset, Reset All 91 to 94, transport 81 to 86. `Lab.deck.controls({ cc })`
+  moves any of them.
+- Page: a fader's label is a fixed width, so its value showing while it moves no longer pushes the controls beside
+  it. `Lab.check()` finds any control whose value showing moves another.
 - Slice deck: free time is the start. `Deck::Settings::clock.free` is true unless set, and `Lab.deck.controls` and
   `Lab.deck.transport` leave out Tempo and SYNC unless given `{ clock: true }`. The clock stays built but parked (the
   README says why: Position doesn't snap to the beat yet).

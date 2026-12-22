@@ -155,6 +155,9 @@ html, body {
 .resets .pill-btn { height: 21px; font-size: 10px; }
 .hairline { height: 1px; background: rgba(190, 145, 85, 0.45); box-shadow: 0 1px 0 rgba(0,0,0,0.5); margin: 2px 0; }
 .fader-ctrl { position: relative; display: flex; flex-direction: column; align-items: center; cursor: ns-resize; }
+/* A fader's label is a fixed width, centred, so its value showing in place of its name while it moves never pushes
+   anything beside it along. */
+.fader-ctrl > .ctrl-label { width: 4.8em; display: flex; justify-content: center; }
 .fader-track {
   position: relative; width: 22px; flex: 1; margin: 16px 0 5px 0; border-radius: 5px;
   background: linear-gradient(90deg, #1a1712, #26211a 50%, #1a1712); box-shadow: var(--slot), 0 0 0 1px #5a482e;
