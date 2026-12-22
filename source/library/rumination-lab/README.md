@@ -112,14 +112,17 @@ deck, and Stop is lit while none is. It opens recording. Rec pressed again stops
 forwards from the window's start, Rev backwards from its end, each stopping recording first. Stopped, the window
 fades out in 15 ms. RTZ sends it back to its start; Eject empties the buffer and records again.
 
-**The clock.** Two controls. SYNC says whose clock: on (the start), the host's while it plays, otherwise Tempo's;
-off, always Tempo's and the host ignored. Tempo says what tempo, 60 to 180 bpm (120 at the start), or FREE fully
-anticlockwise: no beat at all. With a beat, Size is whole beats, Speed steps (x-2, -1, -0.5, -0.25, 0, 0.25, 0.5,
-1, 2) and the playhead keeps time, counting from Play on Tempo's clock or at the host's position on the host's.
-FREE: Size in seconds, Speed smooth, whatever SYNC says. SYNC is lit while it follows the host, blinks slowly while
-it is on with nothing to follow (the standalone, the host stopped), and is dark when off; Tempo is greyed while the
-host's tempo counts and shows it. When the host stops, its last tempo and the count carry on, so nothing jumps, until
-Tempo is touched or SYNC pressed. Tempo never stretches the sound: it sets how long a beat is.
+**Time.** Free: Size in seconds, Speed smooth from -2 to 2. That is the start, and all Hold Music v1 has.
+
+**The clock (parked, not in Hold Music v1).** Built, off unless asked for: `Deck::Settings::clock.free = false` and
+`{ clock: true }` to `Lab.deck.controls` and `Lab.deck.transport`. SYNC says whose clock: on, the host's while it plays,
+otherwise Tempo's; off, always Tempo's. Tempo 60 to 180 bpm, or FREE fully anticlockwise. With a beat, Size is whole
+beats, Speed steps (x-2, -1, -0.5, -0.25, 0, 0.25, 0.5, 1, 2) and the playhead keeps time. SYNC lit while it follows
+the host, blinking slowly with nothing to follow, dark when off; Tempo greyed while the host's tempo counts. When the
+host stops, its last tempo and the count carry on until Tempo is touched or SYNC pressed. It stays parked because the
+window's start (Position) doesn't snap to the beat, so a synced loop of recorded material repeats at the right length
+but off the downbeat. When it comes back it should be one key (off: free; on: the host's tempo while it plays, else
+Tempo's) with Position snapping in the same release.
 
 **The window.** Position (its start, oldest on the left), Size (of what lies from Position to the newest sound),
 Speed (-2 to 2, apart from pitch), Pitch, Grain (10 to 500 ms; Tight 20, Normal 43, Smooth 150 under it), Pan
@@ -139,7 +142,7 @@ nudge, M mutes, 0 resets Nudge, Space plays or stops, R records.
 
 **Sends and the Space.** The window's FX Send and each slice's on top go, after Level and Pan, into the Space (the
 library Reverb, stereo in: Room to Space, Size, Decay, Tone, Return). It comes back with the window. At the start:
-Hall, Size 1.15, Decay 1.60, Tone 50%, Return 100%, FX Sends 0%.
+Hall, Size 1.15, Decay 1.60, Tone 50%, Return 100%, FX Sends 0%; free time; no slices.
 
 **Mix.** Balance: both at full in the middle, down only the input, up only the window. Then a ceiling that leaves
 anything under 0.9 alone and never reaches 1.
@@ -147,8 +150,9 @@ anything under 0.9 alone and never reaches 1.
 **Saved with the project.** Every control, each slice's own settings (hidden controls `lock_<k>_<what>`), and, frozen,
 the buffer itself (`Buffer::saved()` and `restore()`), so it reopens frozen and playing.
 
-**Next, not built:** a Grid for the beat (1/16 to 4 bars, Size in steps of it, the count kept in steps); per-slice
-Pan; a slice playing another slice's sound (Source); Length; Conditions.
+**Next, not built:** the clock back as one key with Position snapping to the beat; a Grid for the beat (1/16 to 4
+bars, Size in steps of it, the count kept in steps); per-slice Pan; a slice playing another slice's sound (Source);
+Length; Conditions.
 
 ## Trying an idea (`sketch/`)
 

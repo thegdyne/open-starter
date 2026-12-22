@@ -3,17 +3,28 @@
 // written out in the library README (The slice deck); the sound is sound/Deck.h.
 //
 //   const c = Lab.controls(Lab.withMods([...own, ...Lab.deck.controls()], { except: [...ownUnmodded, ...Lab.deck.unmodded] }));
-//   const transport = Lab.deck.transport(c, document.getElementById("transport"));   // keys, Tempo, SYNC
+//   const transport = Lab.deck.transport(c, document.getElementById("transport"));   // the tape-deck keys
+//
+// Free time (no beat: Size in seconds, Speed smooth) is the start. Tempo and SYNC come with { clock: true } given to
+// both controls() and transport(); Hold Music v1 has neither.
 //   const slices = Lab.deck.slices(c, document.getElementById("slices"));            // the Slices plate's inside
 //
-// transport.host({ playing, bpm }) tells it the host's clock (the plugin's; a sketch has none), transport.grid() is
-// whether a beat counts (Tempo not at FREE). slices.locks are each slice's own settings; slices.count() how many.
+// With the clock, transport.host({ playing, bpm }) tells it the host's clock (the plugin's; a sketch has none), and
+// transport.grid() is whether a beat counts (Tempo not at FREE); without it, grid() is always false. slices.locks are each slice's own settings; slices.count() how many.
 (() => {
   const Lab = window.Lab;
   const SLICES = [0, 2, 4, 8, 16], RETRIGS = [1, 2, 3, 4, 8];
 
   // Every control the deck's page and sound use, in panel order, then each slice's own settings, hidden.
-  const controls = () => [
+  // The clock's two controls, only with { clock: true }: free time (no beat) is the start, and all Hold Music v1 has.
+  const clockControls = () => [
+    // The clock: SYNC says whose clock (the host's or Tempo's), Tempo what tempo, or FREE for none (the README: The slice deck)
+    { id: "tempo",       name: "Tempo",  min: 55, max: 180, def: 120, unit: "", cc: 45,
+      help: "The tempo the loop keeps, from 60 to 180 bpm. Fully anticlockwise, FREE: no beat grid, Size in seconds and Speed smooth. Greyed while SYNC follows the host, showing the host's tempo" },
+    { id: "sync",        name: "Sync",   kind: "toggle", def: 1, cc: 85,
+      help: "Whose clock. On (the start): the host's while it plays, lit; with nothing to follow (Logic stopped, the standalone) it blinks slowly and Tempo keeps time. Off: always Tempo, the host ignored" },
+  ];
+  const controls = ({ clock = false } = {}) => [
     // Transport: Rec on its own; Stop, Play and Rev one at a time (Stop is lit while neither plays)
     { id: "rec",         name: "Rec",       kind: "toggle", def: 1, cc: 81,
       help: "Records what comes in, always keeping the last 10 minutes. Press again, or Play, to stop recording and play what was recorded; Stop to stop recording and hold it" },
@@ -59,15 +70,11 @@
     { id: "lock_nudge",  name: "Nudge",  min: -0.5, max: 0.5, def: 0, unit: "", cc: 46,
       help: "Micro-timing: this slice starts earlier or later, up to half a slice. Shift with the arrow keys nudges finely, Alt coarsely" },
 
-    // The clock: SYNC says whose clock (the host's or Tempo's), Tempo what tempo, or FREE for none (the README: The slice deck)
-    { id: "tempo",       name: "Tempo",  min: 55, max: 180, def: 120, unit: "", cc: 45,
-      help: "The tempo the loop keeps, from 60 to 180 bpm. Fully anticlockwise, FREE: no beat grid, Size in seconds and Speed smooth. Greyed while SYNC follows the host, showing the host's tempo" },
-    { id: "sync",        name: "Sync",   kind: "toggle", def: 1, cc: 85,
-      help: "Whose clock. On (the start): the host's while it plays, lit; with nothing to follow (Logic stopped, the standalone) it blinks slowly and Tempo keeps time. Off: always Tempo, the host ignored" },
     { id: "slice_clear", name: "Unselect", kind: "trigger", cc: 119, help: "Unselects every slice: the knobs change nothing until you pick one. Esc on the keyboard too" },
     { id: "slice_invert", name: "Invert", kind: "trigger", cc: 120, help: "Selects every slice that isn't selected, and unselects those that are. I on the keyboard too" },
     { id: "lock_reset",  name: "Reset",     kind: "trigger", cc: 118, help: "Puts the selected slice back to plain (with All, every slice)" },
     { id: "lock_reset_all", name: "Reset All", kind: "trigger", cc: 92, help: "Puts every slice back to plain, and unmutes them" },
+    ...(clock ? clockControls() : []),
     // Each slice's own settings, for the sound (hidden; set from slices.locks)
     ...Array.from({ length: 16 }, (_, k) => [
       { id: `lock_${k}_chance`, name: "Chance", min: 0, max: 1, def: 1, kind: "hidden" },
@@ -87,7 +94,7 @@
   const press = state => { state.setNormalisedValue(1); state.setNormalisedValue(0); };
 
   // ---- The transport, as a tape deck's, with Tempo and SYNC ----
-  function transport(c, into, { width = 128 } = {}) {
+  function transport(c, into, { width = 128, clock: withClock = false } = {}) {
     // Rec, Play, Rev and Stop are one at a time, and Stop is lit while none of the others is. Rec pressed again stops
     // recording and plays (Play); Stop stops whatever is going on. Eject records again.
     const stopped = () => !c.rec.isOn() && !c.play.isOn() && !c.rev.isOn();
@@ -115,21 +122,24 @@
     put(into, Lab.key(c.rtz, { symbol: "rtz", width }));
     put(into, Lab.key(c.eject, { symbol: "eject", width }));
 
-    // Tempo and SYNC: SYNC says whose clock, Tempo what tempo, or FREE (fully anticlockwise) for none. SYNC is lit
-    // while it follows the host, blinks slowly while it is on with nothing to follow, and is dark when off; Tempo is
-    // greyed while the host's tempo counts, and shows it.
-    const tempoKnob = put(into, Lab.knob(c.tempo, { colour: "var(--cyan)" }));
-    tempoKnob.el.style.cssText += "align-self: center; margin: 0 36px;";
+    // Tempo and SYNC, only with { clock: true }: SYNC says whose clock, Tempo what tempo, or FREE (fully anticlockwise)
+    // for none. SYNC is lit while it follows the host, blinks slowly while it is on with nothing to follow, and is dark
+    // when off; Tempo is greyed while the host's tempo counts, and shows it. Without them there is no beat: free time.
     const clock = { playing: false, bpm: 0 };
-    const grid = () => c.tempo.getScaledValue() >= 59.5;
-    const following = () => c.sync.isOn() && clock.playing && grid();
-    let blink = false;
-    const syncKey = put(into, Lab.key(c.sync, { symbol: "sync", width, lit: () => c.sync.isOn() && (following() || blink) }));
-    setInterval(() => { blink = !blink; syncKey.show(); }, 600);
-    c.tempo.text = () => following() ? Math.round(clock.bpm) + " host" : grid() ? Math.round(c.tempo.getScaledValue()) + " bpm" : "FREE";
-    const tempoLive = () => { tempoKnob.el.style.opacity = following() ? "0.35" : ""; syncKey.show(); };
-    c.sync.valueChangedEvent.addListener(tempoLive);
-    tempoLive();
+    let grid = () => false, following = () => false, tempoLive = () => {}, tempoKnob = null, syncKey = null;
+    if (withClock) {
+      tempoKnob = put(into, Lab.knob(c.tempo, { colour: "var(--cyan)" }));
+      tempoKnob.el.style.cssText += "align-self: center; margin: 0 36px;";
+      grid = () => c.tempo.getScaledValue() >= 59.5;
+      following = () => c.sync.isOn() && clock.playing && grid();
+      let blink = false;
+      syncKey = put(into, Lab.key(c.sync, { symbol: "sync", width, lit: () => c.sync.isOn() && (following() || blink) }));
+      setInterval(() => { blink = !blink; syncKey.show(); }, 600);
+      c.tempo.text = () => following() ? Math.round(clock.bpm) + " host" : grid() ? Math.round(c.tempo.getScaledValue()) + " bpm" : "FREE";
+      tempoLive = () => { tempoKnob.el.style.opacity = following() ? "0.35" : ""; syncKey.show(); };
+      c.sync.valueChangedEvent.addListener(tempoLive);
+      tempoLive();
+    }
 
     // Space plays or stops; R records.
     window.addEventListener("keydown", e => {

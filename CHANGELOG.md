@@ -5,6 +5,9 @@ The starter's releases: each heading is a tag, `starter-<version>`, on the merge
 
 ## Unreleased
 
+- Slice deck: free time is the start. `Deck::Settings::clock.free` is true unless set, and `Lab.deck.controls` and
+  `Lab.deck.transport` leave out Tempo and SYNC unless given `{ clock: true }`. The clock stays built but parked (the
+  README says why: Position doesn't snap to the beat yet).
 - Page: `deck.js`, the slice deck's page: `Lab.deck.controls()`, `Lab.deck.transport` (tape-deck keys, Tempo with
   FREE, SYNC lit, blinking or dark) and `Lab.deck.slices` (count keys, selection, per-slice knobs with VAR, Mute,
   All, the keyboard). Each slice's settings are read back from the hidden controls, so a saved project returns as

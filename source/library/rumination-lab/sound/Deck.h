@@ -23,7 +23,7 @@ namespace rumination
 // backwards from its end; neither: stopped, the window fades out in 15 ms. RTZ and Eject are presses: RTZ sends the
 // window back to its start; Eject empties the buffer (the page turns Rec back on with it).
 //
-// The clock (who keeps time, and whether there is a beat at all):
+// The clock (who keeps time, and whether there is a beat at all). Free is the start, and all Hold Music v1 uses:
 //   - free: no beat. Size is in seconds and Speed is smooth, whatever else is set.
 //   - otherwise a beat: Size is whole beats, Speed steps (x-2, -1, -0.5, -0.25, 0, 0.25, 0.5, 1, 2), and the playhead
 //     follows a count of beats.
@@ -39,7 +39,7 @@ public:
 
     struct Clock
     {
-        bool free = false;        // no beat at all
+        bool free = true;         // no beat at all (the start)
         double tempo = 120.0;     // bpm, the deck's own
         bool sync = true;         // follow the host while it plays
         bool hostPlaying = false;
