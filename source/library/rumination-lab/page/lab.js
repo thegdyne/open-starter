@@ -91,7 +91,11 @@ window.Lab = (() => {
 
   // Puts a picture in `el` and returns show(0 to 1), which picks its frame. `height` is in pixels;
   // the width is too, or all of `el` when left out.
+  // Which pictures stand for which parts: Lab.look({ knob: "knob_deck", knob_small: "knob_deck_small", fader_cap:
+  // "fader_cap_deck" }) before the panel is made gives it the deck set, to go with the transport keys.
+  const look = {};
   function picture(el, kind, height, width) {
+    if (look[kind] && pictures[look[kind]]) kind = look[kind];
     const { file, frames, part: [x, y, w, h], round } = pictures[kind];
     const tileH = height / h;
     const box = make(round ? "strip round" : "strip"), img = document.createElement("img");
@@ -590,5 +594,5 @@ window.Lab = (() => {
     }
   }
 
-  return { control, controls, picture, key, knob, amount, plainKnob, fader, crossfader, slides, slider, fine, pill, button, fineButton, choice, capacitor, lorenz, reading, meter, fit, moved, movedFader, waveBox, resets, withMods, input, output, showMoved };
+  return { look: parts => Object.assign(look, parts), control, controls, picture, key, knob, amount, plainKnob, fader, crossfader, slides, slider, fine, pill, button, fineButton, choice, capacitor, lorenz, reading, meter, fit, moved, movedFader, waveBox, resets, withMods, input, output, showMoved };
 })();

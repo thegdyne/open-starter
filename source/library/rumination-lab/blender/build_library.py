@@ -480,9 +480,55 @@ def key(theme, at, comp):
     return parts
 
 
-CONTROLS = {"knob": knob, "knob_small": knob_small, "fader_cap": fader_cap, "slider_cap": slider_cap, "valve": valve, "led": led, "key": key}
-TURNS = ("knob", "knob_small")
-ROUND = ("knob", "knob_small", "led")
+# The deck set: knobs and a fader cap to go with the transport keys. Satin nickel and the keys' dark caps, with an
+# index lit like the keys' lamps.
+def fluted(radius, bottom, top, top_radius, flutes, depth, mat):
+    # A cylinder with grooves round it, for a grip.
+    grip = disc(radius, bottom, top, None, 0.0, top_radius=top_radius, sides=flutes * 12)
+    for v in grip.data.vertices:
+        a, r = math.atan2(v.co.y, v.co.x), math.hypot(v.co.x, v.co.y)
+        if r > 0.1:
+            by = 1 - depth * max(0.0, math.cos(a * flutes)) ** 2
+            v.co.x *= by
+            v.co.y *= by
+    grip.data.materials.append(mat)
+    return smooth(grip)
+
+
+def knob_deck(theme, at):
+    nickel, cap = metal(theme["nickel"], 0.22, spun=True), plain(theme["key"], 0.36, coat=0.55)
+    glow = plain(theme["amber"], 0.3, glow=6.0)
+    parts = [disc(1.0, 0.0, 0.12, metal(theme["nickel"], 0.28), 0.04),                 # the skirt, on the panel
+             slab(0, 0.90, 0.07, 0.16, 0.10, 0.15, glow, 0.03, 0.01),                  # its index, lit
+             fluted(0.84, 0.12, 0.58, 0.80, 36, 0.035, cap),                           # the grip
+             disc(0.64, 0.56, 0.66, nickel, 0.035),                                    # the spun top
+             slab(0, 0.38, 0.06, 0.40, 0.64, 0.675, glow, 0.03, 0.01)]                 # its line, lit
+    return parts
+
+
+def knob_deck_small(theme, at):
+    nickel, cap = metal(theme["nickel"], 0.24, spun=True), plain(theme["key"], 0.38, coat=0.5)
+    return [disc(1.0, 0.0, 0.10, metal(theme["nickel"], 0.30), 0.03),
+            fluted(0.84, 0.10, 0.50, 0.80, 24, 0.04, cap),
+            disc(0.58, 0.48, 0.56, nickel, 0.03),
+            slab(0, 0.40, 0.10, 0.36, 0.54, 0.58, plain(theme["amber"], 0.3, glow=5.0), 0.04, 0.01)]
+
+
+def fader_cap_deck(theme, at):
+    # As the keys: a dark cap in a nickel cradle, a lit line across it.
+    nickel, cap = metal(theme["nickel"], 0.26), plain(theme["key"], 0.36, coat=0.55)
+    parts = [slab(0, 0, 1.96, 1.40, 0.0, 0.26, nickel, 0.16, 0.06)]
+    for y in (0.46, -0.46):
+        parts.append(slab(0, y, 1.80, 0.36, 0.20, 0.52, cap, 0.08, 0.07))
+    parts.append(slab(0, 0, 1.80, 0.40, 0.20, 0.40, cap, 0.06, 0.05))
+    parts.append(slab(0, 0, 1.60, 0.09, 0.38, 0.43, plain(theme["amber"], 0.3, glow=6.0), 0.03, 0.01))
+    return parts
+
+
+CONTROLS = {"knob": knob, "knob_small": knob_small, "fader_cap": fader_cap, "slider_cap": slider_cap, "valve": valve, "led": led, "key": key,
+            "knob_deck": knob_deck, "knob_deck_small": knob_deck_small, "fader_cap_deck": fader_cap_deck}
+TURNS = ("knob", "knob_small", "knob_deck", "knob_deck_small")
+ROUND = ("knob", "knob_small", "led", "knob_deck", "knob_deck_small")
 
 
 # ---- pictures ----

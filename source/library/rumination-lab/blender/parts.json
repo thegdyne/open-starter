@@ -10,5 +10,8 @@
   { "id": "key_play", "type": "key", "as": "key_play", "symbol": "play", "colour": "amber", "frames": 2, "tile": 256 },
   { "id": "key_rev", "type": "key", "as": "key_rev", "symbol": "rev", "colour": "amber", "frames": 2, "tile": 256 },
   { "id": "key_rtz", "type": "key", "as": "key_rtz", "symbol": "rtz", "colour": "white", "frames": 2, "tile": 256 },
-  { "id": "key_eject", "type": "key", "as": "key_eject", "symbol": "eject", "colour": "white", "frames": 2, "tile": 256 }
+  { "id": "key_eject", "type": "key", "as": "key_eject", "symbol": "eject", "colour": "white", "frames": 2, "tile": 256 },
+  { "id": "knob_deck", "type": "knob_deck", "frames": 64, "tile": 256 },
+  { "id": "knob_deck_small", "type": "knob_deck_small", "frames": 64, "tile": 128 },
+  { "id": "fader_cap_deck", "type": "fader_cap_deck", "frames": 1, "tile": 256 }
 ]
