@@ -30,6 +30,9 @@
 // it was; where it doesn't, it starts sharp on its own first sound, and what was playing goes in 3 ms. Muting and
 // Level fade in 3 ms. A reversed or retrigged slot is heard only from its own part of the sound.
 //
+// Send: each slot's own amount of it (unsliced, the window's), in sent() beside what tick() gives, for an effect such as
+// a reverb. As Level, it is the amount of the slot the playhead is in, gliding to the next in 3 ms.
+//
 // Sync: given a beat (in samples), the window's length is a whole number of beats, and given a clock (in beats, the
 // host's position), the playhead follows it, so the loop stays in step with the song however it is started.
 //
@@ -54,6 +57,7 @@ public:
         bool reverse = false;
         int retrig = 1;           // 1 to 8: its first 1/retrig repeated that many times
         double nudge = 0.0;       // -0.5 to 0.5 of a slice: its start earlier or later
+        double send = 0.0;        // 0 to 1: how much of it goes to sent()
     };
 
     struct Settings
@@ -71,6 +75,7 @@ public:
         std::uint32_t restarts = 0;   // each time it goes up, back to the start (RTZ), the grains playing cut in 2 ms
         double beat = 0.0;        // samples in a beat: the length is whole beats. 0: free
         double clock = -1.0;      // where the song is, in beats: the playhead follows it. Below 0: free
+        double send = 0.0;        // 0 to 1: unsliced, how much goes to sent()
     };
 
     void prepare (double newRate, std::uint32_t seed = 1)
@@ -101,7 +106,7 @@ public:
             return;
         pattern[static_cast<std::size_t> (k)] = { std::clamp (s.chance, 0.0, 1.0), std::clamp (s.semitones, -24.0, 24.0),
                                                   std::clamp (s.level, 0.0, 1.0), s.reverse, std::clamp (s.retrig, 1, 8),
-                                                  std::clamp (s.nudge, -0.5, 0.5) };
+                                                  std::clamp (s.nudge, -0.5, 0.5), std::clamp (s.send, 0.0, 1.0) };
     }
     void clearSlices() noexcept { pattern = {}; }
 
@@ -169,6 +174,7 @@ public:
             freshStart();
         }
         const auto level = gain.tick (fade);
+        sentOut = {};
         if (level < 1e-5 && ! play)
             return {};
 
@@ -242,8 +248,12 @@ public:
             if (shape > 0.0)
             {
                 const auto sound = read (buffer, g);
-                out.left += static_cast<float> (shape * g.weight * g.left) * sound.left;
-                out.right += static_cast<float> (shape * g.weight * g.right) * sound.right;
+                const auto l = static_cast<float> (shape * g.weight * g.left) * sound.left;
+                const auto r = static_cast<float> (shape * g.weight * g.right) * sound.right;
+                out.left += l;
+                out.right += r;
+                sentOut.left += l;
+                sentOut.right += r;
             }
             g.at += g.step;
             g.age += 1.0;
@@ -257,10 +267,17 @@ public:
         else if (scan < begin)
             scan = begin + length - std::fmod (begin - scan, std::max (1.0, length));
 
+        const auto amount = sendOf (here.k);
+        sending = amount > sending ? std::min (amount, sending + gate) : std::max (amount, sending - gate);
         out.left *= static_cast<float> (level);   // each grain's weight already makes its overlap add to 1
         out.right *= static_cast<float> (level);
+        sentOut.left *= static_cast<float> (level * sending);
+        sentOut.right *= static_cast<float> (level * sending);
         return out;
     }
+
+    // What the last tick() sent, each grain by its slot's Send.
+    Frame sent() const noexcept { return sentOut; }
 
     // As parts of the whole buffer, for the picture.
     double shownBegin (const Buffer& buffer) const noexcept { return (buffer.isOn() ? begin : toBegin) / static_cast<double> (buffer.length()); }
@@ -373,7 +390,7 @@ private:
         const auto target = here.target, moving = here.moving, pitch = here.pitch;
         const auto backwards = moving < 0.0;
         const auto on = settings.grains;
-        const auto span = on ? std::max (0.01 * rate, settings.grain * rate) : cleanSpan;
+        const auto span = on ? std::round (std::max (0.01 * rate, settings.grain * rate)) : cleanSpan;   // 0.0427 s: as off
         const auto deep = on ? 2 + static_cast<int> (settings.cloud * 6.999) : 2;   // Hann adds up flat at any whole depth
         const auto hop = std::max (0.002 * rate, span / deep);
         untilNext += hop;
@@ -653,6 +670,12 @@ private:
     Settings settings;
     Glide gain;
     std::array<Grain, most> grains {};
+    Frame sentOut;
+    double sending = 0.0;
+    double sendOf (int k) const noexcept
+    {
+        return settings.slices > 1 && k >= 0 && k < 32 ? pattern[static_cast<std::size_t> (k)].send : std::clamp (settings.send, 0.0, 1.0);
+    }
     std::uint32_t seen = 0, random = 1, restarted = 0;
     std::array<Slice, 32> pattern {};
     std::array<bool, 32> heard = [] { std::array<bool, 32> all {}; all.fill (true); return all; }();   // won its Chance this time round

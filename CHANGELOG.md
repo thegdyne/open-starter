@@ -5,6 +5,9 @@ The starter's releases: each heading is a tag, `starter-<version>`, on the merge
 
 ## Unreleased
 
+- Library: `Window` Send: each slice's own amount (unsliced, the window's) of what is heard, in `sent()`, for a reverb
+  or other effect. Grains on at 0.0427 s with nothing else is Grains off sample for sample, so a Grain knob can start
+  where Grains off was. Tested.
 - Library: `Window` slices are slots the playhead passes through, as an Octatrack's trigs. Nudge moves where a slot
   starts (micro-timing, half a slice either way); a slot that doesn't carry on from the one before starts sharp on its
   own first sound. Sync: `beat` makes the length whole beats, `clock` keeps the playhead in step with the song. Tested.

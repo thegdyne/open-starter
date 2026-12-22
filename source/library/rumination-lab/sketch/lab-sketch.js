@@ -19,7 +19,7 @@ Lab.sketch = (() => {
     const at = i => {
       if (memory !== wasm.memory.buffer) {
         memory = wasm.memory.buffer;
-        view = [0, 1, 2, 3, 4, 5].map(k => new Float32Array(memory, wasm.buffers(k), k === 5 ? 2048 : 128));
+        view = [0, 1, 2, 3, 4, 5, 6, 7].map(k => new Float32Array(memory, wasm.buffers(k), k === 5 ? 2048 : 128));
       }
       return view[i];
     };
@@ -159,8 +159,9 @@ Lab.sketch = (() => {
       // cloud, shimmer and width 0-1, all clean at 0), slices (0, or how many equal parts), off (an array of the
       // slices turned off, by number from 0) restarts (add 1 to send it back to its start: RTZ) and locks
       // (each slice's own settings, up to 16: { chance 0-1, semitones, level 0-1, reverse, retrig 1-8, nudge -0.5 to 0.5 of
-      // a slice }), beat (samples in a beat: Size is whole beats; 0 free) and clock (beats since the song began: the
-      // playhead follows it; below 0 free) }) gives its left, right, and begin, size, head for Lab.waveBox. Windows play only while it is frozen. s.buffer.pictures(closeUp [from, to], whole [from, to]) gives wave (800 peaks of
+      // a slice, send 0-1 }), beat (samples in a beat: Size is whole beats; 0 free), clock (beats since the song began: the
+      // playhead follows it; below 0 free) and send (0-1, unsliced) }) gives its left, right, sent (each slice's Send
+      // of it, { left, right }, for an effect) and begin, size, head for Lab.waveBox. Windows play only while it is frozen. s.buffer.pictures(closeUp [from, to], whole [from, to]) gives wave (800 peaks of
       // whole, all of it unless asked), zoom (800 from the sound itself, of closeUp), on and recorded (seconds): call it
       // about 30 times a second, not every block. Places are parts of the whole buffer, 0 the oldest.
       buffer({ seconds = 600, stereo = true } = {}) {
@@ -177,11 +178,11 @@ Lab.sketch = (() => {
             wasm.buffer_run(self, 128);
           },
           window() {
-            const w = wasm.window_new(sampleRate, ++seeds), out = pair();
-            const result = { left: out.left, right: out.right, begin: 0, size: 1, head: 0 };
+            const w = wasm.window_new(sampleRate, ++seeds), out = pair(), sent = pair();
+            const result = { left: out.left, right: out.right, sent, begin: 0, size: 1, head: 0 };
             return {
               run({ position = 0, size = 1, semitones = 0, speed = 1, grain = 0.1, playing = true, grains = false,
-                    cloud = 0, shimmer = 0, width = 0, slices = 0, off = [], restarts = 0, locks = [], beat = 0, clock = -1 } = {}) {
+                    cloud = 0, shimmer = 0, width = 0, slices = 0, off = [], restarts = 0, locks = [], beat = 0, clock = -1, send = 0 } = {}) {
                 const v = at(5);
                 [position, size, semitones, speed, grain, playing, grains, cloud, shimmer, width, slices].forEach((x, i) => { v[i] = number(x); });
                 let bits = 0;
@@ -191,13 +192,15 @@ Lab.sketch = (() => {
                 v[13] = restarts;
                 v[14] = beat;
                 v[15] = clock;
+                v[16] = send;
                 for (let k = 0; k < 16; k++) {
                   const s = locks[k] || {};
-                  v.set([s.chance ?? 1, s.semitones ?? 0, s.level ?? 1, s.reverse ? 1 : 0, s.retrig ?? 1, s.nudge ?? 0], 16 + 6 * k);
+                  v.set([s.chance ?? 1, s.semitones ?? 0, s.level ?? 1, s.reverse ? 1 : 0, s.retrig ?? 1, s.nudge ?? 0, s.send ?? 0], 20 + 7 * k);
                 }
                 wasm.window_set(w, self);
                 wasm.window_run(w, self, 128);
                 out.left.set(at(2)); out.right.set(at(3));
+                sent.left.set(at(6)); sent.right.set(at(7));
                 wasm.window_read(w, self);
                 const r = at(5);
                 [result.begin, result.size, result.head] = [r[0], r[1], r[2]];

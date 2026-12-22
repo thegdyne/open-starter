@@ -1023,7 +1023,8 @@ namespace
 {
 // Eight notes of an eighth of a second, a second in all, frozen; a window of all of it, in four slices of two notes.
 // Then what comes out, `seconds` of it, with the settings of slice 0 to 3 given.
-std::vector<float> slicedNotes (const std::array<rumination::Window::Slice, 4>& slices, double seconds, double speed = 1.0)
+std::vector<float> slicedNotes (const std::array<rumination::Window::Slice, 4>& slices, double seconds, double speed = 1.0,
+                                std::vector<float>* sent = nullptr)
 {
     auto buffer = std::make_unique<rumination::Buffer>();
     buffer->prepare (rate, 4.0, 2);
@@ -1045,6 +1046,8 @@ std::vector<float> slicedNotes (const std::array<rumination::Window::Slice, 4>& 
         window.set ({ .speed = speed, .slices = 4 }, *buffer);
         buffer->record ({});
         out.push_back (window.tick (*buffer).left);
+        if (sent != nullptr)
+            sent->push_back (window.sent().left);
     }
     return out;
 }
@@ -1124,6 +1127,56 @@ TEST_CASE ("Library: in sync, a window is whole beats long and its playhead foll
     buffer->record ({});
     window.tick (*buffer);
     CHECK (std::abs ((window.shownHead (*buffer) - window.shownBegin (*buffer)) * 4.0 * rate - 2.5 * beat) < 3.0);
+}
+
+TEST_CASE ("Library: Grains on at 0.0427 s, with nothing else, is Grains off sample for sample", "[library]")
+{
+    auto buffer = std::make_unique<rumination::Buffer>();
+    buffer->prepare (rate, 4.0, 2);
+    for (int i = 0; i < second; ++i)
+    {
+        const auto at = static_cast<double> (i) / rate;
+        const auto v = static_cast<float> (0.3 * std::sin (6.283185307179586 * 220.0 * at) + (std::fmod (at, 0.25) < 0.004 ? 0.4 : 0.0));
+        buffer->set (false);
+        buffer->record ({ v, v });
+    }
+    buffer->set (true);
+    rumination::Window off, on;
+    off.prepare (rate);
+    on.prepare (rate);
+    auto most = 0.0f;
+    for (int i = 0; i < 2 * second; ++i)
+    {
+        off.set ({ .semitones = 7.0, .speed = 0.5 }, *buffer);
+        on.set ({ .semitones = 7.0, .speed = 0.5, .grain = 0.0427, .grains = true }, *buffer);
+        buffer->record ({});
+        most = std::max (most, std::abs (off.tick (*buffer).left - on.tick (*buffer).left));
+    }
+    CHECK (most == 0.0f);
+}
+
+TEST_CASE ("Library: a slice's Send sends only it, as loud as it is heard, and nothing else changes", "[library]")
+{
+    std::array<rumination::Window::Slice, 4> slices {};
+    slices[1].send = 1.0;   // 277 and 294
+    slices[3].send = 0.5;   // 415 and 440
+    std::vector<float> sent;
+    const auto out = slicedNotes (slices, 3.0, 1.0, &sent);
+    const auto plain = slicedNotes ({}, 3.0);
+    auto most = 0.0f;
+    for (std::size_t i = 0; i < out.size(); ++i)
+        most = std::max (most, std::abs (out[i] - plain[i]));
+    CHECK (most < 1e-6f);   // what is heard is as it was
+    for (const auto pass : { 1.0, 2.0 })
+    {
+        INFO ("pass at " << pass);
+        CHECK (noteIn (sent, 277.0, pass + 0.26, pass + 0.36) > 0.6);
+        CHECK (noteIn (sent, 220.0, pass + 0.01, pass + 0.11) < 0.02);
+        CHECK (noteIn (sent, 330.0, pass + 0.51, pass + 0.61) < 0.02);
+        const auto half = noteIn (sent, 440.0, pass + 0.885, pass + 0.985);
+        CHECK (half > 0.45);   // a whole note measures 1
+        CHECK (half < 0.55);
+    }
 }
 
 TEST_CASE ("Library: a slice's Chance is rolled each time round: never at 0, always at 1, sometimes at a half", "[library]")

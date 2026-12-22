@@ -39,6 +39,7 @@ namespace
 using namespace rumination;
 constexpr std::size_t most = 128;
 float inL[most], inR[most], outL[most], outR[most], extra[most];   // a block in and out
+float sendL[most], sendR[most];                                    // what a window sends
 float values[2048];                                                // settings in, readings out
 
 float value (int i) { return values[i]; }
@@ -67,7 +68,7 @@ extern "C"
 {
 EXPORT ("buffers") float* buffers (int which)
 {
-    float* all[] { inL, inR, outL, outR, extra, values };
+    float* all[] { inL, inR, outL, outR, extra, values, sendL, sendR };
     return all[which];
 }
 
@@ -217,18 +218,18 @@ EXPORT ("buffer_read") void bufferRead (Buffer* b)
 EXPORT ("window_new") Window* windowNew (double rate, int seed) { auto* w = new Window; w->prepare (rate, static_cast<std::uint32_t> (seed)); return w; }
 // position, size, semitones, speed, grain, playing, grains, cloud, shimmer, width, slices, then which are off as two
 // 16-bit halves (a float holds 24 bits exactly, not 32), how many times it has been sent back to its start, then the
-// beat (samples) and the clock (beats; below 0, free).
+// beat (samples), the clock (beats; below 0, free) and, unsliced, its send.
 EXPORT ("window_set") void windowSet (Window* w, Buffer* b)
 {
     const auto off = static_cast<std::uint32_t> (std::lround (value (11))) | (static_cast<std::uint32_t> (std::lround (value (12))) << 16);
     w->set ({ value (0), value (1), value (2), value (3), value (4), isOn (5), isOn (6), value (7), value (8), value (9),
               static_cast<int> (std::lround (value (10))), off, static_cast<std::uint32_t> (std::lround (value (13))),
-              value (14), value (15) }, *b);
-    // Then each of 16 slices' own settings, from 16: chance, semitones, level, reverse, retrig, nudge.
+              value (14), value (15), value (16) }, *b);
+    // Then each of 16 slices' own settings, from 20: chance, semitones, level, reverse, retrig, nudge, send.
     for (int k = 0; k < 16; ++k)
     {
-        const auto* s = values + 16 + 6 * k;
-        w->slice (k, { s[0], s[1], s[2], s[3] >= 0.5f, static_cast<int> (std::lround (s[4])), s[5] });
+        const auto* s = values + 20 + 7 * k;
+        w->slice (k, { s[0], s[1], s[2], s[3] >= 0.5f, static_cast<int> (std::lround (s[4])), s[5], s[6] });
     }
 }
 EXPORT ("window_run") void windowRun (Window* w, Buffer* b, int n)
@@ -238,6 +239,9 @@ EXPORT ("window_run") void windowRun (Window* w, Buffer* b, int n)
         const auto out = w->tick (*b);
         outL[i] = out.left;
         outR[i] = out.right;
+        const auto sent = w->sent();
+        sendL[i] = sent.left;
+        sendR[i] = sent.right;
     }
 }
 EXPORT ("window_read") void windowRead (Window* w, Buffer* b)
