@@ -202,7 +202,8 @@ window.Lab = (() => {
       turn(n);
       dial.classList.toggle("active", on);
       value.classList.toggle("nz", on);
-      value.textContent = (look.amountLabel ? look.amountLabel + " " : "") + text(n);
+      // With a word on it, the amount keeps its width (figure spaces in front), so it never moves as it changes.
+      value.textContent = look.amountLabel ? look.amountLabel + " " + text(n).padStart(5, "\u2007") : text(n);
     });
     el.addEventListener("pointerdown", e => e.stopPropagation());
     el.addEventListener("dblclick", e => e.stopPropagation());
