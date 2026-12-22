@@ -5,6 +5,10 @@ The starter's releases: each heading is a tag, `starter-<version>`, on the merge
 
 ## Unreleased
 
+- Page: `deck.js`, the slice deck's page: `Lab.deck.controls()`, `Lab.deck.transport` (tape-deck keys, Tempo with
+  FREE, SYNC lit, blinking or dark) and `Lab.deck.slices` (count keys, selection, per-slice knobs with VAR, Mute,
+  All, the keyboard). Each slice's settings are read back from the hidden controls, so a saved project returns as
+  it was. The README's new section, The slice deck, is the behaviour.
 - Sound: `Deck.h`, the slice deck: Hold Music's sound whole (Buffer, Window, transport, the clock rule, Level, Pan,
   FX Send and the slices' sends, the Space, Balance, the ceiling), for any instrument built the same way. In the
   sketch as `lab.deck()`. Matches the Hold Music v38.12 sketch to within 1e-4 (the beat count is kept in double now).

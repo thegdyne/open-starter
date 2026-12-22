@@ -345,3 +345,11 @@ input[type="range"]::-webkit-slider-thumb {
 .lab-check-badge { position: fixed; left: 12px; bottom: 12px; z-index: 99; padding: 6px 10px; border-radius: 6px;
   font: 600 14px var(--mono, monospace); background: #ff3b30; color: #fff; }
 .lab-check-badge.ok { background: #2e8b57; }
+
+/* The slice deck (deck.js): keys without labels under them, a dimmed part with nothing to work on, the count keys. */
+.bare-key .key-label { display: none; }
+.dim-key { opacity: 0.28; pointer-events: none; }
+.count-block { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.count-label { font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase; color: #ffac45; }
+.lab-large .count-label { font-size: 21px; }
+.count-grid { display: grid; grid-template-columns: auto auto; gap: 4px 6px; }
