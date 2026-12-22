@@ -87,7 +87,10 @@ where modulation took it. `Lab.waveBox` draws a recorded buffer and its loop box
 
 `deck.js` (load after `lab.js`) is the slice deck's page: `Lab.deck.controls()` its control list,
 `Lab.deck.transport (c, el)` the transport keys with Tempo and SYNC, `Lab.deck.slices (c, el)` the whole Slices
-section. See The slice deck below.
+section. See The slice deck below. In a plugin give both `{ sound: true }`: the capsule then does the transport and the
+count keys, so a controller works them with the window closed, and the page shows them. Each slice's settings on the page
+follow their hidden controls, so a saved project or the capsule moving them is shown, and the Slice knobs change nothing
+until the window is cut.
 
 `Lab.look ({ readable: "large", headers: "inline" })` is the look for a panel shown at about half its size: no
 writing under 20.5 px, section titles on the line with their buttons. `Lab.check()` holds a panel to that: with

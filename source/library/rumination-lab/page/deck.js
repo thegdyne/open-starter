@@ -11,6 +11,10 @@
 //
 // With the clock, transport.host({ playing, bpm }) tells it the host's clock (the plugin's; a sketch has none), and
 // transport.grid() is whether a beat counts (Tempo not at FREE); without it, grid() is always false. slices.locks are each slice's own settings; slices.count() how many.
+//
+// In a plugin, give both { sound: true }: the sound (the capsule) then keeps Rec, Play and Rev one at a time, turns Rec
+// on after Eject and cuts the window on a count key, so they work the same from a controller with the window closed,
+// and the page only shows them. Without it (a sketch) the page does them.
 (() => {
   const Lab = window.Lab;
   const SLICES = [0, 2, 4, 8, 16], RETRIGS = [1, 2, 3, 4, 8];
@@ -99,7 +103,7 @@
   const press = state => { state.setNormalisedValue(1); state.setNormalisedValue(0); };
 
   // ---- The transport, as a tape deck's, with Tempo and SYNC ----
-  function transport(c, into, { width = 128, clock: withClock = false } = {}) {
+  function transport(c, into, { width = 128, clock: withClock = false, sound = false } = {}) {
     // Rec, Play, Rev and Stop are one at a time, and Stop is lit while none of the others is. Rec pressed again stops
     // recording and plays (Play); Stop stops whatever is going on. Eject records again.
     const stopped = () => !c.rec.isOn() && !c.play.isOn() && !c.rev.isOn();
@@ -111,15 +115,19 @@
       moving = false;
       stopKey.show();
     };
-    c.stop.valueChangedEvent.addListener(() => { if (c.stop.isOn()) only(null); });
-    c.rec.valueChangedEvent.addListener(() => {
-      if (c.rec.isOn()) only("rec");
-      else if (!moving) c.play.setNormalisedValue(1);
-      stopKey.show();
-    });
-    c.play.valueChangedEvent.addListener(() => { if (c.play.isOn()) only("play"); stopKey.show(); });
-    c.rev.valueChangedEvent.addListener(() => { if (c.rev.isOn()) only("rev"); stopKey.show(); });
-    c.eject.valueChangedEvent.addListener(() => { if (c.eject.isOn()) c.rec.setNormalisedValue(1); });
+    if (sound) {
+      for (const id of ["rec", "play", "rev"]) c[id].valueChangedEvent.addListener(() => stopKey.show());
+    } else {
+      c.stop.valueChangedEvent.addListener(() => { if (c.stop.isOn()) only(null); });
+      c.rec.valueChangedEvent.addListener(() => {
+        if (c.rec.isOn()) only("rec");
+        else if (!moving) c.play.setNormalisedValue(1);
+        stopKey.show();
+      });
+      c.play.valueChangedEvent.addListener(() => { if (c.play.isOn()) only("play"); stopKey.show(); });
+      c.rev.valueChangedEvent.addListener(() => { if (c.rev.isOn()) only("rev"); stopKey.show(); });
+      c.eject.valueChangedEvent.addListener(() => { if (c.eject.isOn()) c.rec.setNormalisedValue(1); });
+    }
     put(into, Lab.key(c.rec, { symbol: "rec", width }));
     put(into, stopKey);
     put(into, Lab.key(c.play, { symbol: "play", width }));
@@ -167,7 +175,7 @@
   // ---- Slices, as an Octatrack's: count keys, sixteen slice keys, Mute and All, and the selected slices' own settings ----
   // Built inside `into` (the Slices plate). Each slice's settings live in `locks` and go to the sound as hidden controls
   // (lock_<k>_<what>), so the plugin keeps them with its parameters.
-  function slices(c, into, { title = "Slices" } = {}) {
+  function slices(c, into, { title = "Slices", sound = false } = {}) {
     into.insertAdjacentHTML("beforeend", `
       <div class="section-label fixed-buttons"><span>${title} <span class="deck-slice-title" style="color: #ffac45; margin-left: 10px;"></span></span></div>
       <div class="transport bare-key deck-slice-keys" style="padding-top: 14px;"></div>
@@ -194,7 +202,7 @@
     window.addEventListener("blur", () => { shiftHeld = false; });
     const editing = () => {
       const n = sliceCount(), k = selected();
-      if (k === -2) return [];
+      if (k === -2 || sliceCount() === 0) return [];
       if (k < 0) return [...Array(16).keys()];
       return [...Array(n).keys()].filter(j => j === k || ((chosen >> j) & 1));
     };
@@ -230,28 +238,38 @@
       return s;
     };
     const locks = Array.from({ length: 16 }, (_, k) => fromHidden(k));
+    // Each follows its hidden controls when something else moves them: a saved project arriving, or the sound.
+    let sending = false;
+    const LOCK_PARTS = ["chance", "pitch", "level", "rev", "retrig", "nudge", "send", ...VARY.map(v => v.hidden)];
+    for (let k = 0; k < 16; k++)
+      for (const part of LOCK_PARTS)
+        c[`lock_${k}_${part}`].valueChangedEvent.addListener(() => { if (!sending) Object.assign(locks[k], fromHidden(k)); });
     const sendLock = k => {
+      sending = true;
       const s = locks[k];
       c[`lock_${k}_chance`].setScaledValue(s.chance); c[`lock_${k}_pitch`].setScaledValue(s.semitones);
       c[`lock_${k}_level`].setScaledValue(s.level); c[`lock_${k}_rev`].setScaledValue(s.reverse ? 1 : 0);
       c[`lock_${k}_retrig`].setScaledValue(s.retrig); c[`lock_${k}_nudge`].setScaledValue(s.nudge);
       c[`lock_${k}_send`].setScaledValue(s.send);
       for (const v of VARY) c[`lock_${k}_${v.hidden}`].setScaledValue(s[v.what]);
+      sending = false;
     };
     // The count keys: the one in use lit. A new count starts with every slice plain, unmuted, and none selected.
     const countKeys = [2, 4, 8, 16].map((n, i) => {
       const key = Lab.key(c["count_" + n], { symbol: "n" + n, width: 70, frame: () => (sliceCount() === n ? 1 : 0) });
       c["count_" + n].valueChangedEvent.addListener(() => {
-        if (!c["count_" + n].isOn()) return;
+        if (!c["count_" + n].isOn() || sound) return;
         c.slices_1.setScaledValue(sliceCount() === n ? 0 : i + 1);
       });
       return put(countsEl, key);
     });
     c.slices_1.valueChangedEvent.addListener(() => {
-      c.off_1.setScaledValue(0);
+      if (!sound) {
+        c.off_1.setScaledValue(0);
+        locks.forEach((s, k) => { Object.assign(s, plain()); sendLock(k); });
+      }
       chosen = 0;
       c.selected.setScaledValue(sliceCount() > 0 ? -2 : -1);
-      locks.forEach((s, k) => { Object.assign(s, plain()); sendLock(k); });
       countKeys.forEach(key => key.show());
       showSlices();
     });

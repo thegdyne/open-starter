@@ -5,6 +5,10 @@ The starter's releases: each heading is a tag, `starter-<version>`, on the merge
 
 ## Unreleased
 
+- Slice deck page: `{ sound: true }` for a plugin, where the capsule keeps Rec, Play and Rev one at a time, turns Rec on
+  after Eject and cuts the window on a count key; the page only shows them. Each slice's settings follow their hidden
+  controls when something else moves them, and the Slice knobs change no slice until the window is cut. A sketch is
+  unchanged.
 - Slice deck CCs are the fixed set (UC4 setup 15) in panel order: slice knobs 41 to 46, VARs 71 to 76, Cut into, Rev,
   Mute and All 101 to 107, Unselect, Invert, Reset, Reset All 91 to 94, transport 81 to 86. `Lab.deck.controls({ cc })`
   moves any of them.
