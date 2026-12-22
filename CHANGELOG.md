@@ -14,7 +14,7 @@ The starter's releases: each heading is a tag, `starter-<version>`, on the merge
   Grains on adds Cloud (2 to 8 deep, sprayed), Shimmer (pitch moved a little, then some an octave up) and Width (each
   grain panned). Pitched up, grains read through an 8th-order filter, so they don't alias (tested 30 dB down).
   Speed glides. Slices: up to 32 equal parts, each on or off, cut in the sound with 3 ms fades (tested at any
-  speed, backwards too). `Settings::engine` is gone: `grains`, `cloud`, `shimmer`, `width`, `slices`, `off`. In the
+  speed, backwards too). `restarts` sends it back to its start (RTZ), cutting what plays in 2 ms. `Settings::engine` is gone: `grains`, `cloud`, `shimmer`, `width`, `slices`, `off`. In the
   sketch, `window().run()` takes the same.
 - A capsule can keep its own data with a project: `saveData` and `loadData`, saved after the parameters, compressed
   (`engine/StateData.h`). Older builds still load the parameters and skip it. For a frozen buffer's audio.

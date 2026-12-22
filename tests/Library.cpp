@@ -981,6 +981,44 @@ TEST_CASE ("Library: an off slice is never heard, its neighbours are, and the cu
         }
 }
 
+TEST_CASE ("Library: RTZ sends a window back to its start, forwards or backwards, without a click", "[library]")
+{
+    for (const auto speed : { 1.0, 0.5, -1.0 })
+    {
+        auto buffer = std::make_unique<rumination::Buffer>();
+        buffer->prepare (rate, 4.0, 2);
+        for (int i = 0; i < 4 * second; ++i)
+        {
+            buffer->set (false);
+            buffer->record (chord (i));
+        }
+        buffer->set (true);
+        rumination::Window window;
+        window.prepare (rate);
+        rumination::Window::Settings settings { .size = 1.0, .speed = speed };
+        auto jump = 0.0f, last = 0.0f;
+        for (int i = 0; i < 2 * second; ++i)
+        {
+            if (i == second)
+                settings.restarts = 1;
+            window.set (settings, *buffer);
+            buffer->record ({});
+            const auto out = window.tick (*buffer);
+            if (i > second / 5)
+                jump = std::max (jump, std::abs (out.left - last));
+            last = out.left;
+            if (i == second)
+            {
+                const auto from = speed < 0.0 ? window.shownBegin (*buffer) + window.shownLength (*buffer) : window.shownBegin (*buffer);
+                INFO ("speed " << speed);
+                CHECK (std::abs (window.shownHead (*buffer) - from) < 4.0 / (4.0 * rate));   // a sample or two on
+            }
+        }
+        INFO ("speed " << speed);
+        CHECK (jump < 0.08f);
+    }
+}
+
 TEST_CASE ("Library: a buffer holds 10 minutes of stereo, its window is Position then a part of the rest, and clear forgets", "[library]")
 {
     auto buffer = std::make_unique<rumination::Buffer>();

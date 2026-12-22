@@ -216,12 +216,12 @@ EXPORT ("buffer_read") void bufferRead (Buffer* b)
 }
 EXPORT ("window_new") Window* windowNew (double rate, int seed) { auto* w = new Window; w->prepare (rate, static_cast<std::uint32_t> (seed)); return w; }
 // position, size, semitones, speed, grain, playing, grains, cloud, shimmer, width, slices, then which are off as two
-// 16-bit halves (a float holds 24 bits exactly, not 32).
+// 16-bit halves (a float holds 24 bits exactly, not 32), then how many times it has been sent back to its start.
 EXPORT ("window_set") void windowSet (Window* w, Buffer* b)
 {
     const auto off = static_cast<std::uint32_t> (std::lround (value (11))) | (static_cast<std::uint32_t> (std::lround (value (12))) << 16);
     w->set ({ value (0), value (1), value (2), value (3), value (4), isOn (5), isOn (6), value (7), value (8), value (9),
-              static_cast<int> (std::lround (value (10))), off }, *b);
+              static_cast<int> (std::lround (value (10))), off, static_cast<std::uint32_t> (std::lround (value (13))) }, *b);
 }
 EXPORT ("window_run") void windowRun (Window* w, Buffer* b, int n)
 {

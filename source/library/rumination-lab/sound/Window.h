@@ -50,6 +50,7 @@ public:
         double cloud = 0.0, shimmer = 0.0, width = 0.0;   // 0 to 1, with Grains on
         int slices = 0;           // 0 (none), or how many equal parts, up to 32
         std::uint32_t off = 0;    // slice k is off where bit k is set
+        std::uint32_t restarts = 0;   // each time it goes up, back to the start (RTZ), the grains playing cut in 2 ms
     };
 
     void prepare (double newRate, std::uint32_t seed = 1)
@@ -106,6 +107,19 @@ public:
             speed = settings.speed;
             scan = speed < 0.0 ? begin + length - 1.0 : begin;
             grains = {};
+            untilNext = 0.0;
+            lastStart = -1.0;
+            playedHit = -1e18;
+            restarted = settings.restarts;
+        }
+        if (settings.restarts != restarted)
+        {
+            // Back to the start: what is playing goes in 2 ms, and the scan starts again at the window's start.
+            restarted = settings.restarts;
+            for (auto& g : grains)
+                if (g.remaining > 0.0 && g.cut < 0.0)
+                    g.cut = 0.002 * rate;
+            scan = speed < 0.0 ? begin + length - 1.0 : begin;
             untilNext = 0.0;
             lastStart = -1.0;
             playedHit = -1e18;
@@ -468,7 +482,7 @@ private:
     Settings settings;
     Glide gain;
     std::array<Grain, most> grains {};
-    std::uint32_t seen = 0, random = 1;
+    std::uint32_t seen = 0, random = 1, restarted = 0;
     bool wasPlaying = false;
     double cleanSpan = 2048.0, widest = 512.0, lastStart = -1.0, playedHit = -1e18;
     std::array<float, 4096> region {};
