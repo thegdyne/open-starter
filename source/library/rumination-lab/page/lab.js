@@ -590,7 +590,8 @@ window.Lab = (() => {
     }
     // Labels on top of each other: two control or key labels in a section that touch.
     for (const box of panel.querySelectorAll(".plate, .well")) {
-      const labels = [...box.querySelectorAll(".ctrl-label, .key-label, .att-word")].filter(seen).map(el => [el, el.getBoundingClientRect()]);
+      const inked = el => { const r = document.createRange(); r.selectNodeContents(el); return r.getBoundingClientRect(); };
+      const labels = [...box.querySelectorAll(".ctrl-label, .key-label, .att-word")].filter(el => seen(el) && el.textContent.trim()).map(el => [el, inked(el)]);
       for (let i = 0; i < labels.length; i++) for (let j = i + 1; j < labels.length; j++) {
         const [a, ra] = labels[i], [b, rb] = labels[j];
         const gap = 3 * scale;

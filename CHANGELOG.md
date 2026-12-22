@@ -5,6 +5,9 @@ The starter's releases: each heading is a tag, `starter-<version>`, on the merge
 
 ## Unreleased
 
+- Page: large look, attenuverters are narrower and steady: the word (MOD, VAR) sits over the amount, the amount is in
+  Barlow Semi Condensed with figures all one width in a box of fixed size, and the knob is closer to it. A long value
+  under a knob no longer pushes its neighbours along. `Lab.check` measures touching labels by their writing.
 - Page: with `readable: "large"` the main knobs are 60 px unless `knobSize` says otherwise.
 - Page: `Lab.check()` also finds writing cut off (taller than its line, or clipped by its box) and control or key
   labels touching each other. Large section titles get a 28 px line, so they are no longer cut at the top.

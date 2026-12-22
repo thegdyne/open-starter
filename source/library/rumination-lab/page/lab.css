@@ -196,7 +196,7 @@ html, body {
 }
 .ctrl-label.val { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--brass-hi); }
 .ctrl { position: relative; display: flex; align-items: center; justify-content: center; gap: 8px; cursor: ns-resize; }
-.ctrl-main { display: flex; flex-direction: column; align-items: center; gap: 2px; width: 62px; }
+.ctrl-main { display: flex; flex-direction: column; align-items: center; gap: 2px; width: 62px; min-width: 0; }
 .ctrl .att-wrap { margin-bottom: 14px; padding-top: 9px; }
 .ctrl .cc-badge { top: -3px; right: 0; }
 .knob-wrap { width: 52px; height: 52px; position: relative; display: flex; align-items: center; justify-content: center; }
@@ -306,7 +306,14 @@ input[type="range"]::-webkit-slider-thumb {
 .lab-large .src-badge { font-size: 20.5px; line-height: 20px; height: 22px; padding: 0 4px; }
 .lab-large .att-val { font-size: 20.5px; line-height: 21px; height: 22px; }
 .lab-large .att-word { font-size: 20.5px; color: #d8c8a6; }
-.lab-large .att-num { width: 4.2ch; }
+/* Large: the word (MOD, VAR) over the amount, so the attenuverter is no wider than its box; the amount in a condensed
+   face with figures all one width, in a box that never changes size, so turning a knob moves nothing around it; and
+   the knob close to its attenuverter. */
+.lab-large .ctrl { gap: 5px; }
+.lab-large .att-val { flex-direction: column; height: auto; gap: 0; }
+.lab-large .att-word { letter-spacing: 0.04em; line-height: 22px; }
+.lab-large .att-num { font-family: "Barlow Semi Condensed", var(--label); font-weight: 500; font-variant-numeric: tabular-nums;
+  width: 2.85em; padding: 0 2px; letter-spacing: -0.03em; box-sizing: border-box; overflow: hidden; height: 22px; line-height: 22px; }
 .lab-large .key-label { font-size: 21px; }
 .lab-large .section-label { font-size: 20px; line-height: 28px; }
 .lab-large .pill-btn, .lab-large .resets .pill-btn { font-size: 20.5px; }
