@@ -131,7 +131,8 @@
                   in grains, so speed and pitch are apart. s.buffer.run(input, { on, clear }) each block, then for each
                   window (made once: s.w = s.buffer.window()) s.w.run({ position 0-1, size 0-1 (of what lies from Position to
                   the newest sound), semitones, speed -2 to 2 (1 as recorded, 0 holds a spot, below 0 backwards), grain
-                  seconds 0.01-0.5 }): its left, right, begin, size, head. s.buffer.pictures([from, to], [wholeFrom, wholeTo])
+                  seconds 0.01-0.5, playing (its transport: off fades out, on again starts from its start) }): its
+                  left, right, begin, size, head. s.buffer.pictures([from, to], [wholeFrom, wholeTo])
                   about 30 times a second: wave, zoom (800 peaks each), on, recorded (seconds).
                   A window is a loop of exactly its length: nothing past its end is heard, and the join is a 10 ms
                   crossfade, so it never clicks. Use it for any buffer played in grains; don't write another.

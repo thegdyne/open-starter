@@ -32,6 +32,7 @@ public:
         double semitones = 0.0;
         double speed = 1.0;       // -2 to 2
         double grain = 0.1;       // seconds, 0.01 to 0.5
+        bool playing = true;      // its transport: stopped, it fades out; played again, it starts from its start
     };
 
     void prepare (double newRate, std::uint32_t seed = 1)
@@ -65,10 +66,13 @@ public:
     // One frame of the window, after the buffer has recorded it. Nothing while the buffer isn't frozen.
     Frame tick (const Buffer& buffer) noexcept
     {
-        gain.to = buffer.isOn() ? 1.0 : 0.0;
-        if (buffer.freezeCount() != seen && buffer.isOn())
+        const auto play = buffer.isOn() && settings.playing;
+        gain.to = play ? 1.0 : 0.0;
+        const auto again = play && ! wasPlaying && gain.now < 1e-5;   // played after it had faded out
+        wasPlaying = play;
+        if ((buffer.freezeCount() != seen && buffer.isOn()) || again)
         {
-            // A new freeze: start at the window's beginning, with nothing left over from the last one.
+            // A new freeze, or Play: start at the window's beginning (its end, backwards), with nothing left over.
             seen = buffer.freezeCount();
             begin = toBegin;
             length = toLength;
@@ -77,7 +81,7 @@ public:
             untilNext = 0.0;
         }
         const auto level = gain.tick (fade);
-        if (level < 1e-5 && ! buffer.isOn())
+        if (level < 1e-5 && ! play)
             return {};
 
         begin += (toBegin - begin) * slide;
@@ -168,6 +172,7 @@ private:
     Glide gain;
     std::array<Grain, most> grains {};
     std::uint32_t seen = 0, random = 1;
+    bool wasPlaying = false;
     double toBegin = 0.0, begin = 0.0, toLength = 1.0, length = 1.0, scan = 0.0, untilNext = 0.0;
 };
 }

@@ -638,6 +638,51 @@ TEST_CASE ("Library: a window is a loop of exactly its length: nothing past its 
     CHECK (biggestJump < 0.08f);
 }
 
+TEST_CASE ("Library: a window's transport: stopped it fades out and holds still, played it starts again from its start", "[library]")
+{
+    auto buffer = std::make_unique<rumination::Buffer>();
+    buffer->prepare (rate, 4.0, 2);
+    rumination::Window window;
+    window.prepare (rate);
+    for (int i = 0; i < 4 * second; ++i)
+    {
+        buffer->set (false);
+        buffer->record (chord (i));
+    }
+    buffer->set (true);
+    rumination::Window::Settings settings { .position = 0.25, .size = 0.5 };
+    const auto run = [&] (double seconds) {
+        auto loudest = 0.0f, last = 0.0f, jump = 0.0f;
+        for (int i = 0; i < static_cast<int> (seconds * rate); ++i)
+        {
+            window.set (settings, *buffer);
+            buffer->record ({});
+            const auto out = window.tick (*buffer);
+            if (i > second * 3 / 10)   // the fade is 15 ms a step: gone by 0.3 s
+                loudest = std::max (loudest, std::abs (out.left));
+            jump = std::max (jump, std::abs (out.left - last));
+            last = out.left;
+        }
+        return std::pair { loudest, jump };
+    };
+    run (1.3);
+    settings.playing = false;
+    const auto [stopped, stopJump] = run (0.5);
+    CHECK (stopped < 1e-6f);
+    CHECK (stopJump < 0.05f);
+    const auto heldAt = window.shownHead (*buffer);
+    run (0.5);
+    CHECK (window.shownHead (*buffer) == heldAt);   // stopped, it doesn't move on
+    settings.playing = true;
+    window.set (settings, *buffer);
+    buffer->record ({});
+    window.tick (*buffer);
+    CHECK (std::abs (window.shownHead (*buffer) - window.shownBegin (*buffer)) < 2.0 / (4.0 * rate));   // from its start
+    const auto [playing, playJump] = run (0.5);
+    CHECK (playing > 0.2f);
+    CHECK (playJump < 0.05f);
+}
+
 TEST_CASE ("Library: a window's speed is apart from its pitch: slower, held and backwards keep the pitch", "[library]")
 {
     for (const auto speed : { 0.5, 0.0, -1.0, 2.0 })
