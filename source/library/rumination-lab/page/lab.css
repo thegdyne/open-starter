@@ -299,20 +299,20 @@ input[type="range"]::-webkit-slider-thumb {
 .lab-hide-cc .cc-badge { display: none !important; }
 
 /* Readable, large (Lab.look({ readable: "large" })): for a panel shown at about half its size. Every piece of writing
-   is at least 19.5 px here, so at the usual laptop size (the panel shown at about 0.53) none is under 10 px on screen,
+   is at least 20.5 px here, so at the usual laptop size (the panel shown at about 0.5) none is under 10 px on screen,
    which Lab.check holds it to. */
-.lab-large .ctrl-label { font-size: 19px; line-height: 22px; height: 22px; color: #efe2c4; }
+.lab-large .ctrl-label { font-size: 21px; line-height: 24px; height: 24px; color: #efe2c4; }
 .lab-large .cc-badge { font-size: 12px; line-height: 15px; }
-.lab-large .src-badge { font-size: 19.5px; line-height: 20px; height: 22px; padding: 0 4px; }
-.lab-large .att-val { font-size: 19.5px; line-height: 21px; height: 22px; }
-.lab-large .att-word { font-size: 19.5px; color: #d8c8a6; }
+.lab-large .src-badge { font-size: 20.5px; line-height: 20px; height: 22px; padding: 0 4px; }
+.lab-large .att-val { font-size: 20.5px; line-height: 21px; height: 22px; }
+.lab-large .att-word { font-size: 20.5px; color: #d8c8a6; }
 .lab-large .att-num { width: 4.2ch; }
-.lab-large .key-label { font-size: 19px; }
+.lab-large .key-label { font-size: 21px; }
 .lab-large .section-label { font-size: 20px; }
-.lab-large .pill-btn, .lab-large .resets .pill-btn { font-size: 19.5px; }
+.lab-large .pill-btn, .lab-large .resets .pill-btn { font-size: 20.5px; }
 .lab-large .section-label .resets .pill-btn { height: 32px; }
-.lab-large .choice-row .pill-btn { font-size: 19.5px; height: 34px; }
-.lab-large .input-strip, .lab-large .input-strip span, .lab-large .output-strip, .lab-large .subbrand { font-size: 19.5px; }
+.lab-large .choice-row .pill-btn { font-size: 20.5px; height: 34px; }
+.lab-large .input-strip, .lab-large .input-strip span, .lab-large .output-strip, .lab-large .subbrand { font-size: 20.5px; }
 .lab-large .nameplate { font-size: 20px; }
 /* Large: the attenuverters' source tags (which phase of the modulation each takes) are left off; their colour on
    the dial says the same, and the room goes to readable writing. */
