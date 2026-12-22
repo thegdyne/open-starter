@@ -754,7 +754,7 @@ TEST_CASE ("Library: the Clean engine stretches a held chord without beating, at
         auto energy = 0.0;
         for (int i = 0; i < 3 * second; ++i)
         {
-            window.set ({ .position = 0.0, .size = 1.0, .speed = speed, .engine = 0 }, *buffer);
+            window.set ({ .position = 0.0, .size = 1.0, .speed = speed }, *buffer);
             buffer->record ({});
             const auto out = window.tick (*buffer);
             if (i > second / 5)
@@ -792,7 +792,7 @@ TEST_CASE ("Library: the Clean engine plays each hit once and on time, slower or
         std::vector<float> out;
         for (int i = 0; i < 6 * second; ++i)
         {
-            window.set ({ .position = 0.0, .size = 1.0, .speed = speed, .engine = 0 }, *buffer);
+            window.set ({ .position = 0.0, .size = 1.0, .speed = speed }, *buffer);
             buffer->record ({});
             out.push_back (window.tick (*buffer).left);
         }
@@ -830,6 +830,155 @@ TEST_CASE ("Library: a window's speed is apart from its pitch: slower, held and 
     const auto up = playWindow ({ .position = 0.0, .size = 1.0, .semitones = 12.0, .speed = 0.5, .grain = 0.1 }, 2.0);
     CHECK (up.left440.amount() > 0.2);   // an octave up at half speed
     CHECK (up.left220.amount() < 0.05);
+}
+
+namespace
+{
+// How much of a window's left side is the 220 Hz note, 1 being all of it, over `seconds` after the first fifth; and how
+// loud it is (RMS), and its right side's.
+struct Pure
+{
+    double purity = 0.0, loudness = 0.0, right = 0.0;
+};
+Pure purityOf (rumination::Window::Settings settings, double seconds = 3.0, double hz = 220.0)
+{
+    auto buffer = std::make_unique<rumination::Buffer>();
+    buffer->prepare (rate, 4.0, 2);
+    for (int i = 0; i < 4 * second; ++i)
+    {
+        buffer->set (false);
+        buffer->record (chord (i));
+    }
+    buffer->set (true);
+    rumination::Window window;
+    window.prepare (rate);
+    Tone note { hz };
+    auto energy = 0.0, rightEnergy = 0.0;
+    const auto counted = static_cast<int> ((seconds - 0.2) * rate);
+    for (int i = 0; i < static_cast<int> (seconds * rate); ++i)
+    {
+        window.set (settings, *buffer);
+        buffer->record ({});
+        const auto out = window.tick (*buffer);
+        if (i >= static_cast<int> (seconds * rate) - counted)
+        {
+            note.add (out.left, i);
+            energy += static_cast<double> (out.left) * out.left;
+            rightEnergy += static_cast<double> (out.right) * out.right;
+        }
+    }
+    const auto rms = std::sqrt (energy / counted), amplitude = note.amount() * 0.5;
+    return { amplitude * amplitude / 2.0 / std::max (1e-12, rms * rms), rms, std::sqrt (rightEnergy / counted) };
+}
+}
+
+TEST_CASE ("Library: Grains on, at Cloud, Shimmer and Width 0, a window is as clean as with Grains off, at any grain size", "[library]")
+{
+    for (const auto grain : { 0.01, 0.03, 0.1, 0.5 })
+        for (const auto speed : { 1.0, 0.5, -0.5, 0.0, 2.0 })
+        {
+            const auto heard = purityOf ({ .speed = speed, .grain = grain, .grains = true });
+            INFO ("grain " << grain << " speed " << speed);
+            CHECK (heard.purity > 0.95);
+            CHECK (std::abs (heard.loudness - 0.354) < 0.06);   // the note's own level, 0.5 peak
+        }
+}
+
+TEST_CASE ("Library: pitched up, a window doesn't alias", "[library]")
+{
+    // A 10 kHz note two octaves up is 40 kHz, above what can be played: read through the filter, little of its
+    // fold-back at 8 kHz is heard.
+    auto buffer = std::make_unique<rumination::Buffer>();
+    buffer->prepare (rate, 4.0, 2);
+    for (int i = 0; i < 4 * second; ++i)
+    {
+        buffer->set (false);
+        const auto v = static_cast<float> (0.5 * std::sin (6.283185307179586 * 10000.0 * i / rate) + 0.5 * std::sin (6.283185307179586 * 220.0 * i / rate));
+        buffer->record ({ v, v });
+    }
+    buffer->set (true);
+    rumination::Window window;
+    window.prepare (rate);
+    Tone folded { 8000.0 }, wanted { 880.0 };
+    for (int i = 0; i < 2 * second; ++i)
+    {
+        window.set ({ .semitones = 24.0, .speed = 0.5 }, *buffer);
+        buffer->record ({});
+        const auto out = window.tick (*buffer);
+        if (i > second / 5)
+        {
+            folded.add (out.left, i);
+            wanted.add (out.left, i);
+        }
+    }
+    CHECK (wanted.amount() > 0.2);
+    CHECK (folded.amount() < 0.03 * wanted.amount());   // 30 dB down
+}
+
+TEST_CASE ("Library: Cloud, Shimmer and Width keep a window about as loud, and Width moves it across", "[library]")
+{
+    const auto clean = purityOf ({ .grains = true });
+    for (const auto cloud : { 0.2, 0.5, 1.0 })
+    {
+        const auto heard = purityOf ({ .grains = true, .cloud = cloud });
+        INFO ("cloud " << cloud);
+        CHECK (heard.loudness > 0.6 * clean.loudness);
+        CHECK (heard.loudness < 1.5 * clean.loudness);
+    }
+    const auto shimmer = purityOf ({ .grains = true, .shimmer = 1.0 });
+    CHECK (shimmer.loudness > 0.6 * clean.loudness);
+    CHECK (shimmer.purity < 0.9);   // it is heard
+    const auto wide = purityOf ({ .grains = true, .width = 1.0 });
+    CHECK (wide.loudness > 0.6 * clean.loudness);
+    CHECK (wide.loudness < 1.5 * clean.loudness);
+    CHECK (std::abs (wide.loudness / wide.right - clean.loudness / clean.right) > 0.0);   // left and right no longer move as one
+    const auto ignored = purityOf ({ .grains = false, .cloud = 1.0, .shimmer = 1.0, .width = 1.0 });
+    CHECK (ignored.purity > 0.95);   // Grains off: none of them
+}
+
+TEST_CASE ("Library: an off slice is never heard, its neighbours are, and the cuts don't click", "[library]")
+{
+    // Quarter-second notes, 220, 330, 440 and 550 Hz; the window is one second of them, in four slices, the second off.
+    const auto note = [] (int i) {
+        const auto hz = std::array { 220.0, 330.0, 440.0, 550.0 }[static_cast<std::size_t> (i / (second / 4)) % 4];
+        const auto v = static_cast<float> (0.5 * std::sin (6.283185307179586 * hz * static_cast<double> (i) / rate));
+        return rumination::Frame { v, v };
+    };
+    for (const auto speed : { 1.0, 0.5, -1.0 })
+        for (const auto grains : { false, true })
+        {
+            auto buffer = std::make_unique<rumination::Buffer>();
+            buffer->prepare (rate, 4.0, 2);
+            for (int i = 0; i < second; ++i)
+            {
+                buffer->set (false);
+                buffer->record (note (i));
+            }
+            buffer->set (true);
+            rumination::Window window;
+            window.prepare (rate);
+            Tone t220 { 220.0 }, t330 { 330.0 }, t440 { 440.0 }, t550 { 550.0 };
+            auto jump = 0.0f, last = 0.0f;
+            for (int i = 0; i < 4 * second; ++i)
+            {
+                window.set ({ .speed = speed, .grains = grains, .slices = 4, .off = 0b0010 }, *buffer);
+                buffer->record ({});
+                const auto out = window.tick (*buffer);
+                if (i > second / 2)
+                {
+                    for (auto* t : { &t220, &t330, &t440, &t550 })
+                        t->add (out.left, i);
+                    jump = std::max (jump, std::abs (out.left - last));
+                }
+                last = out.left;
+            }
+            INFO ("speed " << speed << " grains " << grains);
+            CHECK (t330.amount() < 0.02);
+            CHECK (t220.amount() > 0.05);
+            CHECK (t440.amount() > 0.05);
+            CHECK (t550.amount() > 0.05);
+            CHECK (jump < 0.08f);
+        }
 }
 
 TEST_CASE ("Library: a buffer holds 10 minutes of stereo, its window is Position then a part of the rest, and clear forgets", "[library]")

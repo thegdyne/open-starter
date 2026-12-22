@@ -36,7 +36,7 @@ Header-only C++, namespace `rumination`. Each has `prepare (sampleRate)` and can
 | `Capacitors.h` | Charge up as heads go round, then burst: fold, ring, throw the head and kick the Lorenz |
 | `Freeze.h` | Always recording the last few seconds, mono or stereo; frozen, loops a part with Position, Size and Pitch. Moves slide and never bend the pitch. `prepare (rate, seconds, channels)`. Position from the oldest or the newest (`fromNewest`), a close-up around the loop (`zoom`), hits (`snap`, `takeHit`) and `restart` |
 | `Buffer.h` | Always recording up to 10 minutes, mono or stereo (16-bit); frozen, holds what it had and carries on recording. `clear()`, `peaks()` for a close-up drawn from the sound itself, and `saved()` / `restore()` so a frozen buffer comes back with its project |
-| `Window.h` | A window into a frozen `Buffer`, played in grains: Position, Size (of what lies from Position to the newest sound), Pitch, Speed (-2 to 2, backwards below 0) apart from Pitch, a transport, and two engines. Clean lines each grain up on the waveform (WSOLA) so a held chord stays pure at any speed, and plays each hit once, on time and sharp; Grain is grains of Grain's length. A loop of exactly its length |
+| `Window.h` | A window into a frozen `Buffer`, played in grains: Position, Size (of what lies from Position to the newest sound), Pitch, Speed (-2 to 2, backwards below 0, gliding) apart from Pitch, and a transport. Every grain is lined up on the waveform (WSOLA), so a held chord stays pure at any speed and grain size, and each hit plays once, on time and sharp. Pitched up, grains are read through a filter so they don't alias. Grains on: Grain's length, Cloud, Shimmer and Width, all clean at 0. Slices: up to 32 equal parts, each one on or off. A loop of exactly its length |
 | `Sloths.h` | Three slow chaotic double scrolls, each seen from three sides, seeded so two copies differ |
 | `Breakup.h` | A PT2399 pushed too far: clean up to 1200 ms of delay, then a 1-bit coder whose clock falls away |
 | `Onset.h` | Hears hits (a drum, a plucked note, a syllable): a fast envelope jumping clear above a slow one |
@@ -66,8 +66,9 @@ takes the sound as it came. The page has `Lab.input (c)` in its header.
 playhead, a head) never reads past the window's end: a read that reaches the end carries on from the
 start, and the last 10 ms crossfade, equal power, into what leads into the start. So a loop cut on the
 notes you selected is exactly those notes, and the join doesn't click wherever it falls, with no
-zero-crossing snap. Grains overlap four deep with a raised cosine, so at Speed 1 and Pitch 0 they add up
-to the sound itself; away from Speed 1 where they start is sprayed by up to 10 ms, so no note cancels.
+zero-crossing snap. Grains overlap with a raised cosine, each placed where its waveform continues the
+one before, so at Speed 1 and Pitch 0 they add up to the sound itself and away from it no note beats or
+cancels. Pitched up, grains don't alias. A slice turned off is never heard, cut where it is in the sound.
 `Window.h` does all of this: a new buffer player uses it, or does the same and has the same test
 (`tests/Library.cpp`, "a window is a loop of exactly its length").
 

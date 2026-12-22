@@ -10,14 +10,21 @@
 
 // A window into a frozen Buffer, played in grains, so its speed and its pitch are apart: Speed walks through the
 // window (1 as recorded, 0.5 half as fast at the same pitch, 0 holding one spot, below 0 backwards), Pitch is how fast
-// each grain plays. From Hold Music. Two engines:
+// each grain plays. From Hold Music.
 //
-// Clean, for a stretch that sounds like the sound itself, only slower or faster: 43 ms grains overlapping by half,
-// each placed where its waveform best continues the one before (WSOLA: searched 11 ms either way), so held notes don't
-// beat or cancel. A hit is played once, sharp: the grain before it stops where the hit begins, and the hit starts its
-// own grain, which rises in 2 ms. At Speed 1 and Pitch 0 every grain continues the last exactly: the sound itself.
+// Every grain is placed where its waveform best continues the one before (WSOLA: searched up to 11 ms either way), so
+// held notes don't beat or cancel, and a stretch sounds like the sound itself, only slower or faster. A hit is played
+// once, sharp: the grain before it stops where the hit begins, and the hit starts its own grain, which rises in 2 ms.
+// At Speed 1 and Pitch 0 every grain continues the last exactly: the sound itself. Pitched up, each grain is read
+// through a filter as wide as its step, so it doesn't alias. Speed glides, so turning it never jumps.
 //
-// Grain, the creative one: grains of Grain's length, four deep, sprayed by up to 10 ms away from Speed 1.
+// Grains off: 43 ms grains overlapping by half. Grains on: grains of Grain's length, and three amounts, all clean at 0.
+// Cloud overlaps more grains (2 to 8 deep) and sprays where they start, from a smear to a wash; Shimmer moves each
+// grain's pitch a little, then sends some up an octave; Width pans each grain somewhere across the stereo field.
+//
+// Slices cut the window into equal parts, which can each be turned off: an off slice is never heard. Each grain fades
+// out in 3 ms as it reads into an off slice and back in as it leaves, so slices are cut where they are in the sound,
+// at any Speed, Pitch or direction.
 //
 // Position is where the window starts, across what was frozen, oldest on the left. Size is the part of what lies from
 // there to the newest sound, so the knob is never dead. The window is a loop: a grain that reaches its end carries on
@@ -29,7 +36,7 @@ class Window
 {
 public:
     static constexpr double shortest = 0.04;   // seconds of window
-    static constexpr int most = 8;             // grains at once
+    static constexpr int most = 12;            // grains at once
 
     struct Settings
     {
@@ -37,9 +44,12 @@ public:
         double size = 1.0;        // 0 to 1, of what lies from Position to the newest sound
         double semitones = 0.0;
         double speed = 1.0;       // -2 to 2
-        double grain = 0.1;       // seconds, 0.01 to 0.5 (the Grain engine)
+        double grain = 0.1;       // seconds, 0.01 to 0.5, with Grains on
         bool playing = true;      // its transport: stopped, it fades out; played again, it starts from its start
-        int engine = 0;           // 0 Clean, 1 Grain
+        bool grains = false;
+        double cloud = 0.0, shimmer = 0.0, width = 0.0;   // 0 to 1, with Grains on
+        int slices = 0;           // 0 (none), or how many equal parts, up to 32
+        std::uint32_t off = 0;    // slice k is off where bit k is set
     };
 
     void prepare (double newRate, std::uint32_t seed = 1)
@@ -47,11 +57,11 @@ public:
         rate = newRate;
         random = seed * 2654435761u + 1u;
         cleanSpan = std::round (0.0427 * rate);   // 2048 at 48 kHz
-        cleanHop = std::round (cleanSpan / 2.0);
-        reach = std::round (0.0107 * rate);       // how far either way a grain may move to line up
+        widest = std::round (0.0107 * rate);  // how far either way a grain may move to line up
         lastStart = -1.0;
         playedHit = -1e18;
         fade = glideOver (0.015, rate);
+        gate = 1.0 / (0.003 * rate);
         slide = glideOver (0.03, rate);
         gain = {};
         grains = {};
@@ -59,6 +69,7 @@ public:
         toBegin = begin = 0.0;
         toLength = length = 1.0;
         scan = 0.0;
+        speed = 1.0;
         untilNext = 0.0;
     }
 
@@ -68,6 +79,10 @@ public:
         settings = s;
         settings.speed = std::clamp (s.speed, -2.0, 2.0);
         settings.grain = std::clamp (s.grain, 0.01, 0.5);
+        settings.cloud = std::clamp (s.cloud, 0.0, 1.0);
+        settings.shimmer = std::clamp (s.shimmer, 0.0, 1.0);
+        settings.width = std::clamp (s.width, 0.0, 1.0);
+        settings.slices = std::clamp (s.slices, 0, 32);
         const auto whole = static_cast<double> (buffer.length()), first = static_cast<double> (buffer.firstHeld());
         const auto least = std::round (shortest * rate);
         toBegin = std::min (std::round (first + std::clamp (s.position, 0.0, 1.0) * (whole - first)), whole - least);
@@ -88,7 +103,8 @@ public:
             seen = buffer.freezeCount();
             begin = toBegin;
             length = toLength;
-            scan = settings.speed < 0.0 ? begin + length - 1.0 : begin;
+            speed = settings.speed;
+            scan = speed < 0.0 ? begin + length - 1.0 : begin;
             grains = {};
             untilNext = 0.0;
             lastStart = -1.0;
@@ -100,32 +116,18 @@ public:
 
         begin += (toBegin - begin) * slide;
         length += (toLength - length) * slide;
+        speed += (settings.speed - speed) * slide;
+        if (std::abs (settings.speed - speed) < 1e-6)
+            speed = settings.speed;
 
-        const auto backwards = settings.speed < 0.0;
         untilNext -= 1.0;
         if (untilNext <= 0.0)
-        {
-            if (settings.engine == 0)
-            {
-                untilNext += cleanHop;
-                startClean (buffer, backwards ? -step : step);
-            }
-            else
-            {
-                // A new grain every quarter of a grain, where the scan is. Away from Speed 1 the grains no longer line
-                // up, and a steady spacing would cancel some notes outright, so where they start is sprayed by 10 ms.
-                const auto grainSamples = std::max (16.0, settings.grain * rate);
-                untilNext += grainSamples / 4.0;
-                const auto spray = 0.01 * rate * std::min (1.0, std::abs (1.0 - std::abs (settings.speed))) * (noise() * 2.0 - 1.0);
-                start (scan + spray, grainSamples, backwards ? -step : step, 0.5, false);
-                lastStart = -1.0;
-            }
-        }
+            startNext (buffer);
 
         Frame out;
         for (auto& g : grains)
         {
-            if (g.left <= 0.0)
+            if (g.remaining <= 0.0)
                 continue;
             auto shape = 0.5 - 0.5 * std::cos (6.283185307179586 * g.age / g.span);
             if (g.sharp && g.age < g.span / 2.0)
@@ -135,18 +137,28 @@ public:
                 shape *= g.cut / (0.002 * rate);   // stopped where a hit begins: down in 2 ms
                 g.cut -= 1.0;
                 if (g.cut <= 0.0)
-                    g.left = 0.0;
+                    g.remaining = 0.0;
             }
-            const auto heard = looped (buffer, g.at);
-            out.left += static_cast<float> (shape * g.weight) * heard.left;
-            out.right += static_cast<float> (shape * g.weight) * heard.right;
+            if (settings.slices > 1)
+            {
+                // Towards whether the slice it reads 1.5 ms from now is on, so it is half faded at the cut.
+                const auto to = sliceOn (g.at + 0.0015 * rate * g.step) ? 1.0 : 0.0;
+                g.open = to > g.open ? std::min (to, g.open + gate) : std::max (to, g.open - gate);
+                shape *= g.open;
+            }
+            if (shape > 0.0)
+            {
+                const auto heard = read (buffer, g);
+                out.left += static_cast<float> (shape * g.weight * g.left) * heard.left;
+                out.right += static_cast<float> (shape * g.weight * g.right) * heard.right;
+            }
             g.at += g.step;
             g.age += 1.0;
-            g.left -= 1.0;
+            g.remaining -= 1.0;
         }
 
         // The scan walks through the window and goes round.
-        scan += settings.speed;
+        scan += speed;
         if (scan >= begin + length)
             scan = begin + std::fmod (scan - begin, std::max (1.0, length));
         else if (scan < begin)
@@ -165,9 +177,62 @@ public:
 private:
     struct Grain
     {
-        double at = 0.0, step = 1.0, age = 0.0, span = 1.0, left = 0.0, weight = 0.5, cut = -1.0;
+        double at = 0.0, step = 1.0, age = 0.0, span = 1.0, remaining = 0.0, weight = 0.5, cut = -1.0;
         bool sharp = false;
+        double left = 1.0, right = 1.0, open = 1.0;   // its pan, and its slice gate
+        bool filtered = false;                        // pitched up: read through its filter
+        double fed = 0.0;
+        std::array<std::array<double, 5>, 4> filter {};
+        std::array<std::array<double, 2>, 8> state {};
+        std::array<Frame, 4> history {};
     };
+
+    // Whether the slice under a place is on.
+    bool sliceOn (double place) const noexcept
+    {
+        const auto span = std::max (1.0, length);
+        const auto into = std::fmod (std::fmod (place - begin, span) + span, span) / span;
+        const auto k = std::min (settings.slices - 1, static_cast<int> (into * settings.slices));
+        return ((settings.off >> k) & 1u) == 0u;
+    }
+
+    // The next grain: how long, how often, where (lined up, then sprayed by Cloud), its pitch and its pan.
+    void startNext (const Buffer& buffer) noexcept
+    {
+        const auto backwards = speed < 0.0;
+        const auto on = settings.grains;
+        const auto span = on ? std::max (0.01 * rate, settings.grain * rate) : cleanSpan;
+        const auto deep = on ? 2 + static_cast<int> (settings.cloud * 6.999) : 2;   // Hann adds up flat at any whole depth
+        const auto hop = std::max (0.002 * rate, span / deep);
+        untilNext += hop;
+
+        // Lined up, the grains add as one (2 / deep each); sprayed, as many (power, Hann's 3/8 each). Between, between.
+        const auto cloud = on ? settings.cloud : 0.0;
+        const auto weight = (1.0 - cloud) * 2.0 / deep + cloud / std::sqrt (0.375 * deep);
+        auto grainStep = backwards ? -step : step;
+        auto left = 1.0, right = 1.0;
+        if (on && settings.shimmer > 0.0)
+        {
+            grainStep *= std::exp2 ((noise() * 2.0 - 1.0) * std::min (settings.shimmer, 0.5) * 0.4 / 12.0);
+            if (noise() < (settings.shimmer - 0.5) * 0.8)
+                grainStep *= 2.0;
+        }
+        if (on && settings.width > 0.0)
+        {
+            const auto pan = (noise() * 2.0 - 1.0) * settings.width;
+            left = std::sqrt (1.0 - pan);
+            right = std::sqrt (1.0 + pan);
+        }
+        const auto spray = cloud * std::max (0.5 * span, 0.02 * rate);
+        if (cloud > 0.25)
+        {
+            // Sprayed this far, lining up is lost in it: placed by the scan alone.
+            start (scan + spray * (noise() * 2.0 - 1.0), span, grainStep, weight, false, left, right);
+            lastStart = -1.0;
+            return;
+        }
+        place (buffer, span, hop, grainStep, weight, left, right, spray);
+    }
 
     // One mono sample of the window as a loop, for lining grains up.
     float mono (const Buffer& buffer, double place) const noexcept
@@ -176,32 +241,43 @@ private:
         return f.left + f.right;
     }
 
-    // Clean: the next grain, where the scan is, moved up to `reach` either way to where its waveform best continues the
-    // grain before. Playing forwards, a hit is played once: grains before it stop short of it, and once the scan has
-    // reached it, it starts a grain of its own.
-    void startClean (const Buffer& buffer, double grainStep) noexcept
+    // The next grain, where the scan is, moved up to `reach` either way to where its waveform best continues the grain
+    // before, then sprayed by up to `spray`. Playing forwards, a hit is played once: grains before it stop short of it,
+    // and once the scan has reached it, it starts a grain of its own.
+    void place (const Buffer& buffer, double span, double hop, double grainStep, double weight, double left, double right, double spray) noexcept
     {
-        const auto target = scan, natural = lastStart + cleanHop * grainStep;
-        if (lastStart < -0.5 || std::abs (natural - target) > 4.0 * reach
-            || (std::abs (settings.speed - 1.0) < 1e-9 && std::abs (grainStep - 1.0) < 1e-9))
+        const auto baseStep = speed < 0.0 ? -step : step;
+        const auto reach = std::min (widest, std::max (16.0, span / 2.0));
+        const auto sprayed = [&] (double at) { return spray > 0.0 ? at + spray * (noise() * 2.0 - 1.0) : at; };
+        const auto target = scan, natural = lastStart + hop * baseStep;
+        // How far the last grain's continuation is from the scan, past what Speed and Pitch apart account for.
+        const auto jumped = lastStart < -0.5 || std::abs (natural - target) - hop * std::abs (speed - baseStep) > 4.0 * reach;
+        if (jumped || (std::abs (speed - 1.0) < 1e-9 && std::abs (baseStep - 1.0) < 1e-9))
         {
             // The first grain, one after a jump (the window moved, or went round), or Speed 1 at Pitch 0: no searching.
-            const auto place = lastStart < -0.5 || std::abs (natural - target) > 4.0 * reach ? target : natural;
-            start (place, cleanSpan, grainStep, 1.0, false);
-            lastStart = place;
+            const auto at = jumped ? target : natural;
+            start (sprayed (at), span, grainStep, weight, false, left, right);
+            lastStart = at;
             return;
         }
 
+        // Where to look, kept inside the window when it has room, so a grain near its start isn't taken from its end.
         auto lowest = target - reach, highest = target + reach;
-        if (grainStep > 0.0)
+        if (length > 4.0 * reach + span * std::abs (baseStep))
         {
-            const auto hit = hitNear (buffer, target - cleanHop * std::abs (settings.speed), target + cleanSpan * grainStep);
+            const auto shift = std::max (0.0, begin - lowest) - std::max (0.0, highest + span * std::abs (baseStep) - (begin + length));
+            lowest += shift;
+            highest += shift;
+        }
+        if (baseStep > 0.0)
+        {
+            const auto hit = hitNear (buffer, target - hop * std::abs (speed), target + span * baseStep, span);
             if (hit > -1e17 && hit <= target + 1.0)
             {
                 for (auto& g : grains)
-                    if (g.left > 0.0 && g.cut < 0.0)
+                    if (g.remaining > 0.0 && g.cut < 0.0)
                         g.cut = 0.002 * rate;
-                start (hit, cleanSpan, grainStep, 1.0, true);
+                start (hit, span, grainStep, weight, true, left, right);
                 lastStart = hit;
                 playedHit = hit;
                 return;
@@ -211,9 +287,9 @@ private:
                 // A hit ahead: this grain ends where it begins, even if that means going back over what came before,
                 // and if the scan reaches it before the next grain is due, the next grain comes when it does, so the
                 // hit is on time to the sample.
-                highest = std::min (highest, hit - cleanSpan * grainStep);
+                highest = std::min (highest, hit - span * baseStep);
                 lowest = std::min (lowest, highest);
-                const auto due = (hit - target) / std::max (1e-6, settings.speed);
+                const auto due = (hit - target) / std::max (1e-6, speed);
                 if (due < untilNext)
                     untilNext = std::max (1.0, std::ceil (due));
             }
@@ -221,11 +297,11 @@ private:
 
         // Line up: where the last grain would have gone on to, against each place from lowest to highest, every 4th
         // sample of half a grain, every 2nd place; then the best of those, to the sample.
-        constexpr int compared = 256;
-        std::array<float, compared> want {};
+        const auto compared = std::clamp (static_cast<int> (span / 8.0), 16, 256);   // half a grain, every 4th sample
+        std::array<float, 256> want {};
         for (int k = 0; k < compared; ++k)
-            want[static_cast<std::size_t> (k)] = mono (buffer, natural + 4.0 * k * grainStep);
-        const auto travel = 4.0 * compared * grainStep;
+            want[static_cast<std::size_t> (k)] = mono (buffer, natural + 4.0 * k * baseStep);
+        const auto travel = 4.0 * compared * baseStep;
         const auto low = lowest + std::min (0.0, travel), high = highest + std::max (0.0, travel);
         const auto across = static_cast<int> (std::min<double> (static_cast<double> (region.size()), (high - low) / 2.0 + 2.0));
         for (int m = 0; m < across; ++m)
@@ -238,7 +314,7 @@ private:
             auto score = 0.0f;
             for (int k = 0; k < compared; ++k)
             {
-                const auto at = static_cast<int> (std::lround ((lowest - low) / 2.0 + d + 2.0 * k * grainStep));
+                const auto at = static_cast<int> (std::lround ((lowest - low) / 2.0 + d + 2.0 * k * baseStep));
                 if (at >= 0 && at < across)
                     score += want[static_cast<std::size_t> (k)] * region[static_cast<std::size_t> (at)];
             }
@@ -248,7 +324,7 @@ private:
                 best = d;
             }
         }
-        auto place = lowest + 2.0 * best;
+        auto chosen = lowest + 2.0 * best;
         auto bestFine = -1e30f;
         for (int fine = -1; fine <= 1; ++fine)
         {
@@ -257,38 +333,46 @@ private:
                 continue;
             auto score = 0.0f;
             for (int k = 0; k < compared; ++k)
-                score += want[static_cast<std::size_t> (k)] * mono (buffer, at + 4.0 * k * grainStep);
+                score += want[static_cast<std::size_t> (k)] * mono (buffer, at + 4.0 * k * baseStep);
             if (score > bestFine)
             {
                 bestFine = score;
-                place = at;
+                chosen = at;
             }
         }
-        start (place, cleanSpan, grainStep, 1.0, false);
-        lastStart = place;
+        start (sprayed (chosen), span, grainStep, weight, false, left, right);
+        lastStart = chosen;
     }
 
     // Where a hit begins between from and to, if one does and it hasn't been played: the sound over 2 ms jumping to 8
     // times what it was over the 20 ms before, and loud enough to hear. The first one found.
-    double hitNear (const Buffer& buffer, double from, double to) const noexcept
+    double hitNear (const Buffer& buffer, double from, double to, double span) noexcept
     {
-        const auto small = 0.002 * rate, before = 0.02 * rate;
-        const auto energy = [&] (double at, double over) {
+        // The sound's energy in 2 ms blocks, every 4th sample, from 20 ms before `from`: each block against the ten
+        // before it.
+        const auto small = 0.002 * rate;
+        constexpr int before = 10;
+        const auto blocks = std::min (static_cast<int> (hitBlocks.size()), before + static_cast<int> (std::ceil ((to - from) / small)));
+        for (int b = 0; b < blocks; ++b)
+        {
+            const auto at = from + (b - before) * small;
             auto sum = 0.0;
-            for (double i = 0.0; i < over; i += 4.0)
+            for (double i = 0.0; i < small; i += 4.0)
             {
                 const auto v = static_cast<double> (mono (buffer, at + i));
                 sum += v * v;
             }
-            return sum / std::max (1.0, over / 4.0);
-        };
-        for (auto at = from; at < to; at += small)
+            hitBlocks[static_cast<std::size_t> (b)] = sum / std::max (1.0, small / 4.0);
+        }
+        auto earlier = 0.0;
+        for (int b = 0; b < before && b < blocks; ++b)
+            earlier += hitBlocks[static_cast<std::size_t> (b)];
+        for (int b = before; b < blocks; ++b)
         {
-            if (std::abs (at - playedHit) < cleanSpan)
-                continue;
-            const auto now = energy (at, small);
-            if (now > 1e-4 && now > 8.0 * energy (at - before, before))
+            const auto at = from + (b - before) * small, now = hitBlocks[static_cast<std::size_t> (b)];
+            if (std::abs (at - playedHit) >= span && now > 1e-4 && now > 8.0 * earlier / before)
                 return at;
+            earlier += now - hitBlocks[static_cast<std::size_t> (b - before)];
         }
         return -1e18;
     }
@@ -309,13 +393,69 @@ private:
         return { here.left * keep + before.left * take, here.right * keep + before.right * take };
     }
 
-    void start (double at, double span, double grainStep, double weight, bool sharp) noexcept
+    // One sample of a grain. Pitched up, what it reads is filtered first, at the buffer's own rate, below what can be
+    // played back at its step (8th-order Butterworth, at 0.42 of the rate over the step), so it doesn't alias.
+    Frame read (const Buffer& buffer, Grain& g) const noexcept
+    {
+        if (! g.filtered)
+            return looped (buffer, g.at);
+        // The grain reads a stream of the buffer's samples, backwards for a grain that plays backwards; u is where it is.
+        const auto u = g.step > 0.0 ? g.at : -g.at;
+        const auto whole = std::floor (u);
+        while (g.fed < whole + 2.0)
+        {
+            g.fed += 1.0;
+            const auto in = looped (buffer, g.step > 0.0 ? g.fed : -g.fed);
+            double l = in.left, r = in.right;
+            for (std::size_t k = 0; k < 4; ++k)
+            {
+                const auto& q = g.filter[k];
+                auto& zl = g.state[k * 2];
+                auto& zr = g.state[k * 2 + 1];
+                const auto ol = q[0] * l + zl[0], orr = q[0] * r + zr[0];
+                zl[0] = q[1] * l - q[3] * ol + zl[1];
+                zl[1] = q[2] * l - q[4] * ol;
+                zr[0] = q[1] * r - q[3] * orr + zr[1];
+                zr[1] = q[2] * r - q[4] * orr;
+                l = ol;
+                r = orr;
+            }
+            g.history = { g.history[1], g.history[2], g.history[3], Frame { static_cast<float> (l), static_cast<float> (r) } };
+        }
+        const auto x = static_cast<float> (u - whole);
+        const auto cubic = [x] (float a, float b, float c, float d) {
+            return b + 0.5f * x * (c - a + x * (2.0f * a - 5.0f * b + 4.0f * c - d + x * (3.0f * (b - c) + d - a)));
+        };
+        const auto& h = g.history;
+        return { cubic (h[0].left, h[1].left, h[2].left, h[3].left), cubic (h[0].right, h[1].right, h[2].right, h[3].right) };
+    }
+
+    void start (double at, double span, double grainStep, double weight, bool sharp, double left, double right) noexcept
     {
         auto* free = &grains[0];
         for (auto& g : grains)
-            if (g.left <= free->left)
+            if (g.remaining <= free->remaining)
                 free = &g;   // a free one, or else the one nearest its end
-        *free = { at, grainStep, 0.0, span, span, weight, -1.0, sharp };
+        *free = { at, grainStep, 0.0, span, span, weight, -1.0, sharp, left, right, 1.0 };
+        auto& g = *free;
+        g.filtered = std::abs (grainStep) > 1.05;
+        if (g.filtered)
+        {
+            const auto w = 6.283185307179586 * 0.42 / std::abs (grainStep);
+            const auto c = std::cos (w), s = std::sin (w);
+            constexpr std::array qs { 0.5097955791041592, 0.6013448869350453, 0.8999762231364156, 2.5629154477415055 };
+            for (std::size_t k = 0; k < 4; ++k)
+            {
+                const auto alpha = s / (2.0 * qs[k]), a0 = 1.0 + alpha;
+                g.filter[k] = { (1.0 - c) / 2.0 / a0, (1.0 - c) / a0, (1.0 - c) / 2.0 / a0, -2.0 * c / a0, (1.0 - alpha) / a0 };
+            }
+            g.state = {};
+            g.history = {};
+            // Run in over what comes before it, so the filter has settled when the grain begins.
+            g.fed = std::floor (grainStep > 0.0 ? at : -at) - 1.0 - std::ceil (24.0 * std::abs (grainStep));
+        }
+        if (settings.slices > 1)
+            free->open = sliceOn (at + 0.0015 * rate * grainStep) ? 1.0 : 0.0;
     }
 
     double noise() noexcept
@@ -324,14 +464,15 @@ private:
         return static_cast<double> (random >> 8) / 16777216.0;
     }
 
-    double rate = 48000.0, fade = 0.001, slide = 0.001, step = 1.0;
+    double rate = 48000.0, fade = 0.001, slide = 0.001, step = 1.0, speed = 1.0, gate = 0.01;
     Settings settings;
     Glide gain;
     std::array<Grain, most> grains {};
     std::uint32_t seen = 0, random = 1;
     bool wasPlaying = false;
-    double cleanSpan = 2048.0, cleanHop = 1024.0, reach = 512.0, lastStart = -1.0, playedHit = -1e18;
+    double cleanSpan = 2048.0, widest = 512.0, lastStart = -1.0, playedHit = -1e18;
     std::array<float, 4096> region {};
+    std::array<double, 1024> hitBlocks {};
     double toBegin = 0.0, begin = 0.0, toLength = 1.0, length = 1.0, scan = 0.0, untilNext = 0.0;
 };
 }
