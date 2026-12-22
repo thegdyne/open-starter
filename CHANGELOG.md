@@ -5,6 +5,8 @@ The starter's releases: each heading is a tag, `starter-<version>`, on the merge
 
 ## Unreleased
 
+- Slice deck: Rec marks the loop, from the first hit after Rec is pressed to Rec let go of, snapped to hits within
+  30 ms; the buffer never stops recording. `Deck::Settings::marks`, `Reading::markedPosition` and `markedSize`.
 - Slice deck: Size is the window's length as a part of all that is recorded, so Position slides the window and keeps
   its length (cut short at the newest sound). `Window::Settings::keepLength`; other windows are unchanged.
 - Window: stopped and silent, it takes Position and Size at once, so a screen showing where it is follows them while

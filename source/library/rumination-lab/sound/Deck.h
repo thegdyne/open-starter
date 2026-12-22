@@ -2,6 +2,7 @@
 
 #include "Buffer.h"
 #include "Frame.h"
+#include "Onset.h"
 #include "Reverb.h"
 #include "Window.h"
 
@@ -64,6 +65,9 @@ public:
         double spaceSize = 1.15, spaceDecay = 1.6, spaceTone = 0.5, spaceReturn = 1.0;
         // Mix
         double balance = 0.5;              // 0 only the input, 1 only the window, both at full in the middle
+        // Rec marks the loop: on, the first hit after Rec is pressed (or Eject) is its start; Rec let go of is its end.
+        bool marks = true;
+        double sensitivity = 0.5;          // to hits, 0 to 1 (Onset.h)
     };
 
     struct Reading
@@ -77,6 +81,9 @@ public:
         double bpm = 120.0;                           // the tempo that counts
         double speed = 1.0;                           // as played: stepped with a beat, and backwards with Rev
         std::uint32_t ejects = 0;
+        // The last loop Rec marked, as Position and Size (0 to 1) would give it; marked counts them, so a new one shows.
+        double markedPosition = 0.0, markedSize = 1.0;
+        std::uint32_t marked = 0;
     };
 
     static double stepped (double speed) noexcept
@@ -93,6 +100,7 @@ public:
     {
         rate = newRate;
         buffer.prepare (rate, seconds, 2);
+        onset.prepare (rate);
         window.prepare (rate, 1);
         space.prepare (rate);
         glide = 1.0 - std::exp (-1.0 / (0.02 * rate));
@@ -110,6 +118,11 @@ public:
         wasRunning = rtzWas = ejectWas = wasFollowing = holding = false;
         restarts = 0;
         reading = {};
+        counted = 0;
+        startAt = lastHit = 0;
+        startSet = waitingForHit = recordWas = false;
+        lastHitSeen = false;
+        holdMark = 0;
     }
 
     void set (const Settings& s) noexcept { settings = s; }
@@ -131,12 +144,30 @@ public:
         if (eject)
             ++reading.ejects;
 
-        // The buffer records this block (frozen while Rec is off).
+        // The buffer records this block, always; Rec off holds a frozen copy of what it had for the window.
         if (eject)
             buffer.clear();
+        const bool pressed = (s.record && ! recordWas) || eject, letGo = ! s.record && recordWas;
+        recordWas = s.record;
         buffer.set (! s.record);
+        if (s.marks)
+            markLoop (pressed, letGo);
+        const auto early = static_cast<std::uint64_t> (Onset::reactsWithin * rate);
         for (std::size_t i = 0; i < count; ++i)
+        {
             buffer.record ({ inL[i], inR[i] });
+            ++counted;
+            if (onset.tick (std::max (std::abs (static_cast<double> (inL[i])), std::abs (static_cast<double> (inR[i]))), s.sensitivity))
+            {
+                lastHit = counted > early ? counted - early : 0;
+                lastHitSeen = true;
+                if (waitingForHit && lastHit + early >= startAt)
+                {
+                    startAt = std::max (lastHit, startAt > snapSamples() ? startAt - snapSamples() : 0);
+                    waitingForHit = false;
+                }
+            }
+        }
 
         // The clock.
         const bool running = s.play || s.reverse;
@@ -168,6 +199,18 @@ public:
         Window::Settings w;
         w.position = s.position;
         w.size = s.size;
+        // A loop Rec has just marked plays at once, until Position and Size arrive there (or a quarter of a second).
+        if (holdMark > 0)
+        {
+            if (std::abs (s.position - reading.markedPosition) < 1e-4 && std::abs (s.size - reading.markedSize) < 1e-4)
+                holdMark = 0;
+            else
+            {
+                holdMark = holdMark > count ? holdMark - count : 0;
+                w.position = reading.markedPosition;
+                w.size = reading.markedSize;
+            }
+        }
         w.keepLength = true;   // Position slides the window; Size is its length
         w.semitones = std::round (s.pitch);
         w.speed = speed;
@@ -254,6 +297,40 @@ public:
 private:
     static constexpr double quarterPi = 0.78539816339744830962, root2 = 1.41421356237309504880;
 
+    // Rec's marks, at the start of a block, before it is recorded. Pressed: the loop starts at a hit up to 30 ms before
+    // the press, else at the first hit after it (the press itself if none comes). Let go of, with a start: it ends at
+    // a hit up to 30 ms before (else now), and Position and Size are worked out for that stretch of the frozen buffer.
+    std::uint64_t snapSamples() const noexcept { return static_cast<std::uint64_t> (0.03 * rate); }
+
+    void markLoop (bool pressed, bool letGo) noexcept
+    {
+        if (pressed)
+        {
+            startSet = true;
+            startAt = counted;
+            waitingForHit = true;
+            if (lastHitSeen && lastHit + snapSamples() >= counted)
+            {
+                startAt = lastHit;
+                waitingForHit = false;
+            }
+        }
+        if (! letGo || ! startSet)
+            return;
+        startSet = waitingForHit = false;
+        const auto endAt = lastHitSeen && lastHit > startAt && lastHit + snapSamples() >= counted ? lastHit : counted;
+        const auto whole = static_cast<double> (buffer.length()), first = static_cast<double> (buffer.firstHeld());
+        const auto least = std::round (Window::shortest * rate), span = whole - first;
+        if (span <= least)
+            return;
+        const auto fromStart = static_cast<double> (counted - startAt), fromEnd = static_cast<double> (counted - endAt);
+        const auto begin = std::max (first, whole - fromStart);
+        reading.markedPosition = std::clamp ((begin - first) / span, 0.0, 1.0);
+        reading.markedSize = std::clamp ((std::max (0.0, (whole - fromEnd) - begin) - least) / std::max (1.0, span - least), 0.0, 1.0);
+        ++reading.marked;
+        holdMark = static_cast<std::uint64_t> (0.25 * rate);
+    }
+
     static float ceiling (double sum) noexcept
     {
         if (! std::isfinite (sum))
@@ -265,6 +342,9 @@ private:
     double rate = 48000.0, glide = 0.001;
     Buffer buffer;
     Window window;
+    Onset onset;
+    std::uint64_t counted = 0, startAt = 0, lastHit = 0, holdMark = 0;   // samples since prepared
+    bool startSet = false, waitingForHit = false, recordWas = false, lastHitSeen = false;
     Reverb space;
     Settings settings;
     Reading reading;

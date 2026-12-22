@@ -158,6 +158,12 @@ encoders 41 to 46 the slices' Chance, Pitch, Retrig, Nudge, Level and FX Send, f
 order, green 101 to 107 Cut into 2, 4, 8, 16, Rev, Mute and All, pushes 91 to 97 Unselect, Invert, Reset, Reset All,
 the Space's Reset and Reset Mod, and Mix Reset Mod. The deck's own are in `deck.js`; the rest are the plugin's.
 
+**Rec marks the loop.** The buffer never stops recording; Rec only says where the loop is. Pressing Rec (or Eject)
+marks its start: a hit up to 30 ms before the press, else the first hit after it (Onset.h), else the press. Letting
+go of Rec freezes and plays, and marks its end: a hit up to 30 ms before, else that moment. Position and Size are set
+to that stretch (`Reading::markedPosition`, `markedSize`, counted by `marked`; the deck plays it at once), and can be
+moved after. `Settings::marks` turns it off.
+
 **Saved with the project.** Every control, each slice's own settings (hidden controls `lock_<k>_<what>`), and, frozen,
 the buffer itself (`Buffer::saved()` and `restore()`), so it reopens frozen and playing.
 
