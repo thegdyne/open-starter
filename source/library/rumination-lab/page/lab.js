@@ -76,9 +76,12 @@ window.Lab = (() => {
     label: state.name ?? "", badge: state.cc != null ? `CC ${state.cc}` : "", reset: state.reset ?? null, ...options
   });
   // Marks a part as its control's, and shows the value in place of the name while it moves.
+  // A control's tooltip ends with its CC, so it can be found with the CC tags hidden (Lab.ccSwitch).
+  const withCc = (text, state) => state.cc == null || /\bCC \d/.test(text ?? "") ? text : (text ? text + "\n" : "") + "CC " + state.cc;
   function belongs(el, state, label = null) {
     if (state.id) el.dataset.param = state.id;
     if (state.help && !el.title) el.title = state.help;
+    el.title = withCc(el.title, state);
     if (!label || !state.text) return;
     let back = 0;
     state.valueChangedEvent.addListener(() => {
@@ -96,7 +99,9 @@ window.Lab = (() => {
   // knobSize (the main knobs' size in pixels, 43 unless asked), ticks and track (the colours of the marks and the
   // line round a knob, and a fader's scale), amountSize (the attenuverters', 24 unless asked), amountLabel (a word
   // before each attenuverter's amount, such as "MOD", so it says what it is) and readable (true: the small print,
-  // CC badges, attenuverter amounts and tags, a size up).
+  // CC badges, attenuverter amounts and tags, a size up; "large": bigger again, for a panel shown at about half its
+  // size) and headers ("inline": a section's name and its buttons on one line; a plate with the class float-label
+  // floats that line over its controls, and a header with the class fixed-buttons keeps its buttons at the right).
   const look = {};
   function picture(el, kind, height, width) {
     if (look[kind] && pictures[look[kind]]) kind = look[kind];
@@ -327,6 +332,48 @@ window.Lab = (() => {
     return part;
   }
 
+  // The CC switch: a pill (and the C key) that shows or hides every CC tag on the panel, hidden unless asked, so
+  // they are there while a controller is set up and out of the way the rest of the time. Each control's tooltip
+  // still ends with its CC. Remembered in this browser where it can be.
+  function ccSwitch({ key: letter = "c" } = {}) {
+    const part = pill({ label: "CC" });
+    part.el.title = "Shows or hides the CC numbers on the controls (" + letter.toUpperCase() + " on the keyboard)";
+    let shown = false;
+    try { shown = localStorage.getItem("lab-cc-shown") === "1"; } catch {}
+    const show = on => {
+      shown = on;
+      document.documentElement.classList.toggle("lab-hide-cc", !on);
+      part.lit(on);
+      try { localStorage.setItem("lab-cc-shown", on ? "1" : "0"); } catch {}
+    };
+    part.button.addEventListener("click", () => show(!shown));
+    window.addEventListener("keydown", e => {
+      if (e.key.toLowerCase() !== letter || e.metaKey || e.ctrlKey || e.altKey || e.target.closest?.("input, textarea, select")) return;
+      show(!shown);
+    });
+    show(shown);
+    return part;
+  }
+
+  // Presets for a control: a row of pills under it, each setting it to one value, lit while it is there.
+  // list is [[label, value], ...] in the control's own units.
+  function presets(state, list, { width = 190, near = 0.0005, help = [] } = {}) {
+    const el = make("choice-row presets", "");
+    el.style.width = width + "px";
+    const pills = list.map(([label, value], i) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "pill-btn";
+      b.textContent = label;
+      if (help[i]) b.title = help[i];
+      b.addEventListener("click", () => state.setScaledValue(value));
+      el.appendChild(b);
+      return [b, value];
+    });
+    follow(state, () => pills.forEach(([b, value]) => b.classList.toggle("active", Math.abs(state.getScaledValue() - value) < near)));
+    return { el, set: value => state.setScaledValue(value) };
+  }
+
   // A transport key, as on a tape deck (parts/key_<symbol>_strip.png: up, then latched down and lit): rec,
   // stop, play, rev, rtz (back to the start) or eject, with its name under it. On its own it works its control as
   // button() does. A transport whose keys light by what is happening, not only by their own control (Stop lit
@@ -348,7 +395,7 @@ window.Lab = (() => {
         window.addEventListener("pointerup", () => setTimeout(() => state.setNormalisedValue(0), 120), { once: true });
       } else state.setNormalisedValue(state.isOn() ? 0 : 1);
     });
-    if (state.help) face.title = state.help;
+    face.title = withCc(state.help ?? "", state);
     belongs(el, state);
     return { el, show };
   }
@@ -633,5 +680,11 @@ window.Lab = (() => {
     }
   }
 
-  return { look: parts => { Object.assign(look, parts); document.documentElement.classList.toggle("lab-readable", !!look.readable); }, control, controls, picture, key, knob, amount, plainKnob, fader, crossfader, slides, slider, fine, pill, button, fineButton, choice, capacitor, lorenz, reading, meter, fit, moved, movedFader, waveBox, resets, withMods, input, output, showMoved };
+  return { look: parts => {
+    Object.assign(look, parts);
+    const root = document.documentElement.classList;
+    root.toggle("lab-readable", !!look.readable);
+    root.toggle("lab-large", look.readable === "large");
+    root.toggle("lab-inline-headers", look.headers === "inline");
+  }, ccSwitch, presets, control, controls, picture, key, knob, amount, plainKnob, fader, crossfader, slides, slider, fine, pill, button, fineButton, choice, capacitor, lorenz, reading, meter, fit, moved, movedFader, waveBox, resets, withMods, input, output, showMoved };
 })();

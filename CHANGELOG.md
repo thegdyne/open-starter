@@ -5,6 +5,11 @@ The starter's releases: each heading is a tag, `starter-<version>`, on the merge
 
 ## Unreleased
 
+- Page: `Lab.ccSwitch()`, a CC pill (and the C key) that shows or hides every CC tag, hidden by default and
+  remembered; every control's tooltip now ends with its CC. `Lab.presets(state, [[label, value], ...])`, a row of
+  pills that set a control and light while it is there. `Lab.look` takes `readable: "large"` (the small print large
+  enough for a panel shown at about half size) and `headers: "inline"` (a section's name and buttons on one line;
+  the classes `float-label` and `fixed-buttons` float it over the controls or keep its buttons at the right).
 - Page: `Lab.amount` takes `word` (another word than the look's on its readout) and `rest` (where it does nothing:
   0 for an amount from fully left, as a Vary).
 - Library: `Window` Vary: each slice's Pitch, Level, Retrig, Nudge, Send and Reverse can move by a random amount,
