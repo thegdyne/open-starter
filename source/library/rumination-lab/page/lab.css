@@ -298,20 +298,22 @@ input[type="range"]::-webkit-slider-thumb {
 /* The CC switch (Lab.ccSwitch): with it off, no CC tags. */
 .lab-hide-cc .cc-badge { display: none !important; }
 
-/* Readable, large (Lab.look({ readable: "large" })): for a panel shown at about half its size, the small print
-   large enough to read there. */
+/* Readable, large (Lab.look({ readable: "large" })): for a panel shown at about half its size. Every piece of writing
+   is at least 18.5 px here, so at the usual laptop size (the panel shown at about 0.55) none is under 10 px on screen,
+   which Lab.check holds it to. */
 .lab-large .ctrl-label { font-size: 19px; line-height: 22px; height: 22px; color: #efe2c4; }
 .lab-large .cc-badge { font-size: 12px; line-height: 15px; }
-.lab-large .src-badge { font-size: 12px; line-height: 15px; height: 16px; }
-.lab-large .att-val { font-size: 15px; line-height: 18px; height: 19px; }
-.lab-large .att-word { font-size: 12px; color: #d8c8a6; }
-.lab-large .att-num { width: 4.6ch; }
-.lab-large .key-label { font-size: 18px; }
+.lab-large .src-badge { font-size: 18.5px; line-height: 20px; height: 22px; padding: 0 4px; }
+.lab-large .att-val { font-size: 18.5px; line-height: 21px; height: 22px; }
+.lab-large .att-word { font-size: 18.5px; color: #d8c8a6; }
+.lab-large .att-num { width: 4.2ch; }
+.lab-large .key-label { font-size: 19px; }
 .lab-large .section-label { font-size: 20px; }
-.lab-large .pill-btn, .lab-large .resets .pill-btn { font-size: 16px; }
-.lab-large .section-label .resets .pill-btn { height: 28px; }
-.lab-large .choice-row .pill-btn { font-size: 15px; height: 30px; }
-.lab-large .input-strip, .lab-large .input-strip span { font-size: 14px; }
+.lab-large .pill-btn, .lab-large .resets .pill-btn { font-size: 18.5px; }
+.lab-large .section-label .resets .pill-btn { height: 32px; }
+.lab-large .choice-row .pill-btn { font-size: 18.5px; height: 34px; }
+.lab-large .input-strip, .lab-large .input-strip span, .lab-large .output-strip, .lab-large .subbrand { font-size: 18.5px; }
+.lab-large .nameplate { font-size: 20px; }
 
 /* Headers inline (Lab.look({ headers: "inline" })): a section's name and its buttons share one line at the top
    left, with room above for the buttons' CC tags. In a plate with the class float-label the line floats over the
