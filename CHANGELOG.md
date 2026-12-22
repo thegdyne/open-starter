@@ -5,6 +5,9 @@ The starter's releases: each heading is a tag, `starter-<version>`, on the merge
 
 ## Unreleased
 
+- Library: `Window` Vary: each slice's Pitch, Level, Retrig, Nudge, Send and Reverse can move by a random amount,
+  rolled anew each time round and held while the slice plays; rolls lean small, Pitch is cents below 1 semitone and
+  whole semitones from 1 up. At 0 nothing is rolled. Tested.
 - Library: every reverb space (Room to Space, and Spring) is stereo in. What differs between the sides goes through
   the same pre-delay, walls and tank with its sign kept, so a sound from the left is answered first from the left and
   the tail spreads from there; Spring's outer springs hear their own side. Mono or centred input is exactly as before,

@@ -225,11 +225,13 @@ EXPORT ("window_set") void windowSet (Window* w, Buffer* b)
     w->set ({ value (0), value (1), value (2), value (3), value (4), isOn (5), isOn (6), value (7), value (8), value (9),
               static_cast<int> (std::lround (value (10))), off, static_cast<std::uint32_t> (std::lround (value (13))),
               value (14), value (15), value (16) }, *b);
-    // Then each of 16 slices' own settings, from 20: chance, semitones, level, reverse, retrig, nudge, send.
+    // Then each of 16 slices' own settings, from 20: chance, semitones, level, reverse, retrig, nudge, send, then its
+    // Vary: pitch, level, retrig, nudge, send, reverse.
     for (int k = 0; k < 16; ++k)
     {
-        const auto* s = values + 20 + 7 * k;
-        w->slice (k, { s[0], s[1], s[2], s[3] >= 0.5f, static_cast<int> (std::lround (s[4])), s[5], s[6] });
+        const auto* s = values + 20 + 13 * k;
+        w->slice (k, { s[0], s[1], s[2], s[3] >= 0.5f, static_cast<int> (std::lround (s[4])), s[5], s[6],
+                       s[7], s[8], s[9], s[10], s[11], s[12] });
     }
 }
 EXPORT ("window_run") void windowRun (Window* w, Buffer* b, int n)

@@ -1129,6 +1129,66 @@ TEST_CASE ("Library: in sync, a window is whole beats long and its playhead foll
     CHECK (std::abs ((window.shownHead (*buffer) - window.shownBegin (*buffer)) * 4.0 * rate - 2.5 * beat) < 3.0);
 }
 
+TEST_CASE ("Library: Vary moves a slice by a new roll each time round, within its amount, and leaves the others alone", "[library]")
+{
+    std::array<rumination::Window::Slice, 4> slices {};
+    slices[1].reverseVary = 0.5;   // 277 then 294, or the other way
+    slices[3].levelVary = 0.5;     // 415 and 440 at 50 to 100%
+    const auto out = slicedNotes (slices, 21.0);
+    const auto plain = slicedNotes ({}, 21.0);
+    int backwards = 0;
+    double least = 1.0, most = 0.0;
+    for (int pass = 1; pass <= 20; ++pass)
+    {
+        const auto at = static_cast<double> (pass);
+        INFO ("pass " << pass);
+        CHECK (std::abs (noteIn (out, 220.0, at + 0.02, at + 0.12) - noteIn (plain, 220.0, at + 0.02, at + 0.12)) < 0.02);
+        CHECK (std::abs (noteIn (out, 330.0, at + 0.52, at + 0.62) - noteIn (plain, 330.0, at + 0.52, at + 0.62)) < 0.02);
+        const auto forwards = noteIn (out, 277.0, at + 0.26, at + 0.36), reversed = noteIn (out, 294.0, at + 0.26, at + 0.36);
+        CHECK (std::max (forwards, reversed) > 0.6);
+        backwards += reversed > forwards ? 1 : 0;
+        const auto level = noteIn (out, 440.0, at + 0.885, at + 0.985);
+        least = std::min (least, level);
+        most = std::max (most, level);
+    }
+    CHECK (backwards >= 4);
+    CHECK (backwards <= 16);
+    CHECK (least > 0.45);
+    CHECK (most < 1.02);
+    CHECK (most - least > 0.1);   // it moves
+}
+
+TEST_CASE ("Library: Pitch Vary is whole semitones from 1 up, and a detune below", "[library]")
+{
+    for (const auto vary : { 0.3, 2.0 })
+    {
+        std::array<rumination::Window::Slice, 4> slices {};
+        slices[2].pitchVary = vary;   // 330 and 370
+        const auto out = slicedNotes (slices, 21.0);
+        INFO ("vary " << vary);
+        int moved = 0;
+        for (int pass = 1; pass <= 20; ++pass)
+        {
+            const auto at = static_cast<double> (pass) + 0.51;
+            auto best = 0.0, bestCents = 0.0;
+            for (double cents = -250.0; cents <= 250.0; cents += 5.0)
+            {
+                const auto hz = 330.0 * std::exp2 (cents / 1200.0), heard = noteIn (out, hz, at, at + 0.1);
+                if (heard > best)
+                {
+                    best = heard;
+                    bestCents = cents;
+                }
+            }
+            CHECK (std::abs (bestCents) <= vary * 100.0 + 5.0);
+            if (vary >= 1.0)
+                CHECK (std::min (std::fmod (std::abs (bestCents), 100.0), 100.0 - std::fmod (std::abs (bestCents), 100.0)) <= 20.0);   // a whole semitone, as near as 0.1 s measures
+            moved += std::abs (bestCents) > 2.0 ? 1 : 0;
+        }
+        CHECK (moved >= 5);
+    }
+}
+
 TEST_CASE ("Library: Grains on at 0.0427 s, with nothing else, is Grains off sample for sample", "[library]")
 {
     auto buffer = std::make_unique<rumination::Buffer>();

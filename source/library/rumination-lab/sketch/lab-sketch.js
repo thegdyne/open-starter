@@ -159,7 +159,7 @@ Lab.sketch = (() => {
       // cloud, shimmer and width 0-1, all clean at 0), slices (0, or how many equal parts), off (an array of the
       // slices turned off, by number from 0) restarts (add 1 to send it back to its start: RTZ) and locks
       // (each slice's own settings, up to 16: { chance 0-1, semitones, level 0-1, reverse, retrig 1-8, nudge -0.5 to 0.5 of
-      // a slice, send 0-1 }), beat (samples in a beat: Size is whole beats; 0 free), clock (beats since the song began: the
+      // a slice, send 0-1, and Vary: pitchVary 0-12, levelVary, retrigVary, nudgeVary 0-0.25, sendVary, reverseVary }), beat (samples in a beat: Size is whole beats; 0 free), clock (beats since the song began: the
       // playhead follows it; below 0 free) and send (0-1, unsliced) }) gives its left, right, sent (each slice's Send
       // of it, { left, right }, for an effect) and begin, size, head for Lab.waveBox. Windows play only while it is frozen. s.buffer.pictures(closeUp [from, to], whole [from, to]) gives wave (800 peaks of
       // whole, all of it unless asked), zoom (800 from the sound itself, of closeUp), on and recorded (seconds): call it
@@ -195,7 +195,8 @@ Lab.sketch = (() => {
                 v[16] = send;
                 for (let k = 0; k < 16; k++) {
                   const s = locks[k] || {};
-                  v.set([s.chance ?? 1, s.semitones ?? 0, s.level ?? 1, s.reverse ? 1 : 0, s.retrig ?? 1, s.nudge ?? 0, s.send ?? 0], 20 + 7 * k);
+                  v.set([s.chance ?? 1, s.semitones ?? 0, s.level ?? 1, s.reverse ? 1 : 0, s.retrig ?? 1, s.nudge ?? 0, s.send ?? 0,
+                         s.pitchVary ?? 0, s.levelVary ?? 0, s.retrigVary ?? 0, s.nudgeVary ?? 0, s.sendVary ?? 0, s.reverseVary ?? 0], 20 + 13 * k);
                 }
                 wasm.window_set(w, self);
                 wasm.window_run(w, self, 128);

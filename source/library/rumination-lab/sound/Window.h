@@ -30,6 +30,12 @@
 // it was; where it doesn't, it starts sharp on its own first sound, and what was playing goes in 3 ms. Muting and
 // Level fade in 3 ms. A reversed or retrigged slot is heard only from its own part of the sound.
 //
+// Vary: each slot's Pitch, Level, Retrig, Nudge, Send and Reverse can move by a random amount, rolled anew each time
+// round as the playhead leaves the slot, so it holds while the slot plays. Rolls lean small (triangular): Pitch by up to
+// Vary semitones either way (whole semitones from 1 up, cents below 1), Level down by up to Vary, Nudge by up to Vary
+// of a slice either way, Send up by up to Vary; Retrig and Reverse by chance: Vary is how likely a slot repeats more
+// than set, or plays the other way. At 0 nothing is rolled, and nothing moves.
+//
 // Send: each slot's own amount of it (unsliced, the window's), in sent() beside what tick() gives, for an effect such as
 // a reverb. As Level, it is the amount of the slot the playhead is in, gliding to the next in 3 ms.
 //
@@ -58,6 +64,9 @@ public:
         int retrig = 1;           // 1 to 8: its first 1/retrig repeated that many times
         double nudge = 0.0;       // -0.5 to 0.5 of a slice: its start earlier or later
         double send = 0.0;        // 0 to 1: how much of it goes to sent()
+        // Vary, each 0 for none: pitch in semitones (0 to 12), level (0 to 1, down), retrig and reverse (chances, 0 to
+        // 1), nudge (0 to 0.25 of a slice), send (0 to 1, up).
+        double pitchVary = 0.0, levelVary = 0.0, retrigVary = 0.0, nudgeVary = 0.0, sendVary = 0.0, reverseVary = 0.0;
     };
 
     struct Settings
@@ -106,9 +115,16 @@ public:
             return;
         pattern[static_cast<std::size_t> (k)] = { std::clamp (s.chance, 0.0, 1.0), std::clamp (s.semitones, -24.0, 24.0),
                                                   std::clamp (s.level, 0.0, 1.0), s.reverse, std::clamp (s.retrig, 1, 8),
-                                                  std::clamp (s.nudge, -0.5, 0.5), std::clamp (s.send, 0.0, 1.0) };
+                                                  std::clamp (s.nudge, -0.5, 0.5), std::clamp (s.send, 0.0, 1.0),
+                                                  std::clamp (s.pitchVary, 0.0, 12.0), std::clamp (s.levelVary, 0.0, 1.0),
+                                                  std::clamp (s.retrigVary, 0.0, 1.0), std::clamp (s.nudgeVary, 0.0, 0.25),
+                                                  std::clamp (s.sendVary, 0.0, 1.0), std::clamp (s.reverseVary, 0.0, 1.0) };
     }
-    void clearSlices() noexcept { pattern = {}; }
+    void clearSlices() noexcept
+    {
+        pattern = {};
+        rolls = {};
+    }
 
     // Every few samples, or as often as the controls change.
     void set (const Settings& s, const Buffer& buffer) noexcept
@@ -211,6 +227,8 @@ public:
                 const auto chance = pattern[static_cast<std::size_t> (here.k)].chance;
                 heard[static_cast<std::size_t> (here.k)] = chance >= 1.0 || noise() < chance;
             }
+            if (here.k != owner && owner >= 0)
+                roll (owner);   // for next time round
             if (! joined && owner != -2)
                 cutHere();
             owner = here.k;
@@ -315,7 +333,7 @@ private:
             return w;
         const auto span = std::max (1.0, length), wide = span / n;
         const auto into = std::fmod (std::fmod (at - begin, span) + span, span);
-        const auto edge = [&] (int k) { return (k + pattern[static_cast<std::size_t> (k)].nudge) * wide; };
+        const auto edge = [&] (int k) { return (k + played (k).nudge) * wide; };
         // Its slot: the last whose (nudged) start it has passed, going round.
         auto k = n - 1;
         auto offset = 0.0;
@@ -332,7 +350,7 @@ private:
             if (edge (k) > into)
                 k = n - 1;
         }
-        const auto& own = pattern[static_cast<std::size_t> (k)];
+        const auto own = played (k);
         const auto from = begin + k * wide, partLength = wide / own.retrig;
         w.k = k;
         w.plain = ! own.reverse && own.retrig == 1 && own.nudge == 0.0;
@@ -364,7 +382,7 @@ private:
             return 1.0;
         if (g.run != run || reading < g.lo || reading >= g.hi || ((settings.off >> here.k) & 1u) != 0u || ! heard[static_cast<std::size_t> (here.k)])
             return 0.0;
-        return pattern[static_cast<std::size_t> (here.k)].level;
+        return played (here.k).level;
     }
 
     // A cut: what is playing goes in 3 ms, and the next grain starts now, sharp, where the playhead is.
@@ -377,6 +395,8 @@ private:
     }
     void freshStart() noexcept
     {
+        for (int k = 0; k < std::min (settings.slices, 32); ++k)
+            roll (k);
         owner = -2;
         part = 0;
         wasPlain = true;
@@ -672,9 +692,65 @@ private:
     std::array<Grain, most> grains {};
     Frame sentOut;
     double sending = 0.0;
+    // A slot's Vary, rolled: what it adds to its own settings until the next roll.
+    struct Roll
+    {
+        double semitones = 0.0, levelCut = 0.0, nudge = 0.0, send = 0.0;
+        int retrig = 0;   // 0: as set
+        bool flip = false;
+    };
+    std::array<Roll, 32> rolls {};
+    void roll (int k) noexcept
+    {
+        const auto& s = pattern[static_cast<std::size_t> (k)];
+        auto& r = rolls[static_cast<std::size_t> (k)];
+        r = {};
+        const auto both = [&] { return noise() + noise() - 1.0; };   // -1 to 1, mostly near 0
+        if (s.pitchVary > 0.0)
+        {
+            const auto by = both() * s.pitchVary;
+            r.semitones = s.pitchVary < 1.0 ? by : std::round (by);
+        }
+        if (s.levelVary > 0.0)
+            r.levelCut = s.levelVary * std::abs (both());
+        if (s.nudgeVary > 0.0)
+            r.nudge = s.nudgeVary * both();
+        if (s.sendVary > 0.0)
+            r.send = s.sendVary * std::abs (both());
+        if (s.retrigVary > 0.0 && noise() < s.retrigVary)
+        {
+            constexpr std::array more { 2, 3, 4, 8 };
+            int count = 0;
+            for (auto m : more)
+                count += m > s.retrig ? 1 : 0;
+            if (count > 0)
+            {
+                auto pick = std::min (count - 1, static_cast<int> (noise() * count));
+                for (auto m : more)
+                    if (m > s.retrig && pick-- == 0)
+                        r.retrig = m;
+            }
+        }
+        if (s.reverseVary > 0.0)
+            r.flip = noise() < s.reverseVary;
+    }
+    Slice played (int k) const noexcept
+    {
+        auto s = pattern[static_cast<std::size_t> (k)];
+        const auto& r = rolls[static_cast<std::size_t> (k)];
+        s.semitones = std::clamp (s.semitones + r.semitones, -24.0, 24.0);
+        s.level = std::max (0.0, s.level * (1.0 - r.levelCut));
+        s.nudge = std::clamp (s.nudge + r.nudge, -0.5, 0.5);
+        s.send = std::min (1.0, s.send + r.send);
+        if (r.retrig > 0)
+            s.retrig = r.retrig;
+        s.reverse = s.reverse != r.flip;
+        return s;
+    }
+
     double sendOf (int k) const noexcept
     {
-        return settings.slices > 1 && k >= 0 && k < 32 ? pattern[static_cast<std::size_t> (k)].send : std::clamp (settings.send, 0.0, 1.0);
+        return settings.slices > 1 && k >= 0 && k < 32 ? played (k).send : std::clamp (settings.send, 0.0, 1.0);
     }
     std::uint32_t seen = 0, random = 1, restarted = 0;
     std::array<Slice, 32> pattern {};
