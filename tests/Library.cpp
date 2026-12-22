@@ -1788,3 +1788,40 @@ TEST_CASE ("Library: a room's first reflections are strong and spread through it
     CHECK (10.0 * std::log10 (energyIn (0.010, 0.015) / first) > -6.0);
     CHECK (10.0 * std::log10 (energyIn (0.0, 0.08) / energyIn (0.08, 1.0)) > 9.0);   // more early than late
 }
+
+TEST_CASE ("Library: every reverb space is stereo in: a sound from one side is answered first from that side", "[library]")
+{
+    for (int type = 1; type <= 7; ++type)
+    {
+        CAPTURE (type);
+        for (const auto fromLeft : { true, false })
+        {
+            const auto space = std::make_unique<rumination::Spaces>();
+            space->prepare (rate);
+            rumination::Spaces::Settings settings;
+            settings.type = type;
+            space->set (settings);
+            Heard heard;
+            double left = 0.0, right = 0.0;
+            std::uint32_t noise = 7u;
+            int from = -1;   // its first 50 ms, from when it is first heard (Space swells in)
+            for (int i = 0; i < 3 * second; ++i)
+            {
+                noise = noise * 1664525u + 1013904223u;
+                const auto x = i < second / 100 ? static_cast<float> (noise >> 8) / 16777216.0f - 0.5f : 0.0f;
+                const auto out = space->tick (fromLeft ? rumination::Frame { x, 0.0f } : rumination::Frame { 0.0f, x });
+                heard.add (out);
+                if (from < 0 && std::max (std::abs (out.left), std::abs (out.right)) > 1e-3f)
+                    from = i;
+                if (from >= 0 && i < from + second / 20)
+                {
+                    left += static_cast<double> (out.left) * out.left;
+                    right += static_cast<double> (out.right) * out.right;
+                }
+            }
+            const auto lean = 10.0 * std::log10 (left / right);
+            CHECK (heard.sensible);
+            CHECK ((fromLeft ? lean : -lean) > 2.0);
+        }
+    }
+}

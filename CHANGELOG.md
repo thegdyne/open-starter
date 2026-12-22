@@ -5,6 +5,10 @@ The starter's releases: each heading is a tag, `starter-<version>`, on the merge
 
 ## Unreleased
 
+- Library: every reverb space (Room to Space, and Spring) is stereo in. What differs between the sides goes through
+  the same pre-delay, walls and tank with its sign kept, so a sound from the left is answered first from the left and
+  the tail spreads from there; Spring's outer springs hear their own side. Mono or centred input is exactly as before,
+  sample for sample, and costs nothing more. Pedal is unchanged. Tested.
 - Library: `Window` Send: each slice's own amount (unsliced, the window's) of what is heard, in `sent()`, for a reverb
   or other effect. Grains on at 0.0427 s with nothing else is Grains off sample for sample, so a Grain knob can start
   where Grains off was. Tested.
