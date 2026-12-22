@@ -8,6 +8,8 @@ The starter's releases: each heading is a tag, `starter-<version>`, on the merge
 - Library: the deck set, to go with the transport keys: `knob_deck`, `knob_deck_small` and `fader_cap_deck` (satin
   nickel, the keys' dark caps, an index lit amber). `Lab.look({ knob: "knob_deck", knob_small: "knob_deck_small",
   fader_cap: "fader_cap_deck" })` before a panel is made uses them; pages that don't ask keep the brass set.
+  `Lab.look` also takes `knobSize` (the main knobs, 43 px unless asked) and `ticks` and `track` (the colours round a
+  knob). The deck knob is a dark fluted cap in a nickel collar, a lit line to its edge. A seventh key, `key_power`.
 - Library: transport keys, as on a tape deck (`key` in `blender/build_library.py`, six in `parts.json`: rec, stop,
   play, rev, rtz, eject). A satin collar with a lamp, a deep key with its symbol set in; lit, it is latched down and
   its symbol and lamp glow (red for Rec, amber for Play and Rev, white for the rest). `Lab.key` places one and works

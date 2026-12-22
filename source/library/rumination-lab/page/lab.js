@@ -92,7 +92,9 @@ window.Lab = (() => {
   // Puts a picture in `el` and returns show(0 to 1), which picks its frame. `height` is in pixels;
   // the width is too, or all of `el` when left out.
   // Which pictures stand for which parts: Lab.look({ knob: "knob_deck", knob_small: "knob_deck_small", fader_cap:
-  // "fader_cap_deck" }) before the panel is made gives it the deck set, to go with the transport keys.
+  // "fader_cap_deck" }) before the panel is made gives it the deck set, to go with the transport keys. It also takes
+  // knobSize (the main knobs' size in pixels, 43 unless asked), and ticks and track (the colours of the marks and
+  // the line round a knob).
   const look = {};
   function picture(el, kind, height, width) {
     if (look[kind] && pictures[look[kind]]) kind = look[kind];
@@ -159,9 +161,9 @@ window.Lab = (() => {
   // ---- controls ----
 
   const arc = "M 11 45 A 24 24 0 1 1 45 45";
-  const ticks = Array.from({ length: 11 }, (_, i) => {
+  const ticks = colour => Array.from({ length: 11 }, (_, i) => {
     const a = (-225 + 27 * i) * Math.PI / 180, at = r => `${(28 + r * Math.cos(a)).toFixed(2)} ${(28 + r * Math.sin(a)).toFixed(2)}`;
-    return `<path d="M ${at(25.5)} L ${at(28.6)}" stroke="#b08a4c" stroke-width="1"/>`;
+    return `<path d="M ${at(25.5)} L ${at(28.6)}" stroke="${colour}" stroke-width="1"/>`;
   }).join("");
 
   // The big brass knob, with its ring. ghost(0 to 1) shows where modulation has taken it; label is
@@ -169,8 +171,9 @@ window.Lab = (() => {
   function knob(state, options = {}) {
     if (state.mod && options.mod !== false) return moved(state, state.mod, { ...phaseTag(state), ...options });
     const { label, badge, reset, colour = "var(--amber)", lamp = false } = said(state, options);
-    const el = make("ctrl", `${badgeHtml(badge)}<div class="ctrl-main"><div class="knob-wrap"><svg class="knob-arc" viewBox="0 0 56 56">${ticks}<path d="${arc}" fill="none" stroke="#8a6c3c" stroke-width="1.6"/><path class="arc-mod" d="${arc}" pathLength="100" fill="none" stroke="var(--cyan)" stroke-width="1.5" opacity="0.55" stroke-dasharray="100" stroke-dashoffset="100"/><path class="arc-val" d="${arc}" pathLength="100" fill="none" stroke="${colour}" stroke-width="3" stroke-linecap="round" stroke-dasharray="100" stroke-dashoffset="100"/></svg><div class="knob-crown"></div>${lamp ? '<div class="loop-dot"></div>' : ""}</div><div class="ctrl-label" data-value>${label}</div></div>`);
-    const turn = picture(el.querySelector(".knob-crown"), "knob", 43, 43);
+    const size = look.knobSize ?? 43, wrap = Math.round(size * 52 / 43);
+    const el = make("ctrl", `${badgeHtml(badge)}<div class="ctrl-main" style="width:${Math.max(62, wrap + 12)}px"><div class="knob-wrap" style="width:${wrap}px;height:${wrap}px"><svg class="knob-arc" viewBox="0 0 56 56">${ticks(look.ticks ?? "#b08a4c")}<path d="${arc}" fill="none" stroke="${look.track ?? "#8a6c3c"}" stroke-width="1.6"/><path class="arc-mod" d="${arc}" pathLength="100" fill="none" stroke="var(--cyan)" stroke-width="1.5" opacity="0.55" stroke-dasharray="100" stroke-dashoffset="100"/><path class="arc-val" d="${arc}" pathLength="100" fill="none" stroke="${colour}" stroke-width="3" stroke-linecap="round" stroke-dasharray="100" stroke-dashoffset="100"/></svg><div class="knob-crown" style="width:${size}px;height:${size}px"></div>${lamp ? '<div class="loop-dot"></div>' : ""}</div><div class="ctrl-label" data-value>${label}</div></div>`);
+    const turn = picture(el.querySelector(".knob-crown"), "knob", size, size);
     const ring = el.querySelector(".arc-val"), ghostRing = el.querySelector(".arc-mod"), dot = el.querySelector(".loop-dot");
     const draw = (path, n) => { path.style.strokeDashoffset = (100 * (1 - unit01(n))).toFixed(1); };
     if (dot) {

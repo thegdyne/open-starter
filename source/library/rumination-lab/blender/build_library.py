@@ -446,6 +446,10 @@ def symbol(name, bottom, top, mat):
         return [tri([(0.14, 0.18), (-0.18, 0.0), (0.14, -0.18)])]
     if name == "rtz":   # back to the start: a bar, and a triangle pointing at it
         return [bar(-0.22, -0.16, -0.16, 0.16), tri([(0.20, 0.17), (-0.13, 0.0), (0.20, -0.17)])]
+    if name == "power":   # on and off: a ring open at the top, and a bar through the gap
+        ring = [(0.17 * math.cos(math.radians(a)), 0.17 * math.sin(math.radians(a))) for a in range(120, 421, 10)]
+        ring += [(0.115 * math.cos(math.radians(a)), 0.115 * math.sin(math.radians(a))) for a in range(420, 119, -10)]
+        return [tri(ring), bar(-0.028, -0.01, 0.028, 0.22)]
     if name == "eject":
         return [tri([(-0.19, -0.03), (0.19, -0.03), (0.0, 0.18)]), bar(-0.19, -0.18, 0.19, -0.10)]
     return []
@@ -496,13 +500,15 @@ def fluted(radius, bottom, top, top_radius, flutes, depth, mat):
 
 
 def knob_deck(theme, at):
+    # As a transport key seen from above: a nickel collar, the dark cap in it, a lit line across the cap, and a small
+    # spun nickel centre.
     nickel, cap = metal(theme["nickel"], 0.22, spun=True), plain(theme["key"], 0.36, coat=0.55)
     glow = plain(theme["amber"], 0.3, glow=6.0)
-    parts = [disc(1.0, 0.0, 0.12, metal(theme["nickel"], 0.28), 0.04),                 # the skirt, on the panel
-             slab(0, 0.90, 0.07, 0.16, 0.10, 0.15, glow, 0.03, 0.01),                  # its index, lit
-             fluted(0.84, 0.12, 0.58, 0.80, 36, 0.035, cap),                           # the grip
-             disc(0.64, 0.56, 0.66, nickel, 0.035),                                    # the spun top
-             slab(0, 0.38, 0.06, 0.40, 0.64, 0.675, glow, 0.03, 0.01)]                 # its line, lit
+    parts = [disc(1.0, 0.0, 0.14, metal(theme["nickel"], 0.26), 0.05),                 # the collar, on the panel
+             slab(0, 0.92, 0.07, 0.12, 0.12, 0.17, glow, 0.03, 0.01),                  # its index, lit
+             fluted(0.86, 0.12, 0.60, 0.82, 40, 0.03, cap),                            # the dark cap, fluted
+             disc(0.34, 0.58, 0.68, nickel, 0.03),                                     # the spun centre
+             slab(0, 0.60, 0.075, 0.38, 0.585, 0.625, glow, 0.03, 0.01)]               # the line, lit, from it to the edge
     return parts
 
 
