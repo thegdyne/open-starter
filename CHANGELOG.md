@@ -5,6 +5,9 @@ The starter's releases: each heading is a tag, `starter-<version>`, on the merge
 
 ## Unreleased
 
+- Phase: a host that starts within 50 ms before a bar line starts the loop on that bar. Logic can begin a few samples early,
+  and a loop came in a bar out.
+- Window: following the host, it is on the beat at once when it plays again, without the 15 ms rise.
 - Window: a stretched or pitched hit is heard once, as sharp and as loud as it was recorded. It could be soft or heard
   twice, 21 ms apart, where the loop comes round, where the playhead cuts to, on a change of tempo and as a loop's only
   hit; and every hit lost its first 3 ms, or more at some tempos. Back at the recorded tempo, a loop is on the beat at
