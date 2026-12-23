@@ -165,7 +165,13 @@ library Reverb, stereo in: Room to Space, Size, Decay, Tone, Return). It comes b
 Hall, Size 1.15, Decay 1.60, Tone 50%, Return 100%, FX Sends 0%; free time; no slices.
 
 **Mix.** Balance: both at full in the middle, down only the input, up only the window. Then a ceiling that leaves
-anything under 0.9 alone and never reaches 1.
+anything under 0.9 alone and never reaches 1. With `Settings::inputUntilPlaying`, Balance turns the input down only while the window
+plays: recording, or stopped, the input is heard in full, so it can start fully up (the loop alone) without silencing what is recorded.
+
+**What works just now.** A control always shows whether it is working, waiting or doing nothing, and why. `Lab.working (c, { idle, waits,
+notes, say })` does it for any page: it dims what changes nothing just now and says why in its tooltip and when it is moved; it blinks what
+waits for the bar. `Reading::restarting` (RTZ), `joining` (Speed back at 1) and `stretching` (else Grain does nothing) are what the sound knows.
+Every new control needs the question asked: when does moving this change nothing?
 
 **MIDI.** The fixed set (UC4 setup 15, the plugin's two groups) in panel order. First group: encoders 21 to 28 the
 window (Position, Size, Speed, Pitch, Grain, Pan, FX Send, then Input), faders 51 to 57 Level, the Space's Size, Decay,

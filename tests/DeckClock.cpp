@@ -494,11 +494,50 @@ TEST_CASE ("Deck in time: Speed 0 holds, and back at 1 it joins the song on the 
     const auto held = song.read().head;
     song.run (1.0);   // to 23.4
     CHECK (std::abs (song.read().head - held) * 60.0 < 0.001);
+    CHECK (! song.read().joining);
     song.s.speed = 1.0;
     song.runTo (23.9);
     CHECK (song.offBy (4.0) > 100.0);
+    CHECK (song.read().joining);   // and says so until the bar
     song.runTo (24.5);
     CHECK (song.offBy (4.0) < 1.0);
+    CHECK (! song.read().joining);
+}
+
+TEST_CASE ("Deck in time: it says whether its grains are at work, so the page can say when Grain does nothing", "[library][clock]")
+{
+    Song song;
+    song.fourBars();
+    song.run (1.0);
+    CHECK (! song.read().stretching);   // as recorded
+    song.s.speed = 0.5;
+    song.run (0.2);
+    CHECK (song.read().stretching);
+    song.s.speed = 1.0;
+    song.run (3.0);                     // past the bar it joins on
+    CHECK (! song.read().stretching);
+    song.s.pitch = 3.0;
+    song.run (0.2);
+    CHECK (song.read().stretching);
+}
+
+TEST_CASE ("Deck in time: it says when RTZ is waiting for the bar, and not while it is stopped", "[library][clock]")
+{
+    Song song;
+    song.fourBars();
+    song.runTo (21.5);
+    song.s.rtz = true;
+    song.runTo (23.5);
+    song.s.rtz = false;
+    CHECK (song.read().restarting);
+    song.runTo (24.5);
+    CHECK (! song.read().restarting);
+    CHECK (song.offBy (24.0) < 1.0);
+
+    song.s.play = false;
+    song.s.rtz = true;
+    song.runTo (25.5);
+    CHECK (! song.read().restarting);
 }
 
 TEST_CASE ("Deck in time: kept with a project, a loop comes back with its beats, at another rate too", "[library][clock]")

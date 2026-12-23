@@ -59,6 +59,7 @@ public:
         double spaceSize = 1.15, spaceDecay = 1.6, spaceTone = 0.5, spaceReturn = 1.0;
         // Mix
         double balance = 0.5;              // 0 only the input, 1 only the window, both at full in the middle
+        bool inputUntilPlaying = false;    // on: Balance turns the input down only while the window plays. Until then it is heard in full
         // Rec marks the loop: on, the first hit after Rec is pressed (or Eject) is its start; Rec let go of is its end.
         bool marks = true;
         double sensitivity = 0.5;          // to hits, 0 to 1 (Onset.h)
@@ -78,6 +79,8 @@ public:
         std::uint32_t starts = 0, stops = 0, jumps = 0, cuts = 0;   // counted: the host's, and the loop's own jumps
         bool waitingForBar = false;                   // Rec let go of: recording on to the loop's last bar line
         double waitingBeats = 0.0;                    // and how long the loop will be
+        bool restarting = false, joining = false;     // playing, and waiting for the next bar: RTZ, or Speed back at 1
+        bool stretching = false;                      // its grains are at work (else Grain changes nothing)
         double bpm = 120.0;                           // the tempo that counts
         double speed = 1.0;                           // as played: stepped with a beat, and backwards with Rev
         std::uint32_t ejects = 0;
@@ -208,6 +211,7 @@ public:
         }
 
         const bool running = (s.play || s.reverse) && ! waitingForEnd;   // waiting for the bar line: not yet
+        reading.restarting = reading.joining = false;
 
         // The window.
         Window::Settings w;
@@ -262,6 +266,8 @@ public:
             w.place = at.place * on.samplesPerBeat;
             w.speed = at.rate;
             w.cut = at.jumped;
+            reading.restarting = running && at.restarting;
+            reading.joining = running && at.joining;
             passedWas = on.passed;
             tapeWas = on.tape;
             reading.speed = (following ? Phase::stepped (s.speed) : s.speed) * (s.reverse ? -1.0 : 1.0);
@@ -316,7 +322,7 @@ public:
 
         // Balance: in the middle both at full; down, the window goes; up, the input goes. Then a ceiling that leaves
         // anything under 0.9 alone and never reaches 1.
-        const double liveTo = std::min (1.0, 2.0 * (1.0 - s.balance)), loopTo = std::min (1.0, 2.0 * s.balance);
+        const double liveTo = s.inputUntilPlaying && ! running ? 1.0 : std::min (1.0, 2.0 * (1.0 - s.balance)), loopTo = std::min (1.0, 2.0 * s.balance);
         for (std::size_t i = 0; i < count; ++i)
         {
             live += (liveTo - live) * glide;
@@ -342,6 +348,7 @@ public:
         reading.frozen = buffer.isOn();
         reading.recorded = buffer.recordedSeconds();
         reading.beat = wasOnBeats;
+        reading.stretching = running && window.stretching();
         reading.beats = on.beats;
         reading.following = following;
         reading.bpm = now.bpm;

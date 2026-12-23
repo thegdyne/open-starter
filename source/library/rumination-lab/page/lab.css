@@ -352,6 +352,11 @@ input[type="range"]::-webkit-slider-thumb {
 /* The slice deck (deck.js): keys without labels under them, a dimmed part with nothing to work on, the count keys. */
 .bare-key .key-label { display: none; }
 .dim-key { opacity: 0.28; pointer-events: none; }
+/* Lab.working: a control that changes nothing just now, still there to set; and one waiting to do what it was told. */
+.idle-ctrl { opacity: 0.42; transition: opacity 0.15s; }
+.idle-ctrl:hover { opacity: 0.75; }
+.waits { animation: lab-waits 0.32s steps(2, jump-none) infinite; }
+@keyframes lab-waits { from { opacity: 1; } to { opacity: 0.35; } }
 .count-block { display: flex; flex-direction: column; align-items: center; gap: 4px; }
 .count-label { font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase; color: #ffac45; }
 .lab-large .count-label { font-size: 21px; }
