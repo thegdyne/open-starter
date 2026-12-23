@@ -13,7 +13,8 @@ The starter's releases: each heading is a tag, `starter-<version>`, on the merge
 - Slice deck: keeps time with the host through them (`Deck::setHostTime`, `Settings::sync`). `Settings::clock`, the
   deck's own tempo and its count are gone. `Window` is told where to play (`follow`) and does no beat maths.
   `Deck::saved` and `restore` keep what is frozen with its beats.
-- Slice deck page: SYNC is a transport key (`{ sync: true }`), lit, blinking or dark. Tempo and `{ clock: true }` are gone.
+- Slice deck page: SYNC is the first transport key, left of Rec (`{ sync: true }`), on at the start; lit, blinking or dark.
+  Turned on while the host plays, it puts the loop where it was recorded in the song. Tempo and `{ clock: true }` are gone.
 - Clock: a jump within a tenth of a second of the host starting is the start (Logic gives its old place first).
 - Slice deck: Rec on when the host starts, the loop is marked from there. A first hit put a few milliseconds before the
   host's start is its first beat; it used to leave the loop free.

@@ -140,7 +140,7 @@ fades out in 15 ms. RTZ sends it back to its start; Eject empties the buffer and
 - The host stopped, Play starts from the loop's start. The host playing, Play joins the song.
 
 The beats are written down beside the tape whether SYNC is on or off, so SYNC can be turned on after recording. On the
-page it is the last transport key (`{ sync: true }` in `deck.js`): lit in time, blinking while the host is stopped.
+page it is the first transport key, left of Rec, and starts on (`{ sync: true }` in `deck.js`): lit in time, blinking while the host is stopped.
 
 **The window.** Position (its start, oldest on the left: it slides the window, keeping its length up to the newest sound), Size (its length, a part of all that is recorded),
 Speed (-2 to 2, apart from pitch), Pitch, Grain (10 to 500 ms; Tight 20, Normal 43, Smooth 150 under it), Pan

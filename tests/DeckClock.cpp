@@ -241,6 +241,21 @@ TEST_CASE ("Deck in time: SYNC off is free, and turned on later finds the beats 
     CHECK (song.offBy (4.0) < 1.0);
 }
 
+TEST_CASE ("Deck in time: SYNC turned on bars later puts the loop where it was recorded in the song", "[library][clock]")
+{
+    Song song;
+    song.s.sync = false;
+    song.runTo (3.8);
+    song.press();
+    song.runTo (20.3);
+    song.letGo();
+    song.runTo (29.0);   // another bar, not a whole loop on
+    song.s.sync = true;
+    song.run (0.5);
+    CHECK (std::abs (song.read().beats - 16.0) < 1e-6);
+    CHECK (song.offBy (4.0) < 1.0);
+}
+
 TEST_CASE ("Deck in time: with no beat to record, or none given, a loop is free", "[library][clock]")
 {
     Song stopped;

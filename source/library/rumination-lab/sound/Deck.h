@@ -245,6 +245,8 @@ public:
             }
             else if (wasOnBeats)
                 phase.shift (on.passed - passedWas);
+            else if (following)
+                phase.lock (on.beat);   // SYNC turned on: where it was recorded in the song
             else
                 phase.unlock (running ? (window.shownHead (buffer) * static_cast<double> (buffer.length()) - on.start) / on.samplesPerBeat : 0.0);
             // RTZ; and Play with the host stopped starts from the start. With it playing, Play joins the song.
@@ -431,6 +433,7 @@ private:
     {
         double start = 0.0, length = 0.0;   // samples, from the oldest place in the buffer
         double beats = 0.0, beatInBar = 0.0, barBeats = 4.0, passed = 0.0, samplesPerBeat = 24000.0;
+        double beat = 0.0;                  // the song's, at its start
     };
     OnBeats onBeats (double position, double size) const noexcept
     {
@@ -460,6 +463,7 @@ private:
         OnBeats out;
         out.passed = p->passed - into + snapped;
         out.beatInBar = std::fmod (snapped, bar);
+        out.beat = p->barStart + snapped;
         out.barBeats = bar;
 
         // The length: whole bars, or units under a bar, as many as were recorded (a sample or two over is rounding).

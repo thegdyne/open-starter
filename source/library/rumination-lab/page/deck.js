@@ -7,7 +7,7 @@
 //
 //   const slices = Lab.deck.slices(c, document.getElementById("slices"));            // the Slices plate's inside
 //
-// SYNC, the last transport key, comes with { sync: true } given to both controls() and transport(): for a plugin, since a
+// SYNC, the first transport key, left of Rec, comes with { sync: true } given to both controls() and transport(): for a plugin, since a
 // sketch has no host. It is lit while it keeps time with the host, blinks slowly while it is on and the host is stopped,
 // and is dark when off. transport.host(playing) tells it which. slices.locks are each slice's own settings;
 // slices.count() how many.
@@ -35,7 +35,7 @@
       help: "Plays the window backwards, from its end, at the pitch it was recorded. Pressed while recording, stops recording first" },
     { id: "rtz",         name: "RTZ",       kind: "trigger", cc: 85, help: "Return to zero: back to the start of the window (its end, playing backwards)" },
     { id: "eject",       name: "Eject",     kind: "trigger", cc: 86, help: "Empties the buffer and starts recording again, from nothing" },
-    ...(sync ? [{ id: "sync", name: "Sync", kind: "toggle", def: 0, cc: 88,
+    ...(sync ? [{ id: "sync", name: "Sync", kind: "toggle", def: 1, cc: 88,
       help: "Keeps the loop in time with Logic. Lit: in time. Blinking: on, waiting for Logic to play. Rec then marks whole bars: let go of it a little early and it records on to the bar line, a little late and it ends on the bar just passed. When Logic starts, the loop starts with its bar; stopped, the loop plays on. Size steps in bars, Position in beats, Speed in steps. Off: free, marked on your hits. A loop recorded with Logic stopped has no beats and stays free" }] : []),
 
     // Slices: how many (the count keys), which is selected (the slice keys, or All), and which are muted (Mute, then
@@ -121,19 +121,19 @@
       c.rev.valueChangedEvent.addListener(() => { if (c.rev.isOn()) only("rev"); stopKey.show(); });
       c.eject.valueChangedEvent.addListener(() => { if (c.eject.isOn()) c.rec.setNormalisedValue(1); });
     }
-    put(into, Lab.key(c.rec, { symbol: "rec", width }));
-    put(into, stopKey);
-    put(into, Lab.key(c.play, { symbol: "play", width }));
-    put(into, Lab.key(c.rev, { symbol: "rev", width }));
-    put(into, Lab.key(c.rtz, { symbol: "rtz", width }));
-    put(into, Lab.key(c.eject, { symbol: "eject", width }));
-
+    // SYNC first, left of Rec: it is what to check before recording.
     let hostPlaying = false, syncKey = null;
     if (sync) {
       let blink = false;
       syncKey = put(into, Lab.key(c.sync, { symbol: "sync", width, lit: () => c.sync.isOn() && (hostPlaying || blink) }));
       setInterval(() => { blink = !blink; if (c.sync.isOn() && !hostPlaying) syncKey.show(); }, 600);
     }
+    put(into, Lab.key(c.rec, { symbol: "rec", width }));
+    put(into, stopKey);
+    put(into, Lab.key(c.play, { symbol: "play", width }));
+    put(into, Lab.key(c.rev, { symbol: "rev", width }));
+    put(into, Lab.key(c.rtz, { symbol: "rtz", width }));
+    put(into, Lab.key(c.eject, { symbol: "eject", width }));
 
     // Space plays or stops; R records.
     window.addEventListener("keydown", e => {
