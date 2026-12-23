@@ -9,6 +9,7 @@
 #include <memory>
 #include <stdexcept>
 #include <thread>
+#include <utility>
 #include <vector>
 
 // A plugin in a host: plays the song through it, from an audio thread, with the host's own thread left running as a
@@ -30,6 +31,7 @@ enum class Fault
     loudAtTop,          // far too loud while the plugin's last control is at the top
     brokenLater,        // not a number after ten seconds
     forgets,            // a project comes back with its first control somewhere else
+    movesWhenLoaded,    // a project loaded while it plays comes back with its first control somewhere else
     clicks,             // a jump of 0.01 every 0.37 s, so not on the beat: 28 dB under the tone
 };
 
@@ -67,9 +69,7 @@ public:
     // Closed and opened again with what the project saved.
     void reopen()
     {
-        letHostRun (300);
-        juce::MemoryBlock saved;
-        plugin->getStateInformation (saved);
+        const auto saved = save();
         close();
         open (saved);
         if (fault == Fault::forgets && ! plugin->getParameters().isEmpty())
@@ -77,6 +77,32 @@ public:
             auto& p = *plugin->getParameters().getFirst();
             p.setValue (p.getValue() > 0.5f ? 0.1f : 0.9f);
         }
+    }
+
+    // What a project would save now.
+    juce::MemoryBlock save()
+    {
+        letHostRun (300);
+        juce::MemoryBlock saved;
+        plugin->getStateInformation (saved);
+        return saved;
+    }
+
+    // A project or setting loaded into the plugin as it is, half way through a second of playing at normal speed: what it was
+    // doing (recording, playing) is still going on.
+    void loadWhilePlaying (const juce::MemoryBlock& saved)
+    {
+        const auto speed = std::exchange (normalSpeed, true);
+        render (static_cast<std::int64_t> (song.rate), [&] {
+            plugin->setStateInformation (saved.getData(), static_cast<int> (saved.getSize()));
+            if (fault == Fault::movesWhenLoaded && ! plugin->getParameters().isEmpty())
+            {
+                auto& p = *plugin->getParameters().getFirst();
+                p.setValue (p.getValue() > 0.5f ? 0.1f : 0.9f);
+            }
+        });
+        normalSpeed = speed;
+        letHostRun (300);
     }
 
     // Lets the plugin's window thread catch up: values the plugin changed itself reach the host here.
@@ -143,9 +169,10 @@ private:
         buffer.setSize (std::max ({ 2, plugin->getTotalNumInputChannels(), plugin->getTotalNumOutputChannels() }), blockSize);
     }
 
-    void render (std::int64_t samples)
+    // `halfway` runs on the host's own thread, as a DAW loads a project, while the audio thread plays on.
+    void render (std::int64_t samples, std::function<void()> halfway = {})
     {
-        std::atomic<bool> done { false };
+        std::atomic<bool> done { false }, half { false };
         std::thread audio ([&] {
             const auto began = std::chrono::steady_clock::now();
             for (std::int64_t at = 0; at < samples;)
@@ -155,15 +182,24 @@ private:
                     n = std::min (n, 1 + random.nextInt (blockSize));
                 block (n);
                 at += n;
+                half = at >= samples / 2;
                 if (normalSpeed)
                     std::this_thread::sleep_until (began + std::chrono::duration_cast<std::chrono::steady_clock::duration> (
                                                                std::chrono::duration<double> (static_cast<double> (at) / song.rate)));
             }
             done = true;
         });
+        const auto due = [&] {
+            if (halfway && half)
+                std::exchange (halfway, nullptr)();
+        };
         while (! done)
+        {
             letHostRun (2);
+            due();
+        }
         audio.join();
+        due();
     }
 
     void block (int n)

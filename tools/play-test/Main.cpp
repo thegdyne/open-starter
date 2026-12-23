@@ -193,6 +193,60 @@ void saved (Rig& rig, const Host& host, Notes& notes)
         notes.wrong.add (rig.trouble);
 }
 
+// The same project, opened, and loaded into a copy that is already recording or playing something else: both have to end
+// up the same. Its knobs are set at random, the middle half of their travel, and what is on as it opens is turned off after
+// it has heard four seconds, so a plugin that records has something in it.
+void loadedWhilePlaying (Rig& rig, const Host& host, Notes& notes)
+{
+    rig.input.sound = Sound::drums;
+    rig.song.playing = true;
+    juce::Random random { 4 };
+    for (auto* p : rig.get().getParameters())
+        if (! p->isBoolean())
+            p->setValue (0.25f + 0.5f * random.nextFloat());
+    rig.play (4.0);
+    for (auto* p : rig.get().getParameters())
+        if (p->isBoolean() && p->getDefaultValue() > 0.5f)
+            p->setValue (0.0f);
+    rig.play (1.0);
+    const auto project = rig.save();
+    const auto valuesOf = [] (Rig& r) {
+        Rig::letHostRun (300);
+        std::vector<float> values;
+        for (auto* p : r.get().getParameters())
+            values.push_back (p->getValue());
+        return values;
+    };
+    rig.reopen();
+    rig.play (3.0);
+    const auto opened = valuesOf (rig);
+
+    Rig busy (host.format, host.description, host.normalSpeed);
+    busy.fault = rig.fault;
+    busy.input.sound = Sound::drums;
+    busy.song.playing = true;
+    busy.play (3.0);
+    busy.loadWhilePlaying (project);
+    busy.play (3.0);
+    const auto loaded = valuesOf (busy);
+    juce::StringArray moved;
+    const auto& all = busy.get().getParameters();
+    for (int i = 0; i < all.size(); ++i)
+    {
+        auto& p = *all[i];
+        const auto a = opened[static_cast<std::size_t> (i)], b = loaded[static_cast<std::size_t> (i)];
+        const auto name = p.getName (100);
+        if (std::abs (a - b) > 0.002f && p.getText (a, 64) != p.getText (b, 64) && ! host.notSaved.contains (name, true))
+            moved.add (name + " (" + p.getText (a, 32) + " opened, " + p.getText (b, 32) + " loaded)");
+    }
+    if (! moved.isEmpty())
+        notes.wrong.add ("not the same loaded while it plays as opened: " + moved.joinIntoString (", "));
+    if (busy.trouble.isNotEmpty())
+        notes.wrong.add (busy.trouble);
+    else if (rig.trouble.isNotEmpty())
+        notes.wrong.add (rig.trouble);
+}
+
 struct Standard
 {
     const char* name;
@@ -205,12 +259,13 @@ constexpr Standard standard[] {
     { "Every plugin: each control, end to end", eachControl },
     { "Every plugin: controls thrown about at once", allAtOnce },
     { "Every plugin: a project saved and opened again", saved },
+    { "Every plugin: a project loaded while it is playing", loadedWhilePlaying },
 };
 
 // Every test, with a fault it is there to catch. Returns how many got it wrong.
 int prove (const Host& host, const std::function<void (const juce::String&)>& say)
 {
-    constexpr Fault faults[] { Fault::silent, Fault::silentAt96, Fault::brokenInCycle, Fault::loudAtTop, Fault::brokenLater, Fault::forgets };
+    constexpr Fault faults[] { Fault::silent, Fault::silentAt96, Fault::brokenInCycle, Fault::loudAtTop, Fault::brokenLater, Fault::forgets, Fault::movesWhenLoaded };
     static_assert (std::size (faults) == std::size (standard));
     auto wrong = 0;
     const auto result = [&] (bool good, const juce::String& what, const juce::String& detail) {

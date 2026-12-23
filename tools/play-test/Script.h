@@ -88,6 +88,8 @@ public:
     }
 
 private:
+    juce::MemoryBlock saved;   // by the step save
+
     static double number (const juce::String& word)
     {
         const auto text = word.toStdString();
@@ -169,6 +171,14 @@ private:
         }
         else if (what == "reopen")
             rig.reopen();
+        else if (what == "save")
+            saved = rig.save();
+        else if (what == "load")   // into the plugin as it is, still playing or recording: a second goes by
+        {
+            if (saved.isEmpty())
+                throw Problem ("nothing has been saved yet");
+            rig.loadWhilePlaying (saved);
+        }
         else
             throw Problem ("no such step");
     }

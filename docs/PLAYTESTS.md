@@ -44,6 +44,8 @@ just opened.
 | `listen 9 bars` | Plays on, and keeps it for the `expect` lines after it |
 | `listen from here` | Keeps everything from here to the next `expect`, whatever is done till then |
 | `reopen` | Saves the project, closes it and opens it again |
+| `save` | Keeps what a project would save now |
+| `load` | Loads that into the plugin as it is, half way through a second of playing: what it was doing is still going on |
 
 | `expect` | Passes if |
 |---|---|
