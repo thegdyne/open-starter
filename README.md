@@ -143,7 +143,8 @@ auval -strict -v aumf Pstr Rmlb
 
 `scripts/build-local.sh` builds the AU and VST3, installs them in `~/Library/Audio/Plug-Ins` and
 runs `auval -strict` with the codes from the built AU. The last line runs auval by hand.
-For a play test, `scripts/build-local.sh --debug` and then `scripts/debug-session.sh` record what was done, what the
+`scripts/test-plugin.sh` does all of that and then plays the plugin in a test host ([docs/PLAYTESTS.md](docs/PLAYTESTS.md)).
+For a play test by hand, `scripts/build-local.sh --debug` and then `scripts/debug-session.sh` record what was done, what the
 plugin did and what the screen showed, in one zip ([docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), Debug sessions).
 pluginval comes from [Tracktion's releases](https://github.com/Tracktion/pluginval/releases).
 

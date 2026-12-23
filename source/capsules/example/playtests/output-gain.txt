@@ -1,0 +1,15 @@
+# The example's own play tests (docs/PLAYTESTS.md).
+
+test Output Gain at the top leaves the sound alone
+input tone
+run 0.2 seconds
+listen 0.5 seconds
+expect peak over -12.5 dB
+expect peak under -11.5 dB
+
+test Output Gain at the bottom is 60 dB down
+input tone
+set Output Gain -60
+run 0.2 seconds
+listen 0.5 seconds
+expect peak under -71 dB

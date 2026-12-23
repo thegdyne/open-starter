@@ -5,6 +5,9 @@ The starter's releases: each heading is a tag, `starter-<version>`, on the merge
 
 ## Unreleased
 
+- Play tests: `scripts/test-plugin.sh` builds a plugin, runs its tests and auval, and plays it in a test host as a DAW
+  would, with standard tests for every plugin and its own from text files (`docs/PLAYTESTS.md`). It tests any installed
+  plugin, whatever repo it is from.
 - Debug sessions: `scripts/build-local.sh --debug` builds any plugin with a log of its play tests, and
   `scripts/debug-session.sh` records one with pictures and zips it. A capsule can add columns (`debug (out)`). Off by
   default and compiled out; releases and CI refuse it.
