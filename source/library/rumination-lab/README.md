@@ -219,6 +219,10 @@ has `<div class="nameplate picture"><img src="./assets/nameplate.png" alt="Canon
 `--page` renders the picture from the name in its `alt`. A sketch needs no render:
 `<div class="nameplate">Canon</div>` writes the name on the bare plaque.
 
+`vintage.py` renders a second set, apart from the shared parts: burgundy Bakelite, tarnished brass and chipped
+enamel, after 1950s tape recorders, and a chrome slide switch. Its parts and colours are in `vintage.json`, its pictures in
+`vintage/`, and `vintage/gallery.html` shows them working. No plugin carries them yet.
+
 ## A new pedal
 
 Start from its sketch: the control list and the panel carry over, and its new sound code is ported.
