@@ -170,6 +170,8 @@ Nothing releases automatically; a release is put together by hand:
 
 1. Set `VERSION`, the same version in `scripts/install-mac.sh`, and `CHANGELOG.md`, merge to `main`, and wait for CI to pass.
 2. Linux: `scripts/release.sh` builds the `.deb` (Standalone and VST3) and the VST3 tarball.
+   Then open the standalone app with no saved settings (move `~/.config/<PRODUCT_NAME>.settings` aside): Options,
+   Audio/MIDI Settings must show 48000 Hz and 512 samples, or the nearest the device has.
 3. macOS: `scripts/package-mac.sh` builds the zip on your own Mac, for both kinds of Mac, and checks it. (Or take it from the CI
    run's artifact for that commit.)
 4. Windows (VST3 and Standalone, not signed): run the `Windows` workflow on `main` from the
