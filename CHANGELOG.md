@@ -5,6 +5,10 @@ The starter's releases: each heading is a tag, `starter-<version>`, on the merge
 
 ## Unreleased
 
+- Window: a stretched or pitched hit is heard once, as sharp and as loud as it was recorded. It could be soft or heard
+  twice, 21 ms apart, where the loop comes round, where the playhead cuts to, on a change of tempo and as a loop's only
+  hit; and every hit lost its first 3 ms, or more at some tempos. Back at the recorded tempo, a loop is on the beat at
+  once; it was 11 ms late until it next came round.
 - Framework: a capsule can take all the host says about time (`setHostTime`, `engine/HostTime.h`), each part marked
   given or not.
 - Sound: `Clock.h` (the host's time made safe: starts, stops, jumps, cycles turning round inside a block, odd meters),
