@@ -5,6 +5,9 @@ The starter's releases: each heading is a tag, `starter-<version>`, on the merge
 
 ## Unreleased
 
+- Looper: ForeHead Looper 1.2.0's, back in the library. A head's window starts where Position puts it and Size grows it to
+  the right; it used to grow at both ends, and at full Size Position did nothing. Joins are 20 ms (they were 8), equal power
+  on a smaller window and straight on the whole loop, and a head fades in over 15 ms (it was 1).
 - Phase: a host that starts within 50 ms before a bar line starts the loop on that bar. Logic can begin a few samples early,
   and a loop came in a bar out.
 - Window: following the host, it is on the beat at once when it plays again, without the 15 ms rise.

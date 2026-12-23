@@ -107,6 +107,89 @@ TEST_CASE ("Library: the looper plays back what it recorded", "[library]")
     CHECK (after.peak > 0.05f);
 }
 
+namespace
+{
+// A second of a steady 0.5 recorded, which goes on coming in, and head 1 playing it.
+struct SteadyLoop
+{
+    std::unique_ptr<rumination::Looper> looper = std::make_unique<rumination::Looper>();
+    rumination::Looper::Settings settings;
+
+    SteadyLoop()
+    {
+        looper->prepare (rate);
+        settings.heads[0].volume = 1.0f;
+        settings.heads[0].loop = true;
+        run (4800);
+        settings.record = true;
+        run (second);
+        settings.record = false;
+    }
+
+    struct Played
+    {
+        std::vector<float> out;
+        float from = 1.0f, to = 0.0f;   // where head 1 has been, parts of the loop
+    };
+    Played run (int samples)
+    {
+        Played played;
+        for (int i = 0; i < samples; ++i)
+        {
+            if (i % 32 == 0)
+                looper->update (settings);
+            played.out.push_back (looper->play ([] (std::size_t, float sample, bool) { return sample; }).left);
+            looper->record (0.5f, 0.5f);
+            looper->publish();
+            played.from = std::min (played.from, looper->headAt (0));
+            played.to = std::max (played.to, looper->headAt (0));
+        }
+        return played;
+    }
+};
+}
+
+TEST_CASE ("Library: a looper head's window starts at Position, and Size grows it to the right", "[library][looper]")
+{
+    SteadyLoop loop;
+    loop.settings.heads[0].position = 0.5f;
+    loop.settings.heads[0].size = 1.0f;
+    loop.run (second);
+    // Size at full: squeezed to what is left, the second half. It starts up to a 20 ms join early.
+    const auto half = loop.run (2 * second);
+    CHECK (half.from > 0.47f);
+    CHECK (half.from < 0.51f);
+    CHECK (half.to > 0.95f);
+
+    // Half the loop long, from a quarter in: up to three quarters.
+    loop.settings.heads[0].position = 0.25f;
+    loop.settings.heads[0].size = 0.86756f;
+    loop.run (second);
+    const auto middle = loop.run (2 * second);
+    CHECK (middle.from > 0.22f);
+    CHECK (middle.from < 0.26f);
+    CHECK (middle.to > 0.70f);
+    CHECK (middle.to < 0.76f);
+}
+
+TEST_CASE ("Library: a looper head fades in over 15 ms, and its joins are even on the whole loop and equal power on less", "[library][looper]")
+{
+    SteadyLoop loop;
+    const auto whole = loop.run (3 * second).out;
+    CHECK (whole[240] < 0.25f);   // 5 ms in
+    const auto [low, high] = std::minmax_element (whole.begin() + 800, whole.end());
+    CHECK (*low > 0.499f);        // three times round: no dip or swell
+    CHECK (*high < 0.501f);
+
+    // Different sound either side of a smaller window's join, so equal power: on a steady level that is 3 dB up, half way.
+    loop.settings.heads[0].position = 0.5f;
+    loop.run (second);
+    const auto part = loop.run (2 * second).out;
+    const auto loudest = *std::max_element (part.begin(), part.end());
+    CHECK (loudest > 0.70f);
+    CHECK (loudest < 0.71f);
+}
+
 TEST_CASE ("Library: the Lorenz sources move, and a capacitor fires", "[library]")
 {
     rumination::Lorenz lorenz;

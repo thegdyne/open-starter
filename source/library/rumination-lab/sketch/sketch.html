@@ -110,6 +110,7 @@
     lab.lorenz()  const l = s.lorenz.run(speed 0.001-4, stir = 0); then l.q[0] to l.q[3] are -1 to 1, and l.x, l.z draw it
     lab.looper()  const loop = s.looper.run(input, { record, clear, heads: [four of { position, size -1 to 1 (minus is
                   backwards), semitones, level 0-1, loop, trigger, pan -1 to 1 }] }, capacitors);
+                  position is where a head's window starts, size grows it to the right.
                   record on starts, off sets the loop, on again overdubs. Gives left, right, state (0 empty, 1 recording,
                   2 playing, 3 overdubbing), seconds, at[4] (0 to 1), on[4], wave (280 peaks)
     lab.capacitors()  const caps = s.caps.run(s.lorenz, { fire: [four], reset, mix }); pass s.caps to looper.run.

@@ -29,7 +29,7 @@ Header-only C++, namespace `rumination`. Each has `prepare (sampleRate)` and can
 | `Drive.h` | Level into a soft ceiling, 4 times oversampled; untouched at 0 dB |
 | `Echo.h` | Stereo delay: ping-pong, tone, flutter, hold, tape-like time changes |
 | `Slip.h` | Pitch shifter with a harmony voice, forwards and backwards |
-| `Looper.h` | Record, overdub and four playback heads with position, size, pitch, level and pan |
+| `Looper.h` | Record, overdub and four playback heads with position, size, pitch, level and pan. Position is where a head's window starts and Size grows it to the right, squeezed near the loop's end. 20 ms joins, equal power on a smaller window and straight on the whole loop; a head fades in over 15 ms |
 | `Lorenz.h` | Four slow chaotic modulation sources |
 | `Spectrum.h` | Sound to frequency bins and back (an FFT), any size: the base for a spectral pedal |
 | `SpectralNodes.h` | What to do to the bins: tilt, gate and freeze, each on its own |

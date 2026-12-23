@@ -25,11 +25,13 @@
 // REC is then still on but nothing is recorded: Clear waits for the next one, and REC off and on
 // again overdubs.
 //
-// A head plays a window of the loop (Position, Size), forwards or backwards, at its own pitch,
-// round and round (Loop) or once (Trig). Where it goes round, the end is crossfaded with what
-// comes just before the start, so a note on the first beat keeps its attack. For the window that
-// is the whole loop, "just before the start" is the input from just before REC was pressed: the
-// buffer keeps a margin of real audio on both sides of the loop.
+// A head plays a window of the loop, forwards or backwards, at its own pitch. Position is where the
+// window starts, across the loop; Size grows it to the right from there, never past the loop's end
+// (as Rumination Lab's Freeze does). The window plays round and round (Loop) or once (Trig).
+// Where it goes round, the end is crossfaded with what comes just before the start, so a note on
+// the first beat keeps its attack. For the window that is the whole loop, "just before the start"
+// is the input from just before REC was pressed: the buffer keeps a margin of real audio on both
+// sides of the loop.
 namespace rumination
 {
 class Looper
@@ -77,8 +79,9 @@ public:
         shownRate.store (rate, std::memory_order_relaxed);
         margin = static_cast<int> (0.04 * rate);
         maxLength = static_cast<int> (maxSeconds * rate);
-        fadeSamples = std::max (1, static_cast<int> (0.008 * rate));
-        startFade = std::max (1, static_cast<int> (0.001 * rate));
+        // Joins as Rumination Lab's Freeze: 20 ms, equal power; a head fades in over 15 ms.
+        fadeSamples = std::max (1, static_cast<int> (0.020 * rate));
+        startFade = std::max (1, static_cast<int> (0.015 * rate));
         dubStep = static_cast<float> (1.0 / (0.005 * rate));
         glide = static_cast<float> (1.0 - std::exp (-1.0 / (0.01 * rate)));
         buffer.assign (static_cast<std::size_t> (maxLength + 2 * margin), 0.0f);
@@ -224,6 +227,7 @@ private:
         float target = 0.0f, gain = 0.0f;
         float leftTarget = 1.0f, rightTarget = 1.0f, left = 1.0f, right = 1.0f;
         bool loops = false;
+        bool whole = true;        // the window is the whole loop
         bool wentRound = false;
         // The place it is fading away from.
         bool leaving = false;
@@ -326,16 +330,20 @@ private:
         const auto smallest = std::min (0.5, minWindow / total);
         const auto amount = std::min (1.0, std::abs (static_cast<double> (s.size)));
         const auto size = amount > 0.9999 ? 1.0 : smallest * std::pow (1.0 / smallest, amount);
-        head.start = std::clamp (static_cast<double> (s.position), 0.0, 1.0) * (1.0 - size) * total;
-        head.end = head.start + size * total;
+        // The start stays where Position puts it; near the end, the window is squeezed.
+        head.start = std::min (std::clamp (static_cast<double> (s.position), 0.0, 1.0) * total, (1.0 - smallest) * total);
+        head.end = std::min (head.start + size * total, total);
         const auto speed = std::pow (2.0, static_cast<double> (s.semitones) / 12.0);
         head.step = s.size < 0.0f ? -speed : speed;
+        // The window that results, not Size: Size full with Position moved on is a smaller window.
+        head.whole = head.start <= 0.0 && head.end >= total;
         head.fade = std::clamp (static_cast<int> ((head.end - head.start) / (2.0 * speed)), 1, fadeSamples);
     }
 
     void start (Head& head) noexcept
     {
-        moveTo (head, head.step < 0.0 ? head.end - 1.0 : head.start, true, head.active ? head.fade : startFade);
+        // A fresh head fades in over 15 ms, or less on a window too short for that.
+        moveTo (head, head.step < 0.0 ? head.end - 1.0 : head.start, true, head.active ? head.fade : std::min (startFade, head.fade));
     }
 
     // Crossfades from where the head is (or silence) to `to`, or to silence.
@@ -357,7 +365,16 @@ private:
         if (head.active && head.fadeLeft == 0)
             turn (head);
 
-        const auto in = head.fadeLeft > 0 ? 1.0f - static_cast<float> (head.fadeLeft) / static_cast<float> (head.fadeLength) : 1.0f;
+        // A smaller window's join is between different sound, so it is equal power. The whole loop's
+        // is the loop running into its own continuation (the margin: an overdub writes on into it),
+        // the same sound on both sides, so it is straight: equal power would swell every pass.
+        float in = 1.0f, away = 0.0f;
+        if (head.fadeLeft > 0)
+        {
+            const auto along = 1.0f - static_cast<float> (head.fadeLeft) / static_cast<float> (head.fadeLength);
+            in = head.whole ? along : std::sin (along * 0.5f * std::numbers::pi_v<float>);
+            away = head.whole ? 1.0f - along : std::cos (along * 0.5f * std::numbers::pi_v<float>);
+        }
         float out = 0.0f;
         if (head.active)
         {
@@ -368,7 +385,7 @@ private:
         {
             if (head.leaving)
             {
-                out += read (head.leavingAt) * (1.0f - in);
+                out += read (head.leavingAt) * away;
                 head.leavingAt += head.step;
             }
             --head.fadeLeft;
