@@ -74,6 +74,8 @@ public:
         bool following = false;                       // SYNC is on and the host is playing
         double beats = 0.0, barBeats = 4.0;           // on its beats: how many it is, and a bar
         double beatInBar = 0.0;                       // where in its bar it starts
+        double songBeat = 0.0, barStart = 0.0;        // where the song is, and its bar began, while the host plays
+        std::uint32_t starts = 0, stops = 0, jumps = 0, cuts = 0;   // counted: the host's, and the loop's own jumps
         bool waitingForBar = false;                   // Rec let go of: recording on to the loop's last bar line
         double bpm = 120.0;                           // the tempo that counts
         double speed = 1.0;                           // as played: stepped with a beat, and backwards with Rev
@@ -340,6 +342,12 @@ public:
         reading.following = following;
         reading.bpm = now.bpm;
         reading.waitingForBar = waitingForEnd;
+        reading.songBeat = now.following ? now.beat + static_cast<double> (count) / now.samplesPerBeat : 0.0;
+        reading.barStart = now.following ? now.barStart : 0.0;
+        reading.starts += now.started ? 1u : 0u;
+        reading.stops += now.stopped ? 1u : 0u;
+        reading.jumps += now.jumped ? 1u : 0u;
+        reading.cuts += w.follow && w.cut ? 1u : 0u;
     }
 
 private:
