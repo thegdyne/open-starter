@@ -29,12 +29,12 @@
 /* The mark an amplifier knob's numbers are read against. */
 .v-marked { padding-top: 13px; position: relative; }
 .v-marked::before { content: ""; position: absolute; left: 50%; top: 0; transform: translateX(-50%); border: 6px solid transparent; border-top: 10px solid var(--mark); border-bottom: 0; }
-/* A matrix: a line along each row from its input, and one down each column to its output, crossing under the knobs. */
+/* A matrix: a line up each column from its input, and one along each row to its output, crossing under the knobs. */
 .v-matrix { display: grid; font: 600 15px/18px "Barlow Semi Condensed", sans-serif; letter-spacing: 0.05em; --line: linear-gradient(#a87a2c, #a87a2c); }
 .v-cell { display: flex; align-items: center; justify-content: center; }
-.v-in { justify-content: flex-end; }
-.v-out { align-items: flex-start; }
+.v-in { align-items: flex-start; }
+.v-out { justify-content: flex-start; }
 .v-cross { background: var(--line) var(--x, center) center / var(--w, 100%) 4px no-repeat, var(--line) center var(--y, center) / 4px var(--h, 100%) no-repeat; }
-.v-right { --x: left; --w: 50%; } .v-top { --y: bottom; --h: 50%; }
-.v-start { background: var(--line) right center / 50% 4px no-repeat; }
-.v-end { background: var(--line) center top / 4px 50% no-repeat; }
+.v-left { --x: right; --w: 50%; } .v-top { --y: bottom; --h: 50%; }
+.v-start { background: var(--line) center top / 4px 50% no-repeat; }
+.v-end { background: var(--line) left center / 50% 4px no-repeat; }

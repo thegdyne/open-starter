@@ -4,7 +4,8 @@
 //   Vintage.knob(state, { kind, size })        a knob on its own: "spun", "scallop", "split", "mini", "amp" (its numbers
 //                                              turn, and are read against the mark above it) or "" for the burgundy one
 //   Vintage.toggle(state)                      a toggle switch, for two or three labels
-//   Vintage.matrix(sends, { ins, outs })       a grid of sends: sends[in][out] are states, 0 to 1. A socket is lit when
+//   Vintage.matrix(sends, { ins, outs })       a grid of sends: sends[in][out] are states, 0 to 1. Inputs come up from
+//                                              the bottom, outputs leave on the right. A socket is lit when
 //                                              something is sent from it or to it
 //   Vintage.button(state, { symbol: "rec" })   rec, play or stop: a toggle, or a trigger
 //   Vintage.slide(state)                       a slide switch, one position for each of the state's labels: 2, 3, 4, 5 or 7
@@ -57,7 +58,7 @@ window.Vintage = (() => {
 
   function matrix(sends, { ins, outs, cell = 74, size = 40 }) {
     const el = make("v-matrix");
-    el.style.gridTemplateColumns = `auto repeat(${outs.length + 1}, ${cell}px)`;
+    el.style.gridTemplateColumns = `repeat(${ins.length + 1}, ${cell}px) auto`;
     el.style.gridAutoRows = cell + "px";
     const lamp = () => { const part = face("vintage_socket", Math.round(size * 0.85)); part.el.style.cursor = "default"; return part; };
     const place = (child, row, column, className) => {
@@ -66,9 +67,9 @@ window.Vintage = (() => {
       box.append(child);
       el.append(box);
     };
-    const last = ins.length + 1;
-    const from = ins.map((name, i) => { const part = lamp(); place(make("v-name", name), i + 1, 1, "v-in"); place(part.el, i + 1, 2, "v-start"); return part; });
-    const to = outs.map((name, o) => { const part = lamp(); place(part.el, last, o + 3, "v-end"); place(make("v-name", name), last + 1, o + 3, "v-out"); return part; });
+    const right = ins.length + 1, bottom = outs.length + 1;
+    const from = ins.map((name, i) => { const part = lamp(); place(part.el, bottom, i + 1, "v-start"); place(make("v-name", name), bottom + 1, i + 1, "v-in"); return part; });
+    const to = outs.map((name, o) => { const part = lamp(); place(part.el, o + 1, right, "v-end"); place(make("v-name", name), o + 1, right + 1, "v-out"); return part; });
     const show = () => {
       from.forEach((part, i) => part.show(sends[i].some(s => s.getNormalisedValue() > 0) ? 1 : 0));
       to.forEach((part, o) => part.show(sends.some(row => row[o].getNormalisedValue() > 0) ? 1 : 0));
@@ -78,7 +79,7 @@ window.Vintage = (() => {
       front.style.width = front.style.height = size + "px";
       front.style.cursor = "ns-resize";
       turning(front, state, "mini", size);
-      place(front, i + 1, o + 3, "v-cross" + (o === outs.length - 1 ? " v-right" : "") + (i === 0 ? " v-top" : ""));
+      place(front, o + 1, i + 1, "v-cross" + (i === 0 ? " v-left" : "") + (o === 0 ? " v-top" : ""));
       state.valueChangedEvent.addListener(show);
     }));
     show();
