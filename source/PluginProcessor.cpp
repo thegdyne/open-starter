@@ -292,6 +292,20 @@ constexpr const void* midiFineOf()
         return nullptr;
 }
 
+// A template, so a capsule without midiFineBy never has the call compiled.
+template <typename C>
+float midiFineByOf (const C& c, const juce::AudioProcessorParameter* parameter) noexcept
+{
+    if constexpr (FinesMidi<C>)
+    {
+        if (const auto* p = dynamic_cast<const juce::AudioProcessorParameterWithID*> (parameter))
+            return static_cast<float> (c.midiFineBy (std::string_view (p->paramID.toRawUTF8())));
+    }
+    else
+        juce::ignoreUnused (c, parameter);
+    return engine::MidiLearn::fineBy;
+}
+
 template <typename C>
 void passTempo (C& c, juce::AudioPlayHead* playHead) noexcept
 {
@@ -543,16 +557,7 @@ void PluginProcessor::receiveMidi (const juce::MidiBuffer& midi) noexcept
                     return shared[static_cast<std::size_t> (at)];
                 },
                 fine != nullptr && value (fine) > 0.5f,
-                [&] (int index) {
-                    if constexpr (FinesMidi<capsule::Capsule>)
-                    {
-                        if (const auto* p = dynamic_cast<const juce::AudioProcessorParameterWithID*> (all.getUnchecked (index)))
-                            return static_cast<float> (dsp.midiFineBy (std::string_view (p->paramID.toRawUTF8())));
-                    }
-                    else
-                        juce::ignoreUnused (index);
-                    return engine::MidiLearn::fineBy;
-                });
+                [&] (int index) { return midiFineByOf (dsp, all.getUnchecked (index)); });
 }
 
 PluginProcessor::~PluginProcessor() = default;
