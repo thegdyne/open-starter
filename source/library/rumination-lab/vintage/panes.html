@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Rumination Lab: panes</title>
+<!-- One panel, with a surface for each job, so you can see at a glance what belongs together. An example to copy from. -->
+<link rel="stylesheet" href="../page/lab.css">
+<link rel="stylesheet" href="../sketch/sketch.css">
+<link rel="stylesheet" href="vintage.css">
+<script src="../page/parts/strips.js"></script>
+<script src="strips.js"></script>
+<script src="../page/lab.js"></script>
+<script src="vintage.js"></script>
+<style>
+  html, body { display: block; height: auto; overflow: auto; }
+  main.panel { width: 1240px; margin: 24px auto; gap: 18px; }
+  .across { display: grid; gap: 18px; }
+  .first { grid-template-columns: 5fr 7fr; } .second { grid-template-columns: 7fr 5fr; }
+</style>
+</head>
+<body>
+<main class="panel">
+  <header class="panel-header"><div class="subbrand">Rumination Lab</div><div class="nameplate">Panes</div><div></div></header>
+  <div class="across first">
+    <section class="pane cream"><h2>Transport</h2><div class="pane-row" id="transport"></div></section>
+    <section class="pane brown"><h2>Tone</h2><div class="pane-row" id="tone"></div></section>
+  </div>
+  <div class="across second">
+    <section class="pane"><h2>Echo</h2><div class="pane-row" id="echo"></div></section>
+    <section class="pane dark"><h2>Movement</h2><div class="pane-row" id="movement"></div></section>
+  </div>
+</main>
+<script>
+  const c = Lab.controls([
+    { id: "rec", name: "Rec", kind: "toggle", help: "Records while it is lit" },
+    { id: "play", name: "Play", kind: "toggle", def: 1, help: "Plays while it is lit" },
+    { id: "stop", name: "Stop", kind: "trigger", help: "Stops playing and recording" },
+    { id: "speed", name: "Speed", labels: ["Full", "Half"], help: "The tape's speed" },
+    { id: "low", name: "Low", def: 0.5, help: "How much bass" },
+    { id: "high", name: "High", def: 0.6, help: "How much treble" },
+    { id: "drive", name: "Drive", def: 0.3, help: "How hard the tape is hit" },
+    { id: "tape", name: "Tape", labels: ["Metal", "Chrome", "Normal"], def: 2, help: "The kind of tape" },
+    { id: "time", name: "Time", def: 0.45, help: "The gap between repeats" },
+    { id: "repeats", name: "Repeats", def: 0, help: "How long the echo carries on" },
+    { id: "heads", name: "Heads", labels: ["1", "2", "3", "1+2", "All"], help: "Which heads play" },
+    { id: "way", name: "Direction", labels: ["Fwd", "Both", "Back"], help: "Which way the echo plays" },
+    { id: "rate", name: "Rate", def: 0.35, help: "How fast it moves" },
+    { id: "depth", name: "Depth", def: 0, help: "How far it moves" },
+    { id: "shape", name: "Shape", labels: ["Slow", "Swirl", "Step", "Wild"], def: 1, help: "How it moves" }]);
+  c.stop.valueChangedEvent.addListener(() => { if (c.stop.isOn()) { c.play.setNormalisedValue(0); c.rec.setNormalisedValue(0); } });
+  const put = (id, ...parts) => document.getElementById(id).append(...parts.map(part => part.el));
+  put("transport", Vintage.button(c.rec, { symbol: "rec" }), Vintage.button(c.play, { symbol: "play" }), Vintage.button(c.stop, { symbol: "stop" }), Vintage.slide(c.speed));
+  put("tone", Vintage.dial(c.low), Vintage.dial(c.high), Vintage.dial(c.drive), Vintage.slide(c.tape));
+  put("echo", Vintage.dial(c.time), Vintage.dial(c.repeats), Vintage.slide(c.heads), Vintage.rocker(c.way));
+  put("movement", Vintage.dial(c.rate), Vintage.dial(c.depth), Vintage.slide(c.shape));
+  document.querySelectorAll(".pane.cream, .pane.brown, .pane.dark").forEach(pane => Vintage.screws(pane));
+</script>
+</body>
+</html>

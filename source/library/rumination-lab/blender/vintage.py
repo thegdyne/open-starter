@@ -305,7 +305,7 @@ def rocker(theme, at, comp):
 
 def slide(theme, at, comp):
     # A slide switch let into the panel, as on an old tape deck: a dark slot edged in chrome, a spring blade down the
-    # middle, and a wedge of a silver lever. Up, middle and down.
+    # middle, and a wedge of a silver lever. Its 13 frames have exact places for a switch of 2, 3, 4, 5 or 7 positions.
     edge = lib.slab(0, 0, 0.94, 2.06, 0.0, 0.24, chrome(theme, 0.75, 4), 0.10, 0.06)
     lib.cut(edge, 0, 0, 0.66, 1.78, -0.1, 1.0, corner=0.04)
     parts = [edge, lib.slab(0, 0, 0.72, 1.84, -0.30, -0.26, lib.plain("#080706", 0.7), 0.04),

@@ -221,7 +221,8 @@ has `<div class="nameplate picture"><img src="./assets/nameplate.png" alt="Canon
 
 `vintage.py` renders a second set, apart from the shared parts: burgundy Bakelite, tarnished brass and chipped
 enamel, after 1950s tape recorders, and a chrome slide switch. Its parts and colours are in `vintage.json`, its pictures in
-`vintage/`, and `vintage/gallery.html` shows them working. No plugin carries them yet.
+`vintage/`, and `vintage/gallery.html` shows them working. `vintage/panes.html` is
+the example to copy: one panel with a surface for each job, from `vintage.css` and `vintage.js`. No plugin carries them yet.
 
 ## A new pedal
 

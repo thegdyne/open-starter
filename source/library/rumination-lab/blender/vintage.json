@@ -21,7 +21,7 @@
     { "id": "key_vintage_play", "type": "vintage_button", "symbol": "play", "colour": "amber", "frames": 2, "tile": 256 },
     { "id": "key_vintage_stop", "type": "vintage_button", "symbol": "stop", "colour": "white", "frames": 2, "tile": 256 },
     { "id": "vintage_rocker", "type": "vintage_rocker", "colour": "amber", "frames": 3, "tile": 384 },
-    { "id": "vintage_slide", "type": "vintage_slide", "frames": 3, "tile": 384 }
+    { "id": "vintage_slide", "type": "vintage_slide", "frames": 13, "tile": 384 }
   ],
   "surfaces": [
     { "id": "enamel_cream", "colour": "enamel_cream", "width": 1400, "height": 1400, "at": [0, 0], "chips": 0.62, "grime": 0.5 },
