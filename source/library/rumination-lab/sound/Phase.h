@@ -35,6 +35,7 @@ public:
         double place = 0.0;    // beats into the loop, 0 to its length
         double rate = 1.0;     // recorded samples a sample: 1 as recorded, below 0 backwards
         bool jumped = false;   // it isn't where the last tick was heading: cut there. Otherwise ease to place
+        bool restarting = false, joining = false;   // waiting for the next bar: a Restart, or Speed back at 1
     };
 
     // Speeds that keep the beat.
@@ -133,6 +134,8 @@ public:
         const auto stretch = s.samplesPerBeat / beat;
         out.rate = speed * (std::abs (stretch - 1.0) < 1e-4 ? 1.0 : stretch);   // at the tempo it was recorded at, untouched
         out.jumped = ! ticked || std::abs (std::remainder (place - wrap (heading), length)) * beat > Clock::jumpSeconds * now.samplesPerBeat * now.bpm / 60.0;
+        out.restarting = restarting;
+        out.joining = joining;
         heading = place + speed * static_cast<double> (n) / beat;
         ticked = true;
         return out;

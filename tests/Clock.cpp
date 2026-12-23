@@ -356,17 +356,22 @@ TEST_CASE ("Phase: Restart waits for the next bar, and the host stopping leaves 
     s.samplesPerBeat = 32000.0;   // recorded at 90, playing at 120
     auto place = 0.0, rate = 0.0;
     auto cuts = 0;
+    auto waits = false;
     const auto each = [&] (const Clock::Now& now, int n) {
         const auto out = phase.tick (now, s, n);
         place = out.place;
         rate = out.rate;
         cuts += out.jumped ? 1 : 0;
+        waits = out.restarting;
     };
     rig.run (3.2, each);   // to beat 6.4
+    CHECK (! waits);
     ++s.restarts;
     rig.run (0.7, each);   // to beat 7.8
     CHECK (std::abs (place - 7.8) < 0.01);
+    CHECK (waits);          // and says so until the bar
     rig.run (0.35, each);   // to beat 8.5
+    CHECK (! waits);
     CHECK (std::abs (place - 0.5) < 0.01);
     CHECK (std::abs (rate - 4.0 / 3.0) < 1e-9);
 

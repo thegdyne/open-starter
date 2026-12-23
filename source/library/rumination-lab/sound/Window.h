@@ -308,6 +308,9 @@ public:
     Frame sent() const noexcept { return sentOut; }
 
     // As parts of the whole buffer, for the picture.
+    // Its grains are at work: it has stretched, pitched or reversed sound in the last half second. Otherwise it plays what was
+    // recorded as it was, whatever Grain is.
+    bool stretching() const noexcept { return stretchHeld > 0.0; }
     double shownBegin (const Buffer& buffer) const noexcept { return (buffer.isOn() ? begin : toBegin) / static_cast<double> (buffer.length()); }
     double shownLength (const Buffer& buffer) const noexcept { return (buffer.isOn() ? length : toLength) / static_cast<double> (buffer.length()); }
     double shownHead (const Buffer& buffer) const noexcept { return scan / static_cast<double> (buffer.length()); }
@@ -506,6 +509,7 @@ private:
         const auto reach = std::min (widest, std::max (16.0, span / 2.0));
         const auto sprayed = [&] (double at) { return spray > 0.0 ? at + spray * (noise() * 2.0 - 1.0) : at; };
         const auto plain = std::abs (moving - 1.0) < 1e-9 && std::abs (baseStep - 1.0) < 1e-9;
+        stretchHeld = plain ? std::max (0.0, stretchHeld - hop) : 0.5 * rate;
         auto natural = lastStart + hop * baseStep;
         if (! plain && lastStart > -0.5)
             natural = target + std::remainder (natural - target, std::max (1.0, length));   // going round the loop isn't a jump
@@ -832,6 +836,7 @@ private:
     std::uint32_t run = 0;
     bool wasPlaying = false;
     double cleanSpan = 2048.0, widest = 512.0, lastStart = -1.0, playedHit = -1e18;
+    double stretchHeld = 0.0;                // samples until stretching() is over
     double walked = 0.0, playedAt = 0.0;   // how far the playhead has gone, and had when that hit was played
     double soundedTo = -1e18;              // the last grain, and those before it, let all up to here be heard as it is
     std::array<float, 4096> region {};

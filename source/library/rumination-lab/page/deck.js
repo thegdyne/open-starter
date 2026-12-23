@@ -304,9 +304,12 @@
     function showSlices() {
       const n = sliceCount();
       clearPart?.text(n ? "Clear " + n : "Clear");
-      sliceKeys.forEach((key, k) => { key.show(); key.el.classList.toggle("dim-key", k >= n); });
+      sliceKeys.forEach((key, k) => { key.show(); key.el.classList.toggle("dim-key", k >= n); key.el.dataset.why = n ? `There are only ${n} slices. Press a higher number for more.` : "Cut the window into slices first: press 2, 4, 8 or 16."; });
       // Until the window is cut into slices, the slice controls have nothing to work on: dim, with a hint.
-      for (const el of [lockRow, modes]) el.classList.toggle("dim-key", n === 0);
+      for (const el of [lockRow, modes]) {
+        el.classList.toggle("dim-key", n === 0);
+        el.dataset.why = "Cut the window into slices first: press 2, 4, 8 or 16.";
+      }
       allKey.show();
       muteKey.show();
     }

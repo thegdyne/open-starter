@@ -772,7 +772,50 @@ window.Lab = (() => {
     }
   }
 
-  return { look: parts => {
+  // ---- What works just now ----
+  // The rule for every panel: a control always shows whether it is working, waiting or doing nothing, and why. Give, by
+  // control id, functions that say it in words, or "" when there is nothing to say:
+  //   idle: it changes nothing just now. It is dimmed (it can still be set), and its tooltip starts with the reason.
+  //   waits: it has been told, and does it later. It blinks until then.
+  //   notes: it works, but not as a turn of it would suggest. Nothing shows until it is moved.
+  // say(text) shows a control's words when it is moved, on the page or from a controller. Parts dimmed with dim-key take no
+  // clicks, so a click on one says its data-why. Call the show() it returns when what the functions go by has changed.
+  function working(c, { idle = {}, waits = {}, notes = {}, say = () => {} }) {
+    const ids = [...new Set([...Object.keys(idle), ...Object.keys(waits), ...Object.keys(notes)])].filter(id => c[id]);
+    const words = (set, id) => set[id]?.() || "";
+    const parts = Object.fromEntries(ids.map(id => [id, [...document.querySelectorAll(`[data-param="${id}"]`)]
+      .filter(el => !el.parentElement.closest(`[data-param="${id}"]`)).map(el => ({ el, title: el.title }))]));
+    const was = {};
+    const show = () => {
+      for (const id of ids) {
+        const waiting = words(waits, id), why = waiting ? "" : words(idle, id), now = waiting + "|" + why;
+        if (was[id] === now) continue;
+        was[id] = now;
+        for (const { el, title } of parts[id]) {
+          el.classList.toggle("idle-ctrl", !!why);
+          el.classList.toggle("waits", !!waiting);
+          el.title = why ? why + "\n\n" + title : title;
+        }
+      }
+    };
+    // Said a moment after it moves, if it is still so: something else (a loop just marked, a project opening) may have moved it.
+    const later = {}, opened = performance.now();
+    for (const id of ids) c[id].valueChangedEvent.addListener(() => {
+      if (performance.now() - opened < 1500) return;
+      clearTimeout(later[id]);
+      later[id] = setTimeout(() => { const text = words(waits, id) || words(idle, id) || words(notes, id); if (text) say(text); }, 120);
+    });
+    document.addEventListener("pointerdown", e => {
+      for (const el of document.querySelectorAll(".dim-key[data-why]")) {
+        const r = el.getBoundingClientRect();
+        if (e.clientX >= r.left && e.clientX < r.right && e.clientY >= r.top && e.clientY < r.bottom) return say(el.dataset.why);
+      }
+    }, { capture: true });
+    show();
+    return { show };
+  }
+
+  return { working, look: parts => {
     Object.assign(look, parts);
     const root = document.documentElement.classList;
     root.toggle("lab-readable", !!look.readable);

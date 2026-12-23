@@ -225,16 +225,20 @@ void saveDataOf (const C& c, juce::MemoryBlock& state)
     }
 }
 
-template <typename C>
-void loadDataOf (C& c, const void* state, std::size_t size, juce::AudioProcessor& processor)
+// putBack puts the parameters back, with the sound held off too: a block in between would take them for presses.
+template <typename C, typename PutBack>
+void loadStateOf (C& c, const void* state, std::size_t size, juce::AudioProcessor& processor, PutBack&& putBack)
 {
     if constexpr (KeepsData<C>)
     {
         const auto kept = engine::dataAfter (state, size);
         processor.suspendProcessing (true);
+        putBack();
         c.loadData (kept);
         processor.suspendProcessing (false);
     }
+    else
+        putBack();
 }
 
 template <typename C>
@@ -785,8 +789,7 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
                 xml->removeChildElement (child, true);
             child = next;
         }
-        parameters.replaceState (juce::ValueTree::fromXml (*xml));
-        loadDataOf (dsp, data, static_cast<std::size_t> (sizeInBytes), *this);
+        loadStateOf (dsp, data, static_cast<std::size_t> (sizeInBytes), *this, [&] { parameters.replaceState (juce::ValueTree::fromXml (*xml)); });
     }
 }
 
