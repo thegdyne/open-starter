@@ -716,15 +716,17 @@ window.Lab = (() => {
   // The standard input stage, for the header: Input in dB (drag it, double-click for 0 dB), Mute and a meter.
   // c needs input_level (-24 to 12 dB) and input_mute (a toggle). A sketch feeds the meter by itself; a
   // plugin page calls c.input_level.showPeak([left, right]).
-  function input(c) {
-    const el = make("input-strip", `<div class="input-knob" data-param="input_level"><span>INPUT</span><div class="input-dial"></div><span class="input-db" data-value></span></div>`);
+  // mute: false leaves the Mute button out, for a page that has it elsewhere (deck.js, the transport's IN MUTE). size is the
+  // knob's. A double-click anywhere on it, its number too, is 0 dB.
+  function input(c, { mute = true, size = 27 } = {}) {
+    const el = make("input-strip", `<div class="input-knob" data-param="input_level"><span>INPUT</span><div class="input-dial" style="width: ${size}px; height: ${size}px"></div><span class="input-db"></span></div>`);
     const grab = el.querySelector(".input-knob"), db = el.querySelector(".input-db");
-    plainKnob(el.querySelector(".input-dial"), c.input_level, { size: 27, reset: c.input_level.reset, grab });
+    plainKnob(el.querySelector(".input-dial"), c.input_level, { size, reset: c.input_level.reset, grab });
     // Rounded before the sign, so a hair off zero, as a plugin sends it, is "0.0" and not "+0.0" or "-0.0".
     const say = () => { const v = Math.round(c.input_level.getScaledValue() * 10) / 10 || 0; db.textContent = (v > 0 ? "+" : "") + v.toFixed(1) + " dB"; };
     c.input_level.valueChangedEvent.addListener(say);
     say();
-    el.append(button(c.input_mute).el);
+    if (mute) el.append(button(c.input_mute).el);
     const meterEl = make("input-meter");
     meterEl.title = "What comes in, after Input, left and right";
     el.append(meterEl);
