@@ -113,6 +113,7 @@ public:
     void reset() noexcept
     {
         live = loop = 1.0;
+        handing = 0;
         gain = pan = send = 0.0;
         wasRunning = rtzWas = ejectWas = waitingForEnd = loopMarked = wasOnBeats = restoredNow = false;
         restarts = beatRestarts = 0;
@@ -212,6 +213,7 @@ public:
 
         const bool running = (s.play || s.reverse) && ! waitingForEnd;   // waiting for the bar line: not yet
         reading.restarting = reading.joining = false;
+        const bool takesOver = s.inputUntilPlaying && running && ! wasRunning;
 
         // The window.
         Window::Settings w;
@@ -323,9 +325,24 @@ public:
         // Balance: in the middle both at full; down, the window goes; up, the input goes. Then a ceiling that leaves
         // anything under 0.9 alone and never reaches 1.
         const double liveTo = s.inputUntilPlaying && ! running ? 1.0 : std::min (1.0, 2.0 * (1.0 - s.balance)), loopTo = std::min (1.0, 2.0 * s.balance);
+        // The window taking over from the input: the input goes in 3 ms, as the window's first grain rises, or a hit there is
+        // heard from both.
+        if (takesOver)
+        {
+            handing = static_cast<int> (0.003 * rate);
+            handStep = (liveTo - live) / std::max (1, handing);
+        }
+        else if (! running)
+            handing = 0;
         for (std::size_t i = 0; i < count; ++i)
         {
-            live += (liveTo - live) * glide;
+            if (handing > 0)
+            {
+                --handing;
+                live += handStep;
+            }
+            else
+                live += (liveTo - live) * glide;
             loop += (loopTo - loop) * glide;
             gain += (gainTo - gain) * glide;
             pan += (panTo - pan) * glide;
@@ -552,6 +569,8 @@ private:
     }
 
     double rate = 48000.0, glide = 0.001;
+    double handStep = 0.0;   // the input's way down while the window takes over, a sample
+    int handing = 0;         // samples left of it
     Buffer buffer;
     Window window;
     Onset onset;
