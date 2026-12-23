@@ -20,9 +20,11 @@ struct Song
     std::unique_ptr<rumination::Deck> deck = std::make_unique<rumination::Deck>();
     rumination::Deck::Settings s;
     int block = 512;
+    double late = 0.0;    // seconds each click comes after its beat
+    double every = 1.0;   // beats from one click to the next
     std::uint32_t seen = 0;
     std::vector<float> heard;     // the left side
-    std::vector<double> beats;    // the song's beat at each sample of it
+    std::vector<double> beats;    // the song's beat at each sample of it, less `late`
 
     explicit Song (double from = 0.0, int newBlock = 512) : block (newBlock)
     {
@@ -45,9 +47,11 @@ struct Song
                 const auto n = std::min (rumination::tickSamples, count - done);
                 for (int i = 0; i < n; ++i)
                 {
-                    const auto since = (host.beat - std::floor (host.beat + 1e-9)) * 60.0 / host.tempo (host.beat);
-                    in[static_cast<std::size_t> (i)] = static_cast<float> (0.6 * std::exp (-std::max (0.0, since) * 300.0) * std::cos (6283.0 * since));
-                    beats.push_back (host.beat);
+                    const auto beat = host.beat - late * host.tempo (host.beat) / 60.0;
+                    const auto since = (beat - std::floor (beat + 1e-9)) * 60.0 / host.tempo (host.beat);
+                    in[static_cast<std::size_t> (i)] = ! clicks (beat) ? 0.0f
+                                                      : static_cast<float> (0.6 * std::exp (-std::max (0.0, since) * 300.0) * std::cos (6283.0 * since));
+                    beats.push_back (beat);
                     host.step();
                 }
                 deck->set (s);
@@ -64,6 +68,7 @@ struct Song
             still -= count;
         }
     }
+    bool clicks (double beat) const { return std::abs (std::remainder (std::floor (beat + 1e-9), every)) < 1e-6; }
     void runTo (double beat) { run ((beat - host.beat) * 0.5); }   // at 120
 
     void press()
@@ -101,7 +106,7 @@ struct Song
         auto worst = 0.0;
         for (auto i = from + close; i + close < heard.size(); ++i)
         {
-            if (std::floor (beats[i] + 1e-9) - std::floor (beats[i - 1] + 1e-9) < 0.5)
+            if (std::floor (beats[i] + 1e-9) - std::floor (beats[i - 1] + 1e-9) < 0.5 || ! clicks (beats[i]))
                 continue;
             auto at = i - close;
             while (at < i + close && std::abs (heard[at]) < 0.15f)
@@ -109,6 +114,29 @@ struct Song
             worst = std::max (worst, at == i + close ? 1000.0 : std::abs (static_cast<double> (at) - static_cast<double> (i)) * 1000.0 / host.rate);
         }
         return worst;
+    }
+    // How many clicks were heard a second time, 10 to 40 ms after their beat, from this sample on.
+    int clicksTwice (std::size_t from) const
+    {
+        const auto first = static_cast<std::size_t> (0.01 * host.rate), last = static_cast<std::size_t> (0.04 * host.rate);
+        auto twice = 0;
+        for (auto i = from; i + last < heard.size(); ++i)
+        {
+            const auto fraction = beats[i] - std::floor (beats[i] + 1e-9);
+            const auto starts = i == from ? fraction < 1e-4 : std::floor (beats[i] + 1e-9) > std::floor (beats[i - 1] + 1e-9);
+            if (! starts || ! clicks (beats[i]))
+                continue;
+            const auto begin = heard.begin() + static_cast<std::ptrdiff_t> (i);
+            twice += std::any_of (begin + static_cast<std::ptrdiff_t> (first), begin + static_cast<std::ptrdiff_t> (last), [] (float v) { return std::abs (v) > 0.1f; }) ? 1 : 0;
+        }
+        return twice;
+    }
+    // Then one bar of the four is the loop, so it comes round often.
+    void oneBar()
+    {
+        fourBars();
+        s.size = 0.25 * read().markedSize;
+        run (0.4);   // to beat 21.3
     }
 };
 }
@@ -215,6 +243,79 @@ TEST_CASE ("Deck in time: back at the recorded tempo after a stretch, its hits a
         CHECK (song.offBy (4.0) < 1.0);
         CHECK (song.clicksOffBy (from) < 2.0);
     }
+}
+
+// A stretched loop's hits, each heard once, sharp, on its beat. Which way a hit went wrong turned on half a millisecond,
+// so the clicks are tried on their beats and just either side.
+TEST_CASE ("Deck in time: hits once: the first beat, each time a stretched loop comes round", "[library][clock]")
+{
+    for (const auto& tried : { std::pair { 80.0, 0.0 }, std::pair { 100.0, 0.0 }, std::pair { 110.0, 0.0 }, std::pair { 140.0, 0.0 }, std::pair { 120.0, -5.0 } })
+        for (const auto late : { 0.0, 0.0005, -0.0005 })
+        {
+            const auto bpm = tried.first, pitch = tried.second;   // 120 is as recorded
+            CAPTURE (bpm, pitch, late);
+            Song song;
+            song.late = late;
+            song.oneBar();
+            song.host.tempo = [bpm] (double) { return bpm; };
+            song.s.pitch = pitch;
+            const auto from = song.heard.size();
+            song.run (12.0 * 60.0 / bpm);   // three times round
+            CHECK (std::abs (song.read().beats - 4.0) < 1e-6);
+            CHECK (song.offBy (4.0) < 1.0);
+            CHECK (song.clicksOffBy (from) < 5.0);
+            CHECK (song.clicksTwice (from) == 0);
+        }
+}
+
+TEST_CASE ("Deck in time: hits once: a loop with one hit in it, every time round", "[library][clock]")
+{
+    Song song;
+    song.every = 4.0;
+    song.oneBar();
+    song.host.tempo = [] (double) { return 100.0; };
+    const auto from = song.heard.size();
+    song.run (12.0);   // five times round
+    CHECK (std::abs (song.read().beats - 4.0) < 1e-6);
+    CHECK (song.clicksOffBy (from) < 5.0);
+    CHECK (song.clicksTwice (from) == 0);
+}
+
+TEST_CASE ("Deck in time: hits once: the host starts on a beat, at another tempo", "[library][clock]")
+{
+    for (const auto bpm : { 80.0, 100.0, 140.0 })
+    {
+        CAPTURE (bpm);
+        Song song;
+        song.fourBars();
+        song.host.playing = false;
+        song.host.tempo = [bpm] (double) { return bpm; };
+        song.run (0.5);
+        song.host.beat = 40.0;
+        song.host.playing = true;
+        const auto from = song.heard.size();
+        song.run (3.0);
+        CHECK (song.offBy (40.0) < 1.0);
+        CHECK (song.clicksOffBy (from) < 5.0);
+        CHECK (song.clicksTwice (from) == 0);
+    }
+}
+
+TEST_CASE ("Deck in time: hits once: the tempo changes on a beat", "[library][clock]")
+{
+    for (const auto block : { 32, 512 })
+        for (const auto bpm : { 80.0, 100.0, 140.0 })
+        {
+            CAPTURE (block, bpm);
+            Song song { 0.0, block };
+            song.fourBars();
+            song.host.tempo = [bpm] (double beat) { return beat < 24.0 - 1e-9 ? 120.0 : bpm; };
+            const auto from = song.heard.size();
+            song.run (1.75 + 6.0 * 60.0 / bpm);
+            CHECK (song.offBy (4.0) < 1.0);
+            CHECK (song.clicksOffBy (from) < 5.0);
+            CHECK (song.clicksTwice (from) == 0);
+        }
 }
 
 TEST_CASE ("Deck in time: Position moving doesn't lose the beat, and slides over the sound in beats", "[library][clock]")
