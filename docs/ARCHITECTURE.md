@@ -50,8 +50,11 @@ Modulation and the input stage are library blocks (`source/library/rumination-la
 A capsule can have more than `read`, `prepare` and `process`; the list is in a comment in
 `PluginProcessor.cpp` ("What a capsule may have"). Leaving one out costs nothing. One with
 `setTempo` is given the host's tempo before each `process`, when the host has one. One with
+`setHostTime` is given all the host says about time (`engine/HostTime.h`: playing, tempo, place, bar, meter,
+cycle), each part only if the host gave it; the library's `Clock.h` takes it from there. One with
 `takeMoves` is asked after each `process` which parameters it wants set, and the plugin sets them
-as it does for a CC.
+as it does for a CC. One with `saveData` and `loadData` keeps data of its own with the project
+(see State).
 
 ## State
 
@@ -60,6 +63,11 @@ plus the learned MIDI mappings. `setStateInformation` rejects the whole state, k
 current values, if the tag or schema version differs, a parameter appears twice, or a value
 is not a finite number in range. Unknown parameter ids are dropped. Controls in the capsule's
 optional `notSaved` list (a record button, triggers) are neither saved nor loaded.
+
+A capsule with `saveData` and `loadData` keeps data of its own with the project (Hold Music's
+frozen audio): `engine/StateData.h` puts it after the parameters' XML, as the tag `RLDT`, its size
+and the data compressed. `loadData` gets it back, or nothing if the state has none, with
+processing suspended. A build without it reads the XML as before and ignores what follows.
 
 ## MIDI
 
@@ -71,7 +79,8 @@ audio thread, and `takeLearned` on a 10 ms message-thread timer.
 A capsule whose page shows one control for several parameters lists them in `midiShared`, with the
 stepped parameter that picks between them in `midiSelector`: a CC for any of them then moves the
 one that is picked. While a capsule's `midiFine` parameter (a bool) is on, CCs move knobs finely
-(`MidiLearn::turn`).
+(`MidiLearn::turn`): 12 times finer, or finer still where the capsule's `midiFineBy (id)` says (Hold Music: Position
+and Size a fixed time a step, however long the recording).
 
 ## UI
 

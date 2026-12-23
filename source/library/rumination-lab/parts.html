@@ -32,6 +32,7 @@
   <section class="plate"><h2>Lab.reading, Lab.meter</h2><div class="row" id="readings"><div id="meter"></div><span class="clip-light" id="clip">CLIP</span></div></section>
   <section class="plate"><h2>Lab.slider, Lab.crossfader</h2><div class="row" style="flex-direction:column;align-items:stretch"><input type="range" id="slide" min="0" max="1" step="any" value="0.4"><div id="cross" style="flex:none"></div></div></section>
   <section class="full well" style="min-height:0"><h2>Lab.choice</h2><div id="choice"></div></section>
+  <section class="full well" style="min-height:0"><h2>Lab.key (a transport: Rec on its own; Stop, Play and Rev one at a time)</h2><div class="transport" id="transport"></div></section>
   <section class="plate"><h2>Lab.moved (turn the small knob)</h2><div class="row" id="moved"></div></section>
   <section class="plate"><h2>Lab.movedFader</h2><div class="row tall" id="movedFader"></div></section>
   <section class="plate"><h2>Lab.input</h2><div class="row" id="inputRow"></div></section>
@@ -67,6 +68,22 @@
   put("pills", Lab.button(hold));
   put("pills", Lab.fineButton(fine));
   put("choice", Lab.choice(type));
+  // A transport: Rec on its own; Play and Rev are one control each, and Stop is lit while neither is on.
+  const tape = Lab.controls([
+    { id: "rec", name: "Rec", kind: "toggle", def: 1 }, { id: "stop", name: "Stop", kind: "trigger" },
+    { id: "play", name: "Play", kind: "toggle", def: 1 }, { id: "rev", name: "Rev", kind: "toggle", def: 0 },
+    { id: "rtz", name: "RTZ", kind: "trigger" }, { id: "eject", name: "Eject", kind: "trigger" }]);
+  const stopped = () => !tape.play.isOn() && !tape.rev.isOn();
+  const stopKey = Lab.key(tape.stop, { symbol: "stop", lit: stopped });
+  tape.stop.valueChangedEvent.addListener(() => { if (tape.stop.isOn()) { tape.play.setNormalisedValue(0); tape.rev.setNormalisedValue(0); } });
+  tape.play.valueChangedEvent.addListener(() => { if (tape.play.isOn()) tape.rev.setNormalisedValue(0); stopKey.show(); });
+  tape.rev.valueChangedEvent.addListener(() => { if (tape.rev.isOn()) tape.play.setNormalisedValue(0); stopKey.show(); });
+  put("transport", Lab.key(tape.rec, { symbol: "rec" }));
+  put("transport", stopKey);
+  put("transport", Lab.key(tape.play, { symbol: "play" }));
+  put("transport", Lab.key(tape.rev, { symbol: "rev" }));
+  put("transport", Lab.key(tape.rtz, { symbol: "rtz" }));
+  put("transport", Lab.key(tape.eject, { symbol: "eject" }));
 
   Lab.slider(document.getElementById("slide"));
   Lab.crossfader(document.getElementById("cross"), level, { badge: "" });

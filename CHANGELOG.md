@@ -5,6 +5,119 @@ The starter's releases: each heading is a tag, `starter-<version>`, on the merge
 
 ## Unreleased
 
+- Phase: a host that starts within 50 ms before a bar line starts the loop on that bar. Logic can begin a few samples early,
+  and a loop came in a bar out.
+- Window: following the host, it is on the beat at once when it plays again, without the 15 ms rise.
+- Window: a stretched or pitched hit is heard once, as sharp and as loud as it was recorded. It could be soft or heard
+  twice, 21 ms apart, where the loop comes round, where the playhead cuts to, on a change of tempo and as a loop's only
+  hit; and every hit lost its first 3 ms, or more at some tempos. Back at the recorded tempo, a loop is on the beat at
+  once; it was 11 ms late until it next came round.
+- Framework: a capsule can take all the host says about time (`setHostTime`, `engine/HostTime.h`), each part marked
+  given or not.
+- Sound: `Clock.h` (the host's time made safe: starts, stops, jumps, cycles turning round inside a block, odd meters),
+  `Timeline.h` (the beat each recorded sample fell on, and Rec's loop on the grid) and `Phase.h` (where a loop is, from
+  the clock).
+- Slice deck: keeps time with the host through them (`Deck::setHostTime`, `Settings::sync`). `Settings::clock`, the
+  deck's own tempo and its count are gone. `Window` is told where to play (`follow`) and does no beat maths.
+  `Deck::saved` and `restore` keep what is frozen with its beats.
+- Slice deck page: SYNC is the first transport key, left of Rec (`{ sync: true }`), on at the start; lit, blinking or dark.
+  Turned on while the host plays, it puts the loop where it was recorded in the song. Tempo and `{ clock: true }` are gone.
+- Slice deck: with SYNC, loops are 1, 2, 4, 8, 16... bars, from Rec and from Size. Position stops where the recorded
+  beats do; it used to halve the loop at one end and set it free at the other.
+- Clock: a jump within a tenth of a second of the host starting is the start (Logic gives its old place first).
+- Slice deck: Rec on when the host starts, the loop is marked from there. A first hit put a few milliseconds before the
+  host's start is its first beat; it used to leave the loop free.
+- Tests: the slice deck in free time is held, sample for sample, to a copy of itself from before the clock
+  (`tests/before-clock/`, to delete once the clock is in).
+- MIDI: a capsule can make FINE finer than 12 times for a control (`midiFineBy (id)`), never coarser.
+- Slice deck page: Reset becomes Reset Slice; Reset All becomes Clear, named for the count (Clear 8). `Lab.resets` also
+  returns its buttons (`parts`).
+- Slice deck: Rec marks the loop, from the first hit after Rec is pressed to Rec let go of, snapped to hits within
+  30 ms; the buffer never stops recording. `Deck::Settings::marks`, `Reading::markedPosition` and `markedSize`.
+- Slice deck: Size is the window's length as a part of all that is recorded, so Position slides the window and keeps
+  its length (cut short at the newest sound). `Window::Settings::keepLength`; other windows are unchanged.
+- Window: stopped and silent, it takes Position and Size at once, so a screen showing where it is follows them while
+  stopped (it used to keep showing where it last played). Nothing heard changes.
+- Page: a control can be finer than 12 times with Shift: `state.finer(travel)` says how many times (Hold Music's
+  Position and Size use it for a millisecond a pixel).
+- MIDI map checks fit a capsule with a few hundred parameters under Clang's limit on compile-time steps (plain
+  character comparisons; ids listed twice are already stopped at configure).
+- Slice deck page: `{ sound: true }` for a plugin, where the capsule keeps Rec, Play and Rev one at a time, turns Rec on
+  after Eject and cuts the window on a count key; the page only shows them. Each slice's settings follow their hidden
+  controls when something else moves them, and the Slice knobs change no slice until the window is cut. A sketch is
+  unchanged.
+- Slice deck CCs are the fixed set (UC4 setup 15) in panel order: slice knobs 41 to 46, VARs 71 to 76, Cut into, Rev,
+  Mute and All 101 to 107, Unselect, Invert, Reset, Reset All 91 to 94, transport 81 to 86. `Lab.deck.controls({ cc })`
+  moves any of them.
+- Page: a fader's label is a fixed width, so its value showing while it moves no longer pushes the controls beside
+  it. `Lab.check()` finds any control whose value showing moves another.
+- Slice deck: free time is the start. `Deck::Settings::clock.free` is true unless set, and `Lab.deck.controls` and
+  `Lab.deck.transport` leave out Tempo and SYNC unless given `{ clock: true }`. The clock stays built but parked (the
+  README says why: Position doesn't snap to the beat yet).
+- Page: `deck.js`, the slice deck's page: `Lab.deck.controls()`, `Lab.deck.transport` (tape-deck keys, Tempo with
+  FREE, SYNC lit, blinking or dark) and `Lab.deck.slices` (count keys, selection, per-slice knobs with VAR, Mute,
+  All, the keyboard). Each slice's settings are read back from the hidden controls, so a saved project returns as
+  it was. The README's new section, The slice deck, is the behaviour.
+- Sound: `Deck.h`, the slice deck: Hold Music's sound whole (Buffer, Window, transport, the clock rule, Level, Pan,
+  FX Send and the slices' sends, the Space, Balance, the ceiling), for any instrument built the same way. In the
+  sketch as `lab.deck()`. Matches the Hold Music v38.12 sketch to within 1e-4 (the beat count is kept in double now).
+- Page: large look, attenuverters are narrower and steady: the word (MOD, VAR) sits over the amount, the amount is in
+  Barlow Semi Condensed with figures all one width in a box of fixed size, and the knob is closer to it. A long value
+  under a knob no longer pushes its neighbours along. `Lab.check` measures touching labels by their writing.
+- Page: with `readable: "large"` the main knobs are 60 px unless `knobSize` says otherwise.
+- Page: `Lab.check()` also finds writing cut off (taller than its line, or clipped by its box) and control or key
+  labels touching each other. Large section titles get a 28 px line, so they are no longer cut at the top.
+- Page: `Lab.check()`, the panel standard checked on the page as shown: no writing under 10 px on screen (after
+  `Lab.fit`), nothing spilling out of its section, a tooltip on every button, key and knob. With `?check` in the
+  address it runs by itself, outlines what fails and shows a count.
+- Parts: `key_sync`, a transport key with a chain link and SYNC under it, for a Sync that follows the song's clock.
+  A key can now have both a symbol and a word on its face.
+- Page: `Lab.ccSwitch()`, a CC pill (and the C key) that shows or hides every CC tag, hidden by default and
+  remembered; every control's tooltip now ends with its CC. `Lab.presets(state, [[label, value], ...])`, a row of
+  pills that set a control and light while it is there. `Lab.look` takes `readable: "large"` (the small print large
+  enough for a panel shown at about half size) and `headers: "inline"` (a section's name and buttons on one line;
+  the classes `float-label` and `fixed-buttons` float it over the controls or keep its buttons at the right).
+- Page: `Lab.amount` takes `word` (another word than the look's on its readout) and `rest` (where it does nothing:
+  0 for an amount from fully left, as a Vary).
+- Library: `Window` Vary: each slice's Pitch, Level, Retrig, Nudge, Send and Reverse can move by a random amount,
+  rolled anew each time round and held while the slice plays; rolls lean small, Pitch is cents below 1 semitone and
+  whole semitones from 1 up. At 0 nothing is rolled. Tested.
+- Library: every reverb space (Room to Space, and Spring) is stereo in. What differs between the sides goes through
+  the same pre-delay, walls and tank with its sign kept, so a sound from the left is answered first from the left and
+  the tail spreads from there; Spring's outer springs hear their own side. Mono or centred input is exactly as before,
+  sample for sample, and costs nothing more. Pedal is unchanged. Tested.
+- Library: `Window` Send: each slice's own amount (unsliced, the window's) of what is heard, in `sent()`, for a reverb
+  or other effect. Grains on at 0.0427 s with nothing else is Grains off sample for sample, so a Grain knob can start
+  where Grains off was. Tested.
+- Library: `Window` slices are slots the playhead passes through, as an Octatrack's trigs. Nudge moves where a slot
+  starts (micro-timing, half a slice either way); a slot that doesn't carry on from the one before starts sharp on its
+  own first sound. Sync: `beat` makes the length whole beats, `clock` keeps the playhead in step with the song. Tested.
+- Library: each slice of a `Window` has its own settings, as an Octatrack's parameter locks (`Window::slice()`):
+  Chance (rolled each time round), Pitch, Level, Reverse (within the slice) and Retrig (its first part repeated);
+  tested. In the sketch, `window().run({ locks })`.
+- Library: slice keys 1 to 16 (four frames: up, lit, muted, lit while muted), MUTE and ALL keys, engraved in Barlow
+  Semi Condensed (`page/fonts/`, OFL), close to TEAC's lettering; key labels use it too. `Lab.key` takes `frame` for
+  the four-frame keys. `Lab.look({ fader: { track, cap } })` makes faders bigger.
+- Library: the deck set, to go with the transport keys: `knob_deck`, `knob_deck_small` and `fader_cap_deck` (satin
+  nickel, the keys' dark caps, an index lit amber). `Lab.look({ knob: "knob_deck", knob_small: "knob_deck_small",
+  fader_cap: "fader_cap_deck" })` before a panel is made uses them; pages that don't ask keep the brass set.
+  `Lab.look` also takes `knobSize` (the main knobs, 43 px unless asked) and `ticks` and `track` (the colours round a
+  knob). The deck knob is a dark fluted cap in a nickel collar, a lit line to its edge. A seventh key, `key_power`.
+- Library: transport keys, as on a tape deck (`key` in `blender/build_library.py`, six in `parts.json`: rec, stop,
+  play, rev, rtz, eject). A satin collar with a lamp, a deep key with its symbol set in; lit, it is latched down and
+  its symbol and lamp glow (red for Rec, amber for Play and Rev, white for the rest). `Lab.key` places one and works
+  its control; `parts.html` has a working transport.
+- Library: `Window.h`, for Hold Music v26. Clean and Grain are one engine: every grain is lined up on the waveform,
+  so Grains on with Cloud, Shimmer and Width at 0 is as pure as Grains off, at any grain size (tested at 10 to 500 ms).
+  Grains on adds Cloud (2 to 8 deep, sprayed), Shimmer (pitch moved a little, then some an octave up) and Width (each
+  grain panned). Pitched up, grains read through an 8th-order filter, so they don't alias (tested 30 dB down).
+  Speed glides. Slices: up to 32 equal parts, each on or off, cut in the sound with 3 ms fades (tested at any
+  speed, backwards too). `restarts` sends it back to its start (RTZ), cutting what plays in 2 ms. `Settings::engine` is gone: `grains`, `cloud`, `shimmer`, `width`, `slices`, `off`. In the
+  sketch, `window().run()` takes the same.
+- A capsule can keep its own data with a project: `saveData` and `loadData`, saved after the parameters, compressed
+  (`engine/StateData.h`). Older builds still load the parameters and skip it. For a frozen buffer's audio.
+- Library: `Buffer::saved()` works at once after Freeze (it reads what isn't copied aside yet where it was recorded),
+  and Freeze copies only what was recorded, so a short freeze is copied in a moment.
 - Library: `Buffer.h`, always recording up to 10 minutes (16-bit, about 230 MB of stereo with its frozen copy), and
   `Window.h`, a window into it played in grains: Speed (-2 to 2, backwards below 0) is apart from Pitch, and Grain sets
   the grains' length. From Hold Music. In the sketch, `lab.buffer()` and its `window()`. Two engines: Clean (grains lined up on the

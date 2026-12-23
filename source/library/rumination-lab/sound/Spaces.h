@@ -8,6 +8,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <vector>
 
 // Rumination Lab's reverb spaces: Room, Chamber, Hall, Plate, Spring and Shimmer, each voiced to measure like the
@@ -21,6 +22,10 @@
 // (J. Audio Eng. Soc., 2010): three springs, each with the drip (stretched allpasses holding back the highs
 // under about 4 kHz, so every repeat comes back as a falling chirp) and the jangle (the highs above it,
 // dispersed the other way in a shorter loop), and a coil's unevenness smearing each trip.
+//
+// Stereo in: what is in both sides (the mid) is the space as tuned; what differs between them (the side) goes through
+// the same pre-delay, walls and tank, with its sign kept, so a sound from the left is answered first by the left wall
+// and the tail leans left before it spreads. With both sides the same, it is exactly the mono space.
 //
 // The targets each space is tuned to are in spacePresets; tests/Library.cpp measures them.
 namespace rumination
@@ -360,7 +365,10 @@ public:
         rate = newRate;
         const auto most = [&] (double paper) { return static_cast<std::size_t> (paper * rate / paperRate * largest) + 64; };
         for (std::size_t i = 0; i < 4; ++i)
+        {
             input[i].prepare (static_cast<std::size_t> (inputLength[i] * rate / paperRate) + 8);
+            inputSide[i].prepare (static_cast<std::size_t> (inputLength[i] * rate / paperRate) + 8);
+        }
         for (std::size_t i = 0; i < parts; ++i)
         {
             halfA[i].prepare (most (lengthA[i]));
@@ -378,11 +386,13 @@ public:
     {
         for (auto& l : input)
             l.clear();
+        for (auto& l : inputSide)
+            l.clear();
         for (auto& l : halfA)
             l.clear();
         for (auto& l : halfB)
             l.clear();
-        bandwidth = 0.0f;
+        bandwidth = bandwidthSide = 0.0f;
         for (auto* b : { &bandsA, &bandsB })
             b->low.z1 = b->low.z2 = b->high.z1 = b->high.z2 = 0.0;
         outA = outB = 0.0f;
@@ -452,8 +462,9 @@ public:
     void setClimb (float amount) noexcept { climb = std::clamp (amount, 0.0f, 0.6f); }
     static constexpr float shifterMakeUp = 1.33f;   // the octave shifter's grains lose about 2.5 dB a pass
 
-    // Mono in; the tank's left and right out, and what came out of its input diffusers (for a plate's onset).
-    void tick (float in, float& left, float& right, float& diffused) noexcept
+    // The mid and the side in (the side into the halves with opposite signs: left leans into the half the left
+    // output reads most); the tank's left and right out, and what came out of its input diffusers (for a plate's onset).
+    void tick (float in, float side, float& left, float& right, float& diffused, float& diffusedSide) noexcept
     {
         const auto g = static_cast<float> (glide);
         for (std::size_t i = 0; i < parts; ++i)
@@ -476,8 +487,22 @@ public:
         for (std::size_t i = 0; i < 4; ++i)
             x = allpass (input[i], x, std::round (inputLength[i] * rate / paperRate), inputGain[i]);
         diffused = x;
-
-        const auto feedA = safety (x + outB), feedB = safety (x + outA);
+        auto feedA = x + outB, feedB = x + outA;
+        diffusedSide = 0.0f;
+        if (side != 0.0f || bandwidthSide != 0.0f)
+        {
+            bandwidthSide += bw * ((hold ? 0.0f : side) - bandwidthSide);
+            auto y = bandwidthSide;
+            for (std::size_t i = 0; i < 4; ++i)
+                y = allpass (inputSide[i], y, std::round (inputLength[i] * rate / paperRate), inputGain[i]);
+            if (std::abs (bandwidthSide) < 1e-20f)
+                bandwidthSide = 0.0f;
+            diffusedSide = y;
+            feedA -= y;
+            feedB += y;
+        }
+        feedA = safety (feedA);
+        feedB = safety (feedB);
 
         auto a = allpass (halfA[0], feedA, nowA[0] + wobA, -diffusion1);
         a = delay (halfA[1], a, nowA[1]);
@@ -607,11 +632,11 @@ private:
     std::array<double, parts> wantA {}, wantB {}, nowA {}, nowB {};
     std::array<double, taps> wantTap {}, nowTap {};
     bool fresh = true;
-    std::array<Line, 4> input;
+    std::array<Line, 4> input, inputSide;
     std::array<Line, parts> halfA, halfB;
     Bands bandsA, bandsB;
     std::array<float, 4> inputGain {};
-    float bandwidth = 0.0f, bw = 0.5f, outA = 0.0f, outB = 0.0f, flip = 1e-18f;
+    float bandwidth = 0.0f, bandwidthSide = 0.0f, bw = 0.5f, outA = 0.0f, outB = 0.0f, flip = 1e-18f;
     float gLow = 0.5f, gMid = 0.5f, wantMid = 0.5f, gHigh = 0.5f;
     float diffusion1 = 0.7f, diffusion2 = 0.5f, wantDiffusion2 = 0.5f, excursion = 0.0f;
     bool hold = false;
@@ -630,12 +655,14 @@ public:
     {
         rate = newRate;
         line.prepare (static_cast<std::size_t> (0.2 * rate * 2.0));
+        lineSide.prepare (static_cast<std::size_t> (0.2 * rate * 2.0));
         glide = 1.0 - std::exp (-1.0 / (0.05 * rate));
     }
     void clear() noexcept
     {
         line.clear();
-        dark = 0.0f;
+        lineSide.clear();
+        dark = darkSide = 0.0f;
         fresh = true;
     }
 
@@ -663,27 +690,31 @@ public:
         darkStep = onePole (darkHz, rate);
     }
 
-    void tick (float in, float& left, float& right) noexcept
+    // The mid and the side in: each reflection of the side keeps its sign, so the near wall answers first.
+    void tick (float in, float side, float& left, float& right) noexcept
     {
         dark += darkStep * (in - dark);
         line.write (dark);
+        darkSide += darkStep * (side - darkSide);
+        lineSide.write (darkSide);
         left = right = 0.0f;
         for (std::size_t i = 0; i < n; ++i)
         {
             taps[i] += glide * (wantTap[i] - taps[i]);
-            const auto v = line.read (taps[i]);
-            left += gainL[i] * v;
-            right += gainR[i] * v;
+            const auto v = line.read (taps[i]), s = lineSide.read (taps[i]);
+            const auto g = 0.5f * (gainL[i] + gainR[i]);
+            left += gainL[i] * v + g * s;
+            right += gainR[i] * v - g * s;
         }
     }
 
 private:
     double rate = 48000.0, glide = 0.001;
-    Line line;
+    Line line, lineSide;
     std::array<double, most> taps {}, wantTap {};
     std::array<float, most> gainL {}, gainR {};
     std::size_t n = 0;
-    float dark = 0.0f, darkStep = 0.5f;
+    float dark = 0.0f, darkSide = 0.0f, darkStep = 0.5f;
     bool fresh = true;
 };
 
@@ -843,9 +874,10 @@ public:
             s.set (rt, size, frozen, jangleBy);
         topCut = onePole (std::min (topHz, rate * 0.45), rate);
     }
-    void tick (float in, float& outL, float& outR) noexcept
+    // The mid and the side in: the left spring hears the left side, the right spring the right, the middle one both.
+    void tick (float in, float side, float& outL, float& outR) noexcept
     {
-        const auto a = springs[0].tick (in), b = springs[1].tick (in), c = springs[2].tick (in);
+        const auto a = springs[0].tick (in + side), b = springs[1].tick (in), c = springs[2].tick (in - side);
         const auto l = a + 0.5f * b, r = c + 0.5f * b;
         lowL += lowCut * (l - lowL);   // no boom: two poles off below 150 Hz
         lowR += lowCut * (r - lowR);
@@ -888,11 +920,16 @@ public:
         walls.prepare (rate);
         springs.prepare (rate);
         pre.prepare (static_cast<std::size_t> (0.2 * rate));
+        preSide.prepare (static_cast<std::size_t> (0.2 * rate));
         tiltL.prepare (rate);
         tiltR.prepare (rate);
         cloud.prepare (rate);
         metal.prepare (rate);
         echoes.prepare (rate);
+        cloudSide.prepare (rate);
+        metalSide.prepare (rate);
+        echoesSide.prepare (rate);
+        quiet = std::numeric_limits<double>::max();
         glide = 1.0 - std::exp (-1.0 / (0.05 * rate));
         fadeStep = static_cast<float> (1.0 / (0.01 * rate));
         sounding = false;
@@ -931,7 +968,10 @@ private:
             cloud.clear();
             metal.clear();
             echoes.clear();
-            lowCut1 = lowCut2 = 0.0f;
+            cloudSide.clear();
+            metalSide.clear();
+            echoesSide.clear();
+            lowCut1 = lowCut2 = sideCut1 = sideCut2 = 0.0f;
             current = type;
         }
         space = own ? custom : spaces::spacePreset (type);
@@ -991,16 +1031,18 @@ public:
         else if (loudness < 1.0f)
             loudness = std::min (1.0f, loudness + fadeStep);
 
-        const auto mono = 0.5f * (in.left + in.right);
+        const auto mono = 0.5f * (in.left + in.right), sideIn = 0.5f * (in.left - in.right);
         pre.write (mono);
+        preSide.write (sideIn);
         preDelay += glide * (wantPreDelay - preDelay);
         const auto late = preDelay >= 1.0 ? pre.read (preDelay - 1.0) : mono;
+        auto lateSide = preDelay >= 1.0 ? preSide.read (preDelay - 1.0) : sideIn;
         float l = 0.0f, r = 0.0f;
         if (space.spring)
-            springs.tick (late, l, r);
+            springs.tick (late, lateSide, l, r);
         else
         {
-            float diffused = 0.0f;
+            float diffused = 0.0f, diffusedSide = 0.0f;
             auto feed = late;
             if (space.lowCutHz > 0.0)
             {
@@ -1009,17 +1051,33 @@ public:
                 lowCut2 += lowCutStep * (feed - lowCut2);
                 feed -= lowCut2;
             }
+            if (space.lowCutHz > 0.0)
+            {
+                sideCut1 += lowCutStep * (lateSide - sideCut1);
+                lateSide -= sideCut1;
+                sideCut2 += lowCutStep * (lateSide - sideCut2);
+                lateSide -= sideCut2;
+            }
             feed = echoes.tick (feed, static_cast<float> (space.echoes));
-            tank.tick (metal.tick (cloud.tick (feed, static_cast<float> (space.cloud)), static_cast<float> (space.metal)), l, r, diffused);
+            // The side as the mid, through its own echoes, cloud and sheet, so the two stay alike. Only while there
+            // is a side: after 30 s with none (a mono or centred source), none of it runs, and the space is the mono one.
+            quiet = lateSide != 0.0f ? 0.0 : quiet + 1.0;
+            if (quiet < 30.0 * rate)
+                lateSide = metalSide.tick (cloudSide.tick (echoesSide.tick (lateSide, static_cast<float> (space.echoes)), static_cast<float> (space.cloud)),
+                                           static_cast<float> (space.metal));
+            else
+                lateSide = 0.0f;
+            tank.tick (metal.tick (cloud.tick (feed, static_cast<float> (space.cloud)), static_cast<float> (space.metal)), lateSide, l, r, diffused, diffusedSide);
             const auto w = static_cast<float> (space.width);
             const auto mid = 0.5f * (l + r), side = 0.5f * (l - r) * w;
             l = static_cast<float> (space.tank) * (mid + side);
             r = static_cast<float> (space.tank) * (mid - side);
             float wl = 0.0f, wr = 0.0f;
-            walls.tick (late, wl, wr);
+            walls.tick (late, preDelay >= 1.0 ? preSide.read (preDelay - 1.0) : sideIn, wl, wr);
             const auto onset = static_cast<float> (space.onset) * diffused;
-            l += wl + onset;
-            r += wr - 0.6f * onset;
+            const auto onsetSide = static_cast<float> (space.onset) * diffusedSide;
+            l += wl + onset + onsetSide;
+            r += wr - 0.6f * (onset - onsetSide);
         }
         const auto level = static_cast<float> (space.level) * loudness;
         return { level * tiltL.tick (l), level * tiltR.tick (r) };
@@ -1036,12 +1094,13 @@ private:
     spaces::Tank tank;
     spaces::Walls walls;
     spaces::Springs springs;
-    spaces::Line pre;
+    spaces::Line pre, preSide;
     spaces::Tilt tiltL, tiltR;
-    spaces::Cloud cloud;
-    spaces::Metal metal;
-    spaces::Echoes echoes;
-    float lowCut1 = 0.0f, lowCut2 = 0.0f, lowCutStep = 0.0f;
+    spaces::Cloud cloud, cloudSide;
+    spaces::Metal metal, metalSide;
+    spaces::Echoes echoes, echoesSide;
+    double quiet = 0.0;   // samples since the side was last heard
+    float lowCut1 = 0.0f, lowCut2 = 0.0f, sideCut1 = 0.0f, sideCut2 = 0.0f, lowCutStep = 0.0f;
 
 };
 }

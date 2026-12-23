@@ -46,6 +46,27 @@ inline constexpr Entry entries[] = {
 #include "MidiMapData.inc"
 };
 
+// Plain character loops, not std::string_view: a compiler allows only so many steps for these checks, and a
+// capsule with a few hundred parameters (Hold Music) runs out with string_view's strlen on every comparison.
+constexpr bool sameId (const char* a, const char* b)
+{
+    while (*a != '\0' && *a == *b)
+    {
+        ++a;
+        ++b;
+    }
+    return *a == *b;
+}
+
+constexpr const Entry* find (const char* id)
+{
+    for (const auto& e : entries)
+        if (sameId (id, e.id))
+            return &e;
+    return nullptr;
+}
+
+// The same, for an id held as a string (the plugin's, at run time).
 constexpr const Entry* find (std::string_view id)
 {
     for (const auto& e : entries)
@@ -78,11 +99,13 @@ namespace check
                 return false;
         return true;
     }
+    // CCs only: an id listed twice is stopped at configure (midi/MidiMap.cmake), and would leave a parameter
+    // without an entry here.
     constexpr bool distinct()
     {
         for (std::size_t i = 0; i < std::size (entries); ++i)
             for (std::size_t j = i + 1; j < std::size (entries); ++j)
-                if ((entries[i].cc >= 0 && entries[i].cc == entries[j].cc) || std::string_view (entries[i].id) == entries[j].id)
+                if (entries[i].cc >= 0 && entries[i].cc == entries[j].cc)
                     return false;
         return true;
     }

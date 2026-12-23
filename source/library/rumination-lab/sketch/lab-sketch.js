@@ -19,7 +19,7 @@ Lab.sketch = (() => {
     const at = i => {
       if (memory !== wasm.memory.buffer) {
         memory = wasm.memory.buffer;
-        view = [0, 1, 2, 3, 4, 5].map(k => new Float32Array(memory, wasm.buffers(k), k === 5 ? 2048 : 128));
+        view = [0, 1, 2, 3, 4, 5, 6, 7].map(k => new Float32Array(memory, wasm.buffers(k), k === 5 ? 2048 : 128));
       }
       return view[i];
     };
@@ -154,9 +154,14 @@ Lab.sketch = (() => {
       // block: s.buffer.run(input, { on, clear }) records it (clear for one block, like a button's press, forgets
       // everything; it stays unfrozen until on is false again); then each window's run({ position 0-1, size 0-1 (of
       // what lies from Position to the newest sound), semitones, speed -2 to 2 (1 as recorded, 0 holds a spot, below 0
-      // backwards), grain seconds 0.01-0.5, playing (its transport: off fades it out, on again starts it from its
-      // start), engine (0 Clean: a stretch that sounds like the sound, hits once and sharp; 1 Grain: grains of grain's
-      // length) }) gives its left, right, and begin, size, head for Lab.waveBox. Windows play only while it is frozen. s.buffer.pictures(closeUp [from, to], whole [from, to]) gives wave (800 peaks of
+      // backwards), playing (its transport: off fades it out, on again starts it from its start), grains (off: a
+      // stretch that sounds like the sound, hits once and sharp; on: grains of grain's length, seconds 0.01-0.5, with
+      // cloud, shimmer and width 0-1, all clean at 0), slices (0, or how many equal parts), off (an array of the
+      // slices turned off, by number from 0) restarts (add 1 to send it back to its start: RTZ) and locks
+      // (each slice's own settings, up to 16: { chance 0-1, semitones, level 0-1, reverse, retrig 1-8, nudge -0.5 to 0.5 of
+      // a slice, send 0-1, and Vary: pitchVary 0-12, levelVary, retrigVary, nudgeVary 0-0.25, sendVary, reverseVary }), beat (samples in a beat: Size is whole beats; 0 free), clock (beats since the song began: the
+      // playhead follows it; below 0 free) and send (0-1, unsliced) }) gives its left, right, sent (each slice's Send
+      // of it, { left, right }, for an effect) and begin, size, head for Lab.waveBox. Windows play only while it is frozen. s.buffer.pictures(closeUp [from, to], whole [from, to]) gives wave (800 peaks of
       // whole, all of it unless asked), zoom (800 from the sound itself, of closeUp), on and recorded (seconds): call it
       // about 30 times a second, not every block. Places are parts of the whole buffer, 0 the oldest.
       buffer({ seconds = 600, stereo = true } = {}) {
@@ -173,15 +178,30 @@ Lab.sketch = (() => {
             wasm.buffer_run(self, 128);
           },
           window() {
-            const w = wasm.window_new(sampleRate, ++seeds), out = pair();
-            const result = { left: out.left, right: out.right, begin: 0, size: 1, head: 0 };
+            const w = wasm.window_new(sampleRate, ++seeds), out = pair(), sent = pair();
+            const result = { left: out.left, right: out.right, sent, begin: 0, size: 1, head: 0 };
             return {
-              run({ position = 0, size = 1, semitones = 0, speed = 1, grain = 0.1, playing = true, engine = 0 } = {}) {
+              run({ position = 0, size = 1, semitones = 0, speed = 1, grain = 0.1, playing = true, grains = false,
+                    cloud = 0, shimmer = 0, width = 0, slices = 0, off = [], restarts = 0, locks = [], beat = 0, clock = -1, send = 0 } = {}) {
                 const v = at(5);
-                [position, size, semitones, speed, grain, playing, engine].forEach((x, i) => { v[i] = number(x); });
+                [position, size, semitones, speed, grain, playing, grains, cloud, shimmer, width, slices].forEach((x, i) => { v[i] = number(x); });
+                let bits = 0;
+                for (const k of off) if (k >= 0 && k < 32) bits |= 1 << k;
+                v[11] = bits & 0xffff;
+                v[12] = (bits >>> 16) & 0xffff;
+                v[13] = restarts;
+                v[14] = beat;
+                v[15] = clock;
+                v[16] = send;
+                for (let k = 0; k < 16; k++) {
+                  const s = locks[k] || {};
+                  v.set([s.chance ?? 1, s.semitones ?? 0, s.level ?? 1, s.reverse ? 1 : 0, s.retrig ?? 1, s.nudge ?? 0, s.send ?? 0,
+                         s.pitchVary ?? 0, s.levelVary ?? 0, s.retrigVary ?? 0, s.nudgeVary ?? 0, s.sendVary ?? 0, s.reverseVary ?? 0], 20 + 13 * k);
+                }
                 wasm.window_set(w, self);
                 wasm.window_run(w, self, 128);
                 out.left.set(at(2)); out.right.set(at(3));
+                sent.left.set(at(6)); sent.right.set(at(7));
                 wasm.window_read(w, self);
                 const r = at(5);
                 [result.begin, result.size, result.head] = [r[0], r[1], r[2]];
@@ -193,6 +213,59 @@ Lab.sketch = (() => {
             const v = at(5);
             [v[0], v[1], v[2], v[3]] = [wholeFrom, wholeTo, from, to];
             wasm.buffer_read(self);
+            const r = at(5);
+            picture.wave.set(r.subarray(16, 816));
+            picture.zoom.set(r.subarray(816, 1616));
+            [picture.from, picture.to, picture.wholeFrom, picture.wholeTo] = [part(from), part(to), part(wholeFrom), part(wholeTo)];
+            [picture.on, picture.recorded] = [r[0] >= 0.5, r[1]];
+            return picture;
+          }
+        };
+      },
+      // The slice deck (Deck.h): Hold Music's sound whole. One buffer, one window cut into slices, its Level, Pan and
+      // FX Send, the slices' sends, the Space, Balance with the input and the ceiling. Each block:
+      // s.deck.run(input, { record, play, reverse, rtz, eject (held while pressed), free, tempo, sync, hostPlaying,
+      // hostBpm, hostBeats, position, size, pitch, speed, grain, pan, level, send, slices (0, 2, 4, 8, 16), off (slice
+      // numbers), locks (as a window's), spaceType (1 Room .. 7 Space), spaceSize, spaceDecay, spaceTone, spaceReturn,
+      // balance }) gives left, right and reading { begin, size, head, heard, frozen, recorded, beat, following, bpm,
+      // speed, ejects }. s.deck.pictures(closeUp, whole) as a buffer's. The behaviour: the library README, The slice deck.
+      deck({ seconds = 600 } = {}) {
+        const self = wasm.deck_new(sampleRate, seconds), tape = wasm.deck_tape(self), out = pair();
+        const reading = { begin: 0, size: 1, head: 0, heard: false, frozen: false, recorded: 0, beat: false, following: false, bpm: 120, speed: 1, ejects: 0 };
+        const result = { left: out.left, right: out.right, reading };
+        const picture = { wave: new Float32Array(800), zoom: new Float32Array(800), from: 0, to: 1, wholeFrom: 0, wholeTo: 1, on: false, recorded: 0 };
+        const part = x => Math.max(0, Math.min(1, x));
+        return {
+          run(input, { record = true, play = false, reverse = false, rtz = false, eject = false, free = false, tempo = 120, sync = true,
+                hostPlaying = false, hostBpm = 120, hostBeats = 0, position = 0, size = 1, pitch = 0, speed = 1, grain = 0.0427, pan = 0,
+                level = 1, send = 0, slices = 0, off = [], locks = [], spaceType = 3, spaceSize = 1.15, spaceDecay = 1.6, spaceTone = 0.5,
+                spaceReturn = 1, balance = 0.5 } = {}) {
+            const v = at(5);
+            let bits = 0;
+            for (const k of off) if (k >= 0 && k < 32) bits |= 1 << k;
+            [record, play, reverse, rtz, eject, free, tempo, sync, hostPlaying, hostBpm, hostBeats, position, size, pitch, speed, grain,
+             pan, level, send, slices, bits & 0xffff, (bits >>> 16) & 0xffff, spaceType, spaceSize, spaceDecay, spaceTone, spaceReturn,
+             balance].forEach((x, i) => { v[i] = number(x); });
+            for (let k = 0; k < 16; k++) {
+              const s = locks[k] || {};
+              v.set([s.chance ?? 1, s.semitones ?? 0, s.level ?? 1, s.reverse ? 1 : 0, s.retrig ?? 1, s.nudge ?? 0, s.send ?? 0,
+                     s.pitchVary ?? 0, s.levelVary ?? 0, s.retrigVary ?? 0, s.nudgeVary ?? 0, s.sendVary ?? 0, s.reverseVary ?? 0], 40 + 13 * k);
+            }
+            wasm.deck_set(self);
+            at(0).set(input.left); at(1).set(input.right);
+            wasm.deck_run(self, 128);
+            out.left.set(at(2)); out.right.set(at(3));
+            wasm.deck_read(self);
+            const r = at(5);
+            [reading.begin, reading.size, reading.head] = [r[0], r[1], r[2]];
+            [reading.heard, reading.frozen, reading.recorded, reading.beat, reading.following] = [r[3] >= 0.5, r[4] >= 0.5, r[5], r[6] >= 0.5, r[7] >= 0.5];
+            [reading.bpm, reading.speed, reading.ejects] = [r[8], r[9], r[10]];
+            return result;
+          },
+          pictures([from, to] = [0, 1], [wholeFrom, wholeTo] = [0, 1]) {
+            const v = at(5);
+            [v[0], v[1], v[2], v[3]] = [wholeFrom, wholeTo, from, to];
+            wasm.buffer_read(tape);
             const r = at(5);
             picture.wave.set(r.subarray(16, 816));
             picture.zoom.set(r.subarray(816, 1616));

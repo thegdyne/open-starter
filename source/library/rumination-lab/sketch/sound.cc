@@ -20,6 +20,7 @@ scoped_lock (mutex&) -> scoped_lock<mutex>;
 #include "../sound/Breakup.h"
 #include "../sound/Buffer.h"
 #include "../sound/Capacitors.h"
+#include "../sound/Deck.h"
 #include "../sound/Echo.h"
 #include "../sound/Freeze.h"
 #include "../sound/Input.h"
@@ -39,6 +40,7 @@ namespace
 using namespace rumination;
 constexpr std::size_t most = 128;
 float inL[most], inR[most], outL[most], outR[most], extra[most];   // a block in and out
+float sendL[most], sendR[most];                                    // what a window sends
 float values[2048];                                                // settings in, readings out
 
 float value (int i) { return values[i]; }
@@ -67,7 +69,7 @@ extern "C"
 {
 EXPORT ("buffers") float* buffers (int which)
 {
-    float* all[] { inL, inR, outL, outR, extra, values };
+    float* all[] { inL, inR, outL, outR, extra, values, sendL, sendR };
     return all[which];
 }
 
@@ -215,7 +217,25 @@ EXPORT ("buffer_read") void bufferRead (Buffer* b)
     values[1] = static_cast<float> (b->recordedSeconds());
 }
 EXPORT ("window_new") Window* windowNew (double rate, int seed) { auto* w = new Window; w->prepare (rate, static_cast<std::uint32_t> (seed)); return w; }
-EXPORT ("window_set") void windowSet (Window* w, Buffer* b) { w->set ({ value (0), value (1), value (2), value (3), value (4), isOn (5), static_cast<int> (std::lround (value (6))) }, *b); }
+// position, size, semitones, speed, grain, playing, grains, cloud, shimmer, width, slices, then which are off as two
+// 16-bit halves (a float holds 24 bits exactly, not 32), how many times it has been sent back to its start, two that
+// were the clock's and aren't used, and, unsliced, its send.
+EXPORT ("window_set") void windowSet (Window* w, Buffer* b)
+{
+    const auto off = static_cast<std::uint32_t> (std::lround (value (11))) | (static_cast<std::uint32_t> (std::lround (value (12))) << 16);
+    Window::Settings settings { value (0), value (1), value (2), value (3), value (4), isOn (5), isOn (6), value (7), value (8), value (9),
+                                static_cast<int> (std::lround (value (10))), off, static_cast<std::uint32_t> (std::lround (value (13))) };
+    settings.send = value (16);
+    w->set (settings, *b);
+    // Then each of 16 slices' own settings, from 20: chance, semitones, level, reverse, retrig, nudge, send, then its
+    // Vary: pitch, level, retrig, nudge, send, reverse.
+    for (int k = 0; k < 16; ++k)
+    {
+        const auto* s = values + 20 + 13 * k;
+        w->slice (k, { s[0], s[1], s[2], s[3] >= 0.5f, static_cast<int> (std::lround (s[4])), s[5], s[6],
+                       s[7], s[8], s[9], s[10], s[11], s[12] });
+    }
+}
 EXPORT ("window_run") void windowRun (Window* w, Buffer* b, int n)
 {
     for (int i = 0; i < n; ++i)
@@ -223,6 +243,9 @@ EXPORT ("window_run") void windowRun (Window* w, Buffer* b, int n)
         const auto out = w->tick (*b);
         outL[i] = out.left;
         outR[i] = out.right;
+        const auto sent = w->sent();
+        sendL[i] = sent.left;
+        sendR[i] = sent.right;
     }
 }
 EXPORT ("window_read") void windowRead (Window* w, Buffer* b)
@@ -231,6 +254,41 @@ EXPORT ("window_read") void windowRead (Window* w, Buffer* b)
     values[1] = static_cast<float> (w->shownLength (*b));
     values[2] = static_cast<float> (w->shownHead (*b));
 }
+
+// The slice deck (Deck.h): one buffer, one window, its sends, the Space, Balance and the ceiling.
+EXPORT ("deck_new") Deck* deckNew (double rate, double seconds) { auto* d = new Deck; d->prepare (rate, static_cast<int> (most), seconds); return d; }
+// record, play, reverse, rtz, eject, then six that were the clock's and aren't used (a sketch has no host); then the
+// window: position, size, pitch, speed, grain, pan, level, send, slices, off as two 16-bit halves; the Space: type,
+// size, decay, tone, return; balance. Each slice's own settings from 40, 13 each, as window_set's.
+EXPORT ("deck_set") void deckSet (Deck* d)
+{
+    Deck::Settings s;
+    s.record = isOn (0); s.play = isOn (1); s.reverse = isOn (2); s.rtz = isOn (3); s.eject = isOn (4);
+    s.position = value (11); s.size = value (12); s.pitch = value (13); s.speed = value (14); s.grain = value (15);
+    s.pan = value (16); s.level = value (17); s.send = value (18); s.slices = whole (19);
+    s.off = static_cast<std::uint32_t> (whole (20)) | (static_cast<std::uint32_t> (whole (21)) << 16);
+    s.spaceType = whole (22); s.spaceSize = value (23); s.spaceDecay = value (24); s.spaceTone = value (25);
+    s.spaceReturn = value (26); s.balance = value (27);
+    for (int k = 0; k < Deck::slots; ++k)
+    {
+        const auto* v = values + 40 + 13 * k;
+        s.locks[static_cast<std::size_t> (k)] = { v[0], v[1], v[2], v[3] >= 0.5f, static_cast<int> (std::lround (v[4])), v[5], v[6],
+                                                  v[7], v[8], v[9], v[10], v[11], v[12] };
+    }
+    d->set (s);
+}
+EXPORT ("deck_run") void deckRun (Deck* d, int n) { d->process (inL, inR, outL, outR, n); }
+// begin, size, head, heard, frozen, recorded (seconds), beat, following, bpm, speed (as played), ejects
+EXPORT ("deck_read") void deckRead (Deck* d)
+{
+    const auto& r = d->read();
+    const double out[] { r.begin, r.size, r.head, r.heard ? 1.0 : 0.0, r.frozen ? 1.0 : 0.0, r.recorded, r.beat ? 1.0 : 0.0,
+                         r.following ? 1.0 : 0.0, r.bpm, r.speed, static_cast<double> (r.ejects) };
+    for (std::size_t i = 0; i < std::size (out); ++i)
+        values[i] = static_cast<float> (out[i]);
+}
+// Its buffer, for buffer_read's pictures.
+EXPORT ("deck_tape") Buffer* deckTape (Deck* d) { return &d->tape(); }
 
 EXPORT ("sloths_new") Sloths* slothsNew (int seed) { auto* b = new Sloths; b->start (static_cast<std::uint32_t> (seed)); return b; }
 EXPORT ("sloths_kick") void slothsKick (Sloths* b) { b->kick(); }

@@ -36,7 +36,11 @@ Header-only C++, namespace `rumination`. Each has `prepare (sampleRate)` and can
 | `Capacitors.h` | Charge up as heads go round, then burst: fold, ring, throw the head and kick the Lorenz |
 | `Freeze.h` | Always recording the last few seconds, mono or stereo; frozen, loops a part with Position, Size and Pitch. Moves slide and never bend the pitch. `prepare (rate, seconds, channels)`. Position from the oldest or the newest (`fromNewest`), a close-up around the loop (`zoom`), hits (`snap`, `takeHit`) and `restart` |
 | `Buffer.h` | Always recording up to 10 minutes, mono or stereo (16-bit); frozen, holds what it had and carries on recording. `clear()`, `peaks()` for a close-up drawn from the sound itself, and `saved()` / `restore()` so a frozen buffer comes back with its project |
-| `Window.h` | A window into a frozen `Buffer`, played in grains: Position, Size (of what lies from Position to the newest sound), Pitch, Speed (-2 to 2, backwards below 0) apart from Pitch, a transport, and two engines. Clean lines each grain up on the waveform (WSOLA) so a held chord stays pure at any speed, and plays each hit once, on time and sharp; Grain is grains of Grain's length. A loop of exactly its length |
+| `Window.h` | A window into a frozen `Buffer`, played in grains: Position, Size (of what lies from Position to the newest sound, or with `keepLength` of all that is recorded, so Position slides it), Pitch, Speed (-2 to 2, backwards below 0, gliding) apart from Pitch, and a transport. Every grain is lined up on the waveform (WSOLA), so a held chord stays pure at any speed and grain size, and each hit plays once, on time and sharp. Pitched up, grains are read through a filter so they don't alias. Grains on: Grain's length, Cloud, Shimmer and Width, all clean at 0. Slices: up to 32 equal parts, each one on or off. A loop of exactly its length |
+| `Deck.h` | The slice deck, whole: a `Buffer` worked like a tape deck, one `Window` cut into slices, its Level, Pan and FX Send, the slices' sends, a Space (`Reverb`), Balance and the ceiling, in time with the host. Hold Music's sound; see The slice deck below |
+| `Clock.h` | The host's time made safe to build on: following or free, the beat, bar, unit and tempo every few samples, and when it started, stopped or jumped. See Time below |
+| `Timeline.h` | Which beat each recorded sample fell on, beside a tape. Beats between two places, the sample of a beat, and Rec's loop on the grid |
+| `Phase.h` | Where a loop is, from the clock, and how fast to go through it to stay in time |
 | `Sloths.h` | Three slow chaotic double scrolls, each seen from three sides, seeded so two copies differ |
 | `Breakup.h` | A PT2399 pushed too far: clean up to 1200 ms of delay, then a 1-bit coder whose clock falls away |
 | `Onset.h` | Hears hits (a drum, a plucked note, a syllable): a fast envelope jumping clear above a slow one |
@@ -60,14 +64,27 @@ any new source only needs a `planeOf`.
 **Input.** `input_level` (-24 to 12 dB) and `input_mute`, through `Input.h` before anything else. Bypass
 takes the sound as it came. The page has `Lab.input (c)` in its header.
 
+**Time.** Whatever keeps time with the host does it through these three, never from the tempo itself. The capsule's
+`setHostTime` gives `Clock::block` the host's time; each tick, `Clock::tick` gives the beat, `Timeline::note` writes it
+down beside what is recorded, and `Phase::tick` says where the loop is. The rules:
+- Beats are quarter notes. The grid's unit is the meter's lower number: eighths in 6/8 and 7/8.
+- A loop is 1, 2, 4, 8, 16... bars (`Timeline::doubled`), from a bar line. Under three quarters of a bar, 1, 2, 4... units.
+  So it fits any cycle that is too, and slices fall on the beat.
+- The host starts: the bar it is in is the loop's bar 1. Then the loop goes where the song goes, cycles and jumps too.
+- The tempo changes: the loop stretches. At the tempo it was recorded at, it isn't stretched at all.
+- Speed or Rev changes: the loop carries on from where it is, and joins the song again on the next bar once back at 1.
+- Restart waits for the next bar. The host stops: the loop plays on, free, from where it is.
+- Place is where the loop should be. A player cuts to it only when `jumped`; otherwise it eases there.
+
 **Resets.** Each section with knobs has a Reset and a Reset Mod (`params/Resets.h`, `Lab.resets`).
 
 **Buffers.** A window into a buffer is a loop of exactly its length. Whatever plays it (grains, a
 playhead, a head) never reads past the window's end: a read that reaches the end carries on from the
 start, and the last 10 ms crossfade, equal power, into what leads into the start. So a loop cut on the
 notes you selected is exactly those notes, and the join doesn't click wherever it falls, with no
-zero-crossing snap. Grains overlap four deep with a raised cosine, so at Speed 1 and Pitch 0 they add up
-to the sound itself; away from Speed 1 where they start is sprayed by up to 10 ms, so no note cancels.
+zero-crossing snap. Grains overlap with a raised cosine, each placed where its waveform continues the
+one before, so at Speed 1 and Pitch 0 they add up to the sound itself and away from it no note beats or
+cancels. Pitched up, grains don't alias. A slice turned off is never heard, cut where it is in the sound.
 `Window.h` does all of this: a new buffer player uses it, or does the same and has the same test
 (`tests/Library.cpp`, "a window is a loop of exactly its length").
 
@@ -83,12 +100,95 @@ the input strip. `Lab.resets` puts a section's Reset and Reset Mod buttons in it
 `Lab.moved` and `Lab.movedFader` put an attenuverter beside a knob or fader, and a dot and line to
 where modulation took it. `Lab.waveBox` draws a recorded buffer and its loop box on a canvas.
 
+`deck.js` (load after `lab.js`) is the slice deck's page: `Lab.deck.controls()` its control list,
+`Lab.deck.transport (c, el)` the transport keys with Tempo and SYNC, `Lab.deck.slices (c, el)` the whole Slices
+section. See The slice deck below. In a plugin give both `{ sound: true }`: the capsule then does the transport and the
+count keys, so a controller works them with the window closed, and the page shows them. Each slice's settings on the page
+follow their hidden controls, so a saved project or the capsule moving them is shown, and the Slice knobs change nothing
+until the window is cut.
+
+`Lab.look ({ readable: "large", headers: "inline" })` is the look for a panel shown at about half its size: no
+writing under 20.5 px, section titles on the line with their buttons. `Lab.check()` holds a panel to that: with
+`?check` in the address it outlines in red any writing under 10 px on screen, cut off or touching other writing,
+anything spilling out of its section and any control without a tooltip, and says "all good" when there is none.
+`Lab.ccSwitch()` shows or hides every CC number; `Lab.presets` puts a row of set values under a knob.
+
 A pedal's `ui/index.html` loads them as `../../../library/rumination-lab/page/...`, which works
 opened from disk and in the plugin. The build embeds the library only for pages that load it.
 
 A FINE button takes three things: a bool in `Parameters.h`, a `"reaction": "momentary"` toggle for it in
 `midi-map.json`, and `static constexpr const params::BoolParameter* midiFine = &param::fine;` in the
 `Capsule`, with its id in `notSaved`. `Lab.fineButton` is its button, and also listens for Shift.
+
+## The slice deck
+
+Hold Music's behaviour, kept here so the next instrument of its kind starts from it. The sound is `sound/Deck.h`
+(`lab.deck()` in a sketch), the page `page/deck.js`; Hold Music's sketch is the example. What it does:
+
+**Buffer and transport.** Always recording up to ten minutes. Rec, Play and Rev are one at a time, as on a tape
+deck, and Stop is lit while none is. It opens recording. Rec pressed again stops recording and plays. Play goes
+forwards from the window's start, Rev backwards from its end, each stopping recording first. Stopped, the window
+fades out in 15 ms. RTZ sends it back to its start; Eject empties the buffer and records again.
+
+**Time.** Free: Size in seconds, Speed smooth from -2 to 2. That is the start.
+
+**SYNC** (`Deck::Settings::sync`, off at the start). Off: free, whatever the host does. On, by the rules in Time above:
+- A window whose sound was recorded with the host playing is on its beats: its start steps in units, its length
+  through 1, 2, 4, 8, 16... bars, or units under a bar. `Reading::beat` is true, and `beats` its length.
+- A window mostly of sound from while the host wasn't playing has no beats. It stays free, and `beat` is false.
+- Position never shortens the loop or takes it off its beats: it stops where the recorded beats do.
+- Moving Position slides the window over the sound: what is playing goes on, each beat still on its own.
+- Speed steps (x-2, -1, -0.5, -0.25, 0, 0.25, 0.5, 1, 2) while the host plays; it is smooth while it is stopped.
+- The host stopped, Play starts from the loop's start. The host playing, Play joins the song.
+
+The beats are written down beside the tape whether SYNC is on or off, so SYNC can be turned on after recording. On the
+page it is the first transport key, left of Rec, and starts on (`{ sync: true }` in `deck.js`): lit in time, blinking while the host is stopped.
+
+**The window.** Position (its start, oldest on the left: it slides the window, keeping its length up to the newest sound), Size (its length, a part of all that is recorded),
+Speed (-2 to 2, apart from pitch), Pitch, Grain (10 to 500 ms; Tight 20, Normal 43, Smooth 150 under it), Pan
+(equal power), FX Send, then Level. Each has an attenuverter (MOD). Hold End (or Ctrl or Alt held): Position moves
+the start and the end stays put.
+
+**Slices.** Cut into 2, 4, 8 or 16 (the lit key again: none). Cutting starts every slice plain and unmuted, with
+none selected; until cut, the slice controls are dimmed and the title says how to cut. A slice key selects that
+slice; Shift, or another slice key held, adds or takes away, so the knobs set every slice chosen; All sets every
+slice. Unselect (Esc) selects nothing, so the knobs change nothing; Invert (I) swaps the selection. Mute mutes or
+unmutes the selection; held, slice keys pressed mute or unmute those. Reset puts the selection back to plain, Reset
+All every slice. Each slice has, in the order the sound goes through them: Chance (rolled each time round), Pitch (on
+the window's), Retrig (its start repeated 2, 3, 4 or 8 times), Nudge (up to half a slice early or late), Level, FX
+Send (on top of the window's), and Rev. Each but Chance has a VAR: a random amount rolled each time round as the
+playhead leaves the slice, leaning small; at 0 nothing moves. Keyboard: arrows pick slices, Shift or Alt with them
+nudge, M mutes, 0 resets Nudge, Space plays or stops, R records.
+
+**Sends and the Space.** The window's FX Send and each slice's on top go, after Level and Pan, into the Space (the
+library Reverb, stereo in: Room to Space, Size, Decay, Tone, Return). It comes back with the window. At the start:
+Hall, Size 1.15, Decay 1.60, Tone 50%, Return 100%, FX Sends 0%; free time; no slices.
+
+**Mix.** Balance: both at full in the middle, down only the input, up only the window. Then a ceiling that leaves
+anything under 0.9 alone and never reaches 1.
+
+**MIDI.** The fixed set (UC4 setup 15, the plugin's two groups) in panel order. First group: encoders 21 to 28 the
+window (Position, Size, Speed, Pitch, Grain, Pan, FX Send, then Input), faders 51 to 57 Level, the Space's Size, Decay,
+Tone and Return, Balance and Rate, green 81 to 88 Rec, Stop, Play, Rev, RTZ, Eject, Hold End and SYNC, pushes 111 to 118 the
+window's Reset and Reset Mod, Tight, Normal, Smooth, Input Mute, Space Type and Mix Reset; 99 FINE. Second group:
+encoders 41 to 46 the slices' Chance, Pitch, Retrig, Nudge, Level and FX Send, faders 71 to 76 their VARs in the same
+order, green 101 to 107 Cut into 2, 4, 8, 16, Rev, Mute and All, pushes 91 to 97 Unselect, Invert, Reset, Reset All,
+the Space's Reset and Reset Mod, and Mix Reset Mod. The deck's own are in `deck.js`; the rest are the plugin's.
+
+**Rec marks the loop.** The buffer never stops recording; Rec only says where the loop is. Pressing Rec (or Eject)
+marks its start: a hit up to 30 ms before the press, else the first hit after it (Onset.h), else the press. Letting
+go of Rec freezes and plays, and marks its end: a hit up to 30 ms before, else that moment. Position and Size are set
+to that stretch (`Reading::markedPosition`, `markedSize`, counted by `marked`; the deck plays it at once), and can be
+moved after. `Settings::marks` turns it off. With SYNC and the host playing, the loop is 1, 2, 4, 8, 16... bars from a
+bar line (or units when it is short), whichever is nearest: let go of early, it records on to the last bar line, and only then freezes and plays
+(`Reading::waitingForBar`); late, it ends on the bar just passed.
+
+**Saved with the project.** Every control, each slice's own settings (hidden controls `lock_<k>_<what>`), and, frozen,
+the buffer itself with its beats (`Deck::saved()` and `restore()`), so it reopens frozen, playing and in time.
+
+**Next, not built:** a Grid for the beat (1/16 to 4
+bars, Size in steps of it, the count kept in steps); per-slice Pan; a slice playing another slice's sound (Source);
+Length; Conditions.
 
 ## Trying an idea (`sketch/`)
 

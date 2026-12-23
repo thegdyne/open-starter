@@ -1,3 +1,4 @@
+@font-face { font-family: "Barlow Semi Condensed"; font-weight: 500; src: url("fonts/BarlowSemiCondensed-Medium.ttf") format("truetype"); }
 /* The Rumination Lab panel parts: what lab.js makes, and the panel they sit on. */
 :root {
   --walnut: #2a160b;
@@ -154,6 +155,9 @@ html, body {
 .resets .pill-btn { height: 21px; font-size: 10px; }
 .hairline { height: 1px; background: rgba(190, 145, 85, 0.45); box-shadow: 0 1px 0 rgba(0,0,0,0.5); margin: 2px 0; }
 .fader-ctrl { position: relative; display: flex; flex-direction: column; align-items: center; cursor: ns-resize; }
+/* A fader's label is a fixed width, centred, so its value showing in place of its name while it moves never pushes
+   anything beside it along. */
+.fader-ctrl > .ctrl-label { width: 4.8em; display: flex; justify-content: center; }
 .fader-track {
   position: relative; width: 22px; flex: 1; margin: 16px 0 5px 0; border-radius: 5px;
   background: linear-gradient(90deg, #1a1712, #26211a 50%, #1a1712); box-shadow: var(--slot), 0 0 0 1px #5a482e;
@@ -195,7 +199,7 @@ html, body {
 }
 .ctrl-label.val { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--brass-hi); }
 .ctrl { position: relative; display: flex; align-items: center; justify-content: center; gap: 8px; cursor: ns-resize; }
-.ctrl-main { display: flex; flex-direction: column; align-items: center; gap: 2px; width: 62px; }
+.ctrl-main { display: flex; flex-direction: column; align-items: center; gap: 2px; width: 62px; min-width: 0; }
 .ctrl .att-wrap { margin-bottom: 14px; padding-top: 9px; }
 .ctrl .cc-badge { top: -3px; right: 0; }
 .knob-wrap { width: 52px; height: 52px; position: relative; display: flex; align-items: center; justify-content: center; }
@@ -261,3 +265,94 @@ input[type="range"]::-webkit-slider-thumb {
 .choice-row .pill-btn { height: 23px; padding: 0 2px; font-size: 10px; letter-spacing: 0.03em; border-radius: 6px; }
 .choice-row > .cc-badge, .pill-ctrl > .cc-badge { top: -8px; right: 0; }
 .xfader-ctrl > .cc-badge { top: -12px; right: 0; }
+
+/* Transport keys (Lab.key): the rendered key, its name under it, close together in a row. */
+.key-ctrl { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.key-face { cursor: pointer; outline: none; }
+.key-label { font: 500 10.5px "Barlow Semi Condensed", var(--label); letter-spacing: 0.16em; text-transform: uppercase; color: var(--cream-dim, #b8a98a); }
+.key-ctrl > .cc-badge { top: -8px; right: 0; }
+.transport { display: flex; gap: 2px; justify-content: center; align-items: flex-start; }
+
+/* A fader's scale (Lab's scale()), each mark on a whole pixel. */
+.fader-track.scaled::before { display: none; }
+.fader-scale { position: absolute; left: -13px; right: -13px; top: 8%; bottom: 8%; pointer-events: none; }
+.fader-scale i { position: absolute; height: 1px; background: #a5803f; }
+.fader-scale i.l { left: 4px; width: 7px; } .fader-scale i.r { right: 4px; width: 7px; }
+.fader-scale i.l.long { left: 0; width: 11px; } .fader-scale i.r.long { right: 0; width: 11px; }
+
+/* Lab.look({ readable: true }): the small print a size up. */
+.lab-readable .cc-badge { font-size: 9.5px; line-height: 13px; }
+.lab-readable .att-val { font-size: 10.5px; line-height: 13px; height: 13px; color: #e6d3ab; }
+.lab-readable .src-badge { font-size: 9px; line-height: 13px; height: 14px; }
+.lab-readable .ctrl-label { font-size: 12px; line-height: 15px; height: 15px; }
+.lab-readable .key-label { font-size: 11.5px; color: #e6d3ab; }
+.lab-readable .section-label { font-size: 13px; }
+.lab-readable .resets .pill-btn, .lab-readable .pill-btn { font-size: 11.5px; }
+/* Readable: an attenuverter's tag sits to the right of its dial, out of the way, so the amount is centred under it. */
+.lab-readable .att-top-row { position: relative; }
+.lab-readable .att-top-row .src-badge { position: absolute; left: 100%; top: 50%; transform: translateY(-50%); margin-left: 4px; }
+.lab-readable .att-val { display: flex; align-items: center; gap: 3px; white-space: nowrap; height: 15px; }
+.att-word { font-size: 9px; letter-spacing: 0.08em; color: #bfae8c; }
+.att-num {
+  display: inline-block; width: 5ch; text-align: right; padding: 0 3px; border-radius: 3px; background: #14110d;
+  box-shadow: inset 0 0 4px #000, 0 0 0 1px #3d3427; font-variant-numeric: tabular-nums;
+}
+
+/* The CC switch (Lab.ccSwitch): with it off, no CC tags. */
+.lab-hide-cc .cc-badge { display: none !important; }
+
+/* Readable, large (Lab.look({ readable: "large" })): for a panel shown at about half its size. Every piece of writing
+   is at least 20.5 px here, so at the usual laptop size (the panel shown at about 0.5) none is under 10 px on screen,
+   which Lab.check holds it to. */
+.lab-large .ctrl-label { font-size: 21px; line-height: 24px; height: 24px; color: #efe2c4; }
+.lab-large .cc-badge { font-size: 12px; line-height: 15px; }
+.lab-large .src-badge { font-size: 20.5px; line-height: 20px; height: 22px; padding: 0 4px; }
+.lab-large .att-val { font-size: 20.5px; line-height: 21px; height: 22px; }
+.lab-large .att-word { font-size: 20.5px; color: #d8c8a6; }
+/* Large: the word (MOD, VAR) over the amount, so the attenuverter is no wider than its box; the amount in a condensed
+   face with figures all one width, in a box that never changes size, so turning a knob moves nothing around it; and
+   the knob close to its attenuverter. */
+.lab-large .ctrl { gap: 5px; }
+.lab-large .att-val { flex-direction: column; height: auto; gap: 0; }
+.lab-large .att-word { letter-spacing: 0.04em; line-height: 22px; }
+.lab-large .att-num { font-family: "Barlow Semi Condensed", var(--label); font-weight: 500; font-variant-numeric: tabular-nums;
+  width: 2.85em; padding: 0 2px; letter-spacing: -0.03em; box-sizing: border-box; overflow: hidden; height: 22px; line-height: 22px; }
+.lab-large .key-label { font-size: 21px; }
+.lab-large .section-label { font-size: 20px; line-height: 28px; }
+.lab-large .pill-btn, .lab-large .resets .pill-btn { font-size: 20.5px; }
+.lab-large .section-label .resets .pill-btn { height: 32px; }
+.lab-large .choice-row .pill-btn { font-size: 20.5px; height: 34px; }
+.lab-large .input-strip, .lab-large .input-strip span, .lab-large .output-strip, .lab-large .subbrand { font-size: 20.5px; }
+.lab-large .nameplate { font-size: 20px; }
+/* Large: the attenuverters' source tags (which phase of the modulation each takes) are left off; their colour on
+   the dial says the same, and the room goes to readable writing. */
+.lab-large .att-top-row .src-badge { display: none; }
+.lab-large .input-db { width: 96px; font-size: 20.5px; }
+
+/* Headers inline (Lab.look({ headers: "inline" })): a section's name and its buttons share one line at the top
+   left, with room above for the buttons' CC tags. In a plate with the class float-label the line floats over the
+   controls, which sit below it anyway, so it takes no height. A header with the class fixed-buttons keeps its
+   buttons at the right, whatever its name says. */
+.lab-inline-headers .section-label { justify-content: flex-start; gap: 18px; padding-top: 8px; }
+.lab-inline-headers .float-label { position: relative; }
+.lab-inline-headers .float-label > .section-label { position: absolute; top: 16px; left: 16px; z-index: 2; }
+.section-label.fixed-buttons { width: 100%; }
+.section-label.fixed-buttons > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; line-height: inherit; padding: 2px 0; }
+.section-label.fixed-buttons > .resets { margin-left: auto; }
+
+/* Presets (Lab.presets): a row of pills, usually under a knob. */
+.presets { margin: 0 auto; }
+
+/* Lab.check: what fails the panel standard, outlined, and the count. */
+.lab-check-fail { outline: 2px solid #ff3b30 !important; outline-offset: 1px; }
+.lab-check-badge { position: fixed; left: 12px; bottom: 12px; z-index: 99; padding: 6px 10px; border-radius: 6px;
+  font: 600 14px var(--mono, monospace); background: #ff3b30; color: #fff; }
+.lab-check-badge.ok { background: #2e8b57; }
+
+/* The slice deck (deck.js): keys without labels under them, a dimmed part with nothing to work on, the count keys. */
+.bare-key .key-label { display: none; }
+.dim-key { opacity: 0.28; pointer-events: none; }
+.count-block { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.count-label { font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase; color: #ffac45; }
+.lab-large .count-label { font-size: 21px; }
+.count-grid { display: grid; grid-template-columns: auto auto; gap: 4px 6px; }
