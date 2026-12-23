@@ -32,7 +32,7 @@ Header-only C++, namespace `rumination`. Each has `prepare (sampleRate)` and can
 | `Looper.h` | Record, overdub and four playback heads with position, size, pitch, level and pan. Position is where a head's window starts and Size grows it to the right, squeezed near the loop's end. 20 ms joins, equal power on a smaller window and straight on the whole loop; a head fades in over 15 ms |
 | `Lorenz.h` | Four slow chaotic modulation sources |
 | `Spectrum.h` | Sound to frequency bins and back (an FFT), any size: the base for a spectral pedal |
-| `SpectralNodes.h` | What to do to the bins: tilt, gate and freeze, each on its own |
+| `SpectralNodes.h` | What to do to the bins: tilt, gate and freeze, each on its own. A freeze is kept when a host prepares again at the same rate |
 | `Capacitors.h` | Charge up as heads go round, then burst: fold, ring, throw the head and kick the Lorenz |
 | `Freeze.h` | Always recording the last few seconds, mono or stereo; frozen, loops a part with Position, Size and Pitch. Moves slide and never bend the pitch. `prepare (rate, seconds, channels)`. Position from the oldest or the newest (`fromNewest`), a close-up around the loop (`zoom`), hits (`snap`, `takeHit`) and `restart` |
 | `Buffer.h` | Always recording up to 10 minutes, mono or stereo (16-bit); frozen, holds what it had and carries on recording. `clear()`, `peaks()` for a close-up drawn from the sound itself, and `saved()` / `restore()` so a frozen buffer comes back with its project |
@@ -47,6 +47,7 @@ Header-only C++, namespace `rumination`. Each has `prepare (sampleRate)` and can
 | `Rossler.h` | A smooth chaotic modulation source: one loop, no jumps between wings |
 | `Modulation.h` | The standard modulation: one source (Lorenz by default) as a plane, each modulated control at its own phase of it, through its attenuverter, in its own travel. `Targets<N>` does a capsule's list |
 | `Input.h` | The standard input stage: level in dB and Mute, smoothed, bad samples cleaned out, peaks for the meter |
+| `Seed.h` | `freshSeed()`: a new seed for each copy of a plugin, for `Sloths`, `Rossler::start`, `Window` and `Deck` |
 | `Glide.h` | Shared small things: `Glide`, `turnBack` (modulation past an end turns back), `glideOver`, `isSane`, `tickSamples` |
 
 ### Standard on every pedal

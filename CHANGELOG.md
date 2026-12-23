@@ -5,6 +5,11 @@ The starter's releases: each heading is a tag, `starter-<version>`, on the merge
 
 ## Unreleased
 
+- Spectral freeze: what is frozen is kept when the host changes its buffer size or restarts its audio. It was lost.
+- Slice deck: a broken value (not a number) coming in is silence, in release builds too. The checks used `std::isfinite`,
+  which fast maths takes out; they use `isSane` now.
+- Sound: `Seed.h`, and `Rossler::start (seed)` and a seed for `Deck::prepare`, so two copies of a plugin don't move and roll
+  alike.
 - Looper: ForeHead Looper 1.2.0's, back in the library. A head's window starts where Position puts it and Size grows it to
   the right; it used to grow at both ends, and at full Size Position did nothing. Joins are 20 ms (they were 8), equal power
   on a smaller window and straight on the whole loop, and a head fades in over 15 ms (it was 1).

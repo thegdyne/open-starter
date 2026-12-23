@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Frame.h"
+#include "Glide.h"
 #include <algorithm>
 #include <array>
 #include <atomic>
@@ -263,7 +264,7 @@ public:
 private:
     static std::int16_t toShort (float v) noexcept
     {
-        return static_cast<std::int16_t> (std::lround (std::clamp (std::isfinite (v) ? v : 0.0f, -1.0f, 1.0f) * 32767.0f));
+        return static_cast<std::int16_t> (std::lround (std::clamp (isSane (static_cast<double> (v)) ? v : 0.0f, -1.0f, 1.0f) * 32767.0f));
     }
     static float fromShort (std::int16_t v) noexcept { return static_cast<float> (v) * (1.0f / 32767.0f); }
 

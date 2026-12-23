@@ -148,9 +148,13 @@ public:
         bool bypass = false;
     };
 
+    // Prepared again the same way while it holds something, by a host's buffer change or restart: it goes on holding it.
     void prepare (int size, double rate)
     {
         const auto count = static_cast<std::size_t> (size / 2 + 1);
+        if (wasFrozen && turning.size() == count && std::abs (rate - preparedRate) < 0.5)
+            return;
+        preparedRate = rate;
         hops = hopLength (size, rate);
         for (auto& side : sides)
         {
@@ -328,6 +332,7 @@ private:
     Settings settings;
     float hops = 1.0f;
     bool wasFrozen = false;
+    double preparedRate = 0.0;
     std::uint32_t seed = 123456789;
     std::array<Side, 2> sides;
     std::vector<Complex> turning;

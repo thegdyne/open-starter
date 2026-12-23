@@ -15,6 +15,7 @@
 #include "../source/library/rumination-lab/sound/Onset.h"
 #include "../source/library/rumination-lab/sound/Reverb.h"
 #include "../source/library/rumination-lab/sound/Rossler.h"
+#include "../source/library/rumination-lab/sound/Seed.h"
 #include "../source/library/rumination-lab/sound/Sloths.h"
 #include "../source/library/rumination-lab/sound/Spaces.h"
 #include "../source/library/rumination-lab/sound/Slip.h"
@@ -2132,4 +2133,47 @@ TEST_CASE ("Library: Deck, a broken value coming in never comes out, and is reco
     std::array<float, 480> last {};
     buffer.peaks (last, 0.99, 1.0);   // a column a sample, so from the sound itself
     CHECK (*std::ranges::max_element (last) < 0.0001f);
+}
+
+TEST_CASE ("Library: each seed has its own rolls and its own place on the Rossler, and the same seed the same", "[library]")
+{
+    // Two seconds of a tone in four slices, whose levels are rolled anew each time round.
+    const auto rolled = [] (std::uint32_t seed) {
+        const auto deck = std::make_unique<rumination::Deck>();
+        deck->prepare (rate, 128, 10.0, seed);
+        rumination::Deck::Settings s;
+        s.slices = 4;
+        for (std::size_t k = 0; k < 4; ++k)
+            s.locks[k].levelVary = 1.0;
+        s.balance = 1.0;
+        std::vector<float> in (128), left (128), right (128), heard;
+        for (int b = 0; b < 3 * second / 128; ++b)
+        {
+            for (std::size_t i = 0; i < in.size(); ++i)
+                in[i] = 0.3f * std::sin (6.2831853f * 220.0f * static_cast<float> ((static_cast<std::size_t> (b) * 128 + i) % 2400) / 48000.0f);
+            s.record = b < second / 128;
+            s.play = ! s.record;
+            deck->set (s);
+            deck->process (in.data(), in.data(), left.data(), right.data(), 128);
+            heard.insert (heard.end(), left.begin(), left.end());
+        }
+        return heard;
+    };
+    const auto furthest = [] (const std::vector<float>& a, const std::vector<float>& b) {
+        auto most = 0.0f;
+        for (std::size_t i = 0; i < a.size(); ++i)
+            most = std::max (most, std::abs (a[i] - b[i]));
+        return most;
+    };
+    const auto first = rolled (1);
+    CHECK (furthest (first, rolled (1)) < 1.0e-6f);
+    CHECK (furthest (first, rolled (2)) > 0.01f);
+
+    rumination::Rossler a, b, again;
+    a.start (100);
+    b.start (400);
+    again.start (100);
+    CHECK (std::abs (a.outX() - again.outX()) < 1.0e-12);
+    CHECK (std::hypot (a.outX() - b.outX(), a.outY() - b.outY()) > 0.05);
+    CHECK (rumination::freshSeed() != rumination::freshSeed());
 }

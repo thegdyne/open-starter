@@ -3,6 +3,7 @@
 #include "Buffer.h"
 #include "Clock.h"
 #include "Frame.h"
+#include "Glide.h"
 #include "Onset.h"
 #include "Phase.h"
 #include "Reverb.h"
@@ -98,12 +99,13 @@ public:
         double startAgo = 0.0;
     };
 
-    void prepare (double newRate, int maxBlock, double seconds = 600.0)
+    // seed: a plugin gives each copy its own (Seed.h), so two copies' Vary and chances don't roll the same.
+    void prepare (double newRate, int maxBlock, double seconds = 600.0, std::uint32_t seed = 1)
     {
         rate = newRate;
         buffer.prepare (rate, seconds, 2);
         onset.prepare (rate);
-        window.prepare (rate, 1);
+        window.prepare (rate, seed);
         clock.prepare (rate);
         tapeBeats.prepare (rate);
         heldBeats.prepare (rate);
@@ -608,12 +610,12 @@ private:
     {
         const auto a = std::abs (sample) * by;
         const auto knee = 1.0 - 0.5 * std::min (1.0, by - 1.0), room = std::max (1e-6, 1.0 - knee);
-        return a <= knee || ! std::isfinite (a) ? by : (knee + room * std::tanh ((a - knee) / room)) / a * by;
+        return a <= knee || ! isSane (a) ? by : (knee + room * std::tanh ((a - knee) / room)) / a * by;
     }
 
     static float ceiling (double sum) noexcept
     {
-        if (! std::isfinite (sum))
+        if (! isSane (sum))
             return 0.0f;
         const double a = std::abs (sum);
         return static_cast<float> (a <= 0.9 ? sum : std::copysign (0.9 + 0.099 * std::tanh ((a - 0.9) / 0.099), sum));

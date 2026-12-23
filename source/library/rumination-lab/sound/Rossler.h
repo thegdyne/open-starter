@@ -3,6 +3,7 @@
 #include "Glide.h"
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 
 namespace rumination
 {
@@ -12,6 +13,16 @@ namespace rumination
 class Rossler
 {
 public:
+    // At its own place on the loop for each seed (Seed.h), so two copies of a plugin don't move together.
+    void start (std::uint32_t seed) noexcept
+    {
+        x = 1.0;
+        y = z = 0.0;
+        // Up to about 40 s of its own time, in steps small enough to stay on the loop.
+        for (auto left = seed % 4000u; left > 0; --left)
+            step (0.01);
+    }
+
     // speed is roughly turns a second: one turn of the loop is about 5.9 of its own time.
     void advance (double seconds, double speed) noexcept
     {
