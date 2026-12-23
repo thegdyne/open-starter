@@ -131,6 +131,22 @@ struct Song
         }
         return twice;
     }
+    // The quietest and the loudest click from this sample on, each by its peak from 3 ms before its beat to 5 ms after.
+    std::pair<float, float> clickPeaks (std::size_t from) const
+    {
+        const auto before = static_cast<std::size_t> (0.003 * host.rate), after = static_cast<std::size_t> (0.005 * host.rate);
+        std::pair<float, float> peaks { 1000.0f, 0.0f };
+        for (auto i = from + before; i + after < heard.size(); ++i)
+        {
+            if (std::floor (beats[i] + 1e-9) - std::floor (beats[i - 1] + 1e-9) < 0.5 || ! clicks (beats[i]))
+                continue;
+            auto peak = 0.0f;
+            for (auto k = i - before; k < i + after; ++k)
+                peak = std::max (peak, std::abs (heard[k]));
+            peaks = { std::min (peaks.first, peak), std::max (peaks.second, peak) };
+        }
+        return peaks;
+    }
     // Then one bar of the four is the loop, so it comes round often.
     void oneBar()
     {
@@ -313,6 +329,28 @@ TEST_CASE ("Deck in time: hits once: the tempo changes on a beat", "[library][cl
             const auto from = song.heard.size();
             song.run (1.75 + 6.0 * 60.0 / bpm);
             CHECK (song.offBy (4.0) < 1.0);
+            CHECK (song.clicksOffBy (from) < 5.0);
+            CHECK (song.clicksTwice (from) == 0);
+        }
+}
+
+TEST_CASE ("Deck in time: hits sharp: a stretched hit is as loud as it was recorded, from its first sample, at any tempo", "[library][clock]")
+{
+    // A click is loudest as it starts: 0.6. At 101 and 134.4 the place a hit was found moved on with the playhead, and
+    // grains piled up before it.
+    for (const auto bpm : { 80.0, 100.0, 101.0, 110.0, 134.4, 140.0 })
+        for (const auto late : { 0.0, 0.0005, 0.00125 })
+        {
+            CAPTURE (bpm, late);
+            Song song;
+            song.late = late;
+            song.oneBar();
+            song.host.tempo = [bpm] (double) { return bpm; };
+            const auto from = song.heard.size();
+            song.run (8.0 * 60.0 / bpm);   // twice round
+            const auto [quietest, loudest] = song.clickPeaks (from);
+            CHECK (quietest > 0.55f);
+            CHECK (loudest < 0.7f);
             CHECK (song.clicksOffBy (from) < 5.0);
             CHECK (song.clicksTwice (from) == 0);
         }
