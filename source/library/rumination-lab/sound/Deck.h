@@ -30,9 +30,9 @@ namespace rumination
 // Time. The host's song is written down beside the tape as it records (Clock.h, Timeline.h), SYNC on or off. SYNC off:
 // free, Size in seconds and Speed smooth, whatever the host does. SYNC on:
 //   - A window whose sound was recorded with the host playing is on its beats: its start on the nearest unit, its length
-//     whole bars, or whole units under a bar. Phase.h says where it plays; its rules are in the library README (Time).
-//   - Rec let go of marks whole bars from a bar line. Early, it records on to the last bar line, then freezes and plays.
-//   - A window with sound from while the host wasn't playing has no beats: it is free, and Reading::beat is false.
+//     1, 2, 4, 8, 16... bars, or units under a bar. Phase.h says where it plays; its rules are in the library README (Time).
+//   - Rec let go of marks the nearest of those lengths from a bar line. Early, it records on to the last bar line, then freezes and plays.
+//   - A window mostly of sound from while the host wasn't playing has no beats: it is free, and Reading::beat is false.
 //   - The host stops: the loop plays on, on its beats, at the tempo there was.
 // Moving Position slides the window over the sound: what is playing goes on, each beat still on its own.
 //
@@ -77,6 +77,7 @@ public:
         double songBeat = 0.0, barStart = 0.0;        // where the song is, and its bar began, while the host plays
         std::uint32_t starts = 0, stops = 0, jumps = 0, cuts = 0;   // counted: the host's, and the loop's own jumps
         bool waitingForBar = false;                   // Rec let go of: recording on to the loop's last bar line
+        double waitingBeats = 0.0;                    // and how long the loop will be
         double bpm = 120.0;                           // the tempo that counts
         double speed = 1.0;                           // as played: stepped with a beat, and backwards with Rev
         std::uint32_t ejects = 0;
@@ -233,7 +234,7 @@ public:
         w.slices = s.slices;
         w.off = s.off;
         reading.speed = w.speed;
-        const auto on = s.sync && buffer.isOn() ? onBeats (w.position, w.size) : OnBeats {};
+        const auto on = s.sync && buffer.isOn() ? onBeats (w.position, w.size, wasOnBeats && ! fresh ? tapeWas : -1.0) : OnBeats {};
         if (on.beats > 0.0)
         {
             if (fresh)
@@ -245,6 +246,8 @@ public:
             }
             else if (wasOnBeats)
                 phase.shift (on.passed - passedWas);
+            else if (following)
+                phase.lock (on.beat);   // SYNC turned on: where it was recorded in the song
             else
                 phase.unlock (running ? (window.shownHead (buffer) * static_cast<double> (buffer.length()) - on.start) / on.samplesPerBeat : 0.0);
             // RTZ; and Play with the host stopped starts from the start. With it playing, Play joins the song.
@@ -260,6 +263,7 @@ public:
             w.speed = at.rate;
             w.cut = at.jumped;
             passedWas = on.passed;
+            tapeWas = on.tape;
             reading.speed = (following ? Phase::stepped (s.speed) : s.speed) * (s.reverse ? -1.0 : 1.0);
             reading.barBeats = on.barBeats;
             reading.beatInBar = on.beatInBar;
@@ -342,6 +346,9 @@ public:
         reading.following = following;
         reading.bpm = now.bpm;
         reading.waitingForBar = waitingForEnd;
+        reading.waitingBeats = waitingForEnd ? marked.beats : 0.0;
+        if (waitingForEnd)
+            reading.barBeats = now.barBeats;
         reading.songBeat = now.following ? now.beat + static_cast<double> (count) / now.samplesPerBeat : 0.0;
         reading.barStart = now.following ? now.barStart : 0.0;
         reading.starts += now.started ? 1u : 0u;
@@ -420,68 +427,97 @@ private:
         if (ends)
             setMarked (at - marked.start, there ? std::max (0.0, at - tapeBeats.sampleAt (marked.passed + marked.beats).value_or (marked.end)) : 0.0);
         else if (settings.marks && ! onGrid)
-            markLoop (pressed, letGo);
+            markLoop (pressed || (startSet && following && now.started), letGo);   // the host starting while Rec is on: from there
         const auto back = restoredNow;
         restoredNow = false;
         return froze || restored || back;
     }
 
-    // The window Position and Size give, put on the beats it was recorded with; no beats if any of it has none.
+    // The window Position and Size give, put on the beats it was recorded with; no beats if most of it has none.
     struct OnBeats
     {
         double start = 0.0, length = 0.0;   // samples, from the oldest place in the buffer
         double beats = 0.0, beatInBar = 0.0, barBeats = 4.0, passed = 0.0, samplesPerBeat = 24000.0;
+        double beat = 0.0;                  // the song's, at its start
+        double tape = 0.0;                  // its start, counted
     };
-    OnBeats onBeats (double position, double size) const noexcept
+    // `was`: where it started last time, counted, if it was on its beats (below 0: it wasn't). Position never shortens it
+    // or takes it off its beats: it stops where they do.
+    OnBeats onBeats (double position, double size, double was) const noexcept
     {
         const auto whole = static_cast<double> (buffer.length()), first = static_cast<double> (buffer.firstHeld());
         const auto least = std::round (Window::shortest * rate), span = whole - first;
         if (span <= least)
             return {};
         const auto last = static_cast<double> (frozenAt), toTape = last - whole;   // from the buffer's places to counted
-        const auto from = std::min (first + std::clamp (position, 0.0, 1.0) * span, whole - least) + toTape;
-        const auto to = std::min (from + least + std::clamp (size, 0.0, 1.0) * (span - least), last);
+        const auto length = least + std::clamp (size, 0.0, 1.0) * (span - least);
+        auto from = std::min (first + toTape + std::clamp (position, 0.0, 1.0) * span, last - length);
+
+        // The stretch with beats that most of it lies in; failing that, the one it was in.
+        auto low = 0.0, high = 0.0, most = 0.5 * length;
+        const auto consider = [&] (double at, bool always) {
+            if (const auto run = heldBeats.run (at))
+            {
+                const auto a = std::max (run->from, first + toTape), b = std::min (run->to, last);
+                const auto shared = std::min (b, from + length) - std::max (a, from);
+                if (shared >= most || (always && high <= low))
+                {
+                    low = a;
+                    high = b;
+                    most = std::max (most, shared);
+                }
+            }
+        };
+        consider (from + 1.0, false);
+        consider (from + 0.5 * length, false);
+        consider (from + length - 1.0, false);
+        if (was >= 0.0)
+            consider (was + 1.0, true);
+        if (high - low < least)
+            return {};
+        from = std::clamp (from, low, std::max (low, high - length));
         const auto p = heldBeats.place (from + 1.0);
-        const auto heard = heldBeats.beatsBetween (from + 1.0, to - 1.0);
+        const auto heard = heldBeats.beatsBetween (from + 1.0, std::min (from + length, high) - 1.0);
         if (! p || ! heard)
             return {};
 
-        // The start, on the nearest unit; the next if that is before the tape begins.
+        // The length: 1, 2, 4, 8... bars, or units under a bar. The start: the nearest unit there is.
         const auto unit = p->unit, bar = p->barBeats, into = p->beat - p->barStart;
-        auto snapped = std::round (into / unit) * unit;
-        auto start = heldBeats.sampleAt (p->passed - into + snapped);
-        if (! start || *start < first + toTape - 2.0)
-        {
-            snapped += unit;
-            start = heldBeats.sampleAt (p->passed - into + snapped);
-        }
-        if (! start)
-            return {};
-        OnBeats out;
-        out.passed = p->passed - into + snapped;
-        out.beatInBar = std::fmod (snapped, bar);
-        out.barBeats = bar;
-
-        // The length: whole bars, or units under a bar, as many as were recorded (a sample or two over is rounding).
-        const auto end = [&] (double n) { return heldBeats.sampleAt (out.passed + n); };
-        const auto fits = [&] (double n) {
-            const auto stop = end (n);
-            return stop && *stop <= last + 2.0;
+        const auto sample = [&] (double beatsIn) { return heldBeats.sampleAt (p->passed - into + beatsIn); };
+        const auto begins = [&] (double beatsIn) {
+            const auto at = sample (beatsIn);
+            return at && *at >= low - 2.0;   // a sample or two either way is rounding
         };
-        const auto step = *heard >= bar - 0.5 * unit ? bar : unit;
-        auto beats = std::max (1.0, std::round (*heard / step)) * step;
-        while (beats > step + 1e-9 && ! fits (beats))
-            beats -= step;
-        while (beats > unit - 1e-9 && ! fits (beats))
-            beats -= unit;   // not even a bar left: units
-        if (beats < unit - 1e-9)
+        auto snapped = std::round (into / unit) * unit;
+        if (! begins (snapped))
+            snapped += unit;
+        const auto fits = [&] (double beatsIn, double n) {
+            const auto stop = sample (beatsIn + n);
+            return begins (beatsIn) && stop && *stop <= high + 2.0;
+        };
+        auto beats = *heard >= bar - 0.5 * unit ? Timeline::doubled (*heard, bar) : std::min (bar, Timeline::doubled (*heard, unit));
+        if (! fits (snapped, beats) && fits (snapped - unit, beats))
+            snapped -= unit;   // it all fits from one earlier
+        while (beats > bar + 1e-9 && ! fits (snapped, beats))
+            beats *= 0.5;
+        if (beats > bar - 1e-9 && ! fits (snapped, beats))
+            for (beats = unit; beats * 2.0 < bar - 1e-9;)   // not even a bar left: units
+                beats *= 2.0;
+        while (beats > unit + 1e-9 && ! fits (snapped, beats))
+            beats *= 0.5;
+        if (! fits (snapped, beats))
             return {};
-        const auto stop = std::min (*end (beats), last);
-        if (! heldBeats.beatsBetween (*start + 1.0, stop - 1.0))
-            return {};
+
+        const auto start = *sample (snapped), stop = std::min (*sample (snapped + beats), last);
+        OnBeats out;
         out.beats = beats;
-        out.start = *start - toTape;
-        out.length = stop - *start;
+        out.passed = p->passed - into + snapped;
+        out.beatInBar = std::fmod (snapped + bar, bar);
+        out.beat = p->barStart + snapped;
+        out.barBeats = bar;
+        out.tape = start;
+        out.start = start - toTape;
+        out.length = stop - start;
         out.samplesPerBeat = out.length / beats;
         return out;
     }
@@ -527,6 +563,7 @@ private:
     double lockBeat = 0.0;           // the song's beat its start is on
     std::uint64_t frozenAt = 0;      // counted, when what is frozen was
     double passedWas = 0.0;          // where the window started last time, in passed beats
+    double tapeWas = 0.0;            // and counted
     std::uint32_t restarts = 0, beatRestarts = 0, freezes = 0;
     bool wasRunning = false, rtzWas = false, ejectWas = false, waitingForEnd = false, loopMarked = false, wasOnBeats = false;
     bool restoredNow = false;
