@@ -42,6 +42,7 @@ public:
     {
         slack = 0.0005 * newRate;
         jump = Clock::jumpSeconds * newRate;
+        settle = Clock::settleSeconds * newRate;
         entries.assign (std::max<std::size_t> (2, most), {});
         clear();
     }
@@ -101,9 +102,16 @@ public:
                 push (at, now, passedAt (last, static_cast<double> (at)));
             return;
         }
+        if (now.started)
+        {
+            // The host started again at once: what it said first was its old place (Clock.h), so that wasn't the song.
+            const auto passed = last.passed;
+            entries[(first + count - 1) % entries.size()].following = false;
+            return push (at, now, passed);
+        }
         const auto gone = (static_cast<double> (at) - static_cast<double> (last.at)) / last.samplesPerBeat;
         const auto off = std::abs (now.beat - (last.beat + gone)) * now.samplesPerBeat;
-        if (now.started || now.jumped || off > jump)
+        if (now.jumped || off > jump)
             return push (at, now, last.passed + gone);
         const auto meter = std::abs (now.barBeats - last.barBeats) > 1e-6 || std::abs (now.unit - last.unit) > 1e-6
                            || std::abs (std::remainder (now.barStart - last.barStart, now.barBeats)) > 1e-3;
@@ -156,9 +164,11 @@ public:
 
     // The loop from a first hit to Rec let go of, on the grid. Three quarters of a bar or more: whole bars, from the
     // bar the hit is in, or from the next if it is in that bar's last beat (or the beat wasn't held from that bar's line).
-    // Shorter: whole units, from the unit nearest the hit. Nothing if the beat was lost in between.
+    // Shorter: whole units, from the unit nearest the hit. Nothing if the beat was lost in between. A hit just before the
+    // host started is its first beat: a hit is put a few milliseconds before it is heard (Onset.h).
     std::optional<Loop> loop (double hit, double letGo) const noexcept
     {
+        hit = started (hit);
         const auto heard = beatsBetween (hit, letGo);
         const auto p = place (hit);
         if (! heard || ! p)
@@ -210,6 +220,23 @@ private:
         return e.following ? e.passed + (at - static_cast<double> (e.at)) / e.samplesPerBeat : e.passed;
     }
 
+    // This sample, or where the host started if it wasn't playing here but was within a tenth of a second.
+    double started (double at) const noexcept
+    {
+        const auto i = lastAt (at, false);
+        if (i != none && entry (i).following)
+            return at;
+        for (auto k = i == none ? std::size_t { 0 } : i + 1; k < count; ++k)
+        {
+            const auto when = static_cast<double> (entry (k).at);
+            if (when - at > settle)
+                break;
+            if (entry (k).following)
+                return when;
+        }
+        return at;
+    }
+
     // Whether the tape has the beat all the way from this count to the hit, with the song at `beat` there.
     bool held (double passed, double beat, double hit) const noexcept
     {
@@ -253,6 +280,6 @@ private:
 
     std::vector<Entry> entries;
     std::size_t first = 0, count = 0;
-    double slack = 24.0, jump = 480.0;
+    double slack = 24.0, jump = 480.0, settle = 4800.0;
 };
 }

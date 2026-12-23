@@ -324,3 +324,19 @@ TEST_CASE ("Deck in time: kept with a project, a loop comes back with its beats,
         CHECK (again.offBy (0.0) < 1.0);
     }
 }
+
+TEST_CASE ("Deck in time: Rec pressed before the host plays, sound coming in or not: the loop is the host's, from its first bar", "[library][clock]")
+{
+    Song song;
+    song.host.playing = false;   // a steady level comes in while it is stopped (the click held)
+    song.run (0.5);
+    song.press();
+    song.run (1.0);
+    song.host.playing = true;
+    song.run (7.8);              // to beat 15.6
+    song.letGo();
+    song.run (0.5);
+    CHECK (song.read().beat);
+    CHECK (std::abs (song.read().beats - 16.0) < 1e-6);
+    CHECK (song.offBy (0.0) < 1.0);
+}

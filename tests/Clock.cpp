@@ -394,3 +394,32 @@ TEST_CASE ("Phase: a host that gives its old place for the first block after Pla
     rig.run (1.0, each);
     CHECK (std::abs (place - rig.host.beat) < 0.002);
 }
+
+TEST_CASE ("Timeline: a first hit a few milliseconds before the host started is on its first beat, its old place or not", "[library][clock]")
+{
+    for (const auto old : { false, true })
+    {
+        CAPTURE (old);
+        Timeline tape;
+        tape.prepare (48000.0);
+        Rig rig;
+        const auto note = [&] (const Clock::Now& now, int) { tape.note (rig.samples, now); };
+        rig.host.playing = false;
+        rig.run (1.0, note);
+        rig.host.playing = true;
+        const auto began = static_cast<double> (rig.samples);
+        if (old)
+        {
+            rig.host.beat = 7.9;
+            rig.run (512.0 / 48000.0, note);
+        }
+        rig.host.beat = 0.0;
+        const auto song = static_cast<double> (rig.samples);
+        rig.run (7.8, note);   // to beat 15.6
+        const auto loop = tape.loop (began - 286.0, static_cast<double> (rig.samples));
+        REQUIRE (loop);
+        CHECK (std::abs (loop->start - song) < 1.0);
+        CHECK (std::abs (loop->beat) < 1e-6);
+        CHECK (std::abs (loop->beats - 16.0) < 1e-6);
+    }
+}

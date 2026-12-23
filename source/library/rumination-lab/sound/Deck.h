@@ -420,7 +420,7 @@ private:
         if (ends)
             setMarked (at - marked.start, there ? std::max (0.0, at - tapeBeats.sampleAt (marked.passed + marked.beats).value_or (marked.end)) : 0.0);
         else if (settings.marks && ! onGrid)
-            markLoop (pressed, letGo);
+            markLoop (pressed || (startSet && following && now.started), letGo);   // the host starting while Rec is on: from there
         const auto back = restoredNow;
         restoredNow = false;
         return froze || restored || back;
