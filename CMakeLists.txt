@@ -120,11 +120,17 @@ pamplejuce_shared_code_defaults()
 # capsule folders are not built. The framework includes the capsule's files by name
 # (#include <Capsule.h>), from CAPSULE_DIR on the include path.
 file(GLOB_RECURSE SourceFiles CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/source/*.cpp" "${CMAKE_CURRENT_SOURCE_DIR}/source/*.h")
-list(FILTER SourceFiles EXCLUDE REGEX "/source/capsules/")
+list(FILTER SourceFiles EXCLUDE REGEX "/source/(capsules|standalone)/")
 file(GLOB_RECURSE CapsuleFiles CONFIGURE_DEPENDS "${CAPSULE_DIR}/*.cpp" "${CAPSULE_DIR}/*.h")
 list(FILTER CapsuleFiles EXCLUDE REGEX "^${CAPSULE_DIR}/tests/")
 target_sources(SharedCode INTERFACE ${SourceFiles} ${CapsuleFiles})
 target_include_directories(SharedCode INTERFACE "${CAPSULE_DIR}")
+
+# The standalone app on Linux starts at 48000 Hz and 512 samples: JUCE's own starts at 8000 and 16 there.
+if (UNIX AND NOT APPLE AND TARGET "${PROJECT_NAME}_Standalone")
+    target_sources("${PROJECT_NAME}_Standalone" PRIVATE source/standalone/StandaloneApp.cpp)
+    target_compile_definitions("${PROJECT_NAME}_Standalone" PRIVATE JUCE_USE_CUSTOM_PLUGIN_STANDALONE_APP=1)
+endif ()
 
 # The default MIDI CC map, generated from the capsule's midi-map.json (validated at configure time).
 include("${CMAKE_CURRENT_SOURCE_DIR}/midi/MidiMap.cmake")
