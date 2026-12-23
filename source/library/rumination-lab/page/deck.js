@@ -96,7 +96,7 @@
   const press = state => { state.setNormalisedValue(1); state.setNormalisedValue(0); };
 
   // ---- The transport, as a tape deck's, with SYNC ----
-  function transport(c, into, { width = 128, sync = false, sound = false } = {}) {
+  function transport(c, into, { width = 128, sync = false, sound = false, inputMute = false } = {}) {
     // Rec, Play, Rev and Stop are one at a time, and Stop is lit while none of the others is. Rec pressed again stops
     // recording and plays (Play); Stop stops whatever is going on. Eject records again.
     const stopped = () => !c.rec.isOn() && !c.play.isOn() && !c.rev.isOn();
@@ -128,6 +128,8 @@
       syncKey = put(into, Lab.key(c.sync, { symbol: "sync", width, lit: () => c.sync.isOn() && (hostPlaying || blink) }));
       setInterval(() => { blink = !blink; if (c.sync.isOn() && !hostPlaying) syncKey.show(); }, 600);
     }
+    // Then the input's Mute, beside Rec: muted, there is nothing to record. The page gives Lab.input { mute: false }.
+    if (inputMute) put(into, Lab.key(c.input_mute, { symbol: "mute", label: "IN MUTE", width }));
     put(into, Lab.key(c.rec, { symbol: "rec", width }));
     put(into, stopKey);
     put(into, Lab.key(c.play, { symbol: "play", width }));
