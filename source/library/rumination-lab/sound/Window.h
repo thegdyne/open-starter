@@ -185,6 +185,8 @@ public:
             playedHit = -1e18;
             restarted = settings.restarts;
             heard.fill (true);
+            if (settings.follow)
+                gain.jump();   // on the beat at once: a 15 ms rise would take the front off it. Its grain rises in 3 ms
             freshStart();
         }
         if (settings.restarts != restarted)
