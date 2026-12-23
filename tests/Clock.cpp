@@ -399,6 +399,37 @@ TEST_CASE ("Phase: a host that gives its old place for the first block after Pla
     CHECK (std::abs (place - rig.host.beat) < 0.002);
 }
 
+TEST_CASE ("Phase: a host that starts a few samples before a bar line starts the loop on that bar, not the one before", "[library][clock]")
+{
+    // Logic does: its first block can begin just before the bar it plays from (63 samples, 23 December 2026), and a two
+    // bar loop came in on its second bar.
+    for (const auto line : { 0.0, 16.0, 36.0 })
+        for (const auto early : { 0.0, 1.0, 63.0, 1900.0 })
+        {
+            CAPTURE (line, early);
+            Rig rig;
+            rig.host.beat = line - early / 24000.0;   // at 120
+            Phase phase;
+            Phase::Settings s;
+            s.beats = 8.0;
+            auto worst = 0.0;
+            rig.run (6.0, [&] (const Clock::Now& now, int n) {
+                worst = std::max (worst, std::abs (std::remainder (phase.tick (now, s, n).place - (rig.host.beat - line), 8.0)));
+            });
+            CHECK (worst < 0.002);
+        }
+
+    // An eighth of a second before the line is a choice: the bar it is in.
+    Rig rig;
+    rig.host.beat = 15.75;
+    Phase phase;
+    Phase::Settings s;
+    s.beats = 8.0;
+    auto place = 0.0;
+    rig.run (1.0, [&] (const Clock::Now& now, int n) { place = std::abs (std::remainder (phase.tick (now, s, n).place - (rig.host.beat - 12.0), 8.0)); });
+    CHECK (place < 0.002);
+}
+
 TEST_CASE ("Timeline: a first hit a few milliseconds before the host started is on its first beat, its old place or not", "[library][clock]")
 {
     for (const auto old : { false, true })
