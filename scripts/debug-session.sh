@@ -56,6 +56,17 @@ shoot() {   # the screen ("x y width height"), the picture
     return 0
 }
 
+found() {   # a plugin, its build number: says so, and warns if this repo makes that plugin and has another commit out
+    echo "$1 found, build $2."
+    local here product
+    here="$(cd "$(dirname "$0")/.." && pwd)"
+    product=$(sed -n 's/^set(PRODUCT_NAME "\(.*\)")$/\1/p' "$here/CMakeLists.txt" 2>/dev/null | head -n 1)
+    [ "$product" = "$1" ] || return 0
+    local now
+    now=$(TZ=UTC0 git -C "$here" log -1 --date=format-local:%y%m%d.%H%M --format=%cd 2>/dev/null)
+    [ -z "$now" ] || [ "$now" = "$2" ] || echo "WARNING: the commit checked out here is build $now. Is the DAW still running the old one? Build, then quit and reopen it."
+}
+
 find_logs() {
     local file i
     for file in "$folder"/*.csv; do
@@ -82,7 +93,8 @@ read_log() {
         text="${rest[i]}$text"
         rest[i]=""
         case "$text" in
-            "# plugin: "*) plugins[i]="${text#\# plugin: }"; echo "${plugins[i]} found."; continue ;;
+            "# plugin: "*) plugins[i]="${text#\# plugin: }"; continue ;;
+            "# build: "*) found "${plugins[i]}" "${text#\# build: }"; continue ;;
             "#"* | "") continue ;;
         esac
         set -f
