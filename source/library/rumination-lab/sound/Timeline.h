@@ -30,6 +30,7 @@ public:
     struct Loop
     {
         double start = 0.0, end = 0.0, beats = 0.0, beat = 0.0;
+        double passed = 0.0;      // the count of passed beats at its start
         double beatInBar = 0.0;   // where in its bar it starts: 0 for a loop of whole bars
         bool bars = false;        // whole bars, else whole units
     };
@@ -140,6 +141,7 @@ public:
         out.beat = p->barStart + out.beatInBar;
         if (out.beatInBar >= bar - 1e-9)
             out.beatInBar -= bar;
+        out.passed = from;
         const auto start = sampleAt (from), end = sampleAt (from + out.beats);
         if (! start || ! end)
             return {};

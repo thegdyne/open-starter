@@ -9,7 +9,9 @@ The starter's releases: each heading is a tag, `starter-<version>`, on the merge
   given or not.
 - Sound: `Clock.h` (the host's time made safe: starts, stops, jumps, cycles turning round inside a block, odd meters),
   `Timeline.h` (the beat each recorded sample fell on, and Rec's loop on the grid) and `Phase.h` (where a loop is, from
-  the clock). Nothing uses them yet: the slice deck moves onto them next.
+  the clock).
+- Slice deck: keeps time with the host through them (`Deck::setHostTime`, `Settings::sync`). `Settings::clock`, the
+  deck's own tempo and its count are gone. `Window` is told where to play (`follow`) and does no beat maths.
 - Tests: the slice deck in free time is held, sample for sample, to a copy of itself from before the clock
   (`tests/before-clock/`, to delete once the clock is in).
 - MIDI: a capsule can make FINE finer than 12 times for a control (`midiFineBy (id)`), never coarser.

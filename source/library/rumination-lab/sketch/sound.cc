@@ -218,14 +218,15 @@ EXPORT ("buffer_read") void bufferRead (Buffer* b)
 }
 EXPORT ("window_new") Window* windowNew (double rate, int seed) { auto* w = new Window; w->prepare (rate, static_cast<std::uint32_t> (seed)); return w; }
 // position, size, semitones, speed, grain, playing, grains, cloud, shimmer, width, slices, then which are off as two
-// 16-bit halves (a float holds 24 bits exactly, not 32), how many times it has been sent back to its start, then the
-// beat (samples), the clock (beats; below 0, free) and, unsliced, its send.
+// 16-bit halves (a float holds 24 bits exactly, not 32), how many times it has been sent back to its start, two that
+// were the clock's and aren't used, and, unsliced, its send.
 EXPORT ("window_set") void windowSet (Window* w, Buffer* b)
 {
     const auto off = static_cast<std::uint32_t> (std::lround (value (11))) | (static_cast<std::uint32_t> (std::lround (value (12))) << 16);
-    w->set ({ value (0), value (1), value (2), value (3), value (4), isOn (5), isOn (6), value (7), value (8), value (9),
-              static_cast<int> (std::lround (value (10))), off, static_cast<std::uint32_t> (std::lround (value (13))),
-              value (14), value (15), value (16) }, *b);
+    Window::Settings settings { value (0), value (1), value (2), value (3), value (4), isOn (5), isOn (6), value (7), value (8), value (9),
+                                static_cast<int> (std::lround (value (10))), off, static_cast<std::uint32_t> (std::lround (value (13))) };
+    settings.send = value (16);
+    w->set (settings, *b);
     // Then each of 16 slices' own settings, from 20: chance, semitones, level, reverse, retrig, nudge, send, then its
     // Vary: pitch, level, retrig, nudge, send, reverse.
     for (int k = 0; k < 16; ++k)
@@ -256,14 +257,13 @@ EXPORT ("window_read") void windowRead (Window* w, Buffer* b)
 
 // The slice deck (Deck.h): one buffer, one window, its sends, the Space, Balance and the ceiling.
 EXPORT ("deck_new") Deck* deckNew (double rate, double seconds) { auto* d = new Deck; d->prepare (rate, static_cast<int> (most), seconds); return d; }
-// record, play, reverse, rtz, eject, then the clock: free, tempo, sync, host playing, host bpm, host beats; then the
+// record, play, reverse, rtz, eject, then six that were the clock's and aren't used (a sketch has no host); then the
 // window: position, size, pitch, speed, grain, pan, level, send, slices, off as two 16-bit halves; the Space: type,
 // size, decay, tone, return; balance. Each slice's own settings from 40, 13 each, as window_set's.
 EXPORT ("deck_set") void deckSet (Deck* d)
 {
     Deck::Settings s;
     s.record = isOn (0); s.play = isOn (1); s.reverse = isOn (2); s.rtz = isOn (3); s.eject = isOn (4);
-    s.clock = { isOn (5), value (6), isOn (7), isOn (8), value (9), value (10) };
     s.position = value (11); s.size = value (12); s.pitch = value (13); s.speed = value (14); s.grain = value (15);
     s.pan = value (16); s.level = value (17); s.send = value (18); s.slices = whole (19);
     s.off = static_cast<std::uint32_t> (whole (20)) | (static_cast<std::uint32_t> (whole (21)) << 16);

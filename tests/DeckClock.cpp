@@ -1,0 +1,301 @@
+// The slice deck in time with a host: every way the first SYNC failed, held here.
+
+#include "../source/library/rumination-lab/sound/Deck.h"
+#include "helpers/SongHost.h"
+#include <algorithm>
+#include <catch2/catch_test_macros.hpp>
+#include <cmath>
+#include <cstddef>
+#include <cstdint>
+#include <memory>
+#include <vector>
+
+namespace
+{
+// A deck in a host, with a click on every beat coming in. Only the window is heard.
+struct Song
+{
+    song::Host host;
+    std::unique_ptr<rumination::Deck> deck = std::make_unique<rumination::Deck>();
+    rumination::Deck::Settings s;
+    int block = 512;
+    std::uint32_t seen = 0;
+    std::vector<float> heard;     // the left side
+    std::vector<double> beats;    // the song's beat at each sample of it
+
+    explicit Song (double from = 0.0, int newBlock = 512) : block (newBlock)
+    {
+        host.beat = from;
+        deck->prepare (host.rate, rumination::tickSamples, 60.0);
+        s.record = false;
+        s.sync = true;
+        s.balance = 1.0;
+    }
+
+    void run (double seconds)
+    {
+        std::vector<float> in (rumination::tickSamples), left (rumination::tickSamples), right (rumination::tickSamples);
+        for (auto still = static_cast<int> (std::lround (seconds * host.rate)); still > 0;)
+        {
+            const auto count = std::min (block, still);
+            deck->setHostTime (host.time());
+            for (int done = 0; done < count;)
+            {
+                const auto n = std::min (rumination::tickSamples, count - done);
+                for (int i = 0; i < n; ++i)
+                {
+                    const auto since = (host.beat - std::floor (host.beat + 1e-9)) * 60.0 / host.tempo (host.beat);
+                    in[static_cast<std::size_t> (i)] = static_cast<float> (0.6 * std::exp (-std::max (0.0, since) * 300.0) * std::cos (6283.0 * since));
+                    beats.push_back (host.beat);
+                    host.step();
+                }
+                deck->set (s);
+                deck->process (in.data(), in.data(), left.data(), right.data(), n);
+                heard.insert (heard.end(), left.begin(), left.begin() + n);
+                if (read().marked != seen)   // Position and Size go to the loop Rec marked, as the plugin moves them
+                {
+                    seen = read().marked;
+                    s.position = read().markedPosition;
+                    s.size = read().markedSize;
+                }
+                done += n;
+            }
+            still -= count;
+        }
+    }
+    void runTo (double beat) { run ((beat - host.beat) * 0.5); }   // at 120
+
+    void press()
+    {
+        s.record = true;
+        s.play = false;
+    }
+    void letGo()
+    {
+        s.record = false;
+        s.play = true;
+    }
+    // Rec from just before beat 4 to beat 19.6: four bars from beat 4, playing at beat 20.
+    void fourBars()
+    {
+        runTo (3.8);
+        press();
+        runTo (19.6);
+        letGo();
+        runTo (20.5);
+    }
+
+    const rumination::Deck::Reading& read() const { return deck->read(); }
+    double seconds() const { return read().size * 60.0; }
+    // How far the playhead is, in milliseconds, from where the loop is with its start on this beat of the song.
+    double offBy (double start) const
+    {
+        const auto place = (read().head - read().begin) / read().size * read().beats;
+        return std::abs (std::remainder (place - (host.beat - start), read().beats)) * 60000.0 / host.tempo (host.beat);
+    }
+    // The latest or earliest a click was heard from its beat, in milliseconds, from this sample on; 1000 for one missing.
+    double clicksOffBy (std::size_t from) const
+    {
+        const auto close = static_cast<std::size_t> (0.04 * host.rate);
+        auto worst = 0.0;
+        for (auto i = from + close; i + close < heard.size(); ++i)
+        {
+            if (std::floor (beats[i] + 1e-9) - std::floor (beats[i - 1] + 1e-9) < 0.5)
+                continue;
+            auto at = i - close;
+            while (at < i + close && std::abs (heard[at]) < 0.15f)
+                ++at;
+            worst = std::max (worst, at == i + close ? 1000.0 : std::abs (static_cast<double> (at) - static_cast<double> (i)) * 1000.0 / host.rate);
+        }
+        return worst;
+    }
+};
+}
+
+TEST_CASE ("Deck in time: Rec let go of early records on to the bar line, then loops whole bars, on the beat, at any block size", "[library][clock]")
+{
+    for (const auto block : { 32, 441, 512, 2048 })
+    {
+        CAPTURE (block);
+        Song song { 0.0, block };
+        song.runTo (3.8);
+        song.press();
+        song.runTo (19.7);
+        song.letGo();
+        song.runTo (19.9);
+        CHECK (song.read().waitingForBar);
+        CHECK_FALSE (song.read().frozen);
+        song.runTo (20.5);
+        CHECK (song.read().frozen);
+        CHECK (song.read().beat);
+        CHECK (std::abs (song.read().beats - 16.0) < 1e-6);
+        CHECK (std::abs (song.seconds() - 8.0) < 0.0002);
+        CHECK (song.offBy (4.0) < 1.0);
+        const auto from = song.heard.size();
+        song.run (9.0);   // past the join
+        CHECK (song.offBy (4.0) < 1.0);
+        CHECK (song.clicksOffBy (from) < 1.0);
+    }
+}
+
+TEST_CASE ("Deck in time: Rec let go of late ends on the bar just passed", "[library][clock]")
+{
+    Song song;
+    song.runTo (3.8);
+    song.press();
+    song.runTo (20.3);
+    song.letGo();
+    song.runTo (21.0);
+    CHECK (std::abs (song.read().beats - 16.0) < 1e-6);
+    CHECK (song.offBy (4.0) < 1.0);
+}
+
+TEST_CASE ("Deck in time: it is on the beat from before it was recorded, and through a cycle", "[library][clock]")
+{
+    Song song { 32.0 };
+    song.runTo (35.8);
+    song.press();
+    song.runTo (51.6);
+    song.letGo();
+    song.runTo (53.0);
+    CHECK (song.offBy (36.0) < 1.0);
+    song.host.beat = 1.0;
+    song.run (0.5);
+    CHECK (song.offBy (36.0) < 1.0);
+    song.host.cycle = engine::HostTime::Cycle { 0.0, 6.0 };
+    song.run (7.3);
+    CHECK (song.offBy (36.0) < 1.0);
+}
+
+TEST_CASE ("Deck in time: a cycle while Rec waits for its bar line doesn't keep it waiting", "[library][clock]")
+{
+    Song song;
+    song.host.cycle = engine::HostTime::Cycle { 0.0, 8.0 };
+    song.run (1.9);     // to beat 3.8
+    song.press();
+    song.run (7.9);     // to beat 19.6 as they pass
+    song.letGo();
+    song.run (0.5);     // to 20.6
+    CHECK (song.read().frozen);
+    CHECK_FALSE (song.read().waitingForBar);
+    CHECK (std::abs (song.read().beats - 16.0) < 1e-6);
+    CHECK (song.offBy (4.0) < 1.0);
+}
+
+TEST_CASE ("Deck in time: a change of tempo stretches the same sound, its hits still on the beat", "[library][clock]")
+{
+    Song song;
+    song.fourBars();
+    const auto begin = song.read().begin, size = song.read().size;
+    song.host.tempo = [] (double) { return 90.0; };
+    song.run (1.0);
+    const auto from = song.heard.size();
+    song.run (12.0);
+    CHECK (std::abs (song.read().begin - begin) < 1e-9);
+    CHECK (std::abs (song.read().size - size) < 1e-9);
+    CHECK (song.offBy (4.0) < 1.0);
+    CHECK (song.clicksOffBy (from) < 5.0);
+}
+
+TEST_CASE ("Deck in time: Position moving doesn't lose the beat, and slides over the sound in beats", "[library][clock]")
+{
+    Song song;
+    song.fourBars();
+    const auto marked = song.read().markedPosition, size = song.read().markedSize;
+    song.s.size = 0.5 * size;   // two bars
+    song.run (0.5);
+    CHECK (std::abs (song.read().beats - 8.0) < 1e-6);
+    const auto begin = song.read().begin;
+    const auto beat = 0.5 / song.read().recorded;   // a beat, as Position counts it
+    auto worst = 0.0;
+    for (int i = 0; i < 60; ++i)
+    {
+        song.s.position = marked + 0.3 * beat * std::sin (0.7 * i);   // modulated, under half a beat
+        song.run (0.05);
+        worst = std::max (worst, song.offBy (4.0));
+    }
+    CHECK (worst < 1.0);
+    CHECK (std::abs (song.read().begin - begin) < 1e-9);
+
+    song.s.position = marked + 1.1 * beat;
+    song.run (0.5);
+    CHECK (std::abs ((song.read().begin - begin) * 60.0 - 0.5) < 0.0002);   // one beat on
+    CHECK (song.offBy (5.0) < 1.0);                                         // and each beat still on its own
+}
+
+TEST_CASE ("Deck in time: SYNC off is free, and turned on later finds the beats that were recorded", "[library][clock]")
+{
+    Song song;
+    song.s.sync = false;
+    song.runTo (3.8);
+    song.press();
+    song.runTo (20.3);
+    song.letGo();
+    song.runTo (21.0);
+    CHECK_FALSE (song.read().beat);
+    CHECK (std::abs (song.seconds() - 8.15) < 0.05);   // beat 4 to 20.3, as played
+    song.s.sync = true;
+    song.run (0.5);
+    CHECK (song.read().beat);
+    CHECK (std::abs (song.read().beats - 16.0) < 1e-6);
+    CHECK (song.offBy (4.0) < 1.0);
+}
+
+TEST_CASE ("Deck in time: with no beat to record, or none given, a loop is free", "[library][clock]")
+{
+    Song stopped;
+    stopped.host.playing = false;
+    stopped.run (0.5);
+    stopped.press();
+    stopped.run (3.0);
+    stopped.letGo();
+    stopped.run (0.5);
+    CHECK (stopped.read().frozen);
+    CHECK_FALSE (stopped.read().beat);
+    stopped.host.playing = true;
+    stopped.run (0.5);
+    CHECK (stopped.read().following);
+    CHECK_FALSE (stopped.read().beat);
+
+    Song unplaced;
+    unplaced.host.givesBeats = false;
+    unplaced.run (0.5);
+    unplaced.press();
+    unplaced.run (3.0);
+    unplaced.letGo();
+    unplaced.run (0.5);
+    CHECK (unplaced.read().frozen);
+    CHECK_FALSE (unplaced.read().beat);
+}
+
+TEST_CASE ("Deck in time: the host stops and the loop plays on; it starts and the loop is on its bar", "[library][clock]")
+{
+    Song song;
+    song.fourBars();
+    const auto place = [&song] { return (song.read().head - song.read().begin) / song.read().size * song.read().beats; };
+    const auto was = place();
+    song.host.playing = false;
+    song.run (1.0);
+    CHECK (std::abs (place() - was - 2.0) < 0.005);
+    song.host.playing = true;
+    song.host.beat = 41.0;   // a beat into its bar
+    song.run (0.5);
+    CHECK (song.offBy (40.0) < 1.0);
+}
+
+TEST_CASE ("Deck in time: Speed 0 holds, and back at 1 it joins the song on the next bar", "[library][clock]")
+{
+    Song song;
+    song.fourBars();
+    song.runTo (21.2);
+    song.s.speed = 0.0;
+    song.run (0.1);
+    const auto held = song.read().head;
+    song.run (1.0);   // to 23.4
+    CHECK (std::abs (song.read().head - held) * 60.0 < 0.001);
+    song.s.speed = 1.0;
+    song.runTo (23.9);
+    CHECK (song.offBy (4.0) > 100.0);
+    song.runTo (24.5);
+    CHECK (song.offBy (4.0) < 1.0);
+}

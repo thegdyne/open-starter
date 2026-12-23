@@ -37,7 +37,7 @@ Header-only C++, namespace `rumination`. Each has `prepare (sampleRate)` and can
 | `Freeze.h` | Always recording the last few seconds, mono or stereo; frozen, loops a part with Position, Size and Pitch. Moves slide and never bend the pitch. `prepare (rate, seconds, channels)`. Position from the oldest or the newest (`fromNewest`), a close-up around the loop (`zoom`), hits (`snap`, `takeHit`) and `restart` |
 | `Buffer.h` | Always recording up to 10 minutes, mono or stereo (16-bit); frozen, holds what it had and carries on recording. `clear()`, `peaks()` for a close-up drawn from the sound itself, and `saved()` / `restore()` so a frozen buffer comes back with its project |
 | `Window.h` | A window into a frozen `Buffer`, played in grains: Position, Size (of what lies from Position to the newest sound, or with `keepLength` of all that is recorded, so Position slides it), Pitch, Speed (-2 to 2, backwards below 0, gliding) apart from Pitch, and a transport. Every grain is lined up on the waveform (WSOLA), so a held chord stays pure at any speed and grain size, and each hit plays once, on time and sharp. Pitched up, grains are read through a filter so they don't alias. Grains on: Grain's length, Cloud, Shimmer and Width, all clean at 0. Slices: up to 32 equal parts, each one on or off. A loop of exactly its length |
-| `Deck.h` | The slice deck, whole: a `Buffer` worked like a tape deck, one `Window` cut into slices, its Level, Pan and FX Send, the slices' sends, a Space (`Reverb`), Balance and the ceiling, with the clock rule. Hold Music's sound; see The slice deck below |
+| `Deck.h` | The slice deck, whole: a `Buffer` worked like a tape deck, one `Window` cut into slices, its Level, Pan and FX Send, the slices' sends, a Space (`Reverb`), Balance and the ceiling, in time with the host. Hold Music's sound; see The slice deck below |
 | `Clock.h` | The host's time made safe to build on: following or free, the beat, bar, unit and tempo every few samples, and when it started, stopped or jumped. See Time below |
 | `Timeline.h` | Which beat each recorded sample fell on, beside a tape. Beats between two places, the sample of a beat, and Rec's loop on the grid |
 | `Phase.h` | Where a loop is, from the clock, and how fast to go through it to stay in time |
@@ -129,17 +129,18 @@ deck, and Stop is lit while none is. It opens recording. Rec pressed again stops
 forwards from the window's start, Rev backwards from its end, each stopping recording first. Stopped, the window
 fades out in 15 ms. RTZ sends it back to its start; Eject empties the buffer and records again.
 
-**Time.** Free: Size in seconds, Speed smooth from -2 to 2. That is the start, and all Hold Music v1 has.
+**Time.** Free: Size in seconds, Speed smooth from -2 to 2. That is the start.
 
-**The clock (parked, not in Hold Music v1).** Built, off unless asked for: `Deck::Settings::clock.free = false` and
-`{ clock: true }` to `Lab.deck.controls` and `Lab.deck.transport`. SYNC says whose clock: on, the host's while it plays,
-otherwise Tempo's; off, always Tempo's. Tempo 60 to 180 bpm, or FREE fully anticlockwise. With a beat, Size is whole
-beats, Speed steps (x-2, -1, -0.5, -0.25, 0, 0.25, 0.5, 1, 2) and the playhead keeps time. SYNC lit while it follows
-the host, blinking slowly with nothing to follow, dark when off; Tempo greyed while the host's tempo counts. When the
-host stops, its last tempo and the count carry on until Tempo is touched or SYNC pressed. It stays parked because the
-window's start (Position) doesn't snap to the beat, so a synced loop of recorded material repeats at the right length
-but off the downbeat. When it comes back it should be one key (off: free; on: the host's tempo while it plays, else
-Tempo's) with Position snapping in the same release.
+**SYNC** (`Deck::Settings::sync`, off at the start). Off: free, whatever the host does. On, by the rules in Time above:
+- A window whose sound was recorded with the host playing is on its beats: its start steps in units, its length in whole
+  bars, or units under a bar. `Reading::beat` is true, and `beats` its length.
+- A window with any sound from while the host wasn't playing has no beats. It stays free, and `beat` is false.
+- Moving Position slides the window over the sound: what is playing goes on, each beat still on its own.
+- Speed steps (x-2, -1, -0.5, -0.25, 0, 0.25, 0.5, 1, 2) while the host plays; it is smooth while it is stopped.
+- The host stopped, Play starts from the loop's start. The host playing, Play joins the song.
+
+The beats are written down beside the tape whether SYNC is on or off, so SYNC can be turned on after recording. The page's
+Tempo (`{ clock: true }` in `deck.js`) is from the clock before this one and does nothing: leave it out.
 
 **The window.** Position (its start, oldest on the left: it slides the window, keeping its length up to the newest sound), Size (its length, a part of all that is recorded),
 Speed (-2 to 2, apart from pitch), Pitch, Grain (10 to 500 ms; Tight 20, Normal 43, Smooth 150 under it), Pan
@@ -176,12 +177,14 @@ the Space's Reset and Reset Mod, and Mix Reset Mod. The deck's own are in `deck.
 marks its start: a hit up to 30 ms before the press, else the first hit after it (Onset.h), else the press. Letting
 go of Rec freezes and plays, and marks its end: a hit up to 30 ms before, else that moment. Position and Size are set
 to that stretch (`Reading::markedPosition`, `markedSize`, counted by `marked`; the deck plays it at once), and can be
-moved after. `Settings::marks` turns it off.
+moved after. `Settings::marks` turns it off. With SYNC and the host playing, the loop is whole bars from a bar line (or
+whole units when it is short): let go of early, it records on to the last bar line, and only then freezes and plays
+(`Reading::waitingForBar`); late, it ends on the bar just passed.
 
 **Saved with the project.** Every control, each slice's own settings (hidden controls `lock_<k>_<what>`), and, frozen,
 the buffer itself (`Buffer::saved()` and `restore()`), so it reopens frozen and playing.
 
-**Next, not built:** the clock back as one key with Position snapping to the beat; a Grid for the beat (1/16 to 4
+**Next, not built:** a Grid for the beat (1/16 to 4
 bars, Size in steps of it, the count kept in steps); per-slice Pan; a slice playing another slice's sound (Source);
 Length; Conditions.
 

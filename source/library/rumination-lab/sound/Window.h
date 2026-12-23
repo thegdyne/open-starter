@@ -39,8 +39,9 @@
 // Send: each slot's own amount of it (unsliced, the window's), in sent() beside what tick() gives, for an effect such as
 // a reverb. As Level, it is the amount of the slot the playhead is in, gliding to the next in 3 ms.
 //
-// Sync: given a beat (in samples), the window's length is a whole number of beats, and given a clock (in beats, the
-// host's position), the playhead follows it, so the loop stays in step with the song however it is started.
+// Follow: told where the loop is, how long, where in it the playhead should be and how fast to go, it plays there, for a
+// loop kept in time by Phase.h. It cuts only when told the loop jumped, or when it is over 20 ms out; less than that it
+// catches up by walking a little faster or slower. It does no beat maths of its own.
 //
 // Position is where the window starts, across what was frozen, oldest on the left. Size is the part of what lies from
 // there to the newest sound, so the knob is never dead. The window is a loop: a grain that reaches its end carries on
@@ -82,8 +83,11 @@ public:
         int slices = 0;           // 0 (none), or how many equal parts, up to 32
         std::uint32_t off = 0;    // slice k is off where bit k is set
         std::uint32_t restarts = 0;   // each time it goes up, back to the start (RTZ), the grains playing cut in 2 ms
-        double beat = 0.0;        // samples in a beat: the length is whole beats. 0: free
-        double clock = -1.0;      // where the song is, in beats: the playhead follows it. Below 0: free
+        // Follow: these, in samples, in place of Position and Size; speed is then exact, up to 8, and doesn't glide.
+        bool follow = false;
+        double start = 0.0, length = 1.0;   // the loop, from the oldest place in the buffer
+        double place = 0.0;                 // how far into it the playhead should be now
+        bool cut = false;                   // it has jumped there
         double send = 0.0;        // 0 to 1: unsliced, how much goes to sent()
         // Size as a part of all that is recorded, so moving Position slides the window and keeps its length (up to the
         // newest sound, where it is cut short). Off: a part of what lies from Position to the newest sound.
@@ -133,7 +137,8 @@ public:
     void set (const Settings& s, const Buffer& buffer) noexcept
     {
         settings = s;
-        settings.speed = std::clamp (s.speed, -2.0, 2.0);
+        const auto fastest = s.follow ? 8.0 : 2.0;
+        settings.speed = std::clamp (s.speed, -fastest, fastest);
         settings.grain = std::clamp (s.grain, 0.01, 0.5);
         settings.cloud = std::clamp (s.cloud, 0.0, 1.0);
         settings.shimmer = std::clamp (s.shimmer, 0.0, 1.0);
@@ -146,17 +151,15 @@ public:
             toLength = std::min (std::round (least + std::clamp (s.size, 0.0, 1.0) * std::max (0.0, whole - first - least)), whole - toBegin);
         else
             toLength = std::round (least + std::clamp (s.size, 0.0, 1.0) * std::max (0.0, whole - toBegin - least));
-        if (s.beat >= 1.0)
+        if (s.follow)
         {
-            // Whole beats, as many as fit.
-            auto beats = std::max (1.0, std::round (toLength / s.beat));
-            while (beats > 1.0 && beats * s.beat > whole - toBegin)
-                beats -= 1.0;
-            if (beats * s.beat <= whole - toBegin)
-                toLength = beats * s.beat;
+            toBegin = s.start;
+            toLength = std::max (1.0, s.length);
         }
         step = std::exp2 (std::clamp (s.semitones, -24.0, 24.0) / 12.0);
-        clockFresh = s.clock >= 0.0 && s.beat >= 1.0;
+        followFresh = s.follow;
+        if (! s.follow)
+            trim = 0.0;
     }
 
     // One frame of the window, after the buffer has recorded it. Nothing while the buffer isn't frozen.
@@ -212,20 +215,10 @@ public:
         if (std::abs (settings.speed - speed) < 1e-6)
             speed = settings.speed;
 
-        // Following the song: where the clock says the playhead is. Far from it (a start, a jump), it goes there.
-        if (clockFresh && std::abs (settings.speed) > 1e-6 && std::abs (toLength - length) < 1.0 && std::abs (toBegin - begin) < 1.0)
+        if (followFresh)
         {
-            clockFresh = false;
-            const auto span = std::max (1.0, length);
-            const auto due = begin + std::fmod (std::fmod (settings.clock * settings.beat * settings.speed, span) + span, span);
-            auto off = std::fmod (due - scan, span);
-            if (off > span / 2.0) off -= span;
-            if (off < -span / 2.0) off += span;
-            if (std::abs (off) > 0.01 * rate)
-            {
-                scan = due;
-                freshStart();
-            }
+            followFresh = false;
+            followOn();
         }
 
         // Which slot the playhead is in, and where in the sound that is. Coming into a slot, its Chance is rolled; where
@@ -291,7 +284,7 @@ public:
         }
 
         // The scan walks through the window and goes round.
-        scan += speed;
+        scan += speed + trim;
         if (scan >= begin + length)
             scan = begin + std::fmod (scan - begin, std::max (1.0, length));
         else if (scan < begin)
@@ -395,6 +388,30 @@ private:
         if (g.run != run || reading < g.lo || reading >= g.hi || ((settings.off >> here.k) & 1u) != 0u || ! heard[static_cast<std::size_t> (here.k)])
             return 0.0;
         return played (here.k).level;
+    }
+
+    // Following: the window as it is told, and the playhead to where it should be.
+    void followOn() noexcept
+    {
+        begin = toBegin;
+        length = toLength;
+        speed = settings.speed;
+        const auto due = begin + std::clamp (settings.place, 0.0, length);
+        const auto off = std::remainder (due - scan, length);
+        if (std::abs (off) > (settings.cut ? 1.0 : 0.02 * rate))
+        {
+            for (auto& g : grains)
+                if (g.remaining > 0.0 && g.cut < 0.0)
+                    g.cut = 0.002 * rate;
+            scan = due;
+            trim = 0.0;
+            playedHit = -1e18;
+            freshStart();
+            return;
+        }
+        trim = std::clamp (off / (0.05 * rate), -0.05, 0.05) * std::abs (speed);
+        if (scan < begin || scan >= begin + length)   // the window moved: the same sound, round the loop
+            scan = begin + std::fmod (std::fmod (scan - begin, length) + length, length);
     }
 
     // A cut: what is playing goes in 3 ms, and the next grain starts now, sharp, where the playhead is.
@@ -769,12 +786,13 @@ private:
     std::array<bool, 32> heard = [] { std::array<bool, 32> all {}; all.fill (true); return all; }();   // won its Chance this time round
     Where here;
     int owner = -2, part = 0;
-    bool wasPlain = true, sharpNext = false, clockFresh = false;
+    bool wasPlain = true, sharpNext = false, followFresh = false;
     std::uint32_t run = 0;
     bool wasPlaying = false;
     double cleanSpan = 2048.0, widest = 512.0, lastStart = -1.0, playedHit = -1e18;
     std::array<float, 4096> region {};
     std::array<double, 1024> hitBlocks {};
     double toBegin = 0.0, begin = 0.0, toLength = 1.0, length = 1.0, scan = 0.0, untilNext = 0.0;
+    double trim = 0.0;   // following: what the scan walks on top of Speed, to catch up
 };
 }

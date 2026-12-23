@@ -60,12 +60,20 @@ public:
         joining = restarting = false;
     }
 
-    // A new loop with no beat: from its start. Give tick() a clock that isn't following for as long as it plays.
-    void unlock() noexcept
+    // Nothing locked: a new loop, from its start, or from a place in it (beats), when a loop already playing is put on its beats.
+    void unlock (double place = 0.0) noexcept
     {
         locked = joining = restarting = false;
-        heading = 0.0;
+        heading = place;
         freeBeat = 0.0;
+    }
+
+    // The loop's start moved by this many beats: what is playing stays where it is, on its own beat.
+    void shift (double beats) noexcept
+    {
+        home += beats;
+        from += beats;
+        heading -= beats;
     }
 
     // n: the samples until the next tick, as given to the clock.

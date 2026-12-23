@@ -1104,7 +1104,7 @@ TEST_CASE ("Library: Nudge moves where a slot starts: late, the one before plays
     }
 }
 
-TEST_CASE ("Library: in sync, a window is whole beats long and its playhead follows the clock", "[library]")
+TEST_CASE ("Library: following, a window plays where it is told, catches up when it is a little out, and cuts when it is far", "[library][clock]")
 {
     auto buffer = std::make_unique<rumination::Buffer>();
     buffer->prepare (rate, 4.0, 2);
@@ -1116,18 +1116,34 @@ TEST_CASE ("Library: in sync, a window is whole beats long and its playhead foll
     buffer->set (true);
     rumination::Window window;
     window.prepare (rate);
-    const auto beat = rate / 4.0;
-    window.set ({ .size = 0.9, .beat = beat }, *buffer);
-    for (int i = 0; i < second / 10; ++i)
-    {
-        buffer->record ({});
-        window.tick (*buffer);
-    }
-    CHECK (std::abs (window.shownLength (*buffer) * 4.0 * rate - 4.0 * beat) < 1.0);   // 0.9 of a second is 4 beats
-    window.set ({ .size = 0.9, .beat = beat, .clock = 10.5 }, *buffer);                 // 10.5 beats in: 2.5 into the loop
+    rumination::Window::Settings s;
+    s.follow = true;
+    s.start = 3.0 * rate + 1000.0;
+    s.length = 40000.0;
+    // Told every 32 samples, `out` samples from where it is going: where it is after half a second, from where it should be.
+    const auto offAfter = [&] (double out) {
+        const auto from = window.shownHead (*buffer) * 4.0 * rate - s.start + out;
+        for (int i = 0; i < second / 2; ++i)
+        {
+            if (i % 32 == 0)
+            {
+                s.place = std::fmod (from + i + s.length, s.length);
+                window.set (s, *buffer);
+            }
+            buffer->record ({});
+            window.tick (*buffer);
+        }
+        const auto head = window.shownHead (*buffer) * 4.0 * rate - s.start;
+        return std::abs (std::remainder (head - (from + second / 2.0), s.length));
+    };
+    window.set (s, *buffer);
     buffer->record ({});
     window.tick (*buffer);
-    CHECK (std::abs ((window.shownHead (*buffer) - window.shownBegin (*buffer)) * 4.0 * rate - 2.5 * beat) < 3.0);
+    CHECK (std::abs (window.shownBegin (*buffer) * 4.0 * rate - s.start) < 0.01);
+    CHECK (std::abs (window.shownLength (*buffer) * 4.0 * rate - s.length) < 0.01);
+    CHECK (offAfter (0.0) < 1.0);
+    CHECK (offAfter (300.0) < 2.0);      // 6 ms out: it catches up
+    CHECK (offAfter (12000.0) < 1.0);    // a quarter of a second: it goes there
 }
 
 TEST_CASE ("Library: Vary moves a slice by a new roll each time round, within its amount, and leaves the others alone", "[library]")
@@ -1900,7 +1916,6 @@ struct DeckRig
     DeckRig()
     {
         deck.prepare (48000.0, 128, 10.0);
-        s.clock.free = true;
         run (4.0, true);
         s.record = false;
     }
@@ -1927,7 +1942,7 @@ struct DeckRig
 };
 }
 
-TEST_CASE ("Library: Deck, free, Size is any length; with a tempo, whole beats", "[library]")
+TEST_CASE ("Library: Deck, free, Size is any length", "[library]")
 {
     DeckRig rig;
     rig.s.play = true;
@@ -1939,66 +1954,6 @@ TEST_CASE ("Library: Deck, free, Size is any length; with a tempo, whole beats",
     CHECK (std::abs (std::fmod (free, 24000.0) - 24000.0) > 100.0);
     CHECK_FALSE (rig.deck.read().beat);
 
-    rig.s.clock.free = false;
-    rig.s.clock.tempo = 120.0;
-    rig.run (1.0);
-    const auto beats = rig.lengthInSamples() / 24000.0;
-    CHECK (std::abs (beats - std::round (beats)) < 0.001);
-    CHECK (rig.deck.read().beat);
-}
-
-TEST_CASE ("Library: Deck, Sync follows the host while it plays and keeps its tempo when it stops", "[library]")
-{
-    DeckRig rig;
-    rig.s.play = true;
-    rig.s.clock.free = false;
-    rig.s.clock.tempo = 90.0;
-    rig.s.clock.sync = true;
-    rig.run (0.2);
-    CHECK_FALSE (rig.deck.read().following);
-    CHECK (std::abs (rig.deck.read().bpm - 90.0) < 1e-9);
-
-    rig.s.clock.hostPlaying = true;
-    rig.s.clock.hostBpm = 100.0;
-    rig.s.clock.hostBeats = 8.0;
-    rig.run (0.2);
-    CHECK (rig.deck.read().following);
-    CHECK (std::abs (rig.deck.read().bpm - 100.0) < 1e-9);
-
-    rig.s.clock.hostPlaying = false;
-    rig.run (0.2);
-    CHECK_FALSE (rig.deck.read().following);
-    CHECK (std::abs (rig.deck.read().bpm - 100.0) < 1e-9);   // the host's last, until Tempo is touched
-
-    rig.s.clock.tempo = 91.0;
-    rig.run (0.1);
-    CHECK (std::abs (rig.deck.read().bpm - 91.0) < 1e-9);
-}
-
-TEST_CASE ("Library: Deck, with Sync off the host is ignored", "[library]")
-{
-    DeckRig rig;
-    rig.s.play = true;
-    rig.s.clock.free = false;
-    rig.s.clock.tempo = 90.0;
-    rig.s.clock.sync = false;
-    rig.s.clock.hostPlaying = true;
-    rig.s.clock.hostBpm = 140.0;
-    rig.run (0.2);
-    CHECK_FALSE (rig.deck.read().following);
-    CHECK (std::abs (rig.deck.read().bpm - 90.0) < 1e-9);
-}
-
-TEST_CASE ("Library: Deck, FREE wins over a playing host", "[library]")
-{
-    DeckRig rig;
-    rig.s.play = true;
-    rig.s.clock.free = true;
-    rig.s.clock.hostPlaying = true;
-    rig.s.clock.hostBpm = 140.0;
-    rig.run (0.2);
-    CHECK_FALSE (rig.deck.read().following);
-    CHECK_FALSE (rig.deck.read().beat);
 }
 
 TEST_CASE ("Library: Deck, Eject empties the buffer once per press", "[library]")
