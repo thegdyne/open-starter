@@ -299,3 +299,28 @@ TEST_CASE ("Deck in time: Speed 0 holds, and back at 1 it joins the song on the 
     song.runTo (24.5);
     CHECK (song.offBy (4.0) < 1.0);
 }
+
+TEST_CASE ("Deck in time: kept with a project, a loop comes back with its beats, at another rate too", "[library][clock]")
+{
+    Song song;
+    song.fourBars();
+    rumination::Deck::Saved kept;
+    REQUIRE (song.deck->saved (kept));
+
+    for (const auto rate : { 48000.0, 44100.0 })
+    {
+        CAPTURE (rate);
+        Song again;
+        again.host.rate = rate;
+        again.deck->prepare (rate, rumination::tickSamples, 60.0);
+        again.deck->restore (kept);
+        again.s.position = song.read().markedPosition;
+        again.s.size = song.read().markedSize;
+        again.s.play = true;
+        again.run (1.0);
+        CHECK (again.read().beat);
+        CHECK (std::abs (again.read().beats - 16.0) < 1e-6);
+        CHECK (std::abs (again.seconds() - 8.0) < 0.0002);
+        CHECK (again.offBy (0.0) < 1.0);
+    }
+}

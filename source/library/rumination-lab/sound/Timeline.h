@@ -1,10 +1,13 @@
 #pragma once
 
 #include "Clock.h"
+#include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <span>
 #include <vector>
 
 // Which beat each recorded sample fell on: the clock, written down beside a tape. It holds no sound, and knows nothing
@@ -44,6 +47,47 @@ public:
     }
     void clear() noexcept { first = count = 0; }
     std::size_t size() const noexcept { return count; }
+
+    // To keep with a project: each entry's sample (from `from`), beat, passed, bar start, bar, unit, samples in a beat,
+    // and whether the host was followed.
+    using Saved = std::array<double, 8>;
+    std::vector<Saved> saved (double from) const
+    {
+        std::vector<Saved> out;
+        out.reserve (count);
+        for (std::size_t i = 0; i < count; ++i)
+        {
+            const auto& e = entry (i);
+            out.push_back ({ static_cast<double> (e.at) - from, e.beat, e.passed, e.barStart, e.barBeats, e.unit, e.samplesPerBeat, e.following ? 1.0 : 0.0 });
+        }
+        return out;
+    }
+
+    // Back, `scale` samples now for each one then, and then moved `earlier`: what falls before 0 is dropped. Anything
+    // that isn't a beat map leaves it empty.
+    void restore (std::span<const Saved> in, double scale, double earlier) noexcept
+    {
+        clear();
+        for (const auto& s : in)
+            if (! std::all_of (s.begin(), s.end(), [] (double v) { return isSane (v); }) || s[4] <= 0.0 || s[5] <= 0.0 || s[6] < 1.0)
+                return;
+        const auto place = [&] (std::size_t i) { return in[i][0] * scale - earlier; };
+        for (std::size_t i = 0; i < in.size(); ++i)
+        {
+            if (i + 1 < in.size() && place (i + 1) <= 0.0)
+                continue;
+            const auto& s = in[i];
+            Clock::Now now;
+            now.following = s[7] >= 0.5;
+            now.samplesPerBeat = s[6] * scale;
+            now.barStart = s[3];
+            now.barBeats = s[4];
+            now.unit = s[5];
+            const auto cut = now.following ? std::max (0.0, -place (i)) / now.samplesPerBeat : 0.0;
+            now.beat = s[1] + cut;
+            push (static_cast<std::uint64_t> (std::llround (std::max (0.0, place (i)))), now, s[2] + cut);
+        }
+    }
 
     // `at`: samples recorded so far, never less than last time.
     void note (std::uint64_t at, const Clock::Now& now) noexcept

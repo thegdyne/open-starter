@@ -73,6 +73,7 @@ public:
         bool beat = false;                            // the window is on its beats (not free)
         bool following = false;                       // SYNC is on and the host is playing
         double beats = 0.0, barBeats = 4.0;           // on its beats: how many it is, and a bar
+        double beatInBar = 0.0;                       // where in its bar it starts
         bool waitingForBar = false;                   // Rec let go of: recording on to the loop's last bar line
         double bpm = 120.0;                           // the tempo that counts
         double speed = 1.0;                           // as played: stepped with a beat, and backwards with Rev
@@ -107,7 +108,7 @@ public:
     {
         live = loop = 1.0;
         gain = pan = send = 0.0;
-        wasRunning = rtzWas = ejectWas = waitingForEnd = loopMarked = wasOnBeats = false;
+        wasRunning = rtzWas = ejectWas = waitingForEnd = loopMarked = wasOnBeats = restoredNow = false;
         restarts = beatRestarts = 0;
         tapeBeats.clear();
         heldBeats.clear();
@@ -128,6 +129,38 @@ public:
 
     // What the host says about time, before each of its blocks.
     void setHostTime (const engine::HostTime& time) noexcept { clock.block (time, true); }
+
+    // What is frozen, with its beats, to keep with a project; false if nothing is. As Buffer's: saved() from the message
+    // thread, restore() after prepare() with the audio thread held off.
+    struct Saved
+    {
+        Buffer::Saved tape;
+        std::vector<Timeline::Saved> beats;
+    };
+    bool saved (Saved& out) const
+    {
+        const auto before = buffer.freezeCount();
+        if (! buffer.saved (out.tape))
+            return false;
+        const auto frames = static_cast<double> (out.tape.samples.size() / static_cast<std::size_t> (out.tape.channels));
+        out.beats = heldBeats.saved (static_cast<double> (frozenAt) - frames);
+        return buffer.freezeCount() == before;
+    }
+    void restore (const Saved& in)
+    {
+        const auto before = buffer.freezeCount();
+        buffer.restore (in.tape);
+        if (buffer.freezeCount() == before)
+            return;
+        // As Buffer puts it back: at this rate, the newest kept.
+        const auto frames = static_cast<double> (in.tape.samples.size() / static_cast<std::size_t> (std::clamp (in.tape.channels, 1, 2)));
+        const auto held = static_cast<double> (buffer.length() - buffer.firstHeld()), scale = rate / in.tape.rate;
+        heldBeats.restore (in.beats, scale, (frames - 1.0) * scale - held);
+        frozenAt = static_cast<std::uint64_t> (buffer.length() - buffer.firstHeld());
+        freezes = buffer.freezeCount();
+        restoredNow = true;
+        loopMarked = false;
+    }
 
     Buffer& tape() noexcept { return buffer; }
     const Buffer& tape() const noexcept { return buffer; }
@@ -227,6 +260,7 @@ public:
             passedWas = on.passed;
             reading.speed = (following ? Phase::stepped (s.speed) : s.speed) * (s.reverse ? -1.0 : 1.0);
             reading.barBeats = on.barBeats;
+            reading.beatInBar = on.beatInBar;
         }
         else if (rtz)
             ++restarts;
@@ -342,7 +376,7 @@ private:
     bool holdOrRecord (bool pressed, bool letGo, const Clock::Now& now, bool following) noexcept
     {
         const auto at = static_cast<double> (counted);
-        const auto restored = buffer.freezeCount() != freezes;   // put back from a project: none of these beats are its
+        const auto restored = buffer.freezeCount() != freezes;   // put back into tape() by itself: it has no beats
         if (pressed)
             waitingForEnd = false;
         auto onGrid = false;
@@ -379,7 +413,9 @@ private:
             setMarked (at - marked.start, there ? std::max (0.0, at - tapeBeats.sampleAt (marked.passed + marked.beats).value_or (marked.end)) : 0.0);
         else if (settings.marks && ! onGrid)
             markLoop (pressed, letGo);
-        return froze || restored;
+        const auto back = restoredNow;
+        restoredNow = false;
+        return froze || restored || back;
     }
 
     // The window Position and Size give, put on the beats it was recorded with; no beats if any of it has none.
@@ -485,5 +521,6 @@ private:
     double passedWas = 0.0;          // where the window started last time, in passed beats
     std::uint32_t restarts = 0, beatRestarts = 0, freezes = 0;
     bool wasRunning = false, rtzWas = false, ejectWas = false, waitingForEnd = false, loopMarked = false, wasOnBeats = false;
+    bool restoredNow = false;
 };
 }

@@ -182,7 +182,7 @@ whole units when it is short): let go of early, it records on to the last bar li
 (`Reading::waitingForBar`); late, it ends on the bar just passed.
 
 **Saved with the project.** Every control, each slice's own settings (hidden controls `lock_<k>_<what>`), and, frozen,
-the buffer itself (`Buffer::saved()` and `restore()`), so it reopens frozen and playing.
+the buffer itself with its beats (`Deck::saved()` and `restore()`), so it reopens frozen, playing and in time.
 
 **Next, not built:** a Grid for the beat (1/16 to 4
 bars, Size in steps of it, the count kept in steps); per-slice Pan; a slice playing another slice's sound (Source);
