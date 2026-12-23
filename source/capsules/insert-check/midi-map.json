@@ -1,0 +1,11 @@
+{
+  "plugin": "Insert Check",
+  "version": 1,
+  "channel": "all",
+  "message": "cc",
+  "parameters": [
+    { "id": "level", "name": "Loop Level", "kind": "continuous", "cc": 51, "source": "assigned" },
+    { "id": "rec", "name": "Rec", "kind": "toggle", "cc": 81, "source": "assigned" },
+    { "id": "listen", "name": "Listen to controller", "kind": "toggle", "cc": null, "source": "assigned" }
+  ]
+}

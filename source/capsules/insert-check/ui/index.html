@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Insert Check</title>
+<script type="module" src="./plugin/plugin.js"></script>
+<style>
+  body { margin: 0; padding: 18px 24px; background: #14201a; color: #f2e8cf; font: 17px system-ui, sans-serif; user-select: none; }
+  h1 { margin: 0 0 8px; font-size: 22px; }
+  #running { font-size: 28px; font-weight: 700; color: #ff8f70; }
+  #running.on { color: #7fe0a0; }
+  table { width: 100%; margin: 10px 0 14px; border-collapse: collapse; }
+  td { padding: 3px 0; }
+  td:last-child { text-align: right; font-variant-numeric: tabular-nums; }
+  label { display: flex; gap: 14px; align-items: center; margin: 0 0 14px; }
+  input { flex: 1; }
+  #keys { display: flex; gap: 12px; }
+  button { flex: 1; padding: 14px 0; font: 700 16px system-ui, sans-serif; color: #f2e8cf; background: #2b3d33; border: 0; border-radius: 6px; }
+  #rec.on { background: #c8442f; }
+  #listen.on { background: #2f8a55; }
+</style>
+</head>
+<body>
+<h1 class="nameplate">Insert Check</h1>
+<div id="running">NOT RUNNING</div>
+<table>
+  <tr><td>Loop</td><td id="loop">-</td></tr>
+  <tr><td>Input, output</td><td id="peaks">-</td></tr>
+  <tr><td>Times Logic stopped running it</td><td id="sleeps">0</td></tr>
+  <tr><td>Time lost, longest</td><td id="lost">-</td></tr>
+  <tr><td>Controllers open, messages</td><td id="midi">-</td></tr>
+  <tr><td>Last message</td><td id="last">-</td></tr>
+</table>
+<label id="levelRow">Loop Level <input id="level" type="range" min="0" max="1" step="0.001" value="0.7"></label>
+<div id="keys"><button id="rec">REC</button><button id="listen">LISTEN TO CONTROLLER</button></div>
+<script>
+const at = id => document.getElementById(id);
+addEventListener("DOMContentLoaded", () => {
+  if (!window.plugin) return;
+
+  const slider = at("level"), moved = [];
+  slider.addEventListener("input", () => moved.forEach(fn => fn()));
+  window.plugin.link("level", {
+    getNormalisedValue: () => Number(slider.value),
+    setNormalisedValue: v => { slider.value = v; moved.forEach(fn => fn()); },
+    valueChangedEvent: { addListener: fn => moved.push(fn) },
+  }, at("levelRow"));
+
+  for (const id of ["rec", "listen"]) {
+    const key = at(id), listeners = [];
+    let on = 0;
+    const set = v => { on = v >= 0.5 ? 1 : 0; key.classList.toggle("on", on === 1); listeners.forEach(fn => fn()); };
+    key.addEventListener("click", () => set(1 - on));
+    window.plugin.link(id, { getNormalisedValue: () => on, setNormalisedValue: set, valueChangedEvent: { addListener: fn => listeners.push(fn) } }, key);
+  }
+
+  window.plugin.onLive(live => {
+    if (live.check) {
+      const [state, length, place, , , input, output, running, sleeps, lost, longest] = live.check;
+      at("running").textContent = running ? "RUNNING" : "NOT RUNNING";
+      at("running").className = running ? "on" : "";
+      at("loop").textContent = state === 1 ? `recording ${length.toFixed(1)} s` : state === 2 ? `${place.toFixed(1)} of ${length.toFixed(1)} s` : "nothing recorded";
+      at("peaks").textContent = `${input.toFixed(2)}, ${output.toFixed(2)}`;
+      at("sleeps").textContent = sleeps;
+      at("lost").textContent = `${lost.toFixed(1)} s, ${longest.toFixed(1)} s`;
+    }
+    if (live.midi) {
+      const [open, messages, cc, value] = live.midi;
+      at("midi").textContent = `${open}, ${messages}`;
+      at("last").textContent = cc < 0 ? "-" : `CC ${cc} = ${value}`;
+    }
+  });
+});
+</script>
+</body>
+</html>

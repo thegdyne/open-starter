@@ -1,6 +1,7 @@
 #pragma once
 
 #include <Capsule.h>
+#include "engine/DirectMidi.h"
 #include "engine/DryDelay.h"
 #include "engine/MidiLearn.h"
 #include <juce_audio_processors/juce_audio_processors.h>
@@ -69,8 +70,12 @@ private:
     void timerCallback() override
     {
         applyMidi();
+        checkDirect();
     }
+    // Insert Check: opens or closes the controllers as its LISTEN control says, and writes the log. Message thread.
+    void checkDirect();
     void receiveMidi (const juce::MidiBuffer& midi) noexcept;
+    void receiveCc (int channel, int controller, int number) noexcept;
     // Keeps the input for bypass, as late as the capsule is; with `hear`, puts it in the buffer.
     void delayDry (juce::AudioBuffer<float>& buffer, bool hear) noexcept;
     int parameterIndex (const juce::String& id) const;
@@ -96,6 +101,8 @@ private:
     capsule::Capsule dsp;
     engine::DryDelay dry;
     engine::MidiLearn learn;
+    engine::DirectMidi direct;
+    int checks = 0;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (PluginProcessor)
 };

@@ -541,23 +541,52 @@ void setFromAudioThread (juce::AudioProcessorParameter& p, float value) noexcept
 void PluginProcessor::receiveMidi (const juce::MidiBuffer& midi) noexcept
 {
     // Raw bytes, so nothing is built or allocated: a CC is 0xBn, controller, value.
-    const auto& all = getParameters();
-    constexpr auto fine = midiFineOf<capsule::Capsule>();
     for (const auto meta : midi)
         if (meta.numBytes >= 3 && (meta.data[0] & 0xf0) == 0xb0)
-            learn.handle (
-                meta.data[0] & 0x0f, meta.data[1] & 0x7f, meta.data[2] & 0x7f,
-                [&] (int index) { return all.getUnchecked (index)->getValue(); },
-                [&] (int index, float position) { setFromAudioThread (*all.getUnchecked (index), position); },
-                [&] (int index) {
-                    const auto& shared = sharedTargets[static_cast<std::size_t> (index)];
-                    if (shared.empty())
-                        return index;
-                    const auto at = std::clamp (juce::roundToInt (value (sharedSelector)), 0, static_cast<int> (shared.size()) - 1);
-                    return shared[static_cast<std::size_t> (at)];
-                },
-                fine != nullptr && value (fine) > 0.5f,
-                [&] (int index) { return midiFineByOf (dsp, all.getUnchecked (index)); });
+            receiveCc (meta.data[0] & 0x0f, meta.data[1] & 0x7f, meta.data[2] & 0x7f);
+    direct.take ([this] (int channel, int controller, int number) { receiveCc (channel, controller, number); });
+}
+
+void PluginProcessor::receiveCc (int channel, int controller, int number) noexcept
+{
+    const auto& all = getParameters();
+    constexpr auto fine = midiFineOf<capsule::Capsule>();
+    learn.handle (
+        channel, controller, number,
+        [&] (int index) { return all.getUnchecked (index)->getValue(); },
+        [&] (int index, float position) { setFromAudioThread (*all.getUnchecked (index), position); },
+        [&] (int index) {
+            const auto& shared = sharedTargets[static_cast<std::size_t> (index)];
+            if (shared.empty())
+                return index;
+            const auto at = std::clamp (juce::roundToInt (value (sharedSelector)), 0, static_cast<int> (shared.size()) - 1);
+            return shared[static_cast<std::size_t> (at)];
+        },
+        fine != nullptr && value (fine) > 0.5f,
+        [&] (int index) { return midiFineByOf (dsp, all.getUnchecked (index)); });
+}
+
+void PluginProcessor::checkDirect()
+{
+    if (++checks % 10 != 0)   // ten times a second
+        return;
+    direct.listen (value (&capsule::param::listen) > 0.5f);
+
+    // The log: only while a file of this name is on the Desktop. A line each time, window open or not.
+    const auto file = juce::File::getSpecialLocation (juce::File::userDesktopDirectory).getChildFile ("insert-check.csv");
+    if (!file.existsAsFile())
+        return;
+    const auto show = liveValues();
+    juce::String line;
+    if (file.getSize() == 0)
+        line << "clock_ms,instance,level_pct,rec," << capsule::Capsule::logNames << ",controllers,messages,last_cc,last_value,names\n";
+    line << juce::Time::currentTimeMillis() << "," << juce::String::toHexString (static_cast<juce::int64> (reinterpret_cast<std::uintptr_t> (this)) & 0xffffff)
+         << "," << value (&capsule::param::level) << "," << value (&capsule::param::rec);
+    for (const auto& list : show)
+        for (const auto number : list.second)
+            line << "," << number;
+    line << "," << direct.names().replaceCharacters (",\"", "  ") << "\n";
+    file.appendText (line, false, false, "\n");
 }
 
 PluginProcessor::~PluginProcessor() = default;
@@ -602,6 +631,7 @@ PluginProcessor::LiveValues PluginProcessor::liveValues()
 {
     LiveValues list;
     collectLive (dsp, list);
+    list.emplace_back ("midi", direct.state());
     return list;
 }
 
