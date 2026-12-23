@@ -157,13 +157,21 @@ CI (`.github/workflows/build_and_test.yml`) builds on macOS and runs the tests, 
 auval for pull requests and pushes to `main`. Each run keeps the macOS build as an artifact,
 `<PRODUCT_NAME>-<VERSION>-macOS.zip`.
 
+### Leave it testing
+
+`scripts/auto-test.sh`, left running on a Mac, tests every push to the plugin's `<name>-next` branch by itself: it builds it, runs the
+unit tests, installs it, plays it in a test host (`starter-play-tests-load`), and pushes the log to the plugin's branch `test-results`.
+Nothing runs on GitHub's machines. A commit message with `[package]` in it makes the release zip too. To prove new tests, put a commit
+with the tests but not the fix in `scripts/prove.txt`, and the tests' names under it.
+
 ## Release
 
 Nothing releases automatically; a release is put together by hand:
 
 1. Set `VERSION`, the same version in `scripts/install-mac.sh`, and `CHANGELOG.md`, merge to `main`, and wait for CI to pass.
 2. Linux: `scripts/release.sh` builds the `.deb` (Standalone and VST3) and the VST3 tarball.
-3. macOS: download the CI run's artifact for that commit and take the zip out of it.
+3. macOS: `scripts/package-mac.sh` builds the zip on your own Mac, for both kinds of Mac, and checks it. (Or take it from the CI
+   run's artifact for that commit.)
 4. Windows (VST3 and Standalone, not signed): run the `Windows` workflow on `main` from the
    repo's Actions tab, then download its artifact and take the zip out of it. Nothing tests that
    build, so try it on a Windows machine.

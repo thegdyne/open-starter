@@ -1,0 +1,211 @@
+#!/usr/bin/env bash
+#
+# Tests the plugins on this Mac by itself. Start it once and leave it: it watches the three branches below, and tests what is
+# new. What happened goes to the branch test-results, a file each, where Claude reads it. No Logic, nothing on GitHub's
+# machines. Ctrl-C stops it. A newer version of itself, once it has passed, takes over from it.
+#
+#   this plugin   <its name>-next          built, unit tested, installed and played (hold-music-next)
+#   open-starter  starter-next             built and unit tested: the library, before it goes to main
+#   open-starter  starter-play-tests-load  the test host: its tests proved, then the other plugins played as installed
+#
+# Usage: scripts/auto-test.sh           keeps going
+#        scripts/auto-test.sh --once    one round
+#
+# It works in folders of its own (~/src/<its name>-auto, ~/src/open-starter-auto), so nothing you have checked out moves.
+# scripts/prove.txt: a commit with the new tests but not the fixes, then the tests that must fail on it, one a line:
+# unit tests, or play tests after "play: " (that commit is then built and installed, and the newest put back after).
+
+set -uo pipefail
+
+repo="${AUTO_TEST_HOME:-$(cd "$(dirname "$0")/.." && pwd)}"
+product=$(sed -n 's/^set(PRODUCT_NAME "\(.*\)")$/\1/p' "$repo/CMakeLists.txt" | head -n 1)
+capsule=$(sed -n 's/^set(CAPSULE_DIR "${CMAKE_CURRENT_SOURCE_DIR}\/\(.*\)")$/\1/p' "$repo/CMakeLists.txt" | head -n 1)
+[ -n "$product" ] && [ -n "$capsule" ] || { echo "error: no PRODUCT_NAME or CAPSULE_DIR in $repo/CMakeLists.txt" >&2; exit 1; }
+slug=$(printf '%s' "$product" | tr '[:upper:] ' '[:lower:]-')
+branch="$slug-next"
+starter_branch=starter-next
+host_branch=starter-play-tests-load
+others=("Bad Channel" "Sloth No More" "Spectral Five" "ForeHead Looper" "Hold Music")
+work="$HOME/src/$slug-auto"
+starter="$HOME/src/open-starter-next-auto"
+host="$HOME/src/open-starter-auto"
+log="$work.log"
+
+say() { printf '==> %s\n' "$*" | tee -a "$log"; }
+
+folder() {   # its repo, the folder, what to check out there
+    [ -d "$2" ] || git -C "$1" worktree add --detach "$2" "$3" >>"$log" 2>&1 || return 1
+    git -C "$2" checkout --force --detach "$3" >>"$log" 2>&1 && git -C "$2" submodule update --init --recursive >>"$log" 2>&1
+}
+
+unit_tests() {   # the folder
+    (cd "$1" && cmake -S . -B Builds/local -G Ninja -DCMAKE_BUILD_TYPE=Release && cmake --build Builds/local --target Tests) >>"$log" 2>&1
+}
+
+played() {   # the plugin's name, where to put what is heard, then more for the host
+    local plugin="$HOME/Library/Audio/Plug-Ins/Components/$1.component" out="$2" player
+    shift 2
+    player=$(find "$host/Builds/play-test" -type f -name PlayTest -perm -u+x | head -n 1)
+    rm -rf "$out"
+    mkdir -p "$out"
+    "$player" "$plugin" --out "$out" "$@"
+}
+
+test_host() {
+    folder "$HOME/src/open-starter" "$host" "origin/$host_branch" || return 1
+    (cd "$host" && cmake -S tools/play-test -B Builds/play-test -G Ninja -DCMAKE_BUILD_TYPE=Release && cmake --build Builds/play-test --target PlayTest) >>"$log" 2>&1
+}
+
+wait_for_logic() {
+    while pgrep -xq "Logic Pro"; do say "Logic is open: waiting for it to be quit before installing"; sleep 60; done
+}
+
+prove() {   # the new tests fail without the fixes
+    local list="$work/scripts/prove.txt" commit name names=() plays=() good=0 comma='\,'
+    [ -f "$list" ] || return 0
+    [ "$(cat "$work.proved" 2>/dev/null)" != "$(cat "$list")" ] || return 0
+    commit=$(head -n 1 "$list")
+    while IFS= read -r name; do
+        case "$name" in "") ;; "play: "*) plays+=("${name#play: }") ;; *) names+=("$name") ;; esac
+    done < <(tail -n +2 "$list")
+    cp "$list" "$work.list"
+    rm -rf "$work.scripts"
+    mkdir -p "$work.scripts"
+    cp "$work/$capsule/playtests"/*.txt "$work.scripts/" 2>/dev/null
+    local all=$((${#names[@]} + ${#plays[@]}))
+    say "Checking that the $all new tests fail without the fixes ($commit)"
+    folder "$home" "$work" "$commit" && unit_tests "$work" || { say "PROVE: couldn't build $commit"; return 0; }
+    for name in ${names[@]+"${names[@]}"}; do
+        "$work/Builds/local/Tests" "${name//,/$comma}" >"$work.one" 2>&1   # a comma would be two names to Catch2
+        cat "$work.one" >>"$log"
+        if grep -q "test cases*:.*failed" "$work.one"; then good=$((good + 1))
+        else say "PROVE: doesn't fail without the fix, so it proves nothing: $name"; fi
+    done
+    if [ "${#plays[@]}" -gt 0 ]; then
+        wait_for_logic
+        if (cd "$work" && scripts/build-local.sh) >>"$log" 2>&1; then
+            printf '%s\n' "${plays[@]}" > "$work.only"
+            played "$product" "$work.heard" --only "$work.only" "$work.scripts"/*.txt >"$work.one" 2>&1
+            cat "$work.one" >>"$log"
+            for name in "${plays[@]}"; do
+                if grep -qxF "FAIL  $name" "$work.one"; then good=$((good + 1))
+                else
+                    say "PROVE: doesn't fail without the fix, so it proves nothing: $name"
+                    grep -E "^        note: " "$work.one" | tee -a "$log"
+                fi
+            done
+        else say "PROVE: couldn't build the plugin at $commit"; fi
+    fi
+    say "PROVE: $good of $all fail without the fixes, as they should"
+    [ "$good" != "$all" ] || cp "$work.list" "$work.proved"
+}
+
+round() {   # the commit
+    folder "$home" "$work" "$1" || { say "FAILED: couldn't check out $1"; return 1; }
+    say "Building the test host"
+    test_host || { say "FAILED: the test host doesn't build"; return 1; }
+    prove
+    folder "$home" "$work" "$1" || { say "FAILED: couldn't check out $1"; return 1; }
+    say "Building the unit tests"
+    unit_tests "$work" || { say "FAILED: it doesn't build"; return 1; }
+    say "Unit tests"
+    (cd "$work" && Builds/local/Tests) 2>&1 | tee -a "$log" | tail -n 3
+    [ "${PIPESTATUS[0]}" = 0 ] || { say "FAILED: unit tests"; return 1; }
+    (cd "$work" && Builds/local/Tests "[.write-controls-doc]") >>"$log" 2>&1
+    if git -C "$work" diff --quiet -- docs/CONTROLS.md; then say "docs/CONTROLS.md is up to date"
+    else
+        say "docs/CONTROLS.md is out of date. It should be:"
+        cat "$work/docs/CONTROLS.md" >>"$log"
+        say "End of docs/CONTROLS.md"
+    fi
+    wait_for_logic
+    say "Building and installing the plugin"
+    (cd "$work" && scripts/build-local.sh) >>"$log" 2>&1 || { say "FAILED: the plugin's build or auval"; return 1; }
+    rm -rf "$HOME/Library/Caches/AudioUnitCache"
+    say "Play tests"
+    "$host/scripts/test-plugin.sh" "$work" 2>&1 | tee -a "$log" | grep -E "^FAIL|^ +[a-z]+\.txt:|passed|Send this"
+    [ "${PIPESTATUS[0]}" = 0 ] || { say "FAILED: play tests"; return 1; }
+    # A commit that says [package] gets its release zip made as well, on the Desktop.
+    if git -C "$work" log -1 --format=%B | grep -qF "[package]"; then
+        say "Making the release zip"
+        (cd "$work" && scripts/package-mac.sh) 2>&1 | tee -a "$log" | grep -E "PACKAGED|error:"
+        [ "${PIPESTATUS[0]}" = 0 ] || { say "FAILED: the release zip"; return 1; }
+    fi
+    say "ALL PASSED: $(git -C "$work" log -1 --format='%h %s')"
+}
+
+starter_round() {   # the commit
+    folder "$HOME/src/open-starter" "$starter" "$1" || { say "FAILED: couldn't check out $1"; return 1; }
+    say "Building the library's unit tests"
+    unit_tests "$starter" || { say "FAILED: it doesn't build"; return 1; }
+    say "Unit tests"
+    (cd "$starter" && Builds/local/Tests) 2>&1 | tee -a "$log" | tail -n 3
+    [ "${PIPESTATUS[0]}" = 0 ] || { say "FAILED: unit tests"; return 1; }
+    say "ALL PASSED: $(git -C "$starter" log -1 --format='%h %s')"
+}
+
+host_round() {   # the commit
+    local name status=0
+    say "Building the test host"
+    test_host || { say "FAILED: the test host doesn't build"; return 1; }
+    say "Proving its tests"
+    played "$product" "$work.heard" --prove 2>&1 | tee -a "$log" | grep -E "PROVED|MISSED"
+    [ "${PIPESTATUS[0]}" = 0 ] || status=1
+    # The others are told, not judged: what they fail is a finding for their own lists.
+    for name in "${others[@]}"; do
+        [ "$name" != "$product" ] || continue
+        [ -d "$HOME/Library/Audio/Plug-Ins/Components/$name.component" ] || { say "$name isn't installed"; continue; }
+        say "Playing $name as installed"
+        played "$name" "$work.heard" 2>&1 | tee -a "$log" | grep -E "^FAIL|^        [^n]|passed"
+    done
+    [ "$status" = 0 ] || { say "FAILED: a test of the test host's catches nothing"; return 1; }
+    say "ALL PASSED: $(git -C "$host" log -1 --format='%h %s')"
+}
+
+publish() {   # what it is of: its log goes to test-results as <that>.txt, without touching any folder
+    local blob tree commit parent
+    git -C "$home" fetch -q origin "+refs/heads/test-results:refs/remotes/origin/test-results" 2>/dev/null
+    parent=$(git -C "$home" rev-parse -q --verify refs/remotes/origin/test-results)
+    blob=$(tail -c 400000 "$log" | git -C "$home" hash-object -w --stdin) || return 1
+    tree=$({
+        [ -z "$parent" ] || git -C "$home" ls-tree "$parent" | awk -F '\t' -v gone="$1.txt" '$2 != gone'
+        printf '100644 blob %s\t%s.txt\n' "$blob" "$1"
+    } | git -C "$home" mktree) || return 1
+    commit=$(git -C "$home" commit-tree "$tree" ${parent:+-p "$parent"} -m "$1: $(grep -E '^==> (ALL PASSED|FAILED)' "$log" | tail -n 1 | cut -c5- | cut -c1-80) [skip ci]") || return 1
+    git -C "$home" push -q origin "$commit:refs/heads/test-results"
+}
+
+main() {
+    [ "$(uname -s)" = "Darwin" ] || [ -n "${AUTO_TEST_ANYWHERE:-}" ] || { echo "error: this script only runs on macOS" >&2; exit 1; }
+    PATH="$PATH:/opt/local/bin:/opt/homebrew/bin:/usr/local/bin"
+    home="$repo"
+    local now="" tested="${AUTO_TESTED:-}" once="${1:-}"
+    # one: what it is of, its repo, its branch, its round. Tests its newest commit if that hasn't been.
+    one() {
+        now=$(git -C "$2" rev-parse -q --short=7 --verify "origin/$3") || return 0
+        case " $tested " in *" $1:$now "*) return 0 ;; esac
+        tested="$tested $1:$now"
+        : > "$log"
+        say "$1 $now, $(date '+%d %b %H:%M')"
+        "$4" "$now"
+        if publish "$1"; then echo "==> Sent to Claude."
+        else cp "$log" "$work.$1.log"; echo "==> Couldn't push the result. It is in $work.$1.log: send that."; fi
+    }
+    echo "Watching. Leave this open. Ctrl-C stops it."
+    while true; do
+        git -C "$home" fetch -q origin 2>/dev/null
+        git -C "$HOME/src/open-starter" fetch -q origin 2>/dev/null
+        one open-starter "$HOME/src/open-starter" "$starter_branch" starter_round
+        one "$slug" "$home" "$branch" round
+        one test-host "$HOME/src/open-starter" "$host_branch" host_round
+        [ "$once" != "--once" ] || return 0
+        if grep -q "^main" "$work/scripts/auto-test.sh" 2>/dev/null && ! cmp -s "$work/scripts/auto-test.sh" "${BASH_SOURCE[0]}"; then
+            cp "$work/scripts/auto-test.sh" "$work.sh"
+            echo "==> A newer version of this script takes over."
+            AUTO_TEST_HOME="$home" AUTO_TESTED="$tested" exec bash "$work.sh"
+        fi
+        sleep 20
+    done
+}
+
+main "$@"
