@@ -210,6 +210,8 @@ C++ for it is `Drive.h`, `Spectrum.h` and `SpectralNodes.h`.
 
 ## Pictures (`blender/`)
 
+`library.html` shows every picture there is, with the name a page asks for it by.
+
 `theme.json` has the colours and `parts.json` the shared parts. A pedal only renders its own
 panel, from the boxes in its `panel.json`. `build_library.py` says how at the top. Its `--wood` renders the
 board, cheeks, well and corner screws that sketches are drawn on, from the faceplates' own walnut.

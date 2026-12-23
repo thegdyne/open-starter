@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Rumination Lab: the whole library</title>
+<!-- Every picture in the library, both sets, from their own lists (page/parts/strips.js and vintage/strips.js), so a new
+     part is here by itself. Under each is the name a page asks for it by. Open it in a browser. -->
+<link rel="stylesheet" href="page/lab.css">
+<link rel="stylesheet" href="sketch/sketch.css">
+<link rel="stylesheet" href="vintage/vintage.css">
+<script src="page/parts/strips.js"></script>
+<script src="vintage/strips.js"></script>
+<script src="page/lab.js"></script>
+<script src="vintage/vintage.js"></script>
+<style>
+  html, body { display: block; height: auto; overflow: auto; }
+  main.panel { width: 1240px; margin: 24px auto; gap: 18px; }
+  .lead { margin: 0; text-align: center; font: 500 16px/22px "Barlow Semi Condensed", sans-serif; color: #f2e6c9; }
+  .shelf { display: flex; flex-wrap: wrap; gap: 26px 30px; align-items: flex-end; justify-content: center; }
+  .part { display: flex; flex-direction: column; align-items: center; gap: 7px; font: 600 15px/18px "Barlow Semi Condensed", sans-serif; }
+  .part code, .cloth code { font: 12px/15px ui-monospace, Menlo, monospace; opacity: 0.8; }
+  .cloths { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+  .cloth { font: 600 15px/19px "Barlow Semi Condensed", sans-serif; display: flex; flex-direction: column; gap: 5px; }
+  .cloth i { display: block; height: 150px; border-radius: 6px; box-shadow: inset 0 0 0 1px rgba(0,0,0,0.6), 1px 2px 5px rgba(0,0,0,0.6); }
+  .pages { display: flex; gap: 26px; justify-content: center; }
+  .pages a { color: #ffd795; font: 600 17px/24px "Barlow Semi Condensed", sans-serif; }
+</style>
+</head>
+<body>
+<main class="panel">
+  <header class="panel-header"><div class="subbrand">Rumination Lab</div><div class="nameplate">The library</div><div></div></header>
+  <p class="lead">Drag a knob, a valve or a switch up and down. Click a key, a button or a light.</p>
+  <div id="shelves" style="display:contents"></div>
+  <section class="pane dark"><h2>Surfaces</h2><div class="cloths" id="cloths"></div></section>
+  <section class="pane dark"><h2>Put together</h2><div class="pages">
+    <a href="parts.html">Working panel parts</a><a href="vintage/panes.html">Panes</a><a href="vintage/controls.html">Knobs, switches and matrix</a><a href="vintage/gallery.html">Vintage, on each surface</a></div></section>
+</main>
+<script>
+  const strips = window.RUMINATION_STRIPS;
+  const shelves = [
+    ["Knobs", "metal", id => /knob|dial/.test(id)],
+    ["Faders", "dark", id => /fader|slider/.test(id)],
+    ["Switches and buttons", "cream", id => /rocker|slide|toggle|key_vintage/.test(id)],
+    ["Transport and function keys", "dark", id => /^key_(?!n\d)/.test(id)],
+    ["Number keys", "dark", id => /^key_n\d/.test(id)],
+    ["Lights, valves, sockets and screws", "brown", () => true]];
+  const names = { knob: "Brass", knob_small: "Small black", knob_deck: "Deck", knob_deck_small: "Small deck", fader_cap: "Bronze cap", slider_cap: "Brass crossfader cap",
+    fader_cap_deck: "Deck cap", led: "Amber light", valve: "Valve", key_rtz: "Back to start", vintage_knob: "Burgundy", vintage_dial: "Dial", vintage_dial_black: "Black dial" };
+  const widths = [[/dial|knob_amp/, 120], [/small|mini/, 48], [/knob/, 86], [/cap/, 60], [/rocker/, 58], [/slide$/, 46], [/toggle/, 70], [/key_vintage/, 64],
+    [/^key_n/, 62], [/^key/, 88], [/led/, 30], [/screw|socket/, 46], [/valve/, 78]];
+  const called = id => names[id] ?? id.replace(/^(key_)?(vintage_)?(knob_|key_|n(?=\d))?/, "").replace(/_/g, " ").replace(/^./, c => c.toUpperCase());
+
+  function part(id) {
+    const el = Object.assign(document.createElement("div"), { className: "part" }), { frames } = strips[id];
+    const face = Vintage.face(id, (widths.find(([like]) => like.test(id)) ?? [0, 80])[1]);
+    // Two and four frames are states to click through; more are a travel to drag along.
+    const travel = frames > 4 || frames === 3, start = frames > 13 ? 0.6 : 0;
+    let at = start;
+    const show = to => face.show(at = Math.max(0, Math.min(1, to)));
+    show(start);
+    if (frames > 1) face.el.addEventListener("pointerdown", down => {
+      if (!travel) return show(at > 0.999 ? 0 : at + 1 / (frames - 1));
+      const from = at, lever = /rocker|slide|toggle/.test(id);
+      face.el.setPointerCapture(down.pointerId);
+      const move = e => show(from + (lever ? 1 / 70 : -1 / 200) * (e.clientY - down.clientY));
+      face.el.addEventListener("pointermove", move);
+      face.el.addEventListener("lostpointercapture", () => face.el.removeEventListener("pointermove", move), { once: true });
+    });
+    else face.el.style.cursor = "default";
+    el.append(face.el, called(id), Object.assign(document.createElement("code"), { textContent: id }));
+    return el;
+  }
+
+  const left = new Set(Object.keys(strips));
+  for (const [title, look, belongs] of shelves) {
+    const ids = [...left].filter(belongs);
+    ids.forEach(id => left.delete(id));
+    if (!ids.length) continue;
+    const pane = Object.assign(document.createElement("section"), { className: "pane " + look }), shelf = Object.assign(document.createElement("div"), { className: "shelf" });
+    pane.append(Object.assign(document.createElement("h2"), { textContent: `${title} (${ids.length})` }), shelf);
+    shelf.append(...ids.map(part));
+    document.getElementById("shelves").append(pane);
+  }
+
+  for (const [name, file, size = "1400px"] of [["Walnut", "sketch/walnut_board.jpg"], ["Dark walnut, for wells", "sketch/walnut_well.jpg", "1000px"], ["Cream enamel", "vintage/enamel_cream.jpg"], ["Brown enamel", "vintage/enamel_brown.jpg"],
+    ["White enamel", "vintage/enamel_white.jpg"], ["Brushed aluminium", "vintage/aluminium.jpg"], ["Dark plate", ""], ["Burnt nameplate", "page/parts/nameplate_blank.png", "contain"]]) {
+    const el = Object.assign(document.createElement("div"), { className: "cloth" }), swatch = document.createElement("i");
+    swatch.style.background = file ? `url("${file}") center / ${size} no-repeat` : "linear-gradient(160deg, #322c23, #262119 45%, #1f1b14)";
+    el.append(swatch, name, Object.assign(document.createElement("code"), { textContent: file || ".pane.dark" }));
+    document.getElementById("cloths").append(el);
+  }
+  if (strips.vintage_screw) document.querySelectorAll(".pane").forEach(pane => Vintage.screws(pane));
+</script>
+</body>
+</html>
