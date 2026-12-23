@@ -503,7 +503,9 @@ private:
         if (jumped || (std::abs (moving - 1.0) < 1e-9 && std::abs (baseStep - 1.0) < 1e-9))
         {
             // The first grain, one after a jump (the window moved, or went round), or Speed 1 at Pitch 0: no searching.
-            const auto at = jumped ? target : natural;
+            // Following, a stretch can have left the last grain off the playhead: over 1 ms, this one goes back to it.
+            const auto astray = settings.follow && std::abs (natural - target) > 0.001 * rate;
+            const auto at = jumped || astray ? target : natural;
             start (sprayed (at), span, grainStep, weight, false, left, right);
             lastStart = at;
             return;
