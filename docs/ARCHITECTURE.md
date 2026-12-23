@@ -145,6 +145,36 @@ each frame (30 a second), and `PluginEditor::sendLive` sends the lists that chan
 4 decimals. The page gets them with `plugin.onLive((values, changed) => ...)`. Nothing is sent
 until the page asks, and everything is sent again after a frame the page never answered.
 
+## Debug sessions
+
+A play test, recorded: `scripts/build-local.sh --debug` builds and installs the plugin with a log in it, and
+`scripts/debug-session.sh` records while it is played, then puts a zip of logs and pictures on the Desktop. It is the
+build option `PLUGIN_DEBUG_LOG`, off by default. Off, `engine/DebugLog.h` and everything that calls it compile to
+nothing. CMake refuses it where `CI` is set, `scripts/release.sh` refuses it, and `build-deb.sh` stops if a build has it.
+A debug build says so in the nameplate's hover text and is built in `Builds/local-debug`.
+
+`DebugLog` belongs to the processor, so it goes on with the window closed. It writes only while
+`~/Desktop/plugin-debug` exists, which the script makes and takes away, one file for each copy of the plugin. The
+message thread writes it, 30 times a second. The audio thread puts events in a queue (`engine/DebugEvents.h`) and sets
+atomics: no locks, no allocation, no files.
+
+Lines starting with `#` give the plugin, version, build, host, sample rate and block size. A line starting with `line,`
+names the columns, and comes again if there are more of them later. In the rest, `line` is the line's number in the file
+and `row` is one of:
+
+| `row` | A line for |
+|---|---|
+| `event` | Something that happened, when it happened: a switch or stepped knob, `host start`, `host stop`, `host jump`, `host cycle`, `project loaded`, `sample rate`, a capsule's state, or `window` (the screen it is on, `x y width height`, or `closed`). `was` and `now` are the values before and after; for the host, the beat the song should have been at and the beat it was at |
+| `knob` | A move of a smooth knob, as `event` |
+| `state` | How everything stood: the host's time, `in_peak` and `out_peak`, every parameter (`param.<id>`, its own units), the capsule's `live` lists (`live.<name>.<n>`; one of over 16 values has only its loudest, `.peak`) and its own columns (`own.<name>`) |
+
+`by` says who changed a parameter: `panel`, `midi`, `host` (automation), `plugin` (`takeMoves`) or `project`.
+`song_beat` is the host's place at its last block. Host events are what the host said, before `Clock.h` makes sense of it.
+
+A capsule adds columns with `debug (out)`, called on the message thread like `live`: `out ("window_s", 1.5)` is a
+column, and a bool or whole number (`out ("armed", true)`) is also a state, whose changes are events. Reading `live` empties a
+capsule's peaks, so while the page is taking them the log uses the page's copy.
+
 ## Typed values
 
 Every knob (float or stepped parameter) has a readout, and a value can be typed into it in

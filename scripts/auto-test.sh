@@ -7,7 +7,7 @@
 #   each plugin   <its name>-next          built, unit tested, installed and played (hold-music-next, spectral-five-next):
 #                                          this one, and each of the others that is in ~/src
 #   open-starter  starter-next             built and unit tested: the library, before it goes to main
-#   open-starter  starter-play-tests-load  the test host: its tests proved, then the other plugins played as installed
+#   open-starter  main                     the test host: its tests proved, then the other plugins played as installed
 #
 # Usage: scripts/auto-test.sh           keeps going
 #        scripts/auto-test.sh --once    one round
@@ -20,7 +20,7 @@ set -uo pipefail
 
 home="${AUTO_TEST_HOME:-$(cd "$(dirname "$0")/.." && pwd)}"   # the results go to its test-results, whichever plugin they are of
 starter_branch=starter-next
-host_branch=starter-play-tests-load
+host_branch=main
 others=("Bad Channel" "Sloth No More" "Spectral Five" "ForeHead Looper" "Hold Music")
 starter="$HOME/src/open-starter-next-auto"
 host="$HOME/src/open-starter-auto"
@@ -172,9 +172,10 @@ publish() {   # what it is of: its log goes to test-results as <that>.txt, witho
     local blob tree commit parent
     git -C "$home" fetch -q origin "+refs/heads/test-results:refs/remotes/origin/test-results" 2>/dev/null
     parent=$(git -C "$home" rev-parse -q --verify refs/remotes/origin/test-results)
-    blob=$(tail -c 400000 "$log" | git -C "$home" hash-object -w --stdin) || return 1
+    # The branch is public: no home folder or user name in it.
+    blob=$(tail -c 400000 "$log" | LC_ALL=C sed -e "s#$HOME#~#g" -e "s#$(id -un)#user#g" | git -C "$home" hash-object -w --stdin) || return 1
     tree=$({
-        [ -z "$parent" ] || git -C "$home" ls-tree "$parent" | awk -F '\t' -v gone="$1.txt" '$2 != gone'
+        [ -z "$parent" ] || git -C "$home" ls-tree "$parent" | awk -F '\t' -v gone="$1.txt" '$2 != gone && $2 != "latest.txt"'
         printf '100644 blob %s\t%s.txt\n' "$blob" "$1"
     } | git -C "$home" mktree) || return 1
     commit=$(git -C "$home" commit-tree "$tree" ${parent:+-p "$parent"} -m "$1: $(grep -E '^==> (ALL PASSED|FAILED)' "$log" | tail -n 1 | cut -c5- | cut -c1-80) [skip ci]") || return 1

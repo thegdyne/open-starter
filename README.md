@@ -143,6 +143,9 @@ auval -strict -v aumf Pstr Rmlb
 
 `scripts/build-local.sh` builds the AU and VST3, installs them in `~/Library/Audio/Plug-Ins` and
 runs `auval -strict` with the codes from the built AU. The last line runs auval by hand.
+`scripts/test-plugin.sh` does all of that and then plays the plugin in a test host ([docs/PLAYTESTS.md](docs/PLAYTESTS.md)).
+For a play test by hand, `scripts/build-local.sh --debug` and then `scripts/debug-session.sh` record what was done, what the
+plugin did and what the screen showed, in one zip ([docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), Debug sessions).
 pluginval comes from [Tracktion's releases](https://github.com/Tracktion/pluginval/releases).
 
 Linux (the build container, [docs/LINUX.md](docs/LINUX.md)):
@@ -160,7 +163,7 @@ auval for pull requests and pushes to `main`. Each run keeps the macOS build as 
 ### Leave it testing
 
 `scripts/auto-test.sh`, left running on a Mac, tests every push to the plugin's `<name>-next` branch by itself: it builds it, runs the
-unit tests, installs it, plays it in a test host (`starter-play-tests-load`), and pushes the log to the plugin's branch `test-results`.
+unit tests, installs it, plays it in a test host (`tools/play-test`), and pushes the log to the plugin's branch `test-results`.
 Nothing runs on GitHub's machines. A commit message with `[package]` in it makes the release zip too. To prove new tests, put a commit
 with the tests but not the fix in `scripts/prove.txt`, and the tests' names under it.
 

@@ -188,6 +188,9 @@ namespace
 //                                                  parameters (engine/StateData.h): on the message thread
 //   void loadData (std::span<const std::uint8_t>)  given that back when a project opens (empty if it
 //                                                  has none), with processing held off
+//   void debug (out)                               only in a debug build (engine/DebugLog.h): calls out (name, value)
+//                                                  for its own columns in the log, on the message thread, as live. A
+//                                                  bool or whole number is a state: each change is noted as an event
 template <typename C>
 concept HasTail = requires { { C::tailSeconds } -> std::convertible_to<double>; };
 template <typename C>
@@ -324,28 +327,31 @@ void passTempo (C& c, juce::AudioPlayHead* playHead) noexcept
         juce::ignoreUnused (c, playHead);
 }
 
+[[maybe_unused]] engine::HostTime hostTime (juce::AudioPlayHead* playHead) noexcept
+{
+    engine::HostTime time;
+    const auto number = [] (const juce::Optional<double>& v) { return v ? std::optional<double> { *v } : std::nullopt; };
+    if (playHead != nullptr)
+        if (const auto position = playHead->getPosition())
+        {
+            time.playing = position->getIsPlaying();
+            time.bpm = number (position->getBpm());
+            time.beats = number (position->getPpqPosition());
+            time.barStart = number (position->getPpqPositionOfLastBarStart());
+            if (const auto meter = position->getTimeSignature())
+                time.meter = engine::HostTime::Meter { meter->numerator, meter->denominator };
+            if (position->getIsLooping())
+                if (const auto cycle = position->getLoopPoints())
+                    time.cycle = engine::HostTime::Cycle { cycle->ppqStart, cycle->ppqEnd };
+        }
+    return time;
+}
+
 template <typename C>
 void passHostTime (C& c, juce::AudioPlayHead* playHead) noexcept
 {
     if constexpr (TakesHostTime<C>)
-    {
-        engine::HostTime time;
-        const auto number = [] (const juce::Optional<double>& v) { return v ? std::optional<double> { *v } : std::nullopt; };
-        if (playHead != nullptr)
-            if (const auto position = playHead->getPosition())
-            {
-                time.playing = position->getIsPlaying();
-                time.bpm = number (position->getBpm());
-                time.beats = number (position->getPpqPosition());
-                time.barStart = number (position->getPpqPositionOfLastBarStart());
-                if (const auto meter = position->getTimeSignature())
-                    time.meter = engine::HostTime::Meter { meter->numerator, meter->denominator };
-                if (position->getIsLooping())
-                    if (const auto cycle = position->getLoopPoints())
-                        time.cycle = engine::HostTime::Cycle { cycle->ppqStart, cycle->ppqEnd };
-            }
-        c.setHostTime (time);
-    }
+        c.setHostTime (hostTime (playHead));
     else
         juce::ignoreUnused (c, playHead);
 }
@@ -367,6 +373,22 @@ void collectLive (C& c, PluginProcessor::LiveValues& values)
     else
         juce::ignoreUnused (c, values);
 }
+
+#ifdef PLUGIN_DEBUG_LOG
+template <typename C>
+concept Debugs = requires (C& c) { c.debug ([] (const char*, auto) {}); };
+
+template <typename C>
+engine::DebugLog::Readings debugReadings (C& c)
+{
+    engine::DebugLog::Readings readings;
+    if constexpr (Debugs<C>)
+        c.debug ([&] (const char* name, auto value) { readings.push_back ({ name, static_cast<double> (value), ! std::is_floating_point_v<decltype (value)> }); });
+    else
+        juce::ignoreUnused (c);
+    return readings;
+}
+#endif
 }
 
 PluginProcessor::PluginProcessor()
@@ -386,6 +408,16 @@ PluginProcessor::PluginProcessor()
     sharedTargets.resize (static_cast<std::size_t> (getParameters().size()));
     sharedSelector = shareMidi<capsule::Capsule> (sharedTargets, [this] (const char* id) { return parameterIndex (id); });
     setLatencySamples (latencyOf<capsule::Capsule>());
+#ifdef PLUGIN_DEBUG_LOG
+    debugLog = std::make_unique<engine::DebugLog> (
+        *this,
+        [this] {
+            LiveValues list;
+            collectLive (dsp, list);
+            return list;
+        },
+        [this] { return debugReadings (dsp); });
+#endif
     startTimer (10);
 }
 
@@ -544,6 +576,9 @@ void setFromAudioThread (juce::AudioProcessorParameter& p, float value) noexcept
 
 void PluginProcessor::receiveMidi (const juce::MidiBuffer& midi) noexcept
 {
+#ifdef PLUGIN_DEBUG_LOG
+    const engine::DebugLog::Because because { *debugLog, engine::debug::By::midi };
+#endif
     // Raw bytes, so nothing is built or allocated: a CC is 0xBn, controller, value.
     const auto& all = getParameters();
     constexpr auto fine = midiFineOf<capsule::Capsule>();
@@ -606,6 +641,9 @@ PluginProcessor::LiveValues PluginProcessor::liveValues()
 {
     LiveValues list;
     collectLive (dsp, list);
+#ifdef PLUGIN_DEBUG_LOG
+    debugLog->pageTook (list);
+#endif
     return list;
 }
 
@@ -639,10 +677,13 @@ void PluginProcessor::changeProgramName (int index, const juce::String& newName)
 
 
 //==============================================================================
-void PluginProcessor::prepareToPlay (double sampleRate, int)
+void PluginProcessor::prepareToPlay (double sampleRate, [[maybe_unused]] int samplesPerBlock)
 {
     dsp.prepare (sampleRate, capsule::Capsule::read (getter()));
     dry.prepare (latencyOf<capsule::Capsule>());
+#ifdef PLUGIN_DEBUG_LOG
+    debugLog->prepared (sampleRate, samplesPerBlock);
+#endif
 }
 
 void PluginProcessor::releaseResources() {}
@@ -682,19 +723,29 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
 #endif
 {
     juce::ScopedNoDenormals noDenormals;
+    const auto samples = buffer.getNumSamples();
+#ifdef PLUGIN_DEBUG_LOG
+    debugLog->block (hostTime (getPlayHead()), samples);
+#endif
     receiveMidi (midi);
 
-    const auto samples = buffer.getNumSamples();
     auto* left = buffer.getWritePointer (0);
     auto* right = buffer.getWritePointer (1);
     // A mono input feeds both sides; from here on the buffer is stereo.
     if (getTotalNumInputChannels() == 1)
         buffer.copyFrom (1, 0, buffer, 0, 0, samples);
     delayDry (buffer, false);
+#ifdef PLUGIN_DEBUG_LOG
+    const auto loudestIn = buffer.getMagnitude (0, samples);
+#endif
 
     passTempo (dsp, getPlayHead());
     passHostTime (dsp, getPlayHead());
     dsp.process (left, right, samples, capsule::Capsule::read (getter()));
+#ifdef PLUGIN_DEBUG_LOG
+    debugLog->levels (loudestIn, buffer.getMagnitude (0, samples));
+    const engine::DebugLog::Because because { *debugLog, engine::debug::By::plugin };
+#endif
     // `values` is in the host's parameter order.
     passMoves (dsp, [this] (const auto& entry, float value) {
         const auto at = std::find_if (values.begin(), values.end(), [&] (const auto& v) { return v.first == &entry; });
@@ -706,6 +757,9 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
 
 void PluginProcessor::processBlockBypassed (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi)
 {
+#ifdef PLUGIN_DEBUG_LOG
+    debugLog->block (hostTime (getPlayHead()), buffer.getNumSamples());
+#endif
     // Learning and mapped controls still work while bypassed.
     receiveMidi (midi);
     // The capsule's DSP is not called: the input passes dry.
@@ -789,7 +843,13 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
                 xml->removeChildElement (child, true);
             child = next;
         }
+#ifdef PLUGIN_DEBUG_LOG
+        const engine::DebugLog::Because because { *debugLog, engine::debug::By::project };
+#endif
         loadStateOf (dsp, data, static_cast<std::size_t> (sizeInBytes), *this, [&] { parameters.replaceState (juce::ValueTree::fromXml (*xml)); });
+#ifdef PLUGIN_DEBUG_LOG
+        debugLog->projectLoaded();
+#endif
     }
 }
 

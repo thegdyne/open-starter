@@ -1,6 +1,7 @@
 #pragma once
 
 #include <Capsule.h>
+#include "engine/DebugLog.h"
 #include "engine/DryDelay.h"
 #include "engine/MidiLearn.h"
 #include <juce_audio_processors/juce_audio_processors.h>
@@ -96,6 +97,9 @@ private:
     capsule::Capsule dsp;
     engine::DryDelay dry;
     engine::MidiLearn learn;
+#ifdef PLUGIN_DEBUG_LOG
+    std::unique_ptr<engine::DebugLog> debugLog;   // last, so it goes before what it reads
+#endif
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (PluginProcessor)
 };
