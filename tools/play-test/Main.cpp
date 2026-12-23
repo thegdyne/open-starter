@@ -147,7 +147,7 @@ void saved (Rig& rig, const Host& host, Notes& notes)
     rig.song.playing = true;
     juce::Random random { 3 };
     for (auto* p : rig.get().getParameters())
-        p->setValue (random.nextFloat());
+        p->setValue (p->isBoolean() ? (random.nextBool() ? 1.0f : 0.0f) : random.nextFloat());
     rig.play (1.0);
     rig.song.playing = false;
     rig.play (0.5);
@@ -170,7 +170,8 @@ void saved (Rig& rig, const Host& host, Notes& notes)
         auto& p = *all[i];
         const auto was = before[static_cast<std::size_t> (i)], now = p.getValue();
         const auto name = p.getName (100);
-        if (std::abs (was - now) <= 0.002f || host.notSaved.contains (name, true))
+        // A stepped control rounds what it was given to a step, so it is the same if it reads the same.
+        if (std::abs (was - now) <= 0.002f || p.getText (was, 64) == p.getText (now, 64) || host.notSaved.contains (name, true))
             continue;
         if (p.isBoolean())
             switches.add (name);
