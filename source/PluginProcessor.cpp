@@ -1,5 +1,6 @@
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
+#include "engine/HostTime.h"
 #include "engine/StateData.h"
 #include "params/MidiMap.h"
 #include "params/TypedValue.h"
@@ -178,6 +179,8 @@ namespace
 //   float midiFineBy (id) const                    with the fine button held, how many times finer a CC moves
 //                                                  that control (12 at least): a fixed time a step, say
 //   void setTempo (beats per minute)               the host's tempo, before each process
+//   void setHostTime (const engine::HostTime&)     what the host says about time, before each process: whether it
+//                                                  plays, tempo, place, bar, meter, cycle (engine/HostTime.h)
 //   void takeMoves (out)                         calls out (parameter, value) after each process, for
 //                                                  controls the capsule moves itself
 //   void live (out)                                calls out (name, span of floats) for its page
@@ -199,6 +202,8 @@ template <typename C>
 concept FinesMidi = requires (const C& c) { { c.midiFineBy (std::string_view {}) } -> std::convertible_to<float>; };
 template <typename C>
 concept TakesTempo = requires (C& c) { c.setTempo (120.0); };
+template <typename C>
+concept TakesHostTime = requires (C& c, const engine::HostTime& time) { c.setHostTime (time); };
 template <typename C>
 concept MovesControls = requires (C& c) { c.takeMoves ([] (const auto&, float) {}); };
 template <typename C>
@@ -296,6 +301,32 @@ void passTempo (C& c, juce::AudioPlayHead* playHead) noexcept
             if (const auto position = playHead->getPosition())
                 if (const auto tempo = position->getBpm())
                     c.setTempo (*tempo);
+    }
+    else
+        juce::ignoreUnused (c, playHead);
+}
+
+template <typename C>
+void passHostTime (C& c, juce::AudioPlayHead* playHead) noexcept
+{
+    if constexpr (TakesHostTime<C>)
+    {
+        engine::HostTime time;
+        const auto number = [] (const juce::Optional<double>& v) { return v ? std::optional<double> { *v } : std::nullopt; };
+        if (playHead != nullptr)
+            if (const auto position = playHead->getPosition())
+            {
+                time.playing = position->getIsPlaying();
+                time.bpm = number (position->getBpm());
+                time.beats = number (position->getPpqPosition());
+                time.barStart = number (position->getPpqPositionOfLastBarStart());
+                if (const auto meter = position->getTimeSignature())
+                    time.meter = engine::HostTime::Meter { meter->numerator, meter->denominator };
+                if (position->getIsLooping())
+                    if (const auto cycle = position->getLoopPoints())
+                        time.cycle = engine::HostTime::Cycle { cycle->ppqStart, cycle->ppqEnd };
+            }
+        c.setHostTime (time);
     }
     else
         juce::ignoreUnused (c, playHead);
@@ -653,6 +684,7 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
     delayDry (buffer, false);
 
     passTempo (dsp, getPlayHead());
+    passHostTime (dsp, getPlayHead());
     dsp.process (left, right, samples, capsule::Capsule::read (getter()));
     // `values` is in the host's parameter order.
     passMoves (dsp, [this] (const auto& entry, float value) {

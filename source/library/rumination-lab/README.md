@@ -38,6 +38,9 @@ Header-only C++, namespace `rumination`. Each has `prepare (sampleRate)` and can
 | `Buffer.h` | Always recording up to 10 minutes, mono or stereo (16-bit); frozen, holds what it had and carries on recording. `clear()`, `peaks()` for a close-up drawn from the sound itself, and `saved()` / `restore()` so a frozen buffer comes back with its project |
 | `Window.h` | A window into a frozen `Buffer`, played in grains: Position, Size (of what lies from Position to the newest sound, or with `keepLength` of all that is recorded, so Position slides it), Pitch, Speed (-2 to 2, backwards below 0, gliding) apart from Pitch, and a transport. Every grain is lined up on the waveform (WSOLA), so a held chord stays pure at any speed and grain size, and each hit plays once, on time and sharp. Pitched up, grains are read through a filter so they don't alias. Grains on: Grain's length, Cloud, Shimmer and Width, all clean at 0. Slices: up to 32 equal parts, each one on or off. A loop of exactly its length |
 | `Deck.h` | The slice deck, whole: a `Buffer` worked like a tape deck, one `Window` cut into slices, its Level, Pan and FX Send, the slices' sends, a Space (`Reverb`), Balance and the ceiling, with the clock rule. Hold Music's sound; see The slice deck below |
+| `Clock.h` | The host's time made safe to build on: following or free, the beat, bar, unit and tempo every few samples, and when it started, stopped or jumped. See Time below |
+| `Timeline.h` | Which beat each recorded sample fell on, beside a tape. Beats between two places, the sample of a beat, and Rec's loop on the grid |
+| `Phase.h` | Where a loop is, from the clock, and how fast to go through it to stay in time |
 | `Sloths.h` | Three slow chaotic double scrolls, each seen from three sides, seeded so two copies differ |
 | `Breakup.h` | A PT2399 pushed too far: clean up to 1200 ms of delay, then a 1-bit coder whose clock falls away |
 | `Onset.h` | Hears hits (a drum, a plucked note, a syllable): a fast envelope jumping clear above a slow one |
@@ -60,6 +63,17 @@ any new source only needs a `planeOf`.
 
 **Input.** `input_level` (-24 to 12 dB) and `input_mute`, through `Input.h` before anything else. Bypass
 takes the sound as it came. The page has `Lab.input (c)` in its header.
+
+**Time.** Whatever keeps time with the host does it through these three, never from the tempo itself. The capsule's
+`setHostTime` gives `Clock::block` the host's time; each tick, `Clock::tick` gives the beat, `Timeline::note` writes it
+down beside what is recorded, and `Phase::tick` says where the loop is. The rules:
+- Beats are quarter notes. The grid's unit is the meter's lower number: eighths in 6/8 and 7/8.
+- A loop of three quarters of a bar or more is whole bars, from a bar line. Shorter, it is whole units.
+- The host starts: the bar it is in is the loop's bar 1. Then the loop goes where the song goes, cycles and jumps too.
+- The tempo changes: the loop stretches. At the tempo it was recorded at, it isn't stretched at all.
+- Speed or Rev changes: the loop carries on from where it is, and joins the song again on the next bar once back at 1.
+- Restart waits for the next bar. The host stops: the loop plays on, free, from where it is.
+- Place is where the loop should be. A player cuts to it only when `jumped`; otherwise it eases there.
 
 **Resets.** Each section with knobs has a Reset and a Reset Mod (`params/Resets.h`, `Lab.resets`).
 

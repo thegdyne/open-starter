@@ -5,6 +5,13 @@ The starter's releases: each heading is a tag, `starter-<version>`, on the merge
 
 ## Unreleased
 
+- Framework: a capsule can take all the host says about time (`setHostTime`, `engine/HostTime.h`), each part marked
+  given or not.
+- Sound: `Clock.h` (the host's time made safe: starts, stops, jumps, cycles turning round inside a block, odd meters),
+  `Timeline.h` (the beat each recorded sample fell on, and Rec's loop on the grid) and `Phase.h` (where a loop is, from
+  the clock). Nothing uses them yet: the slice deck moves onto them next.
+- Tests: the slice deck in free time is held, sample for sample, to a copy of itself from before the clock
+  (`tests/before-clock/`, to delete once the clock is in).
 - MIDI: a capsule can make FINE finer than 12 times for a control (`midiFineBy (id)`), never coarser.
 - Slice deck page: Reset becomes Reset Slice; Reset All becomes Clear, named for the count (Clear 8). `Lab.resets` also
   returns its buttons (`parts`).

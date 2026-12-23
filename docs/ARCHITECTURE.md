@@ -50,6 +50,8 @@ Modulation and the input stage are library blocks (`source/library/rumination-la
 A capsule can have more than `read`, `prepare` and `process`; the list is in a comment in
 `PluginProcessor.cpp` ("What a capsule may have"). Leaving one out costs nothing. One with
 `setTempo` is given the host's tempo before each `process`, when the host has one. One with
+`setHostTime` is given all the host says about time (`engine/HostTime.h`: playing, tempo, place, bar, meter,
+cycle), each part only if the host gave it; the library's `Clock.h` takes it from there. One with
 `takeMoves` is asked after each `process` which parameters it wants set, and the plugin sets them
 as it does for a CC. One with `saveData` and `loadData` keeps data of its own with the project
 (see State).
