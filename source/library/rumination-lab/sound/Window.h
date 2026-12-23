@@ -537,16 +537,20 @@ private:
         if (baseStep > 0.0)
         {
             const auto hit = hitNear (buffer, target - hop * std::abs (moving), target + span * baseStep, span, sounded);
-            if (hit > -1e17 && hit <= target + 1.0)
+            // The hit's grain starts 1.5 ms of sound before it, when the playhead is at `cue`, so it is up when the hit comes and
+            // the hit is on time at any speed. With less time than that left, it starts nearer the hit.
+            const auto lead = 0.0015 * rate, travel = std::max (1e-6, moving), cue = hit - lead * moving / baseStep;
+            if (hit > -1e17 && cue <= target + 1.0)
             {
+                const auto from = hit - std::clamp ((hit - target) / travel * baseStep, 0.0, lead);
                 for (auto& g : grains)
                     if (g.remaining > 0.0 && g.cut < 0.0)
                         g.cut = 0.002 * rate;
-                start (hit, span, grainStep, weight, true, left, right, 0.001);
-                lastStart = hit;
+                start (from, span, grainStep, weight, true, left, right, 0.001);
+                lastStart = from;
                 playedHit = hit;
                 playedAt = walked;
-                soundedTo = hit + hop * baseStep;
+                soundedTo = from + hop * baseStep;
                 return;
             }
             if (hit > -1e17)
@@ -554,9 +558,9 @@ private:
                 // A hit ahead: this grain ends where it begins, even if that means going back over what came before,
                 // and if the scan reaches it before the next grain is due, the next grain comes when it does, so the
                 // hit is on time to the sample.
-                highest = std::min (highest, hit - span * baseStep);
+                highest = std::min (highest, hit - lead - span * baseStep);
                 lowest = std::min (lowest, highest);
-                const auto due = (hit - target) / std::max (1e-6, moving);
+                const auto due = (cue - target) / travel;
                 if (due < untilNext)
                     untilNext = std::max (1.0, std::ceil (due));
             }
@@ -611,11 +615,10 @@ private:
         lastStart = chosen;
     }
 
-    // Just before a hit that begins between from and to, if one does and it hasn't been played: the sound over 2 ms jumping to 8
+    // Where a hit begins between from and to, if one does and it hasn't been played: the sound over 2 ms jumping to 8
     // times what it was over the 20 ms before, and loud enough to hear. The first one found. One is played if it is within
     // a grain of the hit last played, the short way round the loop, until the playhead has gone half way round; or if it
-    // lies before `sounded`, up to where the grain before has let everything be heard. The place given is 1.5 ms before
-    // the 2 ms the hit is found in: time for its grain to rise.
+    // lies before `sounded`, up to where the grain before has let everything be heard.
     double hitNear (const Buffer& buffer, double from, double to, double span, double sounded) noexcept
     {
         // The 2 ms blocks are always the same ones, so a hit is found at one place, however near the playhead is to it.
@@ -652,7 +655,7 @@ private:
             if (now > 1e-4 && now > 8.0 * earlier / before && ! wasPlayed (at))
             {
                 if (at + small > sounded)
-                    return at - 0.0015 * rate;
+                    return at;
                 playedHit = at;
                 playedAt = walked;
             }
