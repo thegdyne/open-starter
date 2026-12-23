@@ -8,7 +8,7 @@
 // Where a loop is, from the clock. It holds no sound: give it the loop's length in beats, and each tick it says how far
 // into the loop to play, and how fast to go through what was recorded to stay in time.
 //
-//   - The host starts (or SYNC goes on): the bar the song is in is the loop's bar 1.
+//   - The host starts (or SYNC goes on): the bar the song is in is the loop's bar 1; within 50 ms of the next bar, that one.
 //   - A loop just recorded: lock() with the song's beat at its start, and it plays where it was played.
 //   - The song cycles or jumps: the loop goes with it.
 //   - The tempo changes: the loop stretches.
@@ -95,7 +95,7 @@ public:
             beat = freeBeat = now.samplesPerBeat;
             if (now.started || ! locked)
             {
-                lock (now.barStart + s.beatInBar);
+                lock (barOf (now) + s.beatInBar);
                 speed = asked;
             }
             if (restart)
@@ -113,7 +113,7 @@ public:
             if ((joining || restarting) && (now.jumped || now.beat >= joinAt - 1e-9))
             {
                 if (restarting)
-                    home = now.barStart + s.beatInBar;
+                    home = barOf (now) + s.beatInBar;
                 from = home;
                 fromPlace = 0.0;
                 joining = restarting = false;
@@ -139,6 +139,10 @@ public:
     }
 
 private:
+    // The bar a loop starts with: the one the song is in, or the next if that is under 50 ms away. A host's first block can
+    // begin a little before the bar it plays from.
+    static double barOf (const Clock::Now& now) noexcept { return now.nextBar() - now.beat < 0.05 * now.bpm / 60.0 ? now.nextBar() : now.barStart; }
+
     // This bar's line if the song is on it, else the next.
     static double lineFrom (const Clock::Now& now) noexcept { return now.beat - now.barStart < 1e-6 ? now.barStart : now.nextBar(); }
 
