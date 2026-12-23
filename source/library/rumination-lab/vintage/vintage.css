@@ -1,12 +1,14 @@
 /* The vintage set on a page: panes that set one job apart from another on the same panel, and the controls' print.
      <section class="pane cream"><h2>Transport</h2><div class="pane-row">...</div></section>
-   cream and brown are enamel; dark is the library's own plate. A pane without a colour is the bare walnut. */
+   cream, brown and white are enamel; metal is brushed aluminium; dark is the library's own plate. A pane without a colour is the bare walnut. */
 .pane { position: relative; display: flex; flex-direction: column; gap: 12px; padding: 14px 34px 18px; border-radius: 7px; color: #f2e6c9; --mark: currentColor; }
-.pane.cream, .pane.brown, .pane.dark {
+.pane.cream, .pane.brown, .pane.dark, .pane.white, .pane.metal {
   box-shadow: 0 0 0 1px rgba(20,10,4,0.75), 2px 4px 8px rgba(0,0,0,0.6), inset 1px 1px 0 rgba(255,246,222,0.45), inset -1px -2px 2px rgba(0,0,0,0.4);
 }
 .pane.cream { background: #c7a86c url("enamel_cream.jpg") var(--cut, 0 0) / 1400px; color: #2a180e; }
 .pane.brown { background: #6d3c2d url("enamel_brown.jpg") var(--cut, -160px -420px) / 1400px; }
+.pane.white { background: #dcd9d0 url("enamel_white.jpg") var(--cut, -90px -300px) / 1400px; color: #1f1a15; }
+.pane.metal { background: #b9bbbd url("aluminium.jpg") var(--cut, 0 0) / 1400px; color: #14130f; }
 .pane.dark { background: linear-gradient(160deg, #322c23, #262119 45%, #1f1b14); }
 .pane h2 { margin: 0; font: 600 17px/21px "Barlow Semi Condensed", sans-serif; letter-spacing: 0.10em; text-transform: uppercase; text-align: center; }
 .pane-row { display: flex; gap: 30px; align-items: center; justify-content: space-evenly; flex: 1; }
@@ -24,3 +26,15 @@
 .v-marks span { position: absolute; left: 0; transform: translateY(-50%); white-space: nowrap; cursor: pointer; opacity: 0.72; font: 600 14px/16px "Barlow Semi Condensed", sans-serif; }
 .v-marks span::before { content: ""; display: inline-block; width: 8px; height: 2px; margin-right: 5px; vertical-align: 4px; background: var(--mark); }
 .v-marks span.on { opacity: 1; }
+/* The mark an amplifier knob's numbers are read against. */
+.v-marked { padding-top: 13px; position: relative; }
+.v-marked::before { content: ""; position: absolute; left: 50%; top: 0; transform: translateX(-50%); border: 6px solid transparent; border-top: 10px solid var(--mark); border-bottom: 0; }
+/* A matrix: a line along each row from its input, and one down each column to its output, crossing under the knobs. */
+.v-matrix { display: grid; font: 600 15px/18px "Barlow Semi Condensed", sans-serif; letter-spacing: 0.05em; --line: linear-gradient(#a87a2c, #a87a2c); }
+.v-cell { display: flex; align-items: center; justify-content: center; }
+.v-in { justify-content: flex-end; }
+.v-out { align-items: flex-start; }
+.v-cross { background: var(--line) var(--x, center) center / var(--w, 100%) 4px no-repeat, var(--line) center var(--y, center) / 4px var(--h, 100%) no-repeat; }
+.v-right { --x: left; --w: 50%; } .v-top { --y: bottom; --h: 50%; }
+.v-start { background: var(--line) right center / 50% 4px no-repeat; }
+.v-end { background: var(--line) center top / 4px 50% no-repeat; }

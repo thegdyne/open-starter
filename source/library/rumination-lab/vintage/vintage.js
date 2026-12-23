@@ -1,6 +1,11 @@
 // The vintage set's controls. After page/parts/strips.js, vintage/strips.js and page/lab.js, with vintage.css:
 //
-//   Vintage.dial(state)                        the knob on its 0 to 10 dial
+//   Vintage.dial(state, { kind })              a knob on its 0 to 10 dial: the burgundy one, or kind "bar", black
+//   Vintage.knob(state, { kind, size })        a knob on its own: "spun", "scallop", "split", "mini", "amp" (its numbers
+//                                              turn, and are read against the mark above it) or "" for the burgundy one
+//   Vintage.toggle(state)                      a toggle switch, for two or three labels
+//   Vintage.matrix(sends, { ins, outs })       a grid of sends: sends[in][out] are states, 0 to 1. A socket is lit when
+//                                              something is sent from it or to it
 //   Vintage.button(state, { symbol: "rec" })   rec, play or stop: a toggle, or a trigger
 //   Vintage.slide(state)                       a slide switch, one position for each of the state's labels: 2, 3, 4, 5 or 7
 //   Vintage.rocker(state)                      the same as a rocker, for three labels
@@ -25,13 +30,59 @@ window.Vintage = (() => {
     return el;
   }
 
-  function dial(state, { size = 132 } = {}) {
-    const back = face("vintage_dial", size), front = make("v-turn");
-    back.el.append(front);
-    Lab.look({ knob: "vintage_knob" });
-    Lab.plainKnob(front, state, { size: size * 0.56, reset: () => state.reset() });
+  // The picture for a kind of knob, in `el`, turned by the state.
+  function turning(el, state, kind, size) {
+    Lab.look({ knob: "vintage_knob" + (kind && "_" + kind) });
+    Lab.plainKnob(el, state, { size, reset: () => state.reset() });
     Lab.look({ knob: null });
+    if (state.help) el.title = state.help;
+  }
+
+  function dial(state, { size = 132, kind = "" } = {}) {
+    const bar = kind === "bar", back = face(bar ? "vintage_dial_black" : "vintage_dial", size), front = make("v-turn"), part = bar ? 0.66 : 0.56;
+    Object.assign(front.style, { width: 100 * part + "%", height: 100 * part + "%", left: 50 * (1 - part) + "%", top: 50 * (1 - part) + "%" });
+    back.el.append(front);
+    turning(front, state, kind, size * part);
     return { el: named(state, back.el) };
+  }
+
+  function knob(state, { size = 80, kind = "" } = {}) {
+    const el = make("v-knob" + (kind === "amp" ? " v-marked" : "")), front = make("v-face");
+    el.style.width = front.style.width = front.style.height = size + "px";
+    front.style.cursor = "ns-resize";
+    turning(front, state, kind, size);
+    el.append(front);
+    return { el: named(state, el) };
+  }
+
+  function matrix(sends, { ins, outs, cell = 74, size = 40 }) {
+    const el = make("v-matrix");
+    el.style.gridTemplateColumns = `auto repeat(${outs.length + 1}, ${cell}px)`;
+    el.style.gridAutoRows = cell + "px";
+    const lamp = () => { const part = face("vintage_socket", Math.round(size * 0.85)); part.el.style.cursor = "default"; return part; };
+    const place = (child, row, column, className) => {
+      const box = make("v-cell " + className);
+      box.style.gridArea = `${row} / ${column}`;
+      box.append(child);
+      el.append(box);
+    };
+    const last = ins.length + 1;
+    const from = ins.map((name, i) => { const part = lamp(); place(make("v-name", name), i + 1, 1, "v-in"); place(part.el, i + 1, 2, "v-start"); return part; });
+    const to = outs.map((name, o) => { const part = lamp(); place(part.el, last, o + 3, "v-end"); place(make("v-name", name), last + 1, o + 3, "v-out"); return part; });
+    const show = () => {
+      from.forEach((part, i) => part.show(sends[i].some(s => s.getNormalisedValue() > 0) ? 1 : 0));
+      to.forEach((part, o) => part.show(sends.some(row => row[o].getNormalisedValue() > 0) ? 1 : 0));
+    };
+    sends.forEach((row, i) => row.forEach((state, o) => {
+      const front = make("v-face");
+      front.style.width = front.style.height = size + "px";
+      front.style.cursor = "ns-resize";
+      turning(front, state, "mini", size);
+      place(front, i + 1, o + 3, "v-cross" + (o === outs.length - 1 ? " v-right" : "") + (i === 0 ? " v-top" : ""));
+      state.valueChangedEvent.addListener(show);
+    }));
+    show();
+    return { el };
   }
 
   function button(state, { symbol, width = 56 }) {
@@ -76,6 +127,7 @@ window.Vintage = (() => {
   // More positions make a longer switch, so their names stay apart.
   const slide = (state, { width = [42, 42, 42, 50, 62][Math.min(state.labels.length, 5) - 1] } = {}) => positions("vintage_slide", state, width, 0.272);
   const rocker = (state, { width = 56 } = {}) => positions("vintage_rocker", state, width, 0.27);
+  const toggle = (state, { width = 58 } = {}) => positions("vintage_toggle", state, width, 0.30);
 
   function screws(pane, { size = 17 } = {}) {
     const made = [0, 1, 2, 3].map(i => {
@@ -87,5 +139,5 @@ window.Vintage = (() => {
     pane.prepend(...made);
   }
 
-  return { face, dial, button, slide, rocker, screws };
+  return { face, dial, knob, button, slide, rocker, toggle, matrix, screws };
 })();

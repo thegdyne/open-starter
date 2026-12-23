@@ -6,7 +6,8 @@ The starter's releases: each heading is a tag, `starter-<version>`, on the merge
 ## Unreleased
 
 - Library: a vintage set, apart from the shared parts (`blender/vintage.py`, shown in `vintage/gallery.html`): brass screw,
-  burgundy knob and dial, square buttons, rocker, slide switch, cream and brown enamel. No plugin carries it yet.
+  burgundy knob and dial, five black knobs, a numbered dial, square buttons, rocker, slide and toggle
+  switches, a send matrix, and panes of enamel and brushed aluminium. No plugin carries it yet.
 - Spectral freeze: what is frozen is kept when the host changes its buffer size or restarts its audio. It was lost.
 - Slice deck: a broken value (not a number) coming in is silence, in release builds too. The checks used `std::isfinite`,
   which fast maths takes out; they use `isSane` now.

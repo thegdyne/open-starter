@@ -1,14 +1,14 @@
-# Renders the vintage set with Blender: burgundy Bakelite, tarnished brass and chipped enamel, after 1950s tape
-# recorders. The parts, colours and wear are in vintage.json. From the top of the repo:
+# Renders the vintage set with Blender: Bakelite, tarnished brass, chipped enamel and brushed aluminium, after old
+# tape recorders, amplifiers and modular synths. The parts, colours and wear are in vintage.json. From the top of the repo:
 #
 #   blender --background --python-exit-code 1 --python source/library/rumination-lab/blender/vintage.py -- --all
 #
-#   --only <id> renders one part or surface, --samples 32 is a quick look, --force renders what is unchanged too.
+#   --new renders only what has no picture yet, --only <id> one part or surface, --samples 32 is a quick look, --force renders what is unchanged too.
 #
 # It is apart from build_library.py because that re-renders every picture when its script or theme.json changes. It
 # borrows that script's light, so the two sets sit together. Pictures go in vintage/, not page/, because every plugin
 # carries all of page/. vintage/gallery.html shows them.
-import argparse, hashlib, json, math, os, sys
+import argparse, ast, hashlib, json, math, os, sys
 import bpy
 from mathutils import Matrix
 
@@ -106,8 +106,8 @@ def hairlines(n, place, turn, low=0.66, high=0.72):
     return n.span(n.noise(n.stretch(place, (0.9, 34, 1), math.radians(turn)), 1.4, 2.0, 0.35), low, high)
 
 
-def bakelite(theme, colour="burgundy", shift=0.0):
-    # Moulded and polished once: a faint marbling, dull where fingers have been, dust in the corners.
+def bakelite(theme, colour="burgundy", shift=0.0, worn="#8a4a4c", polish=1.0):
+    # Moulded and polished once: a faint marbling, dull where fingers have been, dust in the corners. polish 0 is matt.
     n = lib.Nodes("Bakelite")
     normal, corner, crevice = surface(n, 0.035, 0.22)
     place = local(n, shift)
@@ -115,12 +115,12 @@ def bakelite(theme, colour="burgundy", shift=0.0):
     base = n.blend(1.0, lib.srgb(theme[colour]), n.ramp(marble, [(0.30, (0.62, 0.55, 0.55, 1)), (0.52, (1, 1, 1, 1)), (0.72, (1.45, 1.30, 1.25, 1))]), "MULTIPLY")
     rubbed = n.noise(place, 5.5, 5.0, 0.6)
     lines = n.maths("MAXIMUM", hairlines(n, place, 28), hairlines(n, place, -51))
-    base = n.blend(n.maths("MULTIPLY", corner, 0.30), base, lib.srgb("#8a4a4c"))
+    base = n.blend(n.maths("MULTIPLY", corner, 0.30), base, lib.srgb(worn))
     dust = n.maths("MULTIPLY", crevice, n.span(n.noise(place, 9.0, 4.0), 0.32, 0.62, 0.25, 0.75))
     base = n.blend(dust, base, lib.srgb("#5a4634"))
-    rough = n.maths("ADD", n.span(rubbed, 0.35, 0.68, 0.17, 0.40), n.maths("ADD", n.maths("MULTIPLY", lines, 0.14), n.maths("MULTIPLY", dust, 0.4)))
+    rough = n.maths("ADD", n.span(rubbed, 0.35, 0.68, 0.17 + 0.25 * (1 - polish), 0.40 + 0.15 * (1 - polish)), n.maths("ADD", n.maths("MULTIPLY", lines, 0.14), n.maths("MULTIPLY", dust, 0.4)))
     bumps = n.maths("SUBTRACT", n.maths("MULTIPLY", n.noise(place, 34.0, 3.0), 0.5), n.maths("MULTIPLY", lines, 0.5))
-    return n.finish(Base_Color=base, Roughness=rough, Coat_Weight=n.span(dust, 0.0, 0.5, 0.55, 0.0), Coat_Roughness=0.09,
+    return n.finish(Base_Color=base, Roughness=rough, Coat_Weight=n.span(dust, 0.0, 0.5, 0.55 * polish, 0.0), Coat_Roughness=0.09,
                     Specular_IOR_Level=0.55, Normal=n.bump(bumps, 0.10, 0.012, normal))
 
 
@@ -157,6 +157,29 @@ def old_metal(theme, polish=0.5, spun=False, shift=0.0, kind="old_brass", dulled
 
 def chrome(theme, polish=0.7, shift=0.0):
     return old_metal(theme, polish, shift=shift, kind="chrome", dulled="chrome_dull", shine="#f4f6f8")
+
+
+def spun_metal(theme, shift=0.0):
+    return old_metal(theme, 0.95, spun=True, shift=shift, kind="chrome", dulled="chrome_dull", shine="#f4f6f8")
+
+
+def black(theme, shift=0.0, polish=1.0):
+    return bakelite(theme, "bakelite", shift, worn="#4a4640", polish=polish)
+
+
+def brushed(theme, colour):
+    # Aluminium, brushed along X: long fine lines, a few deeper ones, fingermarks.
+    n = lib.Nodes("Brushed")
+    place = n.add("ShaderNodeNewGeometry").outputs["Position"]
+    fine = n.noise(n.stretch(place, (0.35, 85, 1)), 1.0, 5.0, 0.7)
+    broad = n.noise(n.stretch(place, (0.12, 14, 1)), 1.0, 4.0, 0.6)
+    marks = n.noise(place, 0.7, 5.0, 0.6)
+    deep = n.span(n.noise(n.stretch(place, (0.25, 48, 1)), 1.7, 2.0, 0.3), 0.69, 0.74)
+    grain = n.maths("ADD", n.maths("MULTIPLY", fine, 0.6), n.maths("MULTIPLY", broad, 0.4))
+    tone = n.blend(1.0, lib.srgb(theme[colour]), n.ramp(grain, [(0.34, (0.66, 0.66, 0.66, 1)), (0.66, (1.12, 1.12, 1.12, 1))]), "MULTIPLY")
+    tone = n.blend(n.maths("MULTIPLY", deep, 0.35), tone, lib.srgb(theme["chrome_dull"]))
+    rough = n.maths("ADD", n.span(grain, 0.35, 0.65, 0.42, 0.28), n.span(marks, 0.50, 0.70, 0.0, 0.12))
+    return n.finish(Base_Color=tone, Metallic=1.0, Roughness=rough, Normal=n.bump(n.maths("SUBTRACT", grain, deep), 0.22, 0.012))
 
 
 def enamel(theme, colour, chips=0.62, grime=0.5, part=False):
@@ -321,24 +344,154 @@ def slide(theme, at, comp):
     return parts + [wall, lever, grip, line]
 
 
+def knob_spun(theme, at, comp):
+    # Tall and fluted, on a wide skirt with a white line; a spun aluminium cap sunk in its top.
+    plastic = black(theme)
+    rim = rounded([(0, 0.74), (0.55, 0.74), (0.565, 0.83), (0.64, 0.83), (0.675, 0.76), (0.675, 0.55), (0, 0.55)], 0.03)
+    return [lathe(rounded([(0, 0.12), (0.965, 0.09), (1.0, 0.0), (0, 0.0)], 0.04), plastic),
+            lib.fluted(0.75, 0.08, 0.72, 0.69, 28, 0.07, plastic), lathe(rim, plastic),
+            lathe(rounded([(0, 0.755), (0.54, 0.755), (0.545, 0.70), (0, 0.70)], 0.02), spun_metal(theme, 1)),
+            lib.slab(0, 0.87, 0.05, 0.24, 0.07, 0.125, lib.plain(theme["dial"], 0.5, glow=0.25), 0.02)]
+
+
+def knob_scallop(theme, at, comp):
+    # Eight finger scoops round a glossy black grip, a big spun cap, and a white dot on the grip and on the skirt.
+    plastic, white = black(theme, 3), lib.plain(theme["dial"], 0.5, glow=0.25)
+    edge = []
+    for k in range(320):
+        a = 2 * math.pi * k / 320
+        r = 0.83 - 0.11 * (0.5 - 0.5 * math.cos(8 * a)) ** 1.4
+        edge.append((r * math.cos(a), r * math.sin(a)))
+    return [lathe(rounded([(0, 0.17), (0.78, 0.17), (0.97, 0.08), (1.0, 0.0), (0, 0.0)], 0.05), plastic),
+            soften(lib.prism(edge, 0.08, 0.66, plastic)),
+            lathe(rounded([(0, 0.685), (0.52, 0.685), (0.54, 0.60), (0, 0.60)], 0.03), spun_metal(theme, 4)),
+            lib.disc(0.055, 0.60, 0.672, white, at=(0, 0.675)), lib.disc(0.050, 0.05, 0.135, white, at=(0, 0.915))]
+
+
+def knob_split(theme, at, comp):
+    # Matt black, its top in two halves with a step between them that points, a notch in the skirt and a white square.
+    plastic = black(theme, 6, polish=0.15)
+    skirt = lathe(rounded([(0, 0.13), (0.95, 0.11), (1.0, 0.0), (0, 0.0)], 0.05), plastic)
+    lib.cut(skirt, 0, 0.95, 0.055, 0.24, -0.2, 1.0)
+    half = [(0.795 * math.cos(math.radians(a)), 0.795 * math.sin(math.radians(a))) for a in range(90, 271, 3)]
+    # The cutter comes too, so the notch turns with the knob.
+    return [skirt, skirt.modifiers["Cut"].object, lib.fluted(0.86, 0.09, 0.62, 0.81, 16, 0.06, plastic),
+            soften(lib.prism(half, 0.55, 0.70, plastic)),
+            lib.slab(0.075, 0.70, 0.12, 0.12, 0.58, 0.632, lib.plain(theme["dial"], 0.5, glow=0.25), 0.005)]
+
+
+def knob_bar(theme, at, comp):
+    # A glossy bar to hold, narrowing to a pointer, across a low dome. It goes on dial_black, at 0.66 of its size.
+    plastic = black(theme, 8)
+    side = [(0.20, -0.93), (0.27, -0.50), (0.22, 0.25), (0.11, 0.76), (0.035, 0.96)]
+    outline = [(0, -0.93)] + side + [(-x, y) for x, y in reversed(side)] + [(0, -0.93)]
+    bar = lib.prism(rounded(outline, 0.12)[:-1], 0.05, 0.72, plastic)
+    return [lathe(rounded([(0, 0.34), (0.55, 0.30), (0.90, 0.14), (0.97, 0.0), (0, 0.0)], 0.12), plastic),
+            lib.smooth(bar, None, 0.05), lib.slab(0, 0.77, 0.035, 0.28, 0.70, 0.735, lib.plain(theme["dial"], 0.5, glow=0.3), 0.015)]
+
+
+def dial_black(theme, at, comp):
+    # A glossy black skirt with 0 to 10 in white, for the bar knob. It stays still.
+    white = lib.plain(theme["dial"], 0.5, glow=0.15)
+    parts = [lathe(rounded([(0, 0.10), (0.70, 0.10), (0.97, 0.05), (1.0, 0.0), (0, 0.0)], 0.03), black(theme, 9))]
+    for k in range(11):
+        a = math.radians(225 - 27 * k)
+        number = lib.engraved(str(k), 0.25, 0.03, 0.112, white)
+        number.location.x, number.location.y = 0.835 * math.cos(a), 0.835 * math.sin(a)
+        parts.append(number)
+    return parts
+
+
+def knob_amp(theme, at, comp):
+    # A guitar amplifier's: the numbers are on the skirt and turn with it, read against a mark above the knob.
+    plastic, white = black(theme, 11), lib.plain(theme["dial"], 0.5, glow=0.15)
+    parts = [lathe(rounded([(0, 0.17), (0.60, 0.16), (0.96, 0.07), (1.0, 0.0), (0, 0.0)], 0.04), plastic),
+             lib.fluted(0.54, 0.10, 0.74, 0.48, 26, 0.07, plastic),
+             lathe(rounded([(0, 0.755), (0.41, 0.755), (0.425, 0.70), (0, 0.70)], 0.02), spun_metal(theme, 7))]
+    for k in range(11):
+        # At k tenths of its travel the knob has turned 27k - 135 degrees clockwise, and k is at the top.
+        angle = 27 * k - 45
+        number = lib.engraved(str(k), 0.27, 0.05, 0.165, white)
+        number.location.x, number.location.y = 0.775 * math.cos(math.radians(angle)), 0.775 * math.sin(math.radians(angle))
+        number.rotation_euler = (0, 0, math.radians(angle - 90))
+        parts.append(number)
+    return parts
+
+
+def knob_mini(theme, at, comp):
+    # A modular synth's: a small round-topped black cap with a white dot, on a nickel washer. For grids of them.
+    dome = rounded([(0, 0.98), (0.42, 0.95), (0.70, 0.78), (0.80, 0.50), (0.83, 0.08), (0, 0.08)], 0.16)
+    return [lathe(rounded([(0, 0.12), (0.96, 0.12), (1.0, 0.0), (0, 0.0)], 0.04), chrome(theme, 0.7, 2)), lathe(dome, black(theme, 13)),
+            lib.disc(0.095, 0.50, 0.93, lib.plain(theme["dial"], 0.5, glow=0.35), at=(0, 0.52))]
+
+
+def socket(theme, at, comp):
+    # A jack socket with a ring of light round it, for the ends of a matrix's rows and columns: off, and with sound there.
+    ring = [(math.cos(2 * math.pi * k / 96), math.sin(2 * math.pi * k / 96)) for k in range(96)]
+    glow = lib.plain(theme[comp["colour"]], 0.3, glow=6.0) if at > 0.5 else lib.plain("#2a241c", 0.2, coat=0.6)
+    body = rounded([(0, -0.34), (0.40, -0.34), (0.40, 0.36), (0.60, 0.36), (0.64, 0.14), (0.97, 0.14), (1.0, 0.0), (1.0, -0.40), (0, -0.40)], 0.03)
+    return [lathe(body, chrome(theme, 0.75, 5)), lib.disc(0.41, -0.36, -0.20, lib.plain("#050403", 0.9)),
+            lib.band([(0.86 * x, 0.86 * y) for x, y in ring], [(0.71 * x, 0.71 * y) for x, y in ring], 0.10, 0.165, glow)]
+
+
+def toggle(theme, at, comp):
+    # A toggle switch on its hexagon nut: up, middle (end on) and down.
+    metal, bright = chrome(theme, 0.65, 12), chrome(theme, 0.9, 14)
+    nut = [(0.68 * math.cos(math.radians(a)), 0.68 * math.sin(math.radians(a))) for a in range(0, 360, 60)]
+    bat = lathe(rounded([(0, 1.14), (0.15, 1.13), (0.185, 0.95), (0.105, 0.10), (0.105, 0.0), (0, 0.0)], 0.08), bright, 64)
+    bat.matrix_world = Matrix.Translation((0, 0, 0.24)) @ turned((at - 0.5) * 92, "X")
+    return [lathe(rounded([(0, 0.05), (0.80, 0.05), (0.82, 0.0), (0, 0.0)], 0.02), metal), soften(lib.prism(nut, 0.03, 0.20, metal)),
+            lathe(rounded([(0, 0.30), (0.40, 0.30), (0.43, 0.15), (0, 0.15)], 0.03), metal),
+            lathe(rounded([(0, 0.40), (0.20, 0.38), (0.30, 0.28), (0, 0.28)], 0.06), bright), bat]
+
+
 PARTS = {"vintage_screw": screw, "vintage_knob": knob, "vintage_dial": dial, "vintage_button": button, "vintage_rocker": rocker,
-         "vintage_slide": slide}
-ROUND = ("vintage_screw", "vintage_knob", "vintage_dial")
+         "vintage_slide": slide,
+         "vintage_knob_spun": knob_spun, "vintage_knob_scallop": knob_scallop, "vintage_knob_split": knob_split,
+         "vintage_knob_bar": knob_bar, "vintage_dial_black": dial_black, "vintage_knob_amp": knob_amp,
+         "vintage_knob_mini": knob_mini, "vintage_socket": socket, "vintage_toggle": toggle}
+TURNS = tuple(kind for kind in PARTS if kind.startswith("vintage_knob"))
+ROUND = TURNS + ("vintage_screw", "vintage_dial", "vintage_dial_black", "vintage_socket")
+# Cropped to one unit each way, not to what the first frame fills.
+WHOLE = ROUND + ("vintage_toggle",)
 
 
 # ---- pictures ----
 
+def recipe(make, plan, theme):
+    # Only what this picture is made from: the functions `make` uses, and the colours they or its plan name. So adding
+    # a part, or changing another one, doesn't render this one again.
+    source = open(os.path.abspath(__file__)).read()
+    written = {f.name: f for f in ast.parse(source).body if isinstance(f, ast.FunctionDef)}
+    used, words, todo = {}, {v for v in plan.values() if isinstance(v, str)}, [make.__name__]
+    while todo:
+        name = todo.pop()
+        if name in used:
+            continue
+        used[name] = ast.get_source_segment(source, written[name])
+        for node in ast.walk(written[name]):
+            if isinstance(node, ast.Name) and node.id in written:
+                todo.append(node.id)
+            elif isinstance(node, ast.Constant) and isinstance(node.value, str):
+                words.add(node.value)
+    code = hashlib.sha256(json.dumps(used, sort_keys=True).encode()).hexdigest()
+    return {"render": theme["render"], "palette": {k: v for k, v in theme["palette"].items() if k in words}, "script": code}
+
+
 def render_part(scene, comp, theme, force):
     # build_library.py's own strips, with this set's shapes.
     make = PARTS[comp["type"]]
+    theme = recipe(make, comp, theme)
     lib.CONTROLS[comp["type"]] = lambda colours, at: make(colours, at, comp)
-    if comp["type"] == "vintage_knob" and comp["type"] not in lib.TURNS:
+    if comp["type"] in TURNS and comp["type"] not in lib.TURNS:
         lib.TURNS += (comp["type"],)
     lib.render_strip(scene, comp, theme, OUT, force)
 
 
 def render_surface(scene, piece, theme, force):
-    # A flat piece of enamel, lit as the walnut boards are.
+    # A flat piece of enamel or metal, lit as the walnut boards are.
+    metal = piece.get("finish") == "brushed"
+    theme = recipe(brushed if metal else enamel, piece, theme)
     picture = os.path.join(OUT, piece["id"] + ".jpg")
     same, done = lib.up_to_date(piece["id"], piece, theme, picture, force)
     if same:
@@ -348,7 +501,8 @@ def render_surface(scene, piece, theme, force):
     w, h, (x, y) = piece["width"] / 100, piece["height"] / 100, piece["at"]
     lib.new_scene(scene, max(w, h), sun=2.75, sky=0.55, fill=False)
     scene.camera.location = (x, y, 20)
-    lib.slab(x, y, w + 1, h + 1, 0, 0.50, enamel(theme["palette"], piece["colour"], piece["chips"], piece["grime"]))
+    lib.slab(x, y, w + 1, h + 1, 0, 0.50, brushed(theme["palette"], piece["colour"]) if metal
+             else enamel(theme["palette"], piece["colour"], piece["chips"], piece["grime"]))
     scene.render.resolution_x, scene.render.resolution_y = piece["width"] * scale, piece["height"] * scale
     image = scene.render.image_settings
     image.file_format, image.color_mode, image.quality = "JPEG", "RGB", 90
@@ -368,7 +522,7 @@ def write_crops(parts):
             continue
         # A round part is one unit in radius, whichever way its pointer is.
         edge = round((1 - 2 / lib.TILE_UNITS) / 2, 4)
-        crop = [edge, edge, round(1 - 2 * edge, 4), round(1 - 2 * edge, 4)] if p["type"] in ROUND else lib.solid_part(picture, p["tile"])
+        crop = [edge, edge, round(1 - 2 * edge, 4), round(1 - 2 * edge, 4)] if p["type"] in WHOLE else lib.solid_part(picture, p["tile"])
         page[p["id"]] = {"file": "../../vintage/" + p["id"] + "_strip.png", "frames": p["frames"], "part": crop, "round": p["type"] in ROUND}
     with open(os.path.join(OUT, "strips.js"), "w") as f:
         f.write("// Generated by vintage.py. Do not edit.\nObject.assign(window.RUMINATION_STRIPS, " + json.dumps(page) + ");\n")
@@ -378,28 +532,28 @@ def main():
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     p = argparse.ArgumentParser()
     p.add_argument("--all", action="store_true")
+    p.add_argument("--new", action="store_true")
     p.add_argument("--only", default="")
     p.add_argument("--force", action="store_true")
     p.add_argument("--samples", type=int, default=0)
     args = p.parse_args(argv)
     theme, plan = (json.load(open(os.path.join(HERE, name))) for name in ("theme.json", "vintage.json"))
     known = [piece["id"] for piece in plan["parts"] + plan["surfaces"]]
-    if not args.all and args.only not in known:
-        p.error("say what to render: --all, or --only with one of " + ", ".join(known))
+    if not (args.all or args.new) and args.only not in known:
+        p.error("say what to render: --all, --new, or --only with one of " + ", ".join(known))
     theme["palette"].update(plan["palette"])
     if args.samples:
         theme["render"]["samples"] = args.samples
-    # Part of what a picture is made from, so changing this script renders it again.
-    theme["script"] = hashlib.sha256(open(os.path.abspath(__file__), "rb").read()).hexdigest()
     os.makedirs(os.path.join(HERE, ".cache"), exist_ok=True)
     os.makedirs(OUT, exist_ok=True)
     scene = bpy.context.scene
     lib.configure(scene, theme["render"])
+    asked = lambda piece, ending: args.all or args.only == piece["id"] or (args.new and not os.path.exists(os.path.join(OUT, piece["id"] + ending)))
     for comp in plan["parts"]:
-        if args.all or args.only == comp["id"]:
+        if asked(comp, "_strip.png"):
             render_part(scene, comp, theme, args.force)
     for piece in plan["surfaces"]:
-        if args.all or args.only == piece["id"]:
+        if asked(piece, ".jpg"):
             render_surface(scene, piece, theme, args.force)
     write_crops(plan["parts"])
 
