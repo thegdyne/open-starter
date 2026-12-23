@@ -198,6 +198,25 @@ TEST_CASE ("Deck in time: a change of tempo stretches the same sound, its hits s
     CHECK (song.clicksOffBy (from) < 5.0);
 }
 
+TEST_CASE ("Deck in time: back at the recorded tempo after a stretch, its hits are on the beat at once", "[library][clock]")
+{
+    // It played 11 ms late until the loop next came round: the last stretched grain was that far off, and at the
+    // recorded tempo every grain carried on from the one before.
+    for (const auto bpm : { 100.0, 140.0 })
+    {
+        CAPTURE (bpm);
+        Song song;
+        song.fourBars();   // to beat 20.5
+        song.host.tempo = [bpm] (double) { return bpm; };
+        song.run (4.0 * 60.0 / bpm);   // to 24.5, between two hits
+        song.host.tempo = [] (double) { return 120.0; };
+        const auto from = song.heard.size();
+        song.run (5.0);   // to 34.5: the loop comes round at 36
+        CHECK (song.offBy (4.0) < 1.0);
+        CHECK (song.clicksOffBy (from) < 2.0);
+    }
+}
+
 TEST_CASE ("Deck in time: Position moving doesn't lose the beat, and slides over the sound in beats", "[library][clock]")
 {
     Song song;
