@@ -15,6 +15,7 @@
 // Every grain is placed where its waveform best continues the one before (WSOLA: searched up to 11 ms either way), so
 // held notes don't beat or cancel, and a stretch sounds like the sound itself, only slower or faster. A hit is played
 // once, sharp: the grain before it stops where the hit begins, and the hit starts its own grain, which rises in 3 ms.
+// That holds wherever the hit falls: at the loop's join, where the playhead cuts to, or as the speed changes.
 // At Speed 1 and Pitch 0 every grain continues the last exactly: the sound itself. Pitched up, each grain is read
 // through a filter as wide as its step, so it doesn't alias. Speed glides, so turning it never jumps.
 //
@@ -285,6 +286,7 @@ public:
 
         // The scan walks through the window and goes round.
         scan += speed + trim;
+        walked += std::abs (speed + trim);
         if (scan >= begin + length)
             scan = begin + std::fmod (scan - begin, std::max (1.0, length));
         else if (scan < begin)
@@ -469,6 +471,7 @@ private:
             sharpNext = false;
             start (target, span, grainStep, weight, true, left, right);
             lastStart = target;
+            soundedTo = backwards ? -1e18 : target + hop * baseStep;
             return;
         }
         if (cloud > 0.25)
@@ -476,6 +479,7 @@ private:
             // Sprayed this far, lining up is lost in it: placed by the scan alone.
             start (target + spray * (noise() * 2.0 - 1.0), span, grainStep, weight, false, left, right);
             lastStart = -1.0;
+            soundedTo = -1e18;
             return;
         }
         place (buffer, target, moving, baseStep, span, hop, grainStep, weight, left, right, spray);
@@ -497,19 +501,28 @@ private:
     {
         const auto reach = std::min (widest, std::max (16.0, span / 2.0));
         const auto sprayed = [&] (double at) { return spray > 0.0 ? at + spray * (noise() * 2.0 - 1.0) : at; };
-        const auto natural = lastStart + hop * baseStep;
+        const auto plain = std::abs (moving - 1.0) < 1e-9 && std::abs (baseStep - 1.0) < 1e-9;
+        auto natural = lastStart + hop * baseStep;
+        if (! plain && lastStart > -0.5)
+            natural = target + std::remainder (natural - target, std::max (1.0, length));   // going round the loop isn't a jump
         // How far the last grain's continuation is from the scan, past what Speed and Pitch apart account for.
         const auto jumped = lastStart < -0.5 || std::abs (natural - target) - hop * std::abs (moving - baseStep) > 4.0 * reach;
-        if (jumped || (std::abs (moving - 1.0) < 1e-9 && std::abs (baseStep - 1.0) < 1e-9))
+        if (jumped || plain)
         {
             // The first grain, one after a jump (the window moved, or went round), or Speed 1 at Pitch 0: no searching.
             // Following, a stretch can have left the last grain off the playhead: over 1 ms, this one goes back to it.
             const auto astray = settings.follow && std::abs (natural - target) > 0.001 * rate;
             const auto at = jumped || astray ? target : natural;
             start (sprayed (at), span, grainStep, weight, false, left, right);
+            // Carrying on from the last grain, within 1 ms, round the loop or not: all it reads is heard as it is.
+            const auto carries = lastStart > -0.5 && std::abs (std::remainder (at - natural, std::max (1.0, length))) <= 0.001 * rate;
+            soundedTo = carries && baseStep > 0.0 ? at + hop * baseStep : -1e18;
             lastStart = at;
             return;
         }
+
+        const auto sounded = soundedTo > -1e17 ? target + std::remainder (soundedTo - target, std::max (1.0, length)) : -1e18;
+        soundedTo = -1e18;
 
         // Where to look, kept inside the window when it has room, so a grain near its start isn't taken from its end.
         auto lowest = target - reach, highest = target + reach;
@@ -521,7 +534,7 @@ private:
         }
         if (baseStep > 0.0)
         {
-            const auto hit = hitNear (buffer, target - hop * std::abs (moving), target + span * baseStep, span);
+            const auto hit = hitNear (buffer, target - hop * std::abs (moving), target + span * baseStep, span, sounded);
             if (hit > -1e17 && hit <= target + 1.0)
             {
                 for (auto& g : grains)
@@ -530,6 +543,8 @@ private:
                 start (hit, span, grainStep, weight, true, left, right);
                 lastStart = hit;
                 playedHit = hit;
+                playedAt = walked;
+                soundedTo = hit + hop * baseStep;
                 return;
             }
             if (hit > -1e17)
@@ -595,9 +610,18 @@ private:
     }
 
     // Where a hit begins between from and to, if one does and it hasn't been played: the sound over 2 ms jumping to 8
-    // times what it was over the 20 ms before, and loud enough to hear. The first one found.
-    double hitNear (const Buffer& buffer, double from, double to, double span) noexcept
+    // times what it was over the 20 ms before, and loud enough to hear. The first one found. One is played if it is within
+    // a grain of the hit last played, the short way round the loop, until the playhead has gone half way round; or if it
+    // lies before `sounded`, up to where the grain before has let everything be heard.
+    double hitNear (const Buffer& buffer, double from, double to, double span, double sounded) noexcept
     {
+        const auto comesRound = length > 2.0 * (to - from);   // else a loop so short that a hit never leaves what is looked at
+        const auto wasPlayed = [&] (double at) {
+            if (playedHit < -1e17)
+                return false;
+            return comesRound ? walked - playedAt < 0.5 * length && std::abs (std::remainder (at - playedHit, length)) < span
+                              : std::abs (at - playedHit) < span;
+        };
         // The sound's energy in 2 ms blocks, every 4th sample, from 20 ms before `from`: each block against the ten
         // before it.
         const auto small = 0.002 * rate;
@@ -620,8 +644,13 @@ private:
         for (int b = before; b < blocks; ++b)
         {
             const auto at = from + (b - before) * small, now = hitBlocks[static_cast<std::size_t> (b)];
-            if (std::abs (at - playedHit) >= span && now > 1e-4 && now > 8.0 * earlier / before)
-                return at;
+            if (now > 1e-4 && now > 8.0 * earlier / before && ! wasPlayed (at))
+            {
+                if (at + small > sounded)
+                    return at;
+                playedHit = at;
+                playedAt = walked;
+            }
             earlier += now - hitBlocks[static_cast<std::size_t> (b - before)];
         }
         return -1e18;
@@ -792,6 +821,8 @@ private:
     std::uint32_t run = 0;
     bool wasPlaying = false;
     double cleanSpan = 2048.0, widest = 512.0, lastStart = -1.0, playedHit = -1e18;
+    double walked = 0.0, playedAt = 0.0;   // how far the playhead has gone, and had when that hit was played
+    double soundedTo = -1e18;              // the last grain, and those before it, let all up to here be heard as it is
     std::array<float, 4096> region {};
     std::array<double, 1024> hitBlocks {};
     double toBegin = 0.0, begin = 0.0, toLength = 1.0, length = 1.0, scan = 0.0, untilNext = 0.0;
