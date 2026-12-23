@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Clock Check</title>
+<script type="module" src="./plugin/plugin.js"></script>
+<style>
+  body { margin: 0; padding: 20px 24px; background: #14201a; color: #f2e8cf; font: 18px system-ui, sans-serif; user-select: none; }
+  h1 { margin: 0 0 10px; font-size: 22px; }
+  #state { font-size: 30px; font-weight: 700; }
+  #state.on { color: #7fe0a0; }
+  table { width: 100%; margin: 12px 0; border-collapse: collapse; }
+  td { padding: 3px 0; }
+  td:last-child { text-align: right; font-variant-numeric: tabular-nums; }
+  label { display: flex; gap: 14px; align-items: center; position: relative; }
+  input { flex: 1; }
+</style>
+</head>
+<body>
+<h1 class="nameplate">Clock Check</h1>
+<div id="state">STOPPED</div>
+<table>
+  <tr><td>Beat in the bar</td><td id="beat">-</td></tr>
+  <tr><td>Tempo and meter</td><td id="tempo">-</td></tr>
+  <tr><td>Starts, stops, jumps</td><td id="counts">-</td></tr>
+  <tr><td>Largest correction</td><td id="nudge">-</td></tr>
+  <tr><td>Host doesn't give</td><td id="missing">-</td></tr>
+</table>
+<label id="levelRow">Click <input id="level" type="range" min="0" max="1" step="0.001" value="0.7"></label>
+<script>
+const at = id => document.getElementById(id);
+addEventListener("DOMContentLoaded", () => {
+  if (!window.plugin) return;
+  const slider = at("level"), listeners = [];
+  const control = {
+    getNormalisedValue: () => Number(slider.value),
+    setNormalisedValue: v => { slider.value = v; listeners.forEach(fn => fn()); },
+    valueChangedEvent: { addListener: fn => listeners.push(fn) },
+  };
+  slider.addEventListener("input", () => listeners.forEach(fn => fn()));
+  window.plugin.link("level", control, at("levelRow"));
+  window.plugin.onLive(live => {
+    if (!live.clock) return;
+    const [playing, following, beat, bpm, top, bottom, starts, stops, jumps, nudge, ...gives] = live.clock;
+    at("state").textContent = following ? "FOLLOWING" : playing ? "PLAYING, NO BEAT GIVEN" : "STOPPED";
+    at("state").className = following ? "on" : "";
+    at("beat").textContent = following ? Math.floor(beat + 0.001) : "-";
+    at("tempo").textContent = bpm.toFixed(2) + " bpm, " + (top ? top + "/" + bottom : "no meter");
+    at("counts").textContent = [starts, stops, jumps].join(", ");
+    at("nudge").textContent = nudge.toFixed(2) + " ms";
+    const names = ["tempo", "place", "bar", "meter", "cycle"].filter((_, i) => !gives[i]);
+    at("missing").textContent = names.length ? names.join(", ") : "nothing";
+  });
+});
+</script>
+</body>
+</html>
