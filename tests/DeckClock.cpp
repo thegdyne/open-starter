@@ -356,6 +356,33 @@ TEST_CASE ("Deck in time: hits sharp: a stretched hit is as loud as it was recor
         }
 }
 
+TEST_CASE ("Deck in time: at Speed 2 a one bar loop comes round twice in a bar, each hit once, on its half beat", "[library][clock]")
+{
+    Song song;
+    song.oneBar();
+    song.host.playing = false;
+    song.s.speed = 2.0;
+    song.run (0.5);
+    song.host.beat = 40.0;
+    song.host.playing = true;
+    const auto from = song.heard.size();
+    song.run (4.2);
+    CHECK (std::abs (song.read().beats - 4.0) < 1e-6);
+    for (std::size_t half = 1; half < 16; ++half)
+    {
+        CAPTURE (half);
+        const auto due = from + half * 12000;   // at 120
+        auto at = due - 1920;
+        while (at < due + 1920 && std::abs (song.heard[at]) < 0.15f)
+            ++at;
+        CHECK (std::abs (static_cast<double> (at) - static_cast<double> (due)) < 240.0);   // 5 ms
+        auto after = 0.0f;
+        for (auto i = due + 480; i < due + 1920; ++i)
+            after = std::max (after, std::abs (song.heard[i]));
+        CHECK (after < 0.1f);
+    }
+}
+
 TEST_CASE ("Deck in time: Position moving doesn't lose the beat, and slides over the sound in beats", "[library][clock]")
 {
     Song song;
