@@ -394,3 +394,43 @@ TEST_CASE ("Deck in time: Size steps through 1, 2, 4 and 8 bars, and never past 
         CHECK (std::abs (song.read().beats - beats) < 1e-6);
     }
 }
+
+TEST_CASE ("Deck in time: Position at either end keeps the loop's length and its beats", "[library][clock]")
+{
+    // Five seconds of nothing, then the host plays and four bars are recorded: the loop is all the beats there are.
+    Song song;
+    song.host.playing = false;
+    song.run (5.0);
+    song.press();
+    song.host.playing = true;
+    song.run (7.8);
+    song.letGo();
+    song.run (0.4);
+    const auto begin = song.read().begin;
+    const auto cuts = song.read().cuts;
+    CHECK (std::abs (song.read().beats - 16.0) < 1e-6);
+    for (const auto position : { 0.45, 0.7, 1.0, 0.2, 0.0 })
+    {
+        CAPTURE (position);
+        song.s.position = position;
+        song.run (0.3);
+        CHECK (std::abs (song.read().beats - 16.0) < 1e-6);
+        CHECK (std::abs (song.read().begin - begin) < 1e-9);
+        CHECK (song.offBy (0.0) < 1.0);
+    }
+    CHECK (song.read().cuts == cuts);
+}
+
+TEST_CASE ("Deck in time: with more recorded than the loop, Position reaches all of it and no further", "[library][clock]")
+{
+    Song song;
+    song.fourBars();   // beats 4 to 20, recorded from 0
+    song.s.position = 0.0;
+    song.run (0.3);
+    CHECK (std::abs (song.read().beats - 16.0) < 1e-6);
+    CHECK (song.offBy (0.0) < 1.0);
+    song.s.position = 1.0;
+    song.run (0.3);
+    CHECK (std::abs (song.read().beats - 16.0) < 1e-6);
+    CHECK (song.offBy (4.0) < 1.0);
+}

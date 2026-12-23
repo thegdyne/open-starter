@@ -135,7 +135,8 @@ fades out in 15 ms. RTZ sends it back to its start; Eject empties the buffer and
 **SYNC** (`Deck::Settings::sync`, off at the start). Off: free, whatever the host does. On, by the rules in Time above:
 - A window whose sound was recorded with the host playing is on its beats: its start steps in units, its length
   through 1, 2, 4, 8, 16... bars, or units under a bar. `Reading::beat` is true, and `beats` its length.
-- A window with any sound from while the host wasn't playing has no beats. It stays free, and `beat` is false.
+- A window mostly of sound from while the host wasn't playing has no beats. It stays free, and `beat` is false.
+- Position never shortens the loop or takes it off its beats: it stops where the recorded beats do.
 - Moving Position slides the window over the sound: what is playing goes on, each beat still on its own.
 - Speed steps (x-2, -1, -0.5, -0.25, 0, 0.25, 0.5, 1, 2) while the host plays; it is smooth while it is stopped.
 - The host stopped, Play starts from the loop's start. The host playing, Play joins the song.

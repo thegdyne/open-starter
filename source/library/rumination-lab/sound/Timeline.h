@@ -131,6 +131,25 @@ public:
         return p;
     }
 
+    // The stretch around a sample all through which the host was followed; nothing if it wasn't here. A stretch still
+    // going has no end.
+    struct Run
+    {
+        double from = 0.0, to = 0.0;
+    };
+    std::optional<Run> run (double at) const noexcept
+    {
+        const auto i = lastAt (at, false);
+        if (i == none || ! entry (i).following)
+            return {};
+        auto a = i, b = i + 1;
+        while (a > 0 && entry (a - 1).following)
+            --a;
+        while (b < count && entry (b).following)
+            ++b;
+        return Run { static_cast<double> (entry (a).at), b < count ? static_cast<double> (entry (b).at) : 1e18 };
+    }
+
     // The beats that passed between two samples; nothing if the beat was lost anywhere between them.
     std::optional<double> beatsBetween (double from, double to) const noexcept
     {
