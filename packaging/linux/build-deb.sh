@@ -10,6 +10,11 @@ ART="$BUILD/Pamplejuce_artefacts/Release"
 PKG="$BUILD/deb/${SLUG}_${VERSION}_amd64"
 OPT="/opt/${COMPANY_SLUG}/${SLUG}"
 scripts/container/cmake-build.sh "$BUILD" Release Pamplejuce_Standalone Pamplejuce_VST3
+# The debug log's folder is named in any build that has it (source/engine/DebugLog.cpp).
+if grep -rqF "plugin-debug" "$ART/Standalone" "$ART/VST3"; then
+    echo "error: this build has the debug log, which no release may have" >&2
+    exit 1
+fi
 rm -rf "$PKG"
 mkdir -p "$PKG/DEBIAN" "$PKG$OPT" "$PKG/usr/bin" "$PKG/usr/lib/vst3" "$PKG/usr/share/applications" "$PKG/usr/share/icons/hicolor/512x512/apps"
 cp "$ART/Standalone/$PRODUCT_NAME" "$PKG$OPT/$SLUG"

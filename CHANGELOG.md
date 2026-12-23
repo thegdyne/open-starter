@@ -5,6 +5,9 @@ The starter's releases: each heading is a tag, `starter-<version>`, on the merge
 
 ## Unreleased
 
+- Debug sessions: `scripts/build-local.sh --debug` builds any plugin with a log of its play tests, and
+  `scripts/debug-session.sh` records one with pictures and zips it. A capsule can add columns (`debug (out)`). Off by
+  default and compiled out; releases and CI refuse it.
 - Framework: a capsule can take all the host says about time (`setHostTime`, `engine/HostTime.h`), each part marked
   given or not.
 - Sound: `Clock.h` (the host's time made safe: starts, stops, jumps, cycles turning round inside a block, odd meters),

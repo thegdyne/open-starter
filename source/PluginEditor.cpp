@@ -9,6 +9,13 @@
 
 namespace
 {
+// Said on the nameplate's hover text, so a debug build is never taken for another.
+#ifdef PLUGIN_DEBUG_LOG
+constexpr auto buildKind = " debug";
+#else
+constexpr auto buildKind = "";
+#endif
+
 std::optional<juce::WebBrowserComponent::Resource> loadResource (const juce::String& address)
 {
     static constexpr page::Folder capsulePage { CapsulePage::paths, CapsulePage::namedResourceList, CapsulePage::getNamedResource };
@@ -29,7 +36,7 @@ PluginEditor::PluginEditor (PluginProcessor& owner)
                        .withResourceProvider (loadResource)
                        // The page's title: PRODUCT_NAME from CMakeLists.txt.
                        .withInitialisationData ("productName", juce::String (JucePlugin_Name))
-                       .withInitialisationData ("build", juce::String (JucePlugin_VersionString) + " build " + buildNumber)
+                       .withInitialisationData ("build", juce::String (JucePlugin_VersionString) + " build " + buildNumber + buildKind)
                        // MIDI learn (midi.js): arm, cancel, forget, and what is mapped where.
                        .withNativeFunction ("midiLearn",
                                             [&owner] (const juce::Array<juce::var>& args, juce::WebBrowserComponent::NativeFunctionCompletion completion) {

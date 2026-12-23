@@ -6,6 +6,8 @@
 #   scripts/build-local.sh              build what is checked out now
 #   scripts/build-local.sh 21           build the head of PR #21
 #   scripts/build-local.sh my-branch    build the head of a branch on origin
+#   scripts/build-local.sh --debug      any of these, with the log that scripts/debug-session.sh
+#                                       records; for play tests here, never to give to anyone
 #
 # With a PR number or branch it fetches and checks out that commit (detached),
 # so it never moves or pushes any branch. It stops if tracked files have
@@ -43,7 +45,14 @@ main() {
     done
     cd "$(dirname "$0")/.."
 
-    local target="${1:-}"
+    local target="" debug=OFF arg
+    for arg in "$@"; do
+        case "$arg" in
+            --debug) debug=ON ;;
+            -*) die "no option $arg" ;;
+            *) [ -z "$target" ] || die "one PR or branch at a time"; target="$arg" ;;
+        esac
+    done
     if [ -n "$target" ]; then
         git diff --quiet HEAD -- || die "uncommitted changes to tracked files; commit or stash them first"
         local ref="$target"
@@ -55,8 +64,10 @@ main() {
     git submodule update --init --recursive
     say "Building $(git log -1 --format='%h %s')"
 
+    # A debug build has a folder of its own, so it never turns up in another build.
     local build=Builds/local
-    cmake -S . -B "$build" -G Ninja -DCMAKE_BUILD_TYPE=Release
+    [ "$debug" = OFF ] || build=Builds/local-debug
+    cmake -S . -B "$build" -G Ninja -DCMAKE_BUILD_TYPE=Release -DPLUGIN_DEBUG_LOG="$debug"
     # The build also copies both plugins into ~/Library/Audio/Plug-Ins.
     cmake --build "$build" --target Pamplejuce_AU Pamplejuce_VST3
 
@@ -82,6 +93,7 @@ main() {
         say "Running auval $type $subtype $manu (try $i)"
         if auval -strict -v "$type" "$subtype" "$manu" >"$log" 2>&1 && grep -q "AU VALIDATION SUCCEEDED" "$log"; then
             say "PASS. Quit and reopen your DAW to load the new build."
+            [ "$debug" = OFF ] || say "This is a debug build. Next: scripts/debug-session.sh. Afterwards, scripts/build-local.sh puts the ordinary one back."
             return 0
         fi
         sleep 3

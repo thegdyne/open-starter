@@ -170,6 +170,16 @@ target_compile_definitions(SharedCode
 
 )
 
+# The debug session log (source/engine/DebugLog.h), only for scripts/build-local.sh --debug. Nothing that ships has it:
+# off, none of it is compiled, and CI (which makes the macOS and Windows releases) can't turn it on.
+option(PLUGIN_DEBUG_LOG "Write a log of play tests, for scripts/debug-session.sh" OFF)
+if (PLUGIN_DEBUG_LOG)
+    if (DEFINED ENV{CI})
+        message(FATAL_ERROR "PLUGIN_DEBUG_LOG is on: CI builds are for release, and no release has the debug log")
+    endif ()
+    target_compile_definitions(SharedCode INTERFACE PLUGIN_DEBUG_LOG=1)
+endif ()
+
 # Link to any other modules you added (with juce_add_module) here!
 # Usually JUCE modules must have PRIVATE visibility
 # See https://github.com/juce-framework/JUCE/blob/master/docs/CMake%20API.md#juce_add_module
