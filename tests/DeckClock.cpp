@@ -8,6 +8,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <utility>
 #include <vector>
 
 namespace
@@ -354,4 +355,42 @@ TEST_CASE ("Deck in time: Rec pressed before the host plays, sound coming in or 
     CHECK (song.read().beat);
     CHECK (std::abs (song.read().beats - 16.0) < 1e-6);
     CHECK (song.offBy (0.0) < 1.0);
+}
+
+TEST_CASE ("Deck in time: a loop let go of past the end of the host's cycle still fits it", "[library][clock]")
+{
+    Song song;
+    song.host.cycle = engine::HostTime::Cycle { 0.0, 16.0 };
+    song.press();
+    song.run (9.4);   // 18.8 beats: 4.7 bars, round a 4 bar cycle
+    song.letGo();
+    song.run (0.5);
+    CHECK (std::abs (song.read().beats - 16.0) < 1e-6);
+    CHECK (song.offBy (0.0) < 1.0);
+    const auto cuts = song.read().cuts;
+    song.run (16.0);   // twice round
+    CHECK (song.read().cuts == cuts);
+    CHECK (song.offBy (0.0) < 1.0);
+}
+
+TEST_CASE ("Deck in time: Size steps through 1, 2, 4 and 8 bars, and never past what was recorded", "[library][clock]")
+{
+    Song song;
+    song.runTo (0.2);
+    song.press();
+    song.runTo (30.0);   // 7.5 bars: 8, recording on
+    song.letGo();
+    song.runTo (30.5);
+    CHECK (song.read().waitingForBar);
+    CHECK (std::abs (song.read().waitingBeats - 32.0) < 1e-6);
+    song.runTo (33.0);
+    CHECK (std::abs (song.read().beats - 32.0) < 1e-6);
+    const auto whole = song.read().markedSize;
+    for (const auto& [part, beats] : { std::pair { 0.80, 32.0 }, std::pair { 0.70, 16.0 }, std::pair { 0.45, 16.0 }, std::pair { 0.30, 8.0 }, std::pair { 0.13, 4.0 } })
+    {
+        CAPTURE (part);
+        song.s.size = part * whole;
+        song.run (0.2);
+        CHECK (std::abs (song.read().beats - beats) < 1e-6);
+    }
 }

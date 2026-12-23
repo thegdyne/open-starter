@@ -36,7 +36,7 @@
     { id: "rtz",         name: "RTZ",       kind: "trigger", cc: 85, help: "Return to zero: back to the start of the window (its end, playing backwards)" },
     { id: "eject",       name: "Eject",     kind: "trigger", cc: 86, help: "Empties the buffer and starts recording again, from nothing" },
     ...(sync ? [{ id: "sync", name: "Sync", kind: "toggle", def: 1, cc: 88,
-      help: "Keeps the loop in time with Logic. Lit: in time. Blinking: on, waiting for Logic to play. Rec then marks whole bars: let go of it a little early and it records on to the bar line, a little late and it ends on the bar just passed. When Logic starts, the loop starts with its bar; stopped, the loop plays on. Size steps in bars, Position in beats, Speed in steps. Off: free, marked on your hits. A loop recorded with Logic stopped has no beats and stays free" }] : []),
+      help: "Keeps the loop in time with Logic. Lit: in time. Blinking: on, waiting for Logic to play. Rec then makes the loop the nearest of 1, 2, 4, 8, 16 or 32 bars: let go of it a little early and it records on to the end, a little late and it goes back to it. When Logic starts, the loop starts with its bar; stopped, the loop plays on. Size steps through the same lengths, Position in beats, Speed in steps. Off: free, marked on your hits. A loop recorded with Logic stopped has no beats and stays free" }] : []),
 
     // Slices: how many (the count keys), which is selected (the slice keys, or All), and which are muted (Mute, then
     // slice keys). slices_1 and off_1 are what the count keys and Mute set; they aren't on the panel.

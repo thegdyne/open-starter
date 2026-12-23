@@ -162,9 +162,17 @@ public:
         return low + 1 < count ? std::min (at, static_cast<double> (entry (low + 1).at)) : at;
     }
 
-    // The loop from a first hit to Rec let go of, on the grid. Three quarters of a bar or more: whole bars, from the
+    // The length nearest to this many beats out of 1, 2, 4, 8, 16 and so on of a step (a bar, or a unit). Half way
+    // between two, the longer.
+    static double doubled (double beats, double step) noexcept
+    {
+        const auto n = std::max (1.0, beats / step), below = std::exp2 (std::floor (std::log2 (n) + 1e-9));
+        return (n < 1.5 * below - 1e-9 ? below : 2.0 * below) * step;
+    }
+
+    // The loop from a first hit to Rec let go of, on the grid. Three quarters of a bar or more: 1, 2, 4, 8... bars, from the
     // bar the hit is in, or from the next if it is in that bar's last beat (or the beat wasn't held from that bar's line).
-    // Shorter: whole units, from the unit nearest the hit. Nothing if the beat was lost in between. A hit just before the
+    // Shorter: 1, 2, 4... units, from the unit nearest the hit. Nothing if the beat was lost in between. A hit just before the
     // host started is its first beat: a hit is put a few milliseconds before it is heard (Onset.h).
     std::optional<Loop> loop (double hit, double letGo) const noexcept
     {
@@ -191,7 +199,7 @@ public:
                 out.beatInBar += step;
         }
         const auto from = line + out.beatInBar;
-        out.beats = std::max (1.0, std::round ((letGoAt - from) / step)) * step;
+        out.beats = out.bars ? doubled (letGoAt - from, step) : std::min (bar, doubled (letGoAt - from, step));
         out.beat = p->barStart + out.beatInBar;
         if (out.beatInBar >= bar - 1e-9)
             out.beatInBar -= bar;

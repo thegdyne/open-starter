@@ -68,7 +68,8 @@ takes the sound as it came. The page has `Lab.input (c)` in its header.
 `setHostTime` gives `Clock::block` the host's time; each tick, `Clock::tick` gives the beat, `Timeline::note` writes it
 down beside what is recorded, and `Phase::tick` says where the loop is. The rules:
 - Beats are quarter notes. The grid's unit is the meter's lower number: eighths in 6/8 and 7/8.
-- A loop of three quarters of a bar or more is whole bars, from a bar line. Shorter, it is whole units.
+- A loop is 1, 2, 4, 8, 16... bars (`Timeline::doubled`), from a bar line. Under three quarters of a bar, 1, 2, 4... units.
+  So it fits any cycle that is too, and slices fall on the beat.
 - The host starts: the bar it is in is the loop's bar 1. Then the loop goes where the song goes, cycles and jumps too.
 - The tempo changes: the loop stretches. At the tempo it was recorded at, it isn't stretched at all.
 - Speed or Rev changes: the loop carries on from where it is, and joins the song again on the next bar once back at 1.
@@ -132,8 +133,8 @@ fades out in 15 ms. RTZ sends it back to its start; Eject empties the buffer and
 **Time.** Free: Size in seconds, Speed smooth from -2 to 2. That is the start.
 
 **SYNC** (`Deck::Settings::sync`, off at the start). Off: free, whatever the host does. On, by the rules in Time above:
-- A window whose sound was recorded with the host playing is on its beats: its start steps in units, its length in whole
-  bars, or units under a bar. `Reading::beat` is true, and `beats` its length.
+- A window whose sound was recorded with the host playing is on its beats: its start steps in units, its length
+  through 1, 2, 4, 8, 16... bars, or units under a bar. `Reading::beat` is true, and `beats` its length.
 - A window with any sound from while the host wasn't playing has no beats. It stays free, and `beat` is false.
 - Moving Position slides the window over the sound: what is playing goes on, each beat still on its own.
 - Speed steps (x-2, -1, -0.5, -0.25, 0, 0.25, 0.5, 1, 2) while the host plays; it is smooth while it is stopped.
@@ -177,8 +178,8 @@ the Space's Reset and Reset Mod, and Mix Reset Mod. The deck's own are in `deck.
 marks its start: a hit up to 30 ms before the press, else the first hit after it (Onset.h), else the press. Letting
 go of Rec freezes and plays, and marks its end: a hit up to 30 ms before, else that moment. Position and Size are set
 to that stretch (`Reading::markedPosition`, `markedSize`, counted by `marked`; the deck plays it at once), and can be
-moved after. `Settings::marks` turns it off. With SYNC and the host playing, the loop is whole bars from a bar line (or
-whole units when it is short): let go of early, it records on to the last bar line, and only then freezes and plays
+moved after. `Settings::marks` turns it off. With SYNC and the host playing, the loop is 1, 2, 4, 8, 16... bars from a
+bar line (or units when it is short), whichever is nearest: let go of early, it records on to the last bar line, and only then freezes and plays
 (`Reading::waitingForBar`); late, it ends on the bar just passed.
 
 **Saved with the project.** Every control, each slice's own settings (hidden controls `lock_<k>_<what>`), and, frozen,

@@ -30,8 +30,8 @@ namespace rumination
 // Time. The host's song is written down beside the tape as it records (Clock.h, Timeline.h), SYNC on or off. SYNC off:
 // free, Size in seconds and Speed smooth, whatever the host does. SYNC on:
 //   - A window whose sound was recorded with the host playing is on its beats: its start on the nearest unit, its length
-//     whole bars, or whole units under a bar. Phase.h says where it plays; its rules are in the library README (Time).
-//   - Rec let go of marks whole bars from a bar line. Early, it records on to the last bar line, then freezes and plays.
+//     1, 2, 4, 8, 16... bars, or units under a bar. Phase.h says where it plays; its rules are in the library README (Time).
+//   - Rec let go of marks the nearest of those lengths from a bar line. Early, it records on to the last bar line, then freezes and plays.
 //   - A window with sound from while the host wasn't playing has no beats: it is free, and Reading::beat is false.
 //   - The host stops: the loop plays on, on its beats, at the tempo there was.
 // Moving Position slides the window over the sound: what is playing goes on, each beat still on its own.
@@ -77,6 +77,7 @@ public:
         double songBeat = 0.0, barStart = 0.0;        // where the song is, and its bar began, while the host plays
         std::uint32_t starts = 0, stops = 0, jumps = 0, cuts = 0;   // counted: the host's, and the loop's own jumps
         bool waitingForBar = false;                   // Rec let go of: recording on to the loop's last bar line
+        double waitingBeats = 0.0;                    // and how long the loop will be
         double bpm = 120.0;                           // the tempo that counts
         double speed = 1.0;                           // as played: stepped with a beat, and backwards with Rev
         std::uint32_t ejects = 0;
@@ -344,6 +345,9 @@ public:
         reading.following = following;
         reading.bpm = now.bpm;
         reading.waitingForBar = waitingForEnd;
+        reading.waitingBeats = waitingForEnd ? marked.beats : 0.0;
+        if (waitingForEnd)
+            reading.barBeats = now.barBeats;
         reading.songBeat = now.following ? now.beat + static_cast<double> (count) / now.samplesPerBeat : 0.0;
         reading.barStart = now.following ? now.barStart : 0.0;
         reading.starts += now.started ? 1u : 0u;
@@ -466,19 +470,21 @@ private:
         out.beat = p->barStart + snapped;
         out.barBeats = bar;
 
-        // The length: whole bars, or units under a bar, as many as were recorded (a sample or two over is rounding).
+        // The length: 1, 2, 4, 8... bars, or units under a bar, that were recorded (a sample or two over is rounding).
         const auto end = [&] (double n) { return heldBeats.sampleAt (out.passed + n); };
         const auto fits = [&] (double n) {
             const auto stop = end (n);
             return stop && *stop <= last + 2.0;
         };
-        const auto step = *heard >= bar - 0.5 * unit ? bar : unit;
-        auto beats = std::max (1.0, std::round (*heard / step)) * step;
-        while (beats > step + 1e-9 && ! fits (beats))
-            beats -= step;
-        while (beats > unit - 1e-9 && ! fits (beats))
-            beats -= unit;   // not even a bar left: units
-        if (beats < unit - 1e-9)
+        auto beats = *heard >= bar - 0.5 * unit ? Timeline::doubled (*heard, bar) : std::min (bar, Timeline::doubled (*heard, unit));
+        while (beats > bar + 1e-9 && ! fits (beats))
+            beats *= 0.5;
+        if (beats > bar - 1e-9 && ! fits (beats))
+            for (beats = unit; beats * 2.0 < bar - 1e-9;)   // not even a bar left: units
+                beats *= 2.0;
+        while (beats > unit + 1e-9 && ! fits (beats))
+            beats *= 0.5;
+        if (! fits (beats))
             return {};
         const auto stop = std::min (*end (beats), last);
         if (! heldBeats.beatsBetween (*start + 1.0, stop - 1.0))

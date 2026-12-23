@@ -254,6 +254,10 @@ TEST_CASE ("Timeline: Rec's loop is whole bars from a bar line, or whole units w
     check (loopOf (0.0, 6.5, 20.2), 0.0, 4.0, 16.0, true);     // an offbeat hit keeps the rest before it
     check (loopOf (0.0, 7.3, 23.9), 0.0, 8.0, 16.0, true);     // in the last beat: the next bar
     check (loopOf (0.0, 2.0, 4.05), 0.0, 2.0, 2.0, false);     // short: beats
+    check (loopOf (0.0, 0.02, 18.8), 0.0, 0.0, 16.0, true);    // 4.7 bars: 4
+    check (loopOf (0.0, 0.02, 11.9), 0.0, 0.0, 8.0, true);     // just under 3: 2
+    check (loopOf (0.0, 0.02, 12.2), 0.0, 0.0, 16.0, true);    // 3 and over: 4
+    check (loopOf (0.0, 0.02, 28.0), 0.0, 0.0, 32.0, true);    // 7: 8
     check (loopOf (2.0, 2.1, 11.9), 2.0, 4.0, 8.0, true);      // the tape begins mid-bar: the next bar
     check (loopOf (0.0, 3.6, 10.6, 7, 8), 0.0, 3.5, 7.0, true);
     check (loopOf (0.0, 0.52, 1.45, 6, 8), 0.0, 0.5, 1.0, false);
