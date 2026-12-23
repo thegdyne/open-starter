@@ -50,6 +50,7 @@ public:
         // The window
         // Size is the window's length as a part of all that is recorded: Position slides it.
         double position = 0.0, size = 1.0, pitch = 0.0, speed = 1.0, grain = 0.0427;
+        double boost = 1.0;                // the window made louder before Level, from 1: saturating softly, never past full level
         double pan = 0.0, level = 1.0, send = 0.0;
         int slices = 0;                    // 0, 2, 4, 8 or 16
         std::uint32_t off = 0;             // slice k off where bit k is set
@@ -119,6 +120,7 @@ public:
         live = loop = 1.0;
         handing = 0;
         gain = pan = send = 0.0;
+        boost = 1.0;
         wasRunning = rtzWas = ejectWas = waitingForEnd = loopMarked = wasOnBeats = restoredNow = false;
         restarts = beatRestarts = 0;
         tapeBeats.clear();
@@ -300,6 +302,18 @@ public:
             const auto sent = window.sent();
             sentL[i] = sent.left;
             sentR[i] = sent.right;
+            boost += (s.boost - boost) * glide;
+            if (std::abs (s.boost - boost) < 1e-6)
+                boost = s.boost;
+            if (boost > 1.0)   // at 1 it isn't touched at all
+            {
+                // What the slices send on goes up as much as the sound it is part of.
+                const auto byL = boostOf (wetL[i], boost), byR = boostOf (wetR[i], boost);
+                wetL[i] = static_cast<float> (wetL[i] * byL);
+                wetR[i] = static_cast<float> (wetR[i] * byR);
+                sentL[i] = static_cast<float> (sentL[i] * byL);
+                sentR[i] = static_cast<float> (sentR[i] * byR);
+            }
         }
 
         const double gainTo = s.level, panTo = std::clamp (s.pan, -1.0, 1.0), sendTo = std::clamp (s.send, 0.0, 1.0);
@@ -588,6 +602,15 @@ private:
         holdMark = static_cast<std::uint64_t> (0.25 * rate);
     }
 
+    // How much louder a boost of `by` makes this sample. Below the knee, all of it; above, less and less, so it never passes 1. The knee
+    // comes down from 1 to a half over the first 6 dB, so there is no step as it is turned up from nothing.
+    static double boostOf (double sample, double by) noexcept
+    {
+        const auto a = std::abs (sample) * by;
+        const auto knee = 1.0 - 0.5 * std::min (1.0, by - 1.0), room = std::max (1e-6, 1.0 - knee);
+        return a <= knee || ! std::isfinite (a) ? by : (knee + room * std::tanh ((a - knee) / room)) / a * by;
+    }
+
     static float ceiling (double sum) noexcept
     {
         if (! std::isfinite (sum))
@@ -596,7 +619,7 @@ private:
         return static_cast<float> (a <= 0.9 ? sum : std::copysign (0.9 + 0.099 * std::tanh ((a - 0.9) / 0.099), sum));
     }
 
-    double rate = 48000.0, glide = 0.001;
+    double rate = 48000.0, glide = 0.001, boost = 1.0;
     double handStep = 0.0;   // the input's way down while the window takes over, a sample
     int handing = 0;         // samples left of it
     Buffer buffer;
