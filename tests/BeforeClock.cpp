@@ -1,6 +1,6 @@
 // The slice deck in free time, held to itself as it was before the clock (tests/before-clock/, a copy from 8746667):
 // the same playing gives the same sound, sample for sample. The copy has one later change, made to both: hits are heard
-// once (Window::hitNear). Delete both once the clock is in and signed off.
+// once, as sharp as recorded (Window::hitNear). Delete both once the clock is in and signed off.
 
 #include "../source/library/rumination-lab/sound/Deck.h"
 #include "before-clock/Deck.h"
