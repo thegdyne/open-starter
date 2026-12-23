@@ -38,10 +38,11 @@ just opened.
 | `at bar 3` | Moves the playhead |
 | `play`, `stop` | The host's |
 | `play from old bar 9` | As `play`, but the first block says bar 9, as Logic's does after the playhead has moved |
-| `input beats`, `drums`, `tone`, `off` | What goes in: off to start with. Beats and drums follow the song, as a track does |
+| `input beats`, `drums`, `tone 217.3`, `off` | What goes in: off to start with. Beats and drums follow the song, as a track does. The tone is held, at that pitch (220 if none is given) |
 | `set Speed 0.5`, `set Rec On` | A control by its name (or its id), in its own terms |
 | `run 4.7 bars`, `2 beats`, `0.5 seconds` | Plays on |
 | `listen 9 bars` | Plays on, and keeps it for the `expect` lines after it |
+| `listen from here` | Keeps everything from here to the next `expect`, whatever is done till then |
 | `reopen` | Saves the project, closes it and opens it again |
 
 | `expect` | Passes if |
@@ -52,10 +53,15 @@ just opened.
 | `in time within 5 ms` | Every beat heard is that near a beat of the song |
 | `lined up with the song` | Each beat plays where it was recorded in the song, give or take whole loops |
 | `on the bar` | Each plays on the beat of the bar it was recorded on |
+| `no clicks` | Always, for now: it reports any sudden jump in a held tone, over -40 dB of it. Use a pitch that doesn't fit the loop, such as 217.3 |
+| `nothing between beats` | Always, for now: it reports sound over -60 dB in the gaps between beat sounds |
 
-The last four need `input beats` while recording: every beat's sound is different (64 of them), so the output says which
+`loop`, `in time`, `lined up` and `on the bar` need `input beats` while recording: every beat's sound is different (64 of them), so the output says which
 beat is playing and when.
 
 `not saved Edge`, outside any test, names a control that a project isn't meant to keep.
+
+`PlayTest <plugin> --out <folder> --prove` proves the tests themselves: the host puts a fault in the sound, one for each
+standard test and for the click checks, and each has to be caught.
 
 A bug found by ear gets a test here first, that fails, and then its fix.

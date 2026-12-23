@@ -59,6 +59,8 @@ class Player
 public:
     explicit Player (Rig& r) : rig (r) {}
 
+    juce::StringArray heardClicks;   // reported, not failed: there is no agreed limit yet
+
     // Every step; what went wrong, a line each.
     juce::StringArray run (const Test& test)
     {
@@ -138,7 +140,11 @@ private:
         {
             if (first == "beats") rig.input.sound = Sound::beats;
             else if (first == "drums") rig.input.sound = Sound::drums;
-            else if (first == "tone") rig.input.sound = Sound::tone;
+            else if (first == "tone")
+            {
+                rig.input.sound = Sound::tone;
+                rig.input.tonePitch = words.size() > 2 ? number (words[2]) : 220.0;
+            }
             else if (first == "off") rig.input.sound = Sound::off;
             else throw Problem ("input is beats, drums, tone or off");
         }
@@ -146,8 +152,14 @@ private:
             rig.set (words.joinIntoString (" ", 1, words.size() - 2).unquoted(), words[words.size() - 1].unquoted());
         else if (what == "run")
             rig.play (seconds (words, 1));
+        else if (what == "listen" && first == "from")   // listen from here: to the next expect, whatever is done till then
+        {
+            from = to = rig.heard.size();
+            listening = true;
+        }
         else if (what == "listen")
         {
+            listening = false;
             from = rig.heard.size();
             rig.play (seconds (words, 1));
             to = rig.heard.size();
@@ -163,6 +175,11 @@ private:
 
     juce::String expect (const juce::StringArray& words)
     {
+        if (listening)
+        {
+            const auto lateness = static_cast<std::size_t> (rig.latency());
+            to = std::max (from, rig.heard.size() - std::min (rig.heard.size(), lateness));
+        }
         if (to <= from)
             throw Problem ("nothing has been listened to yet");
         const auto what = words.joinIntoString (" ", 1).toLowerCase();
@@ -184,10 +201,21 @@ private:
         if (what.startsWith ("peak over "))
             return loudest > number (words[3]) ? juce::String() : "it is " + juce::String (loudest, 1) + " dB";
 
+        if (what == "no clicks")
+        {
+            clicks (from + late, to + late, late);
+            return {};
+        }
+
         // The rest is about the beat sounds: where each was played in the song, and where it was recorded.
         const auto hits = hitsIn (rig.heard, from + late, to + late, rate);
         if (hits.empty())
             return "no beats heard";
+        if (what == "nothing between beats")
+        {
+            between (hits, to + late, late);
+            return {};
+        }
         const auto songBeat = [&] (const Hit& hit) { return rig.beats[hit.at - late]; };
         const auto bar = juce::jmax (1, juce::roundToInt (rig.song.bar()));
 
@@ -249,6 +277,49 @@ private:
         throw Problem ("no such thing to expect");
     }
 
+    // Jumps over -40 dB of a held tone, biggest first.
+    void clicks (std::size_t first, std::size_t last, std::size_t late)
+    {
+        const auto bar = juce::jmax (1, juce::roundToInt (rig.song.bar()));
+        std::vector<Jump> found;
+        for (const auto* side : { &rig.left, &rig.right })
+            if (auto jumps = jumpsIn (*side, first, last, rig.song.rate, 0.01); jumps.size() > found.size())
+                found = std::move (jumps);
+        if (found.empty())
+            return;
+        std::sort (found.begin(), found.end(), [] (const auto& a, const auto& b) { return a.height > b.height; });
+        juce::StringArray places;
+        for (std::size_t i = 0; i < std::min<std::size_t> (found.size(), 6); ++i)
+            places.add (juce::String (juce::roundToInt (juce::Decibels::gainToDecibels (found[i].height))) + " dB at " + placeText (rig.beats[found[i].at - late], bar)
+                        + " (" + juce::String (static_cast<double> (found[i].at) / rig.song.rate, 3) + " s)");
+        heardClicks.add (juce::String (static_cast<int> (found.size())) + " jump(s) in the tone: " + places.joinIntoString (", "));
+    }
+
+    // The loudest thing between one beat sound's end and the next one's start, against the loudest beat.
+    void between (const std::vector<Hit>& hits, std::size_t last, std::size_t late)
+    {
+        const auto rate = rig.song.rate;
+        const auto bar = juce::jmax (1, juce::roundToInt (rig.song.bar()));
+        // Slowed down, a sound lasts longer: up to twice as long is still the sound.
+        const auto after = static_cast<std::size_t> (2.0 * beatSoundSeconds * rate), before = static_cast<std::size_t> (0.005 * rate);
+        auto loudest = 0.0f, stray = 0.0f;
+        std::size_t strayAt = 0;
+        for (std::size_t h = 0; h < hits.size(); ++h)
+        {
+            const auto end = std::min (last, h + 1 < hits.size() ? hits[h + 1].at - std::min (hits[h + 1].at, before) : last);
+            for (auto i = hits[h].at; i < end; ++i)
+            {
+                const auto x = std::max (std::abs (rig.left[i]), std::abs (rig.right[i]));
+                loudest = std::max (loudest, x);
+                if (i > hits[h].at + after && x > stray)
+                    stray = x, strayAt = i;
+            }
+        }
+        if (stray > 0.001f * loudest)   // -60 dB
+            heardClicks.add ("sound between beats, up to " + juce::String (juce::roundToInt (juce::Decibels::gainToDecibels (stray / loudest))) + " dB of them, at "
+                             + placeText (rig.beats[strayAt - late], bar) + " (" + juce::String (static_cast<double> (strayAt) / rate, 3) + " s)");
+    }
+
     static juce::String placeText (double beat, int bar)
     {
         const auto n = juce::roundToInt (beat);
@@ -257,5 +328,6 @@ private:
 
     Rig& rig;
     std::size_t from = 0, to = 0;   // what was last listened to
+    bool listening = false;         // since `listen from here`
 };
 }

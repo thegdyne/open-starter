@@ -5,6 +5,7 @@
 #include <atomic>
 #include <chrono>
 #include <functional>
+#include <limits>
 #include <memory>
 #include <stdexcept>
 #include <thread>
@@ -19,9 +20,24 @@ struct Problem : std::runtime_error
     using std::runtime_error::runtime_error;
 };
 
+// Faults the host puts in itself, on the way out of the plugin, to prove that a test catches them (Main.cpp, --prove).
+enum class Fault
+{
+    none,
+    silent,             // nothing comes out
+    silentAt96,         // nothing at 96 kHz
+    brokenInCycle,      // not a number while the song cycles
+    loudAtTop,          // far too loud while the plugin's last control is at the top
+    brokenLater,        // not a number after ten seconds
+    forgets,            // a project comes back with its first control somewhere else
+    clicks,             // a jump of 0.01 every 0.37 s, so not on the beat: 28 dB under the tone
+};
+
 class Rig
 {
 public:
+    Fault fault = Fault::none;
+
     Rig (juce::AudioPluginFormat& f, const juce::PluginDescription& d, bool atNormalSpeed) : format (f), description (d), normalSpeed (atNormalSpeed)
     {
         open ({});
@@ -56,6 +72,11 @@ public:
         plugin->getStateInformation (saved);
         close();
         open (saved);
+        if (fault == Fault::forgets && ! plugin->getParameters().isEmpty())
+        {
+            auto& p = *plugin->getParameters().getFirst();
+            p.setValue (p.getValue() > 0.5f ? 0.1f : 0.9f);
+        }
     }
 
     // Lets the plugin's window thread catch up: values the plugin changed itself reach the host here.
@@ -162,6 +183,8 @@ private:
         juce::MidiBuffer midi;
         juce::AudioBuffer<float> part (buffer.getArrayOfWritePointers(), buffer.getNumChannels(), n);
         plugin->processBlock (part, midi);
+        if (fault != Fault::none)
+            spoil (part);
         for (int i = 0; i < n; ++i)
         {
             const auto l = part.getSample (0, i), r = part.getSample (1, i);
@@ -174,6 +197,26 @@ private:
             heard.push_back (0.5f * (l + r));
             song.step();
         }
+    }
+
+    void spoil (juce::AudioBuffer<float>& part)
+    {
+        const auto played = static_cast<double> (heard.size()) / song.rate;
+        const auto& all = plugin->getParameters();
+        if (fault == Fault::silent || (fault == Fault::silentAt96 && song.rate > 90000.0))
+            part.clear();
+        else if ((fault == Fault::brokenInCycle && song.cycle) || (fault == Fault::brokenLater && played > 10.0))
+            part.setSample (0, 0, std::numeric_limits<float>::quiet_NaN());
+        else if (fault == Fault::loudAtTop && ! all.isEmpty() && all.getLast()->getValue() > 0.999f)
+            part.setSample (0, 0, 100.0f);
+        else if (fault == Fault::clicks)
+            for (int i = 0; i < part.getNumSamples(); ++i)
+            {
+                const auto since = std::fmod (played + i / song.rate, 0.37);
+                const auto click = static_cast<float> (0.01 * std::exp (-since / 0.002));
+                part.addSample (0, i, click);
+                part.addSample (1, i, click);
+            }
     }
 
     static constexpr float tooLoud = 15.85f;   // +24 dB

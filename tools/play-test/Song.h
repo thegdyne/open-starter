@@ -66,13 +66,14 @@ class Input
 {
 public:
     Sound sound = Sound::off;
+    double tonePitch = 220.0;
 
     float next (const Song& song) noexcept
     {
         constexpr auto turn = juce::MathConstants<double>::twoPi;
         if (sound == Sound::tone)
         {
-            phase = std::fmod (phase + turn * 220.0 / song.rate, turn);
+            phase = std::fmod (phase + turn * tonePitch / song.rate, turn);
             return static_cast<float> (0.25 * std::sin (phase));
         }
         if (sound == Sound::off || ! song.playing || song.oldPlace || song.beat < -1e-9)

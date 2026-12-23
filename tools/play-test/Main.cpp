@@ -2,12 +2,19 @@
 // (docs/PLAYTESTS.md). It knows nothing of the plugin but its sound and its controls. Run it with scripts/test-plugin.sh.
 //
 // Usage: PlayTest <plugin: .component or .vst3> --out <folder> [--normal-speed] [--only <file of test names>] [script.txt ...]
+//        PlayTest <plugin> --out <folder> --prove
+//
+// --prove runs the standard tests and the click checks with a fault put in by the host itself, one for each: every one
+// has to be caught, and a clean run of the click checks has to be clean.
 //
 // In the folder: report.txt, failed.txt (the names) and, for each failure, the sound that went in and came out.
 // Exit code 0: all passed. 1: something failed. 2: the tests couldn't be run.
 
 #include "Script.h"
 #include <cstdio>
+#include <functional>
+#include <iterator>
+#include <utility>
 
 namespace
 {
@@ -15,7 +22,7 @@ using namespace playtest;
 
 struct Notes
 {
-    juce::StringArray wrong, worthKnowing;
+    juce::StringArray wrong, worthKnowing, clicks;
 };
 
 struct Host
@@ -200,6 +207,47 @@ constexpr Standard standard[] {
     { "Every plugin: a project saved and opened again", saved },
 };
 
+// Every test, with a fault it is there to catch. Returns how many got it wrong.
+int prove (const Host& host, const std::function<void (const juce::String&)>& say)
+{
+    constexpr Fault faults[] { Fault::silent, Fault::silentAt96, Fault::brokenInCycle, Fault::loudAtTop, Fault::brokenLater, Fault::forgets };
+    static_assert (std::size (faults) == std::size (standard));
+    auto wrong = 0;
+    const auto result = [&] (bool good, const juce::String& what, const juce::String& detail) {
+        say ((good ? "PROVED  " : "MISSED  ") + what);
+        if (detail.isNotEmpty())
+            say ("          " + detail);
+        wrong += good ? 0 : 1;
+    };
+    for (std::size_t i = 0; i < std::size (standard); ++i)
+    {
+        Notes notes;
+        Rig rig (host.format, host.description, false);
+        rig.fault = faults[i];
+        standard[i].run (rig, host, notes);
+        result (! notes.wrong.isEmpty(), standard[i].name, notes.wrong.joinIntoString ("; "));
+    }
+    const auto clicksHeard = [&] (const char* input, const char* expect, Fault fault) {
+        Test test { "clicks", {} };
+        for (const juce::String line : { input, "play", "run 1 second", "listen 5 seconds", expect })
+            test.steps.push_back ({ "prove", juce::StringArray::fromTokens (line, " ", ""), line });
+        Rig rig (host.format, host.description, false);
+        rig.fault = fault;
+        Player player (rig);
+        auto lines = player.run (test);
+        lines.addArray (player.heardClicks);
+        return lines.joinIntoString ("; ");
+    };
+    for (const auto& [input, expect] : { std::pair { "input tone 217.3", "expect no clicks" }, std::pair { "input beats", "expect nothing between beats" } })
+    {
+        const auto clean = clicksHeard (input, expect, Fault::none);
+        result (clean.isEmpty(), juce::String (expect) + ": quiet when there is nothing", clean);
+        const auto spoiled = clicksHeard (input, expect, Fault::clicks);
+        result (spoiled.isNotEmpty(), juce::String (expect) + ": hears one 28 dB under the tone", spoiled);
+    }
+    return wrong;
+}
+
 // A 16-bit stereo WAV.
 void writeSound (const juce::File& file, const std::vector<float>& left, const std::vector<float>& right, double rate)
 {
@@ -235,7 +283,7 @@ int main (int argc, char* argv[])
     juce::String pluginPath, only;
     juce::File out;
     juce::StringArray files;
-    auto normalSpeed = false;
+    auto normalSpeed = false, proving = false;
     for (int i = 1; i < argc; ++i)
     {
         const auto arg = juce::String::fromUTF8 (argv[i]);
@@ -247,6 +295,8 @@ int main (int argc, char* argv[])
             only = file (next()).loadFileAsString();
         else if (arg == "--normal-speed")
             normalSpeed = true;
+        else if (arg == "--prove")
+            proving = true;
         else if (pluginPath.isEmpty())
             pluginPath = file (arg).getFullPathName();
         else
@@ -299,6 +349,23 @@ int main (int argc, char* argv[])
         std::fflush (stdout);
         report.add (line);
     };
+    if (proving)
+    {
+        say ("Proving the tests on " + host.description.name + " " + host.description.version);
+        auto wrong = 0;
+        try
+        {
+            wrong = prove (host, say);
+        }
+        catch (const Problem& p)
+        {
+            say (p.what());
+            wrong = 1;
+        }
+        say (wrong == 0 ? "ALL PROVED" : "NOT ALL PROVED");
+        out.getChildFile ("proved.txt").replaceWithText (report.joinIntoString ("\n") + "\n");
+        return wrong == 0 ? 0 : 1;
+    }
     const auto wanted = juce::StringArray::fromLines (only);
     auto run = 0;
     const auto one = [&] (const juce::String& name, const std::function<void (Rig&, Notes&)>& play) {
@@ -326,12 +393,15 @@ int main (int argc, char* argv[])
             say ("        " + line);
         for (const auto& line : notes.worthKnowing)
             say ("        note: " + line);
-        if (notes.wrong.isEmpty())
+        for (const auto& line : notes.clicks)
+            say ("        CLICKS: " + line);
+        if (notes.wrong.isEmpty() && notes.clicks.isEmpty())
             return;
-        failed.add (name);
+        if (! notes.wrong.isEmpty())
+            failed.add (name);
         if (rig != nullptr)
         {
-            const auto file = juce::String (failed.size()) + " " + juce::File::createLegalFileName (name).substring (0, 60).trim();
+            const auto file = juce::String (run) + " " + juce::File::createLegalFileName (name).substring (0, 60).trim();
             writeSound (out.getChildFile (file + " in.wav"), rig->in, rig->in, rig->song.rate);
             writeSound (out.getChildFile (file + " out.wav"), rig->left, rig->right, rig->song.rate);
         }
@@ -342,7 +412,9 @@ int main (int argc, char* argv[])
         one (test.name, [&] (Rig& rig, Notes& notes) { test.run (rig, host, notes); });
     for (const auto& test : scripts.tests)
         one (test.name, [&] (Rig& rig, Notes& notes) {
-            notes.wrong = Player (rig).run (test);
+            Player player (rig);
+            notes.wrong = player.run (test);
+            notes.clicks = player.heardClicks;
             if (rig.trouble.isNotEmpty())
                 notes.wrong.add (rig.trouble);
         });
