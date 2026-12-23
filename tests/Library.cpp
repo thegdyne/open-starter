@@ -354,6 +354,44 @@ TEST_CASE ("Library: the spectral gate shuts, and the freeze holds after the sou
     }
 }
 
+TEST_CASE ("Library: a frozen spectrum is still held when a host prepares it again at the same rate", "[library][again]")
+{
+    rumination::Spectrum spectrum;
+    rumination::SpectralFreeze freeze;
+    spectrum.prepare (512);
+    freeze.prepare (512, rate);
+    const auto play = [&] (int samples, float level, bool holding) {
+        Heard heard;
+        freeze.set ({ .freeze = holding, .blend = 1.0f });
+        for (int i = 0; i < samples; ++i)
+        {
+            const auto in = level * std::sin (6.2831853f * 220.0f * static_cast<float> (i % 2400) / 48000.0f);
+            heard.add (spectrum.tick ({ in, in }, [&] (rumination::Bins left, rumination::Bins right) { freeze.apply (left, right); }));
+        }
+        return heard;
+    };
+    play (second / 2, 0.5f, false);
+    play (second / 10, 0.5f, true);
+    play (second / 2, 0.0f, true);
+    const auto before = play (second / 5, 0.0f, true).peak;
+    CHECK (before > 0.1f);
+
+    // The host's buffer size changes, or it restarts its audio.
+    spectrum.prepare (512);
+    freeze.prepare (512, rate);
+    play (second / 10, 0.0f, true);
+    const auto after = play (second / 5, 0.0f, true);
+    CHECK (after.sensible);
+    CHECK (after.peak > 0.5f * before);
+
+    // Let go of, it is gone, and nothing old comes back with the next freeze.
+    play (second / 10, 0.0f, false);
+    spectrum.prepare (512);
+    freeze.prepare (512, rate);
+    play (second / 10, 0.0f, true);
+    CHECK (play (second / 5, 0.0f, true).peak < 0.001f);
+}
+
 namespace
 {
 // Two notes a fifth apart, one on each side.
@@ -2067,4 +2105,31 @@ TEST_CASE ("Library: Deck, stopped is silent from the window, and the ceiling ne
     rig.run (0.5, true, 3.0f);
     CHECK (rig.peak > 0.9f);
     CHECK (rig.peak < 1.0f);
+}
+
+TEST_CASE ("Library: Deck, a broken value coming in never comes out, and is recorded as silence", "[library][broken]")
+{
+    // Not a number, made from its bits: a release build's fast maths has no other way to say it.
+    const auto broken = std::bit_cast<float> (std::uint32_t { 0x7fc00000 });
+    DeckRig rig;
+    rig.s.record = true;
+    auto sane = true;
+    for (int b = 0; b < 100; ++b)
+    {
+        std::ranges::fill (rig.inL, broken);
+        std::ranges::fill (rig.inR, broken);
+        rig.deck.set (rig.s);
+        rig.deck.process (rig.inL.data(), rig.inR.data(), rig.outL.data(), rig.outR.data(), 128);
+        for (std::size_t i = 0; i < 128; ++i)
+            sane = sane && rumination::isSane (static_cast<double> (rig.outL[i])) && rumination::isSane (static_cast<double> (rig.outR[i]));
+    }
+    CHECK (sane);
+
+    rumination::Buffer buffer;
+    buffer.prepare (rate, 1.0, 2);
+    for (int i = 0; i < second; ++i)
+        buffer.record ({ broken, broken });
+    std::array<float, 480> last {};
+    buffer.peaks (last, 0.99, 1.0);   // a column a sample, so from the sound itself
+    CHECK (*std::ranges::max_element (last) < 0.0001f);
 }
