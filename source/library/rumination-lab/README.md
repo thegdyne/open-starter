@@ -147,7 +147,7 @@ page it is the first transport key, left of Rec, and starts on (`{ sync: true }`
 **The window.** Position (its start, oldest on the left: it slides the window, keeping its length up to the newest sound), Size (its length, a part of all that is recorded),
 Speed (-2 to 2, apart from pitch), Pitch, Grain (10 to 500 ms; Tight 20, Normal 43, Smooth 150 under it), Pan
 (equal power), FX Send, then Level. Each has an attenuverter (MOD). Hold End (or Ctrl or Alt held): Position moves
-the start and the end stays put.
+the start and the end stays put. On its beats (`Settings::holdEnd`) the start moves so the loop is 1, 2, 4... whole bars, to that end.
 
 **Slices.** Cut into 2, 4, 8 or 16 (the lit key again: none). Cutting starts every slice plain and unmuted, with
 none selected; until cut, the slice controls are dimmed and the title says how to cut. A slice key selects that

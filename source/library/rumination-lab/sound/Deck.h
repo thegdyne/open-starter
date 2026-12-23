@@ -57,6 +57,10 @@ public:
         // The Space
         int spaceType = 3;                 // 1 Room .. 7 Space (the Reverb's types)
         double spaceSize = 1.15, spaceDecay = 1.6, spaceTone = 0.5, spaceReturn = 1.0;
+        // The window's end, held: a part of all that is recorded, 0 to 1 (below 0: not held). On its beats, Position then moves
+        // the start in whole lengths (1, 2, 4... bars) and the end stays. Free, move Size with Position instead.
+        double holdEnd = -1.0;
+
         // Mix
         double balance = 0.5;              // 0 only the input, 1 only the window, both at full in the middle
         bool inputUntilPlaying = false;    // on: Balance turns the input down only while the window plays. Until then it is heard in full
@@ -167,6 +171,9 @@ public:
         freezes = buffer.freezeCount();
         restoredNow = true;
         loopMarked = false;
+        // Put back over a recording: that recording is gone. Rec off after this isn't Rec let go of.
+        recordWas = startSet = waitingForHit = waitingForEnd = false;
+        holdMark = 0;
     }
 
     Buffer& tape() noexcept { return buffer; }
@@ -240,7 +247,7 @@ public:
         w.slices = s.slices;
         w.off = s.off;
         reading.speed = w.speed;
-        const auto on = s.sync && buffer.isOn() ? onBeats (w.position, w.size, wasOnBeats && ! fresh ? tapeWas : -1.0) : OnBeats {};
+        const auto on = s.sync && buffer.isOn() ? onBeats (w.position, w.size, wasOnBeats && ! fresh ? tapeWas : -1.0, holdMark > 0 ? -1.0 : s.holdEnd) : OnBeats {};
         if (on.beats > 0.0)
         {
             if (fresh)
@@ -467,15 +474,23 @@ private:
     };
     // `was`: where it started last time, counted, if it was on its beats (below 0: it wasn't). Position never shortens it
     // or takes it off its beats: it stops where they do.
-    OnBeats onBeats (double position, double size, double was) const noexcept
+    // `held`: the end to keep, as Settings::holdEnd.
+    OnBeats onBeats (double position, double size, double was, double held) const noexcept
     {
         const auto whole = static_cast<double> (buffer.length()), first = static_cast<double> (buffer.firstHeld());
         const auto least = std::round (Window::shortest * rate), span = whole - first;
         if (span <= least)
             return {};
         const auto last = static_cast<double> (frozenAt), toTape = last - whole;   // from the buffer's places to counted
-        const auto length = least + std::clamp (size, 0.0, 1.0) * (span - least);
-        auto from = std::min (first + toTape + std::clamp (position, 0.0, 1.0) * span, last - length);
+        const auto holds = held >= 0.0;
+        const auto oldest = first + toTape;
+        const auto end = holds ? std::max (oldest + least, oldest + std::min (held, 1.0) * span) : 0.0;
+        auto from = oldest + std::clamp (position, 0.0, 1.0) * span;
+        if (holds)
+            from = std::min (from, end - least);
+        const auto length = holds ? end - from : least + std::clamp (size, 0.0, 1.0) * (span - least);
+        if (! holds)
+            from = std::min (from, last - length);
 
         // The stretch with beats that most of it lies in; failing that, the one it was in.
         auto low = 0.0, high = 0.0, most = 0.5 * length;
@@ -499,9 +514,9 @@ private:
             consider (was + 1.0, true);
         if (high - low < least)
             return {};
-        from = std::clamp (from, low, std::max (low, high - length));
+        from = std::clamp (from, low, std::max (low, high - (holds ? least : length)));
         const auto p = heldBeats.place (from + 1.0);
-        const auto heard = heldBeats.beatsBetween (from + 1.0, std::min (from + length, high) - 1.0);
+        const auto heard = heldBeats.beatsBetween (from + 1.0, std::min (holds ? std::max (end, from + least) : from + length, high) - 1.0);
         if (! p || ! heard)
             return {};
 
@@ -520,6 +535,19 @@ private:
             return begins (beatsIn) && stop && *stop <= high + 2.0;
         };
         auto beats = *heard >= bar - 0.5 * unit ? Timeline::doubled (*heard, bar) : std::min (bar, Timeline::doubled (*heard, unit));
+        if (holds)
+        {
+            // From the end: the longest of these that there is sound for before it.
+            const auto stops = std::round ((into + *heard) / unit) * unit;
+            while (beats > unit + 1e-9 && ! fits (stops - beats, beats))
+            {
+                const auto wasBar = std::abs (beats - bar) < 1e-9;
+                beats = wasBar ? unit : 0.5 * beats;
+                while (wasBar && beats * 2.0 < bar - 1e-9)
+                    beats *= 2.0;
+            }
+            snapped = stops - beats;
+        }
         if (! fits (snapped, beats) && fits (snapped - unit, beats))
             snapped -= unit;   // it all fits from one earlier
         while (beats > bar + 1e-9 && ! fits (snapped, beats))
@@ -536,7 +564,7 @@ private:
         OnBeats out;
         out.beats = beats;
         out.passed = p->passed - into + snapped;
-        out.beatInBar = std::fmod (snapped + bar, bar);
+        out.beatInBar = std::fmod (std::fmod (snapped, bar) + bar, bar);
         out.beat = p->barStart + snapped;
         out.barBeats = bar;
         out.tape = start;
