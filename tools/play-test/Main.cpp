@@ -201,15 +201,23 @@ void loadedWhilePlaying (Rig& rig, const Host& host, Notes& notes)
     rig.input.sound = Sound::drums;
     rig.song.playing = true;
     juce::Random random { 4 };
+    juce::Array<juce::AudioProcessorParameter*> on;
+    juce::StringArray turnedOff;
     for (auto* p : rig.get().getParameters())
         if (! p->isBoolean())
             p->setValue (0.25f + 0.5f * random.nextFloat());
+        else if (p->getValue() > 0.5f)
+        {
+            on.add (p);
+            turnedOff.add (p->getName (100));
+        }
     rig.play (4.0);
-    for (auto* p : rig.get().getParameters())
-        if (p->isBoolean() && p->getDefaultValue() > 0.5f)
-            p->setValue (0.0f);
+    for (auto* p : on)
+        p->setValue (0.0f);
     rig.play (1.0);
     const auto project = rig.save();
+    notes.worthKnowing.add ("turned off: " + (turnedOff.isEmpty() ? juce::String ("nothing") : turnedOff.joinIntoString (", ")) + "; the project is "
+                            + juce::String (static_cast<int> (project.getSize() / 1024)) + " KB");
     const auto valuesOf = [] (Rig& r) {
         Rig::letHostRun (300);
         std::vector<float> values;
@@ -229,7 +237,7 @@ void loadedWhilePlaying (Rig& rig, const Host& host, Notes& notes)
     busy.loadWhilePlaying (project);
     busy.play (3.0);
     const auto loaded = valuesOf (busy);
-    juce::StringArray moved;
+    juce::StringArray moved, slightly;
     const auto& all = busy.get().getParameters();
     for (int i = 0; i < all.size(); ++i)
     {
@@ -238,7 +246,11 @@ void loadedWhilePlaying (Rig& rig, const Host& host, Notes& notes)
         const auto name = p.getName (100);
         if (std::abs (a - b) > 0.002f && p.getText (a, 64) != p.getText (b, 64) && ! host.notSaved.contains (name, true))
             moved.add (name + " (" + p.getText (a, 32) + " opened, " + p.getText (b, 32) + " loaded)");
+        else if (std::abs (a - b) > 1.0e-5f)
+            slightly.add (name + " " + juce::String (a, 5) + " " + juce::String (b, 5));
     }
+    if (! slightly.isEmpty())
+        notes.worthKnowing.add ("opened and loaded, not counted as different: " + slightly.joinIntoString (", "));
     if (! moved.isEmpty())
         notes.wrong.add ("not the same loaded while it plays as opened: " + moved.joinIntoString (", "));
     if (busy.trouble.isNotEmpty())
