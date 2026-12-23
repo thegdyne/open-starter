@@ -379,3 +379,18 @@ TEST_CASE ("Phase: Restart waits for the next bar, and the host stopping leaves 
     CHECK (std::abs (place - 1.0) < 0.03);
     CHECK (cuts == 1);
 }
+
+TEST_CASE ("Phase: a host that gives its old place for the first block after Play still starts the loop on its bar", "[library][clock]")
+{
+    Rig rig;
+    rig.host.beat = 7.9;   // where it was stopped, as Logic does
+    Phase phase;
+    Phase::Settings s;
+    s.beats = 16.0;
+    auto place = 0.0;
+    const auto each = [&] (const Clock::Now& now, int n) { place = phase.tick (now, s, n).place; };
+    rig.run (512.0 / 48000.0, each);
+    rig.host.beat = 0.0;   // where it plays from
+    rig.run (1.0, each);
+    CHECK (std::abs (place - rig.host.beat) < 0.002);
+}

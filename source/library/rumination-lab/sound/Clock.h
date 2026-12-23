@@ -37,12 +37,16 @@ public:
 
     static constexpr double jumpSeconds = 0.01;   // further than this from where it should be: the song jumped
 
+    // Logic can give its old place for the first block after Play, then the right one: a jump this soon is the start.
+    static constexpr double settleSeconds = 0.1;
+
     void prepare (double newRate) noexcept
     {
         rate = newRate;
         now = {};
         now.samplesPerBeat = 0.5 * rate;
         cycling = startedNext = stoppedNext = jumpedNext = false;
+        sinceStart = 0.0;
     }
 
     // Before each block's ticks.
@@ -71,9 +75,10 @@ public:
         {
             startedNext = true;
             stoppedNext = jumpedNext = false;
+            sinceStart = 0.0;
         }
         else if (std::abs (beat - now.beat) * now.samplesPerBeat > jumpSeconds * rate)
-            jumpedNext = true;
+            (sinceStart < settleSeconds * rate ? startedNext : jumpedNext) = true;
         now.following = true;
         now.beat = beat;
 
@@ -96,6 +101,7 @@ public:
         if (now.following)
         {
             now.beat += static_cast<double> (n) / now.samplesPerBeat;
+            sinceStart += n;
             if (cycling && now.beat >= cycle.to - 1e-9)
             {
                 now.beat -= cycle.to - cycle.from;
@@ -110,7 +116,7 @@ private:
     // The bar the song is in, from any bar line.
     void alignBar() noexcept { now.barStart += std::floor ((now.beat - now.barStart) / now.barBeats + 1e-9) * now.barBeats; }
 
-    double rate = 48000.0;
+    double rate = 48000.0, sinceStart = 0.0;
     Now now;
     engine::HostTime::Cycle cycle;
     bool cycling = false, startedNext = false, stoppedNext = false, jumpedNext = false;

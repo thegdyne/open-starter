@@ -139,8 +139,8 @@ fades out in 15 ms. RTZ sends it back to its start; Eject empties the buffer and
 - Speed steps (x-2, -1, -0.5, -0.25, 0, 0.25, 0.5, 1, 2) while the host plays; it is smooth while it is stopped.
 - The host stopped, Play starts from the loop's start. The host playing, Play joins the song.
 
-The beats are written down beside the tape whether SYNC is on or off, so SYNC can be turned on after recording. The page's
-Tempo (`{ clock: true }` in `deck.js`) is from the clock before this one and does nothing: leave it out.
+The beats are written down beside the tape whether SYNC is on or off, so SYNC can be turned on after recording. On the
+page it is the last transport key (`{ sync: true }` in `deck.js`): lit in time, blinking while the host is stopped.
 
 **The window.** Position (its start, oldest on the left: it slides the window, keeping its length up to the newest sound), Size (its length, a part of all that is recorded),
 Speed (-2 to 2, apart from pitch), Pitch, Grain (10 to 500 ms; Tight 20, Normal 43, Smooth 150 under it), Pan
@@ -167,7 +167,7 @@ anything under 0.9 alone and never reaches 1.
 
 **MIDI.** The fixed set (UC4 setup 15, the plugin's two groups) in panel order. First group: encoders 21 to 28 the
 window (Position, Size, Speed, Pitch, Grain, Pan, FX Send, then Input), faders 51 to 57 Level, the Space's Size, Decay,
-Tone and Return, Balance and Rate, green 81 to 87 Rec, Stop, Play, Rev, RTZ, Eject and Hold End, pushes 111 to 118 the
+Tone and Return, Balance and Rate, green 81 to 88 Rec, Stop, Play, Rev, RTZ, Eject, Hold End and SYNC, pushes 111 to 118 the
 window's Reset and Reset Mod, Tight, Normal, Smooth, Input Mute, Space Type and Mix Reset; 99 FINE. Second group:
 encoders 41 to 46 the slices' Chance, Pitch, Retrig, Nudge, Level and FX Send, faders 71 to 76 their VARs in the same
 order, green 101 to 107 Cut into 2, 4, 8, 16, Rev, Mute and All, pushes 91 to 97 Unselect, Invert, Reset, Reset All,

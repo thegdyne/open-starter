@@ -13,6 +13,8 @@ The starter's releases: each heading is a tag, `starter-<version>`, on the merge
 - Slice deck: keeps time with the host through them (`Deck::setHostTime`, `Settings::sync`). `Settings::clock`, the
   deck's own tempo and its count are gone. `Window` is told where to play (`follow`) and does no beat maths.
   `Deck::saved` and `restore` keep what is frozen with its beats.
+- Slice deck page: SYNC is a transport key (`{ sync: true }`), lit, blinking or dark. Tempo and `{ clock: true }` are gone.
+- Clock: a jump within a tenth of a second of the host starting is the start (Logic gives its old place first).
 - Tests: the slice deck in free time is held, sample for sample, to a copy of itself from before the clock
   (`tests/before-clock/`, to delete once the clock is in).
 - MIDI: a capsule can make FINE finer than 12 times for a control (`midiFineBy (id)`), never coarser.
