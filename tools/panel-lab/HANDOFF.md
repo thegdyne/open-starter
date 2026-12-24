@@ -5,7 +5,10 @@
 - **Soft with the graphics card**, all over: `Lab.fit` scaled with a transform, which the card path draws unscaled and stretches. Now `zoom`: starter c9ffcdd, Sine of Our Times e0a1a8b. Sharpness (Laplacian) 0.062 before, 0.054 card with transform, 0.068 both ways with zoom; weight unchanged; pointer hits and Lab.check's scale the same.
 - **Job 3 done before job 2, Bad Channel 95% to 30%** (`bad-channel-smooth` c337f03). Not opacity, nor the canvas size (2× size made no difference), nor redraw() per message as such: the scope and the four capacitors drawn in the same frame, so WebKit repainted all between them. Both through `Lab.inTurn` now. Gareth: same, fine. Its library is older than the starter's (no bbc7165, no Lab.check): bbc7165 alone measured no gain, so it is left to roll-out.sh.
 - Sine of Our Times' matrix valves step when they drift slowly whatever the rate: 63 frames in the strip, ~1.6 px a frame. Judge smoothness on the screen, the drift trace and the meter needle.
-- Next: job 2.
+- Job 2 (the flat picture) skipped, Gareth's call.
+- **Card on draws every frame**, starter 4bc9331: the editor tells the page (`panelCard`) and sends live values every frame; Lab takes no turns and keeps the full look. Card off is as it was (28 ms turns, live every other frame). **Zoom only on Linux**, starter f38351a. Same commits on `sine-of-our-times-smooth`, `forehead-looper-smooth`, `bad-channel-smooth`.
+- weight.sh, panel, card off / on: Sine of Our Times 14% / **94%**, ForeHead Looper 24% / 34%, Bad Channel 23% / 22%. Sine over the limit with the card: its main thread 73%, compositor 21%, Skia's CPU painting workers 19% (panel-lab stand-in); WebKitGTK 2.54 still paints the page on the processor with the card, so painting all of it every frame costs. Not looked into further.
+- Fallback for a card that doesn't work: proposed to Gareth, not built.
 
 For Claude Code on Gareth's workstation (Fedora, GNOME on Wayland, WebKitGTK 2.54.3). Written 24 Dec 2026. Delete this file when it is done.
 
