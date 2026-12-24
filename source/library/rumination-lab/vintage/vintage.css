@@ -43,3 +43,7 @@
 .v-pins .v-out { align-self: center; justify-self: start; padding-left: 6px; }
 .v-start { background: var(--line) center top / 4px 50% no-repeat; }
 .v-end { background: var(--line) left center / 50% 4px no-repeat; }
+.v-foot { padding-top: 12px; background: var(--line) center top / 4px 14px no-repeat; }
+/* The slot round a dial that lights to where modulation has taken it. */
+.v-moves { position: absolute; left: -10%; top: -10%; width: 120%; height: 120%; overflow: visible; pointer-events: none; fill: none; stroke-linecap: round; }
+.v-slot { stroke: rgba(20,12,6,0.78); stroke-width: 0.085; } .v-lit { stroke: #ff7a2e; stroke-width: 0.05; } .v-glow { stroke: rgba(255,90,24,0.38); stroke-width: 0.15; }

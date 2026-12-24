@@ -1,12 +1,15 @@
 // The vintage set's controls. After page/parts/strips.js, vintage/strips.js and page/lab.js, with vintage.css:
 //
-//   Vintage.dial(state, { kind })              a knob on its 0 to 10 dial: the burgundy one, or kind "bar", black
+//   Vintage.dial(state, { kind })              a knob on its 0 to 10 dial: the burgundy one, or kind "bar", black. With
+//                                              moves: true it has a slot round it that lights from where it is set to
+//                                              where modulation has taken it: call its moved(0 to 1)
 //   Vintage.knob(state, { kind, size })        a knob on its own: "spun", "scallop", "split", "mini", "amp" (its numbers
 //                                              turn, and are read against the mark above it) or "" for the burgundy one
 //   Vintage.toggle(state)                      a toggle switch, for two or three labels
 //   Vintage.matrix(sends, { ins, outs })       a grid of sends: sends[in][out] are states, 0 to 1. Inputs come up from
 //                                              the bottom, outputs leave on the right. A socket is lit when
-//                                              something is sent from it or to it
+//                                              something is sent from it or to it. sources: [elements] stand at the foot
+//                                              of the columns instead (neon bars, say), and there are no sockets
 //   Vintage.pins(sends, { ins, outs, cell })   the same sends as a matrix, set with pins: a click steps none, a third,
 //                                              two thirds, full, and the next takes the pin out. A
 //                                              value in between shows the nearest pin and is left as it is
@@ -48,12 +51,26 @@ window.Vintage = (() => {
     if (state.help) el.title = state.help;
   }
 
-  function dial(state, { size = 132, kind = "" } = {}) {
+  function dial(state, { size = 132, kind = "", moves = false } = {}) {
     const bar = kind === "bar", back = face(bar ? "vintage_dial_black" : "vintage_dial", size), front = make("v-turn"), part = bar ? 0.66 : 0.56;
     Object.assign(front.style, { width: 100 * part + "%", height: 100 * part + "%", left: 50 * (1 - part) + "%", top: 50 * (1 - part) + "%" });
     back.el.append(front);
     turning(front, state, kind, size * part);
-    return { el: named(state, back.el) };
+    const el = named(state, back.el);
+    if (!moves) return { el };
+    // Round the dial, in units of its radius, 270 degrees with the gap at the bottom.
+    const at = (v, r = 1.075) => { const a = (-225 + 270 * v) * Math.PI / 180; return `${(r * Math.cos(a)).toFixed(4)} ${(r * Math.sin(a)).toFixed(4)}`; };
+    const arc = (from, to) => `M ${at(from)} A 1.075 1.075 0 ${to - from > 2 / 3 ? 1 : 0} 1 ${at(to)}`;
+    back.el.insertAdjacentHTML("beforeend", `<svg class="v-moves" viewBox="-1.2 -1.2 2.4 2.4"><path class="v-slot" d="${arc(0, 1)}"/><path class="v-glow"/><path class="v-lit"/></svg>`);
+    const lit = back.el.querySelectorAll(".v-glow, .v-lit");
+    let now = null;
+    const show = () => {
+      const set = state.getNormalisedValue(), to = Math.max(0, Math.min(1, now ?? set)), far = Math.abs(to - set) > 0.004;
+      lit.forEach(path => { path.style.display = far ? "" : "none"; if (far) path.setAttribute("d", arc(Math.min(set, to), Math.max(set, to))); });
+    };
+    state.valueChangedEvent.addListener(show);
+    show();
+    return { el, moved(v) { now = v; show(); } };
   }
 
   function knob(state, { size = 80, kind = "" } = {}) {
@@ -65,10 +82,11 @@ window.Vintage = (() => {
     return { el: named(state, el) };
   }
 
-  function matrix(sends, { ins, outs, cell = 74, size = 40 }) {
+  function matrix(sends, { ins, outs, cell = 74, size = 40, sources = null }) {
     const el = make("v-matrix");
-    el.style.gridTemplateColumns = `repeat(${ins.length + 1}, ${cell}px) auto`;
-    el.style.gridAutoRows = cell + "px";
+    el.style.gridTemplateColumns = `repeat(${ins.length + (sources ? 0 : 1)}, ${cell}px) auto`;
+    if (sources) el.style.gridTemplateRows = `repeat(${outs.length}, ${cell}px)`;
+    else el.style.gridAutoRows = cell + "px";
     const lamp = () => { const part = face("vintage_socket", Math.round(size * 0.85)); part.el.style.cursor = "default"; return part; };
     const place = (child, row, column, className) => {
       const box = make("v-cell " + className);
@@ -77,8 +95,12 @@ window.Vintage = (() => {
       el.append(box);
     };
     const right = ins.length + 1, bottom = outs.length + 1;
-    const from = ins.map((name, i) => { const part = lamp(); place(part.el, bottom, i + 1, "v-start"); place(make("v-name", name), bottom + 1, i + 1, "v-in"); return part; });
-    const to = outs.map((name, o) => { const part = lamp(); place(part.el, o + 1, right, "v-end"); place(make("v-name", name), o + 1, right + 1, "v-out"); return part; });
+    if (sources) {
+      sources.forEach((source, i) => { place(source, bottom, i + 1, "v-foot"); place(make("v-name", ins[i]), bottom + 1, i + 1, "v-in"); });
+      outs.forEach((name, o) => place(make("v-name", name), o + 1, right, "v-out"));
+    }
+    const from = sources ? [] : ins.map((name, i) => { const part = lamp(); place(part.el, bottom, i + 1, "v-start"); place(make("v-name", name), bottom + 1, i + 1, "v-in"); return part; });
+    const to = sources ? [] : outs.map((name, o) => { const part = lamp(); place(part.el, o + 1, right, "v-end"); place(make("v-name", name), o + 1, right + 1, "v-out"); return part; });
     const show = () => {
       from.forEach((part, i) => part.show(sends[i].some(s => s.getNormalisedValue() > 0) ? 1 : 0));
       to.forEach((part, o) => part.show(sends.some(row => row[o].getNormalisedValue() > 0) ? 1 : 0));
