@@ -179,7 +179,11 @@ change goes, so keep it in a commit of its own.
 
 ## Release
 
-Nothing releases automatically; a release is put together by hand:
+A plugin that `scripts/auto-test.sh` has passed and packaged on the Mac, and that is built on the workstation, goes out with one line:
+`LINUX=<user>@<workstation> scripts/publish.sh <plugin>...`. It needs a branch `release-<VERSION>`: the tested commit and one more, with only
+the README and changelog in it. It checks every file is the tested one before it publishes any.
+
+By hand, or for a first release or Windows:
 
 1. Set `VERSION`, the same version in `scripts/install-mac.sh`, and `CHANGELOG.md`, merge to `main`, and wait for CI to pass.
 2. Linux: `scripts/release.sh` builds the `.deb` (Standalone and VST3) and the VST3 tarball.
