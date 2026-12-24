@@ -511,16 +511,15 @@ def neon_bar(theme, at, comp):
     # A neon bar tube standing in a narrow brass mount: the glow climbs from the bottom mark (-1) through the middle
     # one (0) to the top one (1). An odd number of frames has one exactly half lit. It is shown about 150 px tall, so
     # 1 unit here is 75 px there, and the glass is 20 px wide.
-    brass, ink = old_metal(theme, 0.75, shift=29), lib.plain("#120c07", 0.7)
+    brass, ink = old_metal(theme, 0.95, shift=29), lib.plain("#120c07", 0.7)
     mount = lib.slab(0, 0, 0.70, 2.0, 0.0, 0.12, brass, 0.10, 0.025)
     lib.cut(mount, 0, 0, 0.34, 1.86, 0.035, 1.0, corner=0.12)
     parts = [mount, lib.slab(0, 0, 0.33, 1.85, 0.03, 0.045, lib.plain("#17100c", 0.85), 0.115)]
 
-    # The scale, on both sides of the glass: long marks at both ends and the middle.
+    # The scale, on both sides of the glass: longer marks at both ends, and the longest, heaviest one in the middle.
     reach = 0.76
     for k in range(9):
-        long = k % 4 == 0
-        width, thick = (0.140, 0.034) if long else (0.075, 0.022)
+        width, thick = (0.145, 0.064) if k == 4 else (0.100, 0.030) if k % 4 == 0 else (0.062, 0.020)
         for side in (-1, 1):
             parts.append(lib.slab(side * (0.190 + width / 2), reach * (k / 4 - 1), width, thick, 0.11, 0.123, ink))
 
@@ -599,19 +598,40 @@ def eye(theme, at, comp):
     parts = [lathe([(0, 0.02), (0.92, 0.02), (0.92, 0.0), (0, 0.0)], lib.plain("#030604", 0.9)),
              lib.smooth(lib.band(ring(1.0), ring(0.83), 0.0, 0.30, case), None, 0.055),
              lib.smooth(lib.band(ring(0.845), ring(0.80), 0.05, 0.20, old_metal(theme, 0.35, shift=43)), None, 0.012),
-             lathe([(0, 0.06), (0.80, 0.06), (0.80, 0.02), (0, 0.02)], phosphor(math.radians(52) * (1 - at)))]
+             lathe([(0, 0.06), (0.80, 0.06), (0.80, 0.02), (0, 0.02)], phosphor(math.radians(46) * (1 - at)))]
     # The cap over the middle.
-    parts.append(lathe(rounded([(0, 0.27), (0.20, 0.26), (0.285, 0.21), (0.31, 0.06), (0, 0.06)], 0.05), lib.plain("#050806", 0.55, coat=0.25)))
+    parts.append(lathe(rounded([(0, 0.27), (0.20, 0.26), (0.285, 0.21), (0.31, 0.06), (0, 0.06)], 0.05), dead_black()))
     # The fill lamp is square, and would show as a square in the glass.
     for lamp in bpy.context.scene.objects:
         if lamp.type == "LIGHT" and lamp.data.type == "AREA":
             lamp.visible_glossy = False
     # The glass, a little domed, with the light caught along its top left.
-    parts.append(lathe([(0, 0.52)] + [(0.82 * k / 8, 0.52 - 0.22 * (k / 8) ** 2) for k in range(1, 9)] + [(0.82, 0.28), (0, 0.28)], lib.glass()))
+    parts.append(lathe([(0, 0.52)] + [(0.82 * k / 8, 0.52 - 0.22 * (k / 8) ** 2) for k in range(1, 9)] + [(0.82, 0.28), (0, 0.28)], clear_glass()))
     arc = [(r * math.cos(math.radians(a)), r * math.sin(math.radians(a))) for r, way in ((0.73, 1), (0.66, -1))
            for a in list(range(105, 171, 5))[::way]]
-    parts.append(lib.prism(arc, 0.525, 0.53, veil("#f4fff6", 0.13)))
+    parts.append(lib.prism(arc, 0.525, 0.53, veil("#f4fff6", 0.065)))
+    # The lamp's spot is painted, soft: reflected, it is too bright to be anything but solid white.
+    parts.append(lib.disc(0.15, 0.531, 0.532, soft_spot("#fffdf2", -0.41, 0.57, 0.15, 0.55), at=(-0.41, 0.57)))
     return parts
+
+
+def dead_black():
+    # Gives nothing back, so the warm light can't turn it brown.
+    return lib.Nodes("Black").finish(Base_Color=(0, 0, 0, 1), Roughness=1.0, Specular_IOR_Level=0.0)
+
+
+def soft_spot(colour, x, y, radius, strength):
+    # A patch of light round x, y that fades to nothing at `radius`.
+    n = lib.Nodes("Spot")
+    xyz = n.add("ShaderNodeSeparateXYZ", {"Vector": n.add("ShaderNodeNewGeometry").outputs["Position"]})
+    across, up = n.maths("SUBTRACT", xyz.outputs["X"], x), n.maths("SUBTRACT", xyz.outputs["Y"], y)
+    away = n.maths("SQRT", n.maths("ADD", n.maths("MULTIPLY", across, across), n.maths("MULTIPLY", up, up)), 0.0)
+    fade = n.maths("POWER", n.span(away, 0.0, radius, 1.0, 0.0), 1.4)
+    light = n.add("ShaderNodeEmission", {"Color": lib.srgb(colour), "Strength": 1.0}).outputs[0]
+    clear = n.add("ShaderNodeBsdfTransparent").outputs["BSDF"]
+    mixed = n.add("ShaderNodeMixShader", {0: n.maths("MULTIPLY", fade, strength), 1: clear, 2: light})
+    n.add("ShaderNodeOutputMaterial", {"Surface": mixed.outputs["Shader"]})
+    return n.mat
 
 
 def phosphor(half):
@@ -626,7 +646,7 @@ def phosphor(half):
     glow = n.span(patchy, 0.34, 0.66, 0.70, 1.18)
     if half > 0.001:
         away = n.maths("ABSOLUTE", n.maths("ARCTAN2", x, n.maths("MULTIPLY", y, -1.0)), 0.0)
-        soft = min(0.05, half)
+        soft = min(0.05, half * 0.4)
         dark = n.span(away, half - soft, half + soft * 0.4, 0.045, 1.0)
         # Its edges are a little brighter than the rest.
         edge = n.maths("MULTIPLY", n.span(away, half, half + 0.04), n.span(away, half + 0.04, half + 0.16, 1.0, 0.0))
@@ -641,10 +661,9 @@ def pin(theme, at, comp):
     # or full. The head is as wide as the hole is in every frame, so only what is in it changes.
     number = round(at * (comp["frames"] - 1))
     parts = [lathe(rounded([(0, -0.10), (0.66, -0.10), (0.68, 0.17), (0.80, 0.22), (1.0, 0.10), (1.0, 0.0), (0, -0.20)], 0.06), old_metal(theme, 0.7, shift=53)),
-             lib.disc(0.68, -0.02, 0.02, lib.plain("#050302", 0.95))]
+             lib.disc(0.68, -0.02, 0.02, dead_black())]
     if not number:
-        # The contact, down in the dark.
-        return parts + [lathe([(0.20, 0.03), (0.27, 0.07), (0.34, 0.03)], old_metal(theme, 0.35, shift=59))]
+        return parts
     colour = theme[("dial", "pin_amber", "dial_red")[number - 1]]
     plastic = lib.plain(colour, 0.28, glow=0.12, coat=0.5)
     head = rounded([(0, 0.66), (0.20, 0.65), (0.23, 0.55), (0.34, 0.53), (0.52, 0.50), (0.66, 0.38), (0.66, 0.08), (0, 0.08)], 0.07)
@@ -705,6 +724,13 @@ def clear_valve(theme, at, comp):
     parts.append(lib.disc(0.050, 0.96, 1.025, clear_glass(), 0.02, axis="Y"))
     for x, wide, strength in ((-0.35, 0.040, 0.20), (0.37, 0.016, 0.12)):
         parts.append(lib.slab(x, 0.06, wide, 1.08, 0.452, 0.455, veil("#fff4e0", strength), wide / 2))
+    # The glass's edge, down both sides and round the shoulder: bright, for a dark panel, with a fine shade outside it
+    # for a pale one.
+    arch = lambda inset: ([(glass - inset, -0.56)] + [((glass - inset) * math.cos(math.radians(a)), 0.66 + (glass * 0.72 - inset) * math.sin(math.radians(a)))
+                          for a in range(0, 181, 5)] + [(inset - glass, -0.56)])
+    for outer, inner, mat in ((-0.014, 0.0, veil("#3c4448", 0.55)), (0.0, 0.018, veil("#f6fbff", 0.68))):
+        line = arch(outer) + arch(inner)[::-1]
+        parts.append(lib.prism(line, 0.462, 0.464, mat))
     # As in the eye: the square fill lamp would show as a square in the glass.
     for lamp in bpy.context.scene.objects:
         if lamp.type == "LIGHT" and lamp.data.type == "AREA":
