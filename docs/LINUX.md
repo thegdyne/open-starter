@@ -15,6 +15,7 @@ Everything runs in the `peculiar-juce-build` container (packaging/linux/Containe
 | `scripts/install.sh` | Installs the VST3 from `build-linux` (the dev build) on the synth box and checks its sha256 matches, then says to restart Bitwig with `rs synth 'systemctl --user -M synth@ restart synth-host.service'`; `BUILD=build-linux-release scripts/install.sh` installs the release build | After quick-vst3.sh |
 | `scripts/full-test.sh` | Every suite: Release (`build-linux`) and Debug (`build-linux-debug`) | When asked; CI runs the full suite on pull requests |
 | `scripts/release.sh` | The .deb (Standalone and VST3) and the VST3 tarball, with link-time optimisation, in `build-linux-release` | For a package |
+| `scripts/weight.sh` | Runs the built Standalone and says how much of a processor core the panel and the sound take. Fails over 60% and 30% | After release.sh, on the workstation, before a release |
 | `scripts/run-in-container.sh <command>` | Anything else in the container, e.g. `scripts/run-in-container.sh ./build-linux/Tests "[.write-controls-doc]"` | |
 
 While iterating use quick-vst3.sh only; never the full Debug suite. The first run of full-test.sh, or of release.sh, builds each new folder from scratch and takes a while; after that only what changed compiles.

@@ -55,7 +55,17 @@ html, body {
    tiles shows one. Knobs do it from the script; the two-frame ones by what is on or pressed. */
 .strip { position: relative; display: block; overflow: hidden; pointer-events: none; }
 .strip.round { border-radius: 50%; }
-.strip img { display: block; max-width: none; }
+.strip canvas { display: block; width: 100%; height: 100%; }
+/* Linux (inTurn in lab.js): no wide soft shadows on what is painted over and over. Blurring them was a third of the work. */
+.lab-light .panel, .lab-light .display { box-shadow: none; }
+.lab-light .panel::before { filter: none; }   /* a shadow over a frame as big as the panel is worked out over all of it */
+.lab-light .pane:is(.cream, .brown, .dark, .white, .metal) { box-shadow: 0 0 0 1px rgba(20,10,4,0.75), 2px 3px 0 rgba(0,0,0,0.35), inset 1px 1px 0 rgba(255,246,222,0.45); }
+/* Every picture is already at the size it is seen at (picture, still and shrink in lab.js), so none needs smoothing again: with
+   it, a repaint in WebKitGTK 2.54 took nearly twice as long. */
+.lab-light .panel { image-rendering: pixelated; }
+.lab-light .v-face, .lab-light .v-turn { filter: none; box-shadow: none; }   /* drawn with the pane (still in lab.js) */
+.lab-light .v-turn { box-shadow: 1px 2px 0 rgba(0,0,0,0.3); border-radius: 50%; }
+canvas.still { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1; border-radius: inherit; pointer-events: none; }
 .loop-dot.on img { transform: translateY(calc(-1 * var(--tile))); }
 .header {
   display: grid; grid-template-columns: 1fr auto 1fr; align-items: center;

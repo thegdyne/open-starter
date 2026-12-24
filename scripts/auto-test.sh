@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Tests the plugins on this Mac by itself. Start it once and leave it: it watches the branches below, and tests what is
+# Tests the plugins on this Mac, or one of them on a Linux workstation, by itself. Start it once and leave it: it watches the branches below, and tests what is
 # new. What happened goes to the branch test-results, a file each, where Claude reads it. No Logic, nothing on GitHub's
 # machines. Ctrl-C stops it. A newer version of itself, once it has passed, takes over from it.
 #
@@ -8,6 +8,9 @@
 #                                          this one, and each of the others that is in ~/src
 #   open-starter  starter-next             built and unit tested: the library, before it goes to main
 #   open-starter  main                     the test host: its tests proved, then the other plugins played as installed
+#
+# On Linux it is only this plugin, in the build container: built, unit tested, and its Standalone opened for 16 seconds to see
+# how much of the processor the panel and the sound take (scripts/weight.sh). Its result is <its name>-linux.txt.
 #
 # Usage: scripts/auto-test.sh           keeps going
 #        scripts/auto-test.sh --once    one round
@@ -168,6 +171,38 @@ host_round() {   # the commit
     say "ALL PASSED: $(git -C "$host" log -1 --format='%h %s')"
 }
 
+linux_folder() {   # the commit. A copy of the repo, not a worktree: the container sees only the folder itself, and the build asks git its date
+    [ -d "$work" ] || git clone --no-checkout "$repo" "$work" >>"$log" 2>&1 || return 1
+    git -C "$work" fetch -q "$repo" "+refs/remotes/origin/*:refs/remotes/home/*" >>"$log" 2>&1 &&
+        git -C "$work" checkout --force --detach "$1" >>"$log" 2>&1 && git -C "$work" submodule update --init --recursive >>"$log" 2>&1
+}
+
+linux_round() {   # the commit
+    linux_folder "$1" || { say "FAILED: couldn't check out $1"; return 1; }
+    say "Building the unit tests, in the container"
+    (cd "$work" && scripts/run-in-container.sh scripts/container/cmake-build.sh build-linux Release Tests) >>"$log" 2>&1 || { say "FAILED: it doesn't build"; return 1; }
+    say "Unit tests"
+    (cd "$work" && scripts/run-in-container.sh ./build-linux/Tests) 2>&1 | tee -a "$log" | tail -n 4
+    [ "${PIPESTATUS[0]}" = 0 ] || { say "FAILED: unit tests"; return 1; }
+    say "Building the .deb and the VST3"
+    (cd "$work" && scripts/release.sh) >>"$log" 2>&1 || { say "FAILED: the release build"; return 1; }
+    if [ -x "$work/scripts/weight.sh" ]; then
+        say "How heavy it is: it opens for 16 seconds, and may make a sound. Leave its window in view"
+        (cd "$work" && scripts/weight.sh) 2>&1 | tee -a "$log"
+        [ "${PIPESTATUS[0]}" = 0 ] || { say "FAILED: too heavy, or it didn't run"; return 1; }
+    fi
+    # A commit that says [package] gets its .deb and VST3 put on the Desktop.
+    if git -C "$work" log -1 --format=%B | grep -qF "[package]"; then
+        local version; version=$(tr -d '[:space:]' < "$work/VERSION")
+        mkdir -p "$HOME/Desktop"
+        for file in "$work/build-linux-release/deb/${slug}_${version}_amd64.deb" "$work/build-linux-release/$slug-$version-vst3-linux.tar.gz"; do
+            cp "$file" "$HOME/Desktop/" || { say "FAILED: no $(basename "$file")"; return 1; }
+            say "PACKAGED: $(cd "$HOME/Desktop" && sha256sum "$(basename "$file")")"
+        done
+    fi
+    say "ALL PASSED: $(git -C "$work" log -1 --format='%h %s')"
+}
+
 publish() {   # what it is of: its log goes to test-results as <that>.txt, without touching any folder
     local blob tree commit parent
     git -C "$home" fetch -q origin "+refs/heads/test-results:refs/remotes/origin/test-results" 2>/dev/null
@@ -183,12 +218,19 @@ publish() {   # what it is of: its log goes to test-results as <that>.txt, witho
 }
 
 main() {
-    [ "$(uname -s)" = "Darwin" ] || [ -n "${AUTO_TEST_ANYWHERE:-}" ] || { echo "error: this script only runs on macOS" >&2; exit 1; }
+    local linux=""
+    case "$(uname -s)" in
+        Linux) linux=1
+               command -v podman >/dev/null || { echo "error: needs podman (docs/LINUX.md)" >&2; exit 1; }
+               [ -n "${DISPLAY:-}" ] || { echo "error: no screen to open the plugin on: start this from the desktop, not over ssh" >&2; exit 1; } ;;
+        Darwin) ;;
+        *) echo "error: this script runs on macOS and Linux" >&2; exit 1 ;;
+    esac
     PATH="$PATH:/opt/local/bin:/opt/homebrew/bin:/usr/local/bin"
     local now="" tested="${AUTO_TESTED:-}" once="${1:-}" name other all=("$home")
     for name in "${others[@]}"; do
         other="$HOME/src/$(printf '%s' "$name" | tr '[:upper:] ' '[:lower:]-')"
-        [ "$name" = "$product" ] || [ ! -e "$other/.git" ] || all+=("$other")
+        [ -n "$linux" ] || [ "$name" = "$product" ] || [ ! -e "$other/.git" ] || all+=("$other")
     done
     # one: what it is of, its repo, its branch, its round. Tests its newest commit if that hasn't been.
     one() {
@@ -198,20 +240,25 @@ main() {
         : > "$log"
         say "$1 $now, $(date '+%d %b %H:%M')"
         "$4" "$now"
-        if publish "$1"; then echo "==> Sent to Claude."
+        # Twice, as the other machine may have sent its own just then.
+        if publish "$1" || { sleep 5; publish "$1"; }; then echo "==> Sent to Claude."
         else cp "$log" "$work.$1.log"; echo "==> Couldn't push the result. It is in $work.$1.log: send that."; fi
     }
-    echo "Watching ${#all[@]} plugins. Leave this open. Ctrl-C stops it."
+    if [ -n "$linux" ]; then echo "Watching $product. Leave this open. Ctrl-C stops it."
+    else echo "Watching ${#all[@]} plugins. Leave this open. Ctrl-C stops it."; fi
     while true; do
         for other in "${all[@]}"; do git -C "$other" fetch -q origin 2>/dev/null; done
-        git -C "$HOME/src/open-starter" fetch -q origin 2>/dev/null
-        one open-starter "$HOME/src/open-starter" "$starter_branch" starter_round
-        for other in "${all[@]}"; do
-            plugin "$other" || continue
-            one "$slug" "$repo" "$branch" round
-        done
-        plugin "$home"
-        one test-host "$HOME/src/open-starter" "$host_branch" host_round
+        if [ -n "$linux" ]; then one "$slug-linux" "$repo" "$branch" linux_round
+        else
+            git -C "$HOME/src/open-starter" fetch -q origin 2>/dev/null
+            one open-starter "$HOME/src/open-starter" "$starter_branch" starter_round
+            for other in "${all[@]}"; do
+                plugin "$other" || continue
+                one "$slug" "$repo" "$branch" round
+            done
+            plugin "$home"
+            one test-host "$HOME/src/open-starter" "$host_branch" host_round
+        fi
         [ "$once" != "--once" ] || return 0
         if grep -q "^main" "$work/scripts/auto-test.sh" 2>/dev/null && ! cmp -s "$work/scripts/auto-test.sh" "${BASH_SOURCE[0]}"; then
             cp "$work/scripts/auto-test.sh" "$work.sh"

@@ -18,6 +18,9 @@ private:
     int sendLive (PluginProcessor&, bool all);
 
     bool pageWantsLive = false;
+   #if JUCE_LINUX
+    bool skipLive = false;
+   #endif
     std::map<juce::String, std::vector<float>> liveSent;
     std::vector<std::unique_ptr<juce::WebSliderRelay>> relays;
     std::vector<std::unique_ptr<juce::WebToggleButtonRelay>> toggleRelays;
