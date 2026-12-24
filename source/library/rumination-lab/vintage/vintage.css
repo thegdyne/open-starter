@@ -20,6 +20,10 @@
 .v-ctrl .v-name { white-space: nowrap; }
 .v-face { position: relative; filter: drop-shadow(1px 2px 1px rgba(0,0,0,0.55)) drop-shadow(4px 7px 6px rgba(0,0,0,0.4)); cursor: pointer; touch-action: none; }
 .v-turn { position: absolute; left: 22%; top: 22%; width: 56%; height: 56%; cursor: ns-resize; filter: drop-shadow(1px 2px 1px rgba(0,0,0,0.55)) drop-shadow(3px 6px 5px rgba(0,0,0,0.45)); }
+/* What moves by itself (dials that light, meters, neon bars) has its shadow drawn as a box's, not as a filter: a filter is
+   worked out again each time anything in it changes. */
+.v-lively, .v-lively .v-turn { filter: none; border-radius: 50%; box-shadow: 0 1px 2px rgba(0,0,0,0.55), 4px 7px 12px rgba(0,0,0,0.42); }
+.v-lively.v-square { border-radius: 6px; }
 /* A switch and the names of its positions, each level with the lever there. */
 .v-switch { display: flex; gap: 6px; }
 .v-marks { position: relative; width: var(--marks); }
@@ -45,5 +49,4 @@
 .v-end { background: var(--line) left center / 50% 4px no-repeat; }
 .v-foot { padding-top: 12px; background: var(--line) center top / 4px 14px no-repeat; }
 /* The slot round a dial that lights to where modulation has taken it. */
-.v-moves { position: absolute; left: -10%; top: -10%; width: 120%; height: 120%; overflow: visible; pointer-events: none; fill: none; stroke-linecap: round; }
-.v-slot { stroke: rgba(20,12,6,0.78); stroke-width: 0.085; } .v-lit { stroke: #ff7a2e; stroke-width: 0.05; } .v-glow { stroke: rgba(255,90,24,0.38); stroke-width: 0.15; }
+.v-moves { position: absolute; left: -10%; top: -10%; width: 120%; height: 120%; pointer-events: none; }

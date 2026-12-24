@@ -58,19 +58,34 @@ window.Vintage = (() => {
     turning(front, state, kind, size * part);
     const el = named(state, back.el);
     if (!moves) return { el };
-    // Round the dial, in units of its radius, 270 degrees with the gap at the bottom.
-    const at = (v, r = 1.075) => { const a = (-225 + 270 * v) * Math.PI / 180; return `${(r * Math.cos(a)).toFixed(4)} ${(r * Math.sin(a)).toFixed(4)}`; };
-    const arc = (from, to) => `M ${at(from)} A 1.075 1.075 0 ${to - from > 2 / 3 ? 1 : 0} 1 ${at(to)}`;
-    back.el.insertAdjacentHTML("beforeend", `<svg class="v-moves" viewBox="-1.2 -1.2 2.4 2.4"><path class="v-slot" d="${arc(0, 1)}"/><path class="v-glow"/><path class="v-lit"/></svg>`);
-    const lit = back.el.querySelectorAll(".v-glow, .v-lit");
-    let now = null;
+    back.el.classList.add("v-lively");
+    // Round the dial, 270 degrees with the gap at the bottom. On a canvas: as SVG, each move took WebKitGTK longer than the
+    // whole of the rest of a panel.
+    const slot = document.createElement("canvas"), g = slot.getContext("2d");
+    slot.className = "v-moves";
+    back.el.append(slot);
+    const turn = v => (-225 + 270 * v) * Math.PI / 180;
+    let now = null, was = "";
     const show = () => {
       const set = state.getNormalisedValue(), to = Math.max(0, Math.min(1, now ?? set)), far = Math.abs(to - set) > 0.004;
-      lit.forEach(path => { path.style.display = far ? "" : "none"; if (far) path.setAttribute("d", arc(Math.min(set, to), Math.max(set, to))); });
+      const across = Math.round(slot.getBoundingClientRect().width * (window.devicePixelRatio || 1));
+      if (!across) return false;
+      const at = across + (far ? " " + set.toFixed(3) + " " + Math.round(to * 250) : "");
+      if (at === was) return false;
+      was = at;
+      if (slot.width !== across) slot.width = slot.height = across;
+      g.setTransform(across / 2.4, 0, 0, across / 2.4, across / 2, across / 2);
+      g.clearRect(-1.2, -1.2, 2.4, 2.4);
+      g.lineCap = "round";
+      const arc = (from, till, colour, wide) => { g.strokeStyle = colour; g.lineWidth = wide; g.beginPath(); g.arc(0, 0, 1.075, turn(from), turn(till)); g.stroke(); };
+      arc(0, 1, "rgba(20,12,6,0.78)", 0.085);
+      if (far) { arc(Math.min(set, to), Math.max(set, to), "rgba(255,90,24,0.38)", 0.15); arc(Math.min(set, to), Math.max(set, to), "#ff7a2e", 0.05); }
     };
+    window.addEventListener("resize", () => requestAnimationFrame(show));
+    new ResizeObserver(show).observe(slot);   // it has no size until it is on the page, or while it is hidden
     state.valueChangedEvent.addListener(show);
     show();
-    return { el, moved(v) { now = v; show(); } };
+    return { el, moved(v) { now = v; Lab.inTurn(slot, show); } };
   }
 
   function knob(state, { size = 80, kind = "" } = {}) {
@@ -189,9 +204,10 @@ window.Vintage = (() => {
   // The needle takes a moment to get there, as a real one does.
   function meter({ size = 96, name = "", help = "" } = {}) {
     const part = face("vintage_meter", size);
+    part.el.classList.add("v-lively", "v-square");
     part.el.style.cursor = "default";
     let at = 0;
-    const show = v => { at += (Math.max(-1, Math.min(1, v)) - at) * 0.45; part.show(at / 2 + 0.5); };
+    const show = v => { at += (Math.max(-1, Math.min(1, v)) - at) * 0.45; Lab.inTurn(part.el, () => part.show(at / 2 + 0.5)); };
     part.show(0.5);
     const el = name ? named({ name, help }, part.el) : part.el;
     if (help) el.title = help;
@@ -201,9 +217,10 @@ window.Vintage = (() => {
   // The glow takes a moment to climb, as the needle does.
   function neon({ height = 150, name = "", help = "" } = {}) {
     const [, , w, h] = strips.vintage_neon_bar.part, part = face("vintage_neon_bar", height * w / h);
+    part.el.classList.add("v-lively", "v-square");
     part.el.style.cursor = "default";
     let at = 0;
-    const show = v => { at += (Math.max(-1, Math.min(1, v)) - at) * 0.45; part.show(at / 2 + 0.5); };
+    const show = v => { at += (Math.max(-1, Math.min(1, v)) - at) * 0.45; Lab.inTurn(part.el, () => part.show(at / 2 + 0.5)); };
     part.show(0.5);
     const el = name ? named({ name, help }, part.el) : part.el;
     if (help) el.title = help;
@@ -214,7 +231,7 @@ window.Vintage = (() => {
     const part = face("vintage_eye", size);
     part.el.style.cursor = "default";
     let at = 0;
-    const show = v => { at += (Math.max(0, Math.min(1, v)) - at) * 0.45; part.show(at); };
+    const show = v => { at += (Math.max(0, Math.min(1, v)) - at) * 0.45; Lab.inTurn(part.el, () => part.show(at)); };
     part.show(0);
     const el = name ? named({ name, help }, part.el) : part.el;
     if (help) el.title = help;
@@ -225,7 +242,7 @@ window.Vintage = (() => {
     const [, , w, h] = strips.vintage_valve.part, part = face("vintage_valve", height * w / h);
     part.el.style.cursor = "default";
     let at = 0;
-    const show = v => { at += (Math.max(0, Math.min(1, v)) - at) * 0.45; part.show(at); };
+    const show = v => { at += (Math.max(0, Math.min(1, v)) - at) * 0.45; Lab.inTurn(part.el, () => part.show(at)); };
     part.show(0);
     const el = name ? named({ name, help }, part.el) : part.el;
     if (help) el.title = help;
@@ -240,6 +257,7 @@ window.Vintage = (() => {
       return part.el;
     });
     pane.prepend(...made);
+    Lab.still(pane);
   }
 
   return { face, dial, knob, button, slide, rocker, toggle, matrix, pins, meter, neon, eye, valve, screws };

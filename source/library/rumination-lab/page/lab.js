@@ -713,8 +713,8 @@ window.Lab = (() => {
 
   // The standard every panel is held to, checked on the page as it is shown (Lab.check(panel)): on screen, no
   // writing smaller than minText pixels (at the size the panel is shown, after Lab.fit), no writing cut off or
-  // touching other writing, nothing moving when a control shows its value, nothing spilling out of its section, and
-  // every button, key and knob with a tooltip. With ?check in the address it runs by itself, outlines
+  // touching other writing, nothing moving when a control shows its value, nothing spilling out of its section, 
+  // no filter over a big part of the panel (it slows all of it), and every button, key and knob with a tooltip. With ?check in the address it runs by itself, outlines
   // what fails in red and says how many; Lab.check() returns the list either way.
   function check(panel = document.querySelector(".panel"), { minText = 10, show = /[?&]check\b/.test(location.search) } = {}) {
     if (!panel) return [];
@@ -740,6 +740,19 @@ window.Lab = (() => {
       if (own && lh && lh < parseFloat(cs.fontSize) * 0.95 && (clips(cs) || clips(getComputedStyle(el.parentElement))))
         note(el, "writing taller than its line, so its top or bottom is cut");
       else if (cs.overflow !== "visible" && (el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1)) note(el, "writing cut off by its box");
+    }
+    // Heavy: a filter (a drop-shadow, a blur) is worked out over all of its element whenever anything on it changes, so one on
+    // something big slows the whole panel. The corner screws' shadow did, on Linux. Use box-shadow, or put it on the small parts.
+    const whole = panel.getBoundingClientRect(), all = whole.width * whole.height;
+    for (const el of [panel, ...panel.querySelectorAll("*")]) {
+      if (!seen(el) && el !== panel) continue;
+      const box = el.getBoundingClientRect();
+      if (box.width * box.height < 0.1 * all) continue;
+      for (const part of [null, "::before", "::after"]) {
+        const cs = getComputedStyle(el, part);
+        if ((part && cs.content === "none") || (cs.filter === "none" && (cs.backdropFilter ?? "none") === "none")) continue;
+        note(el, `a filter over a big part of the panel${part ? " (its " + part + ")" : ""}: it slows everything on it`);
+      }
     }
     // Labels on top of each other: two control or key labels in a section that touch.
     for (const box of panel.querySelectorAll(".plate, .well")) {
@@ -972,5 +985,5 @@ window.Lab = (() => {
     root.toggle("lab-readable", !!look.readable);
     root.toggle("lab-large", look.readable === "large");
     root.toggle("lab-inline-headers", look.headers === "inline");
-  }, ccSwitch, presets, check, control, controls, picture, key, knob, amount, plainKnob, fader, crossfader, slides, slider, fine, pill, button, fineButton, choice, capacitor, lorenz, reading, meter, fit, moved, movedFader, waveBox, resets, withMods, input, output, showMoved };
+  }, ccSwitch, presets, check, control, controls, picture, inTurn, still, key, knob, amount, plainKnob, fader, crossfader, slides, slider, fine, pill, button, fineButton, choice, capacitor, lorenz, reading, meter, fit, moved, movedFader, waveBox, resets, withMods, input, output, showMoved };
 })();

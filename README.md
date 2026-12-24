@@ -167,6 +167,16 @@ unit tests, installs it, plays it in a test host (`tools/play-test`), and pushes
 Nothing runs on GitHub's machines. A commit message with `[package]` in it makes the release zip too. To prove new tests, put a commit
 with the tests but not the fix in `scripts/prove.txt`, and the tests' names under it.
 
+Left running on a Linux workstation, from its desktop, it does the same for that one plugin in the build container, and opens the
+Standalone for 16 seconds to see how heavy the panel and the sound are (`scripts/weight.sh`). With `[package]` it puts the .deb and
+the VST3 on the Desktop.
+
+## Taking a change into every plugin
+
+`scripts/roll-out.sh <commit>` says which plugins in `~/src` a change to the starter fits; with `--push` it puts it on each one's
+`<name>-next` branch with the patch version one up and `[package]`, so `scripts/auto-test.sh` tests it and makes its files. Only that
+change goes, so keep it in a commit of its own.
+
 ## Release
 
 Nothing releases automatically; a release is put together by hand:

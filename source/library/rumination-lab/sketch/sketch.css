@@ -15,7 +15,6 @@
 .panel::before {
   content: ""; position: absolute; inset: 5px 33px; pointer-events: none;
   border: 16px solid transparent; border-image: url("panel_screws.png") 50% / 16px stretch;
-  filter: drop-shadow(1px 2px 1px rgba(0,0,0,0.7));
 }
 .panel > * { position: relative; }
 .panel-header { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; height: 34px; }
