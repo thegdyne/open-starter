@@ -42,6 +42,9 @@ sends attenuverters to 0. The capsule keeps a `params::Resets`, feeds it the but
 passes its moves out through `takeMoves`; `params::withResets` adds the buttons to `notSaved`. The page's
 `Lab.resets` does the same on a click.
 
+`params/PatchButtons.h` does the same for the patchable modulation grid (`source/library/rumination-lab/sound/PatchGrid.h`):
+its Reset, its Example, and stepping a column to its next source. The example capsule doesn't use it.
+
 Modulation and the input stage are library blocks (`source/library/rumination-lab/sound/Modulation.h`,
 `Input.h`): a capsule uses them in `process` and sends their readings to its page through `live`.
 
