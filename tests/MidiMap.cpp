@@ -123,7 +123,8 @@ TEST_CASE ("MIDI map: continuous controls follow 0-127 across the range", "[midi
     {
         send (p, { { 1, cc, v } });
         CAPTURE (v);
-        CHECK (value (p, knobId) == Catch::Approx (static_cast<float> (v) / 127.0f));
+        // Within a fiftieth of a step: near the bottom of a steeply curved knob, a float can't hold its value any closer.
+        CHECK (value (p, knobId) == Catch::Approx (static_cast<float> (v) / 127.0f).margin (0.02 / 127.0));
     }
 }
 

@@ -230,7 +230,11 @@ and `vintage/controls.html` has every knob, the toggle switch and the send matri
 scale from - to +, for how far modulation is pushing something, and `Vintage.neon` is
 a neon bar tube that shows the level of a source. `Vintage.eye` is a green
 magic eye that closes as a level rises. `Vintage.pins` is a send matrix set with coloured pins.
-`Vintage.valve` is a clear valve whose heater warms. No plugin carries them yet.
+`Vintage.valve` is a clear valve whose heater warms.
+
+In a plugin, load `vintage/vintage.css`, `strips.js` and `vintage.js` as the shared parts are loaded
+(`../../../library/rumination-lab/vintage/...`), and name the pictures the page uses in a
+`<!-- pictures: ... -->` line (`source/ui/PageFiles.cmake`): all of them together are over 60 MB.
 
 ## A new pedal
 
