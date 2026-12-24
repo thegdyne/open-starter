@@ -227,6 +227,14 @@ main() {
         *) echo "error: this script runs on macOS and Linux" >&2; exit 1 ;;
     esac
     PATH="$PATH:/opt/local/bin:/opt/homebrew/bin:/usr/local/bin"
+    # One at a time on a machine, whichever plugin it was started from: they use the same folders. A newer version taking over
+    # is the same process, so it passes.
+    local running="$HOME/src/.auto-test.pid" other_one
+    other_one=$(cat "$running" 2>/dev/null)
+    if [ -n "$other_one" ] && [ "$other_one" != "$$" ] && ps -o command= -p "$other_one" 2>/dev/null | grep -q auto; then
+        echo "error: it is already running, in another window (process $other_one). Leave that one, or stop it first: kill $other_one" >&2; exit 1
+    fi
+    echo "$$" > "$running"
     local now="" tested="${AUTO_TESTED:-}" once="${1:-}" name other all=("$home")
     for name in "${others[@]}"; do
         other="$HOME/src/$(printf '%s' "$name" | tr '[:upper:] ' '[:lower:]-')"
