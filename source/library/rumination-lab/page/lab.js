@@ -145,8 +145,9 @@ window.Lab = (() => {
   // the screen (a canvas in .display) one time and one section (.pane, .plate, .well, the header) the next, each in its
   // turn. draw() returns false when nothing had changed, and the next section has the turn. Elsewhere it is drawn straight away.
   // Such a page has the class lab-light, which also takes the widest shadows off (lab.css). scripts/weight.sh measures it.
-  // turnMs is how often a turn comes round, there and in eachFrame.
-  const onLinux = /Linux/.test(navigator.userAgent), takesTurns = onLinux, waiting = new Map(), turnMs = 28;
+  // turnMs is how often a turn comes round, there and in eachFrame. 28 has passed weight.sh on every plugin. A page that passes
+  // with more, weighed while it is moving, says so: <html data-turn="14"> is every screen frame, as Sine of Our Times has it.
+  const onLinux = /Linux/.test(navigator.userAgent), takesTurns = onLinux, waiting = new Map(), turnMs = Number(document.documentElement.dataset.turn) || 28;
   let turning = false, screenLast = false;
   document.documentElement.classList.toggle("lab-light", takesTurns);
   let lastTurn = 0;

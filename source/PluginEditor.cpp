@@ -169,11 +169,6 @@ int PluginEditor::sendLive (PluginProcessor& owner, bool all)
         return 0;
     if (all)
         liveSent.clear();
-   #if JUCE_LINUX
-    // Every other frame: with no graphics card behind it, the page there draws no more than that (inTurn in lab.js).
-    else if (skipLive = !skipLive; skipLive)
-        return 0;
-   #endif
     auto changes = std::make_unique<juce::DynamicObject>();
     for (auto& [name, list] : owner.liveValues())
     {
