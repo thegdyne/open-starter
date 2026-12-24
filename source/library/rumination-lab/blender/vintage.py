@@ -580,14 +580,59 @@ def veil(colour, strength):
     return n.mat
 
 
+def eye(theme, at, comp):
+    # A magic eye seen from the front, in a thin black bezel: a dish of green phosphor round a small black cap, with a
+    # wedge of shadow below that closes as the level rises and is just shut at 1.
+    ring = lambda r: [(r * math.cos(2 * math.pi * k / 128), r * math.sin(2 * math.pi * k / 128)) for k in range(128)]
+    case = black(theme, 41)
+    parts = [lathe([(0, 0.02), (0.92, 0.02), (0.92, 0.0), (0, 0.0)], lib.plain("#030604", 0.9)),
+             lib.smooth(lib.band(ring(1.0), ring(0.83), 0.0, 0.30, case), None, 0.055),
+             lib.smooth(lib.band(ring(0.845), ring(0.80), 0.05, 0.20, old_metal(theme, 0.35, shift=43)), None, 0.012),
+             lathe([(0, 0.06), (0.80, 0.06), (0.80, 0.02), (0, 0.02)], phosphor(math.radians(52) * (1 - at)))]
+    # The cap over the middle.
+    parts.append(lathe(rounded([(0, 0.27), (0.20, 0.26), (0.285, 0.21), (0.31, 0.06), (0, 0.06)], 0.05), lib.plain("#050806", 0.55, coat=0.25)))
+    # The fill lamp is square, and would show as a square in the glass.
+    for lamp in bpy.context.scene.objects:
+        if lamp.type == "LIGHT" and lamp.data.type == "AREA":
+            lamp.visible_glossy = False
+    # The glass, a little domed, with the light caught along its top left.
+    parts.append(lathe([(0, 0.52)] + [(0.82 * k / 8, 0.52 - 0.22 * (k / 8) ** 2) for k in range(1, 9)] + [(0.82, 0.28), (0, 0.28)], lib.glass()))
+    arc = [(r * math.cos(math.radians(a)), r * math.sin(math.radians(a))) for r, way in ((0.73, 1), (0.66, -1))
+           for a in list(range(105, 171, 5))[::way]]
+    parts.append(lib.prism(arc, 0.525, 0.53, veil("#f4fff6", 0.13)))
+    return parts
+
+
+def phosphor(half):
+    # Lit phosphor: brightest part way out, blotchy, with the shadow `half` radians to each side of straight down.
+    n = lib.Nodes("Phosphor")
+    place = n.add("ShaderNodeNewGeometry").outputs["Position"]
+    xyz = n.add("ShaderNodeSeparateXYZ", {"Vector": place})
+    x, y = xyz.outputs["X"], xyz.outputs["Y"]
+    r = n.maths("SQRT", n.maths("ADD", n.maths("MULTIPLY", x, x), n.maths("MULTIPLY", y, y)), 0.0)
+    colour = n.ramp(n.span(r, 0.28, 0.80), [(0.0, lib.srgb("#1c6b3a")), (0.30, lib.srgb("#7cf0a0")), (0.62, lib.srgb("#45cc72")), (1.0, lib.srgb("#15572f"))])
+    patchy = n.maths("ADD", n.maths("MULTIPLY", n.noise(place, 2.3, 3.0, 0.6), 0.7), n.maths("MULTIPLY", n.noise(place, 13.0, 3.0, 0.6), 0.3))
+    glow = n.span(patchy, 0.34, 0.66, 0.70, 1.18)
+    if half > 0.001:
+        away = n.maths("ABSOLUTE", n.maths("ARCTAN2", x, n.maths("MULTIPLY", y, -1.0)), 0.0)
+        soft = min(0.05, half)
+        dark = n.span(away, half - soft, half + soft * 0.4, 0.045, 1.0)
+        # Its edges are a little brighter than the rest.
+        edge = n.maths("MULTIPLY", n.span(away, half, half + 0.04), n.span(away, half + 0.04, half + 0.16, 1.0, 0.0))
+        glow = n.maths("MULTIPLY", glow, n.maths("ADD", dark, n.maths("MULTIPLY", edge, 0.35)))
+    light = n.add("ShaderNodeEmission", {"Color": colour, "Strength": glow}).outputs[0]
+    n.add("ShaderNodeOutputMaterial", {"Surface": light})
+    return n.mat
+
+
 PARTS = {"vintage_screw": screw, "vintage_knob": knob, "vintage_dial": dial, "vintage_button": button, "vintage_rocker": rocker,
          "vintage_slide": slide,
          "vintage_knob_spun": knob_spun, "vintage_knob_scallop": knob_scallop, "vintage_knob_split": knob_split,
          "vintage_knob_bar": knob_bar, "vintage_dial_black": dial_black, "vintage_knob_amp": knob_amp,
          "vintage_knob_mini": knob_mini, "vintage_socket": socket, "vintage_toggle": toggle,
-         "vintage_meter": meter, "vintage_neon_bar": neon_bar}
+         "vintage_meter": meter, "vintage_neon_bar": neon_bar, "vintage_eye": eye}
 TURNS = tuple(kind for kind in PARTS if kind.startswith("vintage_knob"))
-ROUND = TURNS + ("vintage_screw", "vintage_dial", "vintage_dial_black", "vintage_socket")
+ROUND = TURNS + ("vintage_screw", "vintage_dial", "vintage_dial_black", "vintage_socket", "vintage_eye")
 # Cropped to one unit each way, not to what the first frame fills.
 WHOLE = ROUND + ("vintage_toggle", "vintage_meter")
 

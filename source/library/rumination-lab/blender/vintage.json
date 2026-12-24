@@ -35,7 +35,8 @@
     { "id": "vintage_socket", "type": "vintage_socket", "colour": "amber", "frames": 2, "tile": 192 },
     { "id": "vintage_toggle", "type": "vintage_toggle", "frames": 3, "tile": 256 },
     { "id": "vintage_meter", "type": "vintage_meter", "frames": 63, "tile": 256 },
-    { "id": "vintage_neon_bar", "type": "vintage_neon_bar", "frames": 63, "tile": 256 }
+    { "id": "vintage_neon_bar", "type": "vintage_neon_bar", "frames": 63, "tile": 256 },
+    { "id": "vintage_eye", "type": "vintage_eye", "frames": 63, "tile": 256 }
   ],
   "surfaces": [
     { "id": "enamel_cream", "colour": "enamel_cream", "width": 1400, "height": 1400, "at": [0, 0], "chips": 0.62, "grime": 0.5 },

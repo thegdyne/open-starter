@@ -14,6 +14,7 @@
 //                                              control: call its show(-1 to 1), about 30 times a second
 //   Vintage.neon({ height, name, help })       a neon bar tube that glows from empty at -1, through half at 0, to full
 //                                              at 1. Not a control either: call its show(-1 to 1) the same way
+//   Vintage.eye({ size, name, help })          a green magic eye whose shadow closes as a level rises: show(0 to 1)
 //   Vintage.screws(pane)                       its four corner screws
 //
 // A state is Lab.control's. Each comes back as { el }.
@@ -158,6 +159,17 @@ window.Vintage = (() => {
     return { el, show };
   }
 
+  function eye({ size = 96, name = "", help = "" } = {}) {
+    const part = face("vintage_eye", size);
+    part.el.style.cursor = "default";
+    let at = 0;
+    const show = v => { at += (Math.max(0, Math.min(1, v)) - at) * 0.45; part.show(at); };
+    part.show(0);
+    const el = name ? named({ name, help }, part.el) : part.el;
+    if (help) el.title = help;
+    return { el, show };
+  }
+
   function screws(pane, { size = 17 } = {}) {
     const made = [0, 1, 2, 3].map(i => {
       const part = face("vintage_screw", size);
@@ -168,5 +180,5 @@ window.Vintage = (() => {
     pane.prepend(...made);
   }
 
-  return { face, dial, knob, button, slide, rocker, toggle, matrix, meter, neon, screws };
+  return { face, dial, knob, button, slide, rocker, toggle, matrix, meter, neon, eye, screws };
 })();
