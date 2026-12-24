@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # How much of one processor core the built Standalone takes while it runs: the panel, and the
-# rest (the sound). Fails when either is over its limit. Linux, on the machine's own screen.
+# rest (the sound). Fails when either is over its limit. Linux. It opens on the machine's own screen, over ssh too.
 #
 #   scripts/weight.sh                      the release build
 #   BUILD=build-linux scripts/weight.sh    the dev build, when it has a Standalone
@@ -16,6 +16,12 @@ cd "$(dirname "$0")/.."
 source scripts/identity.sh
 APP="${APP:-${BUILD:-build-linux-release}/Pamplejuce_artefacts/Release/Standalone/$PRODUCT_NAME}"
 [ -x "$APP" ] || { echo "error: no Standalone at $APP: run scripts/release.sh" >&2; exit 1; }
+
+# Over ssh there is no screen, so it opens on the desktop you are logged in to on that machine.
+if [ -z "${DISPLAY:-}" ]; then
+    while IFS= read -r line; do export "$line"; done < <(systemctl --user show-environment 2>/dev/null | grep -E '^(DISPLAY|XAUTHORITY)=')
+    [ -n "${DISPLAY:-}" ] || { echo "error: no screen to open it on: log in to this machine's desktop first" >&2; exit 1; }
+fi
 
 "$APP" >/dev/null 2>&1 &
 APP_PID=$!

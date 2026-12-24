@@ -3,6 +3,7 @@
 #
 #   scripts/roll-out.sh <commit or first..last> [plugin...]     try it: says which plugins it fits, changes nothing
 #   scripts/roll-out.sh --push <commit or first..last> [plugin...]   makes the branches and pushes them
+#   note="Lighter on Linux" scripts/roll-out.sh ...   what the plugins' changelogs say, if not the commit's first line
 #
 # Only that change goes, not the whole library, so nothing else in a released plugin moves (its sound, say). Each plugin
 # gets it on <its name>-next, from its main, with its patch version one up and [package] in the message, so
@@ -53,6 +54,17 @@ for plugin in "${plugins[@]}"; do
     # A main that is past its last release is already the next version.
     git -C "$copy" ls-remote --exit-code --tags "$(git -C "$repo" remote get-url origin)" "v$version" >/dev/null 2>&1 || next="$version"
     echo "$next" > "$copy/VERSION"
+    # Everything else a release has its version in, and the script that makes the Mac zip where an older one hasn't got it.
+    sed -i.bak -e "s/^VERSION=\"$version\"/VERSION=\"$next\"/" -e "s/version=\"\${1:-$version}\"/version=\"\${1:-$next}\"/" "$copy/scripts/install-mac.sh"
+    sed -i.bak -E "s/${plugin}_${version//./\\.}(-[0-9]+)?_amd64/${plugin}_${next}_amd64/g; s/${plugin}-${version//./\\.}-vst3/${plugin}-${next}-vst3/g" "$copy/README.md"
+    rm -f "$copy/scripts/install-mac.sh.bak" "$copy/README.md.bak"
+    [ -e "$copy/scripts/package-mac.sh" ] || cp scripts/package-mac.sh "$copy/scripts/"
+    if [ "$next" != "$version" ]; then
+        awk -v head="## $next" -v what="- ${note:-$what}" '
+            !done && /^## Unreleased/ { print head; print ""; print what; done = 1; getline; if ($0 != "") print; next }
+            !done && /^## / { print head; print ""; print what; print ""; done = 1 }
+            { print }' "$copy/CHANGELOG.md" > "$work/changelog" && cp "$work/changelog" "$copy/CHANGELOG.md"
+    fi
     git -C "$copy" add -A
     git -C "$copy" -c user.name="$(git config user.name || echo roll-out)" -c user.email="$(git config user.email || echo roll-out@localhost)" \
         commit -q -m "$next: $what [package]" -m "From open-starter $(git rev-parse --short "$last"), by scripts/roll-out.sh."

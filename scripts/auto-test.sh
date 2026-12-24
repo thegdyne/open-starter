@@ -222,7 +222,7 @@ main() {
     case "$(uname -s)" in
         Linux) linux=1
                command -v podman >/dev/null || { echo "error: needs podman (docs/LINUX.md)" >&2; exit 1; }
-               [ -n "${DISPLAY:-}" ] || { echo "error: no screen to open the plugin on: start this from the desktop, not over ssh" >&2; exit 1; } ;;
+               [ -n "${DISPLAY:-}" ] || systemctl --user show-environment 2>/dev/null | grep -q '^DISPLAY=' || { echo "error: no screen to open the plugin on: log in to this machine's desktop first" >&2; exit 1; } ;;
         Darwin) ;;
         *) echo "error: this script runs on macOS and Linux" >&2; exit 1 ;;
     esac
