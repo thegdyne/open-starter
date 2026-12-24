@@ -44,6 +44,7 @@ passes its moves out through `takeMoves`; `params::withResets` adds the buttons 
 
 Modulation and the input stage are library blocks (`source/library/rumination-lab/sound/Modulation.h`,
 `Input.h`): a capsule uses them in `process` and sends their readings to its page through `live`.
+`Output.h` is the last step of `process`: a ceiling, and a check that nothing broken goes to the host.
 
 ## Optional extras
 

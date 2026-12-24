@@ -58,6 +58,7 @@ Header-only C++, namespace `rumination`. Each has `prepare (sampleRate)` and can
 | `Rossler.h` | A smooth chaotic modulation source: one loop, no jumps between wings |
 | `Modulation.h` | The standard modulation: one source (Lorenz by default) as a plane, each modulated control at its own phase of it, through its attenuverter, in its own travel. `Targets<N>` does a capsule's list |
 | `Input.h` | The standard input stage: level in dB and Mute, smoothed, bad samples cleaned out, peaks for the meter |
+| `Output.h` | The standard output stage: a ceiling, straight up to 0.7 and never past 0.98, and a check that turns a broken value into silence and says so |
 | `Seed.h` | `freshSeed()`: a new seed for each copy of a plugin, for `Sloths`, `Rossler::start`, `Window` and `Deck` |
 | `Glide.h` | Shared small things: `Glide`, `turnBack` (modulation past an end turns back), `glideOver`, `isSane`, `tickSamples` |
 
@@ -75,6 +76,10 @@ any new source only needs a `planeOf`.
 
 **Input.** `input_level` (-24 to 12 dB) and `input_mute`, through `Input.h` before anything else. Bypass
 takes the sound as it came. The page has `Lab.input (c)` in its header.
+
+**Output.** `Output.h`, after everything else: `output.tick (left, right)` for each sample. After each block, if
+`output.takeBroken()`, the capsule clears everything that feeds back, as a broken value goes round for ever there. The
+ceiling is the one in `sketch.html`, so a port comes out as its sketch does. A capsule on `Deck.h` has the deck's own.
 
 **Time.** Whatever keeps time with the host does it through these three, never from the tempo itself. The capsule's
 `setHostTime` gives `Clock::block` the host's time; each tick, `Clock::tick` gives the beat, `Timeline::note` writes it

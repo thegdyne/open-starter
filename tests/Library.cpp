@@ -13,6 +13,7 @@
 #include "../source/library/rumination-lab/sound/Lorenz.h"
 #include "../source/library/rumination-lab/sound/Modulation.h"
 #include "../source/library/rumination-lab/sound/Onset.h"
+#include "../source/library/rumination-lab/sound/Output.h"
 #include "../source/library/rumination-lab/sound/Reverb.h"
 #include "../source/library/rumination-lab/sound/Rossler.h"
 #include "../source/library/rumination-lab/sound/Seed.h"
@@ -2133,6 +2134,48 @@ TEST_CASE ("Library: Deck, a broken value coming in never comes out, and is reco
     std::array<float, 480> last {};
     buffer.peaks (last, 0.99, 1.0);   // a column a sample, so from the sound itself
     CHECK (*std::ranges::max_element (last) < 0.0001f);
+}
+
+TEST_CASE ("Library: the output's ceiling leaves quiet sound alone, always rises, and never passes 0.98", "[library]")
+{
+    auto last = -1.0;
+    for (int i = -4000; i <= 4000; ++i)
+    {
+        const auto in = static_cast<double> (i) / 1000.0, out = rumination::ceiling (in);
+        if (std::abs (in) <= 0.7)
+            REQUIRE (std::abs (out - in) < 1.0e-12);
+        REQUIRE (out >= last);
+        REQUIRE (std::abs (out) <= 0.98);
+        REQUIRE (std::abs (out + rumination::ceiling (-in)) < 1.0e-12);
+        last = out;
+    }
+    CHECK (std::abs (rumination::ceiling (1.0e300) - 0.98) < 1.0e-9);
+    CHECK (std::abs (rumination::ceiling (1.0) - 0.9211997) < 1.0e-6);   // as sketch.html's
+}
+
+TEST_CASE ("Library: a broken value never leaves the output, on either side, and is told once", "[library][broken]")
+{
+    // From their bits, as fast maths has no other way to say them: not a number, and both infinities.
+    for (const auto bits : { std::uint32_t { 0x7fc00000 }, std::uint32_t { 0x7f800000 }, std::uint32_t { 0xff800000 } })
+    {
+        const auto broken = std::bit_cast<float> (bits);
+        for (const auto& in : { rumination::Frame { broken, 0.5f }, rumination::Frame { 0.5f, broken }, rumination::Frame { broken, broken } })
+        {
+            rumination::Output output;
+            const auto before = output.tick ({ 0.25f, -0.5f });
+            CHECK (std::abs (before.left - 0.25f) < 1.0e-6f);
+            CHECK (std::abs (before.right + 0.5f) < 1.0e-6f);
+            CHECK_FALSE (output.takeBroken());
+
+            const auto stopped = output.tick (in);
+            CHECK (std::bit_cast<std::uint32_t> (stopped.left) == 0u);
+            CHECK (std::bit_cast<std::uint32_t> (stopped.right) == 0u);
+            const auto after = output.tick ({ 0.25f, -0.5f });   // the next sane sample is heard, and doesn't hide it
+            CHECK (std::abs (after.left - 0.25f) < 1.0e-6f);
+            CHECK (output.takeBroken());
+            CHECK_FALSE (output.takeBroken());
+        }
+    }
 }
 
 TEST_CASE ("Library: each seed has its own rolls and its own place on the Rossler, and the same seed the same", "[library]")

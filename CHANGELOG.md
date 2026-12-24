@@ -5,6 +5,7 @@ The starter's releases: each heading is a tag, `starter-<version>`, on the merge
 
 ## Unreleased
 
+- `Output.h`, the standard output stage: a ceiling, and a check that nothing broken (not a number, or infinite) gets out.
 - A new plugin needs nothing added to any script: `scripts/auto-test.sh`, `roll-out.sh` and `publish.sh` find every plugin in `~/src`.
 - `scripts/build-linux.sh`: builds and weighs plugins on the workstation. `publish.sh` takes only files it passed, of the tested commit.
 - `Lab.fit` measures the panel again when its font arrives. The sketch loads the light library.
