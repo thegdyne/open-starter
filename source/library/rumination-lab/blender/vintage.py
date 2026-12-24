@@ -625,14 +625,29 @@ def phosphor(half):
     return n.mat
 
 
+def pin(theme, at, comp):
+    # A hole in a matrix board, in a brass collar: empty, or with a pin in it, white, amber or red for a little, half
+    # or full. The head is as wide as the hole is in every frame, so only what is in it changes.
+    number = round(at * (comp["frames"] - 1))
+    parts = [lathe(rounded([(0, -0.10), (0.66, -0.10), (0.68, 0.17), (0.80, 0.22), (1.0, 0.10), (1.0, 0.0), (0, -0.20)], 0.06), old_metal(theme, 0.7, shift=53)),
+             lib.disc(0.68, -0.02, 0.02, lib.plain("#050302", 0.95))]
+    if not number:
+        # The contact, down in the dark.
+        return parts + [lathe([(0.20, 0.03), (0.27, 0.07), (0.34, 0.03)], old_metal(theme, 0.35, shift=59))]
+    colour = theme[("dial", "pin_amber", "dial_red")[number - 1]]
+    plastic = lib.plain(colour, 0.28, glow=0.12, coat=0.5)
+    head = rounded([(0, 0.66), (0.20, 0.65), (0.23, 0.55), (0.34, 0.53), (0.52, 0.50), (0.66, 0.38), (0.66, 0.08), (0, 0.08)], 0.07)
+    return parts + [lathe(head, plastic)]
+
+
 PARTS = {"vintage_screw": screw, "vintage_knob": knob, "vintage_dial": dial, "vintage_button": button, "vintage_rocker": rocker,
          "vintage_slide": slide,
          "vintage_knob_spun": knob_spun, "vintage_knob_scallop": knob_scallop, "vintage_knob_split": knob_split,
          "vintage_knob_bar": knob_bar, "vintage_dial_black": dial_black, "vintage_knob_amp": knob_amp,
          "vintage_knob_mini": knob_mini, "vintage_socket": socket, "vintage_toggle": toggle,
-         "vintage_meter": meter, "vintage_neon_bar": neon_bar, "vintage_eye": eye}
+         "vintage_meter": meter, "vintage_neon_bar": neon_bar, "vintage_eye": eye, "vintage_pin": pin}
 TURNS = tuple(kind for kind in PARTS if kind.startswith("vintage_knob"))
-ROUND = TURNS + ("vintage_screw", "vintage_dial", "vintage_dial_black", "vintage_socket", "vintage_eye")
+ROUND = TURNS + ("vintage_screw", "vintage_dial", "vintage_dial_black", "vintage_socket", "vintage_eye", "vintage_pin")
 # Cropped to one unit each way, not to what the first frame fills.
 WHOLE = ROUND + ("vintage_toggle", "vintage_meter")
 

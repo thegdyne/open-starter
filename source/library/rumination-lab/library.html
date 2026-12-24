@@ -44,11 +44,11 @@
     ["Transport and function keys", "dark", id => /^key_(?!n\d)/.test(id)],
     ["Number keys", "dark", id => /^key_n\d/.test(id)],
     ["Meters", "metal", id => /meter|neon|_eye/.test(id)],
-    ["Lights, valves, sockets and screws", "brown", () => true]];
+    ["Lights, valves, pins, sockets and screws", "brown", () => true]];
   const names = { knob: "Brass", knob_small: "Small black", knob_deck: "Deck", knob_deck_small: "Small deck", fader_cap: "Bronze cap", slider_cap: "Brass crossfader cap",
-    fader_cap_deck: "Deck cap", led: "Amber light", valve: "Valve", key_rtz: "Back to start", vintage_knob: "Burgundy", vintage_dial: "Dial", vintage_dial_black: "Black dial", vintage_meter: "Meter, - to +", vintage_neon_bar: "Neon bar, -1 to 1", vintage_eye: "Magic eye" };
+    fader_cap_deck: "Deck cap", led: "Amber light", valve: "Valve", key_rtz: "Back to start", vintage_knob: "Burgundy", vintage_dial: "Dial", vintage_dial_black: "Black dial", vintage_meter: "Meter, - to +", vintage_neon_bar: "Neon bar, -1 to 1", vintage_eye: "Magic eye", vintage_pin: "Matrix pin" };
   const widths = [[/dial|knob_amp/, 120], [/small|mini/, 48], [/knob/, 86], [/cap/, 60], [/rocker/, 58], [/slide$/, 46], [/toggle/, 70], [/key_vintage/, 64],
-    [/^key_n/, 62], [/^key/, 88], [/led/, 30], [/screw|socket/, 46], [/valve/, 78], [/meter/, 130], [/neon/, 52], [/_eye/, 110]];
+    [/^key_n/, 62], [/^key/, 88], [/led/, 30], [/screw|socket/, 46], [/valve/, 78], [/meter/, 130], [/neon/, 52], [/_eye/, 110], [/_pin/, 46]];
   const called = id => names[id] ?? id.replace(/^(key_)?(vintage_)?(knob_|key_|n(?=\d))?/, "").replace(/_/g, " ").replace(/^./, c => c.toUpperCase());
 
   function part(id) {

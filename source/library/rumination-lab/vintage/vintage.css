@@ -36,5 +36,10 @@
 .v-out { justify-content: flex-start; }
 .v-cross { background: var(--line) var(--x, center) center / var(--w, 100%) 4px no-repeat, var(--line) center var(--y, center) / 4px var(--h, 100%) no-repeat; }
 .v-left { --x: right; --w: 50%; } .v-top { --y: bottom; --h: 50%; }
+/* A pin matrix: the holes in a grid, the names below and to the right. */
+.v-pins { display: grid; font: 600 15px/18px "Barlow Semi Condensed", sans-serif; letter-spacing: 0.05em; }
+.v-pins .v-hole { align-self: center; justify-self: center; filter: drop-shadow(1px 2px 1px rgba(0,0,0,0.5)); }
+.v-pins .v-in { justify-self: center; align-self: start; }
+.v-pins .v-out { align-self: center; justify-self: start; padding-left: 6px; }
 .v-start { background: var(--line) center top / 4px 50% no-repeat; }
 .v-end { background: var(--line) left center / 50% 4px no-repeat; }

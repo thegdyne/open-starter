@@ -229,7 +229,7 @@ the example to copy: one panel with a surface for each job, from `vintage.css` a
 and `vintage/controls.html` has every knob, the toggle switch and the send matrix. `Vintage.meter` is a needle on a
 scale from - to +, for how far modulation is pushing something, and `Vintage.neon` is
 a neon bar tube that shows the level of a source. `Vintage.eye` is a green
-magic eye that closes as a level rises. No plugin carries them yet.
+magic eye that closes as a level rises. `Vintage.pins` is a send matrix set with coloured pins. No plugin carries them yet.
 
 ## A new pedal
 

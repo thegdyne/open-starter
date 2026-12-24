@@ -7,6 +7,9 @@
 //   Vintage.matrix(sends, { ins, outs })       a grid of sends: sends[in][out] are states, 0 to 1. Inputs come up from
 //                                              the bottom, outputs leave on the right. A socket is lit when
 //                                              something is sent from it or to it
+//   Vintage.pins(sends, { ins, outs, cell })   the same sends as a matrix, set with pins: a click steps none, a third,
+//                                              two thirds, full and round again; double-click takes the pin out. A
+//                                              value in between shows the nearest pin and is left as it is
 //   Vintage.button(state, { symbol: "rec" })   rec, play or stop: a toggle, or a trigger
 //   Vintage.slide(state)                       a slide switch, one position for each of the state's labels: 2, 3, 4, 5 or 7
 //   Vintage.rocker(state)                      the same as a rocker, for three labels
@@ -88,6 +91,32 @@ window.Vintage = (() => {
       state.valueChangedEvent.addListener(show);
     }));
     show();
+    return { el };
+  }
+
+  // Inputs along the bottom, outputs on the right, as in matrix().
+  function pins(sends, { ins, outs, cell = 44 }) {
+    const el = make("v-pins");
+    el.style.gridTemplateColumns = `repeat(${ins.length}, ${cell}px) auto`;
+    el.style.gridAutoRows = cell + "px";
+    const place = (child, row, column, className) => {
+      child.classList.add(className);
+      child.style.gridArea = `${row} / ${column}`;
+      el.append(child);
+    };
+    sends.forEach((row, i) => row.forEach((state, o) => {
+      const part = face("vintage_pin", Math.round(cell * 0.7));
+      const step = () => Math.round(state.getNormalisedValue() * 3);
+      follow(state, () => {
+        part.show(step() / 3);
+        part.el.title = `${ins[i]} to ${outs[o]}: ${Math.round(state.getNormalisedValue() * 100)}%\nClick to step, double-click to clear`;
+      });
+      part.el.addEventListener("click", () => state.setNormalisedValue((step() + 1) % 4 / 3));
+      part.el.addEventListener("dblclick", () => state.setNormalisedValue(0));
+      place(part.el, o + 1, i + 1, "v-hole");
+    }));
+    ins.forEach((name, i) => place(make("v-name", name), outs.length + 1, i + 1, "v-in"));
+    outs.forEach((name, o) => place(make("v-name", name), o + 1, ins.length + 1, "v-out"));
     return { el };
   }
 
@@ -180,5 +209,5 @@ window.Vintage = (() => {
     pane.prepend(...made);
   }
 
-  return { face, dial, knob, button, slide, rocker, toggle, matrix, meter, neon, eye, screws };
+  return { face, dial, knob, button, slide, rocker, toggle, matrix, pins, meter, neon, eye, screws };
 })();
