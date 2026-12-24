@@ -507,12 +507,85 @@ def meter(theme, at, comp):
     return parts + [slot, dome]
 
 
+def neon_bar(theme, at, comp):
+    # A neon bar tube standing in a narrow brass mount: the glow climbs from the bottom mark (-1) through the middle
+    # one (0) to the top one (1). An odd number of frames has one exactly half lit. It is shown about 150 px tall, so
+    # 1 unit here is 75 px there, and the glass is 20 px wide.
+    brass, ink = old_metal(theme, 0.75, shift=29), lib.plain("#120c07", 0.7)
+    mount = lib.slab(0, 0, 0.70, 2.0, 0.0, 0.12, brass, 0.10, 0.025)
+    lib.cut(mount, 0, 0, 0.34, 1.86, 0.035, 1.0, corner=0.12)
+    parts = [mount, lib.slab(0, 0, 0.33, 1.85, 0.03, 0.045, lib.plain("#17100c", 0.85), 0.115)]
+
+    # The scale, on both sides of the glass: long marks at both ends and the middle.
+    reach = 0.76
+    for k in range(9):
+        long = k % 4 == 0
+        width, thick = (0.140, 0.034) if long else (0.075, 0.022)
+        for side in (-1, 1):
+            parts.append(lib.slab(side * (0.190 + width / 2), reach * (k / 4 - 1), width, thick, 0.11, 0.123, ink))
+
+    # Inside the glass: the thin wire, and the glow round it as far as the level.
+    radius, height = 0.133, 0.22
+    parts.append(lib.disc(0.013, -0.80, 0.82, lib.plain("#b9aa98", 0.35, glow=0.10), axis="Y", at=(0, height)))
+    if at > 0:
+        top = -reach + 2 * reach * at
+        parts.append(lib.disc(0.072, -0.80, top + 0.035, glow_gas(top, "#ff7410", "#d22c00", 1.0), sides=64, axis="Y", at=(0, height)))
+        parts.append(lib.disc(0.125, -0.80, top + 0.035, glow_gas(top, "#f04a00", "#c42c00", 0.30), sides=64, axis="Y", at=(0, height)))
+        # Its light on the brass beside it.
+        for side in (-1, 1):
+            for wide, strength in ((0.030, 0.07), (0.075, 0.035)):
+                foot = -0.80
+                parts.append(lib.slab(side * (0.170 + wide / 2), (foot + top + 0.035) / 2, wide, top + 0.035 - foot, 0.1205, 0.1215,
+                                      glow_gas(top, "#ff6a10", "#ff6a10", strength)))
+
+    # The glass, closed by a dome with its sealed tip, and a line of light down one side.
+    parts.append(lib.disc(radius, -0.82, 0.80, lib.glass(), sides=96, axis="Y", at=(0, height)))
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=64, ring_count=32, radius=radius, location=(0, 0.80, height))
+    dome = bpy.context.active_object
+    dome.scale = (1, 0.75, 1)
+    parts.append(lib.smooth(dome, lib.glass()))
+    parts.append(lib.disc(0.026, 0.885, 0.925, lib.glass(), 0.01, axis="Y", at=(0, height)))
+    parts.append(lib.slab(-0.082, 0.02, 0.016, 1.50, 0.352, 0.356, veil("#fff4e0", 0.15), 0.008))
+
+    # What holds it: a black base under the glass, and a brass strap over each end.
+    parts.append(lib.slab(0, -0.855, 0.300, 0.150, 0.04, 0.37, black(theme, 31), 0.05, 0.035))
+    for y, deep in ((-0.79, 0.050), (0.805, 0.050)):
+        parts.append(lib.slab(0, y, 0.40, deep, 0.10, 0.385, brass, 0.012, 0.016))
+    return parts
+
+
+def glow_gas(top, core, edge, strength):
+    # Lit gas round a wire at x = 0: brightest at its core, deeper at its sides, and fading out over its top.
+    n = lib.Nodes("Glow")
+    xyz = n.add("ShaderNodeSeparateXYZ", {"Vector": n.add("ShaderNodeNewGeometry").outputs["Position"]})
+    away = n.maths("ABSOLUTE", xyz.outputs["X"], 0.0)
+    colour = n.blend(n.span(away, 0.038, 0.070), lib.srgb(core), lib.srgb(edge))
+    colour = n.blend(n.span(away, 0.008, 0.034), lib.srgb("#ffc45a"), colour)
+    y = xyz.outputs["Y"]
+    alpha = n.maths("MULTIPLY", n.span(y, top - 0.045, top + 0.035, 1.0, 0.0), strength)
+    light = n.add("ShaderNodeEmission", {"Color": colour, "Strength": 1.15}).outputs[0]
+    clear = n.add("ShaderNodeBsdfTransparent").outputs["BSDF"]
+    mixed = n.add("ShaderNodeMixShader", {0: alpha, 1: clear, 2: light})
+    n.add("ShaderNodeOutputMaterial", {"Surface": mixed.outputs["Shader"]})
+    return n.mat
+
+
+def veil(colour, strength):
+    # A faint wash of light that what is behind shows through.
+    n = lib.Nodes("Veil")
+    light = n.add("ShaderNodeEmission", {"Color": lib.srgb(colour), "Strength": 1.0}).outputs[0]
+    clear = n.add("ShaderNodeBsdfTransparent").outputs["BSDF"]
+    mixed = n.add("ShaderNodeMixShader", {0: strength, 1: clear, 2: light})
+    n.add("ShaderNodeOutputMaterial", {"Surface": mixed.outputs["Shader"]})
+    return n.mat
+
+
 PARTS = {"vintage_screw": screw, "vintage_knob": knob, "vintage_dial": dial, "vintage_button": button, "vintage_rocker": rocker,
          "vintage_slide": slide,
          "vintage_knob_spun": knob_spun, "vintage_knob_scallop": knob_scallop, "vintage_knob_split": knob_split,
          "vintage_knob_bar": knob_bar, "vintage_dial_black": dial_black, "vintage_knob_amp": knob_amp,
          "vintage_knob_mini": knob_mini, "vintage_socket": socket, "vintage_toggle": toggle,
-         "vintage_meter": meter}
+         "vintage_meter": meter, "vintage_neon_bar": neon_bar}
 TURNS = tuple(kind for kind in PARTS if kind.startswith("vintage_knob"))
 ROUND = TURNS + ("vintage_screw", "vintage_dial", "vintage_dial_black", "vintage_socket")
 # Cropped to one unit each way, not to what the first frame fills.

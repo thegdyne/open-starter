@@ -12,6 +12,8 @@
 //   Vintage.rocker(state)                      the same as a rocker, for three labels
 //   Vintage.meter({ size, name, help })       a needle on a scale from - to +, still at 0 in the middle. It isn't a
 //                                              control: call its show(-1 to 1), about 30 times a second
+//   Vintage.neon({ height, name, help })       a neon bar tube that glows from empty at -1, through half at 0, to full
+//                                              at 1. Not a control either: call its show(-1 to 1) the same way
 //   Vintage.screws(pane)                       its four corner screws
 //
 // A state is Lab.control's. Each comes back as { el }.
@@ -144,6 +146,18 @@ window.Vintage = (() => {
     return { el, show };
   }
 
+  // The glow takes a moment to climb, as the needle does.
+  function neon({ height = 150, name = "", help = "" } = {}) {
+    const [, , w, h] = strips.vintage_neon_bar.part, part = face("vintage_neon_bar", height * w / h);
+    part.el.style.cursor = "default";
+    let at = 0;
+    const show = v => { at += (Math.max(-1, Math.min(1, v)) - at) * 0.45; part.show(at / 2 + 0.5); };
+    part.show(0.5);
+    const el = name ? named({ name, help }, part.el) : part.el;
+    if (help) el.title = help;
+    return { el, show };
+  }
+
   function screws(pane, { size = 17 } = {}) {
     const made = [0, 1, 2, 3].map(i => {
       const part = face("vintage_screw", size);
@@ -154,5 +168,5 @@ window.Vintage = (() => {
     pane.prepend(...made);
   }
 
-  return { face, dial, knob, button, slide, rocker, toggle, matrix, meter, screws };
+  return { face, dial, knob, button, slide, rocker, toggle, matrix, meter, neon, screws };
 })();

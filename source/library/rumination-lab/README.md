@@ -227,7 +227,8 @@ enamel, after 1950s tape recorders, and a chrome slide switch. Its parts and col
 `vintage/`, and `vintage/gallery.html` shows them working. `vintage/panes.html` is
 the example to copy: one panel with a surface for each job, from `vintage.css` and `vintage.js`,
 and `vintage/controls.html` has every knob, the toggle switch and the send matrix. `Vintage.meter` is a needle on a
-scale from - to +, for how far modulation is pushing something. No plugin carries them yet.
+scale from - to +, for how far modulation is pushing something, and `Vintage.neon` is
+a neon bar tube that shows the level of a source. No plugin carries them yet.
 
 ## A new pedal
 
