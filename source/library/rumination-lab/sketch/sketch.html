@@ -108,6 +108,8 @@
     Vintage.button(c.x, { symbol })  "rec", "play" or "stop", for a toggle or a trigger
     Vintage.matrix(sends, { ins: [names], outs: [names] })  a grid of small knobs, inputs along the bottom, outputs on the right;
                   sends[in][out] are controls from 0 to 1. A socket is lit when something is sent from it or to it.
+    Vintage.meter({ size, name, help })  a needle on a scale from - to +, 0 in the middle, for how far something is being pushed.
+                  Not a control: call its show(-1 to 1) from Lab.sketch's show.
 
   SOUND blocks, made once in setup(lab, rate). Each run() takes and gives { left, right }, n samples long:
     lab.reverb()  set({ size 0.5-2, decay 0.5-2, preDelayMs (-1 the type's own), brightness 0-1 (0.5 the type's own),
@@ -166,15 +168,15 @@
 <head>
 <meta charset="UTF-8">
 <title>Sketch</title>
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@22c14c0a05dd5a380bac05d575747a62b78611eb/source/library/rumination-lab/page/lab.css">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@22c14c0a05dd5a380bac05d575747a62b78611eb/source/library/rumination-lab/sketch/sketch.css">
-<script src="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@22c14c0a05dd5a380bac05d575747a62b78611eb/source/library/rumination-lab/page/parts/strips.js"></script>
-<script src="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@22c14c0a05dd5a380bac05d575747a62b78611eb/source/library/rumination-lab/page/lab.js"></script>
-<script src="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@22c14c0a05dd5a380bac05d575747a62b78611eb/source/library/rumination-lab/sketch/sound.js"></script>
-<script src="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@22c14c0a05dd5a380bac05d575747a62b78611eb/source/library/rumination-lab/sketch/lab-sketch.js"></script>
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@22c14c0a05dd5a380bac05d575747a62b78611eb/source/library/rumination-lab/vintage/vintage.css">
-<script src="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@22c14c0a05dd5a380bac05d575747a62b78611eb/source/library/rumination-lab/vintage/strips.js"></script>
-<script src="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@22c14c0a05dd5a380bac05d575747a62b78611eb/source/library/rumination-lab/vintage/vintage.js"></script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@3a896cec0a0a4cd1bf4bed7279ead4aeeb563008/source/library/rumination-lab/page/lab.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@3a896cec0a0a4cd1bf4bed7279ead4aeeb563008/source/library/rumination-lab/sketch/sketch.css">
+<script src="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@3a896cec0a0a4cd1bf4bed7279ead4aeeb563008/source/library/rumination-lab/page/parts/strips.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@3a896cec0a0a4cd1bf4bed7279ead4aeeb563008/source/library/rumination-lab/page/lab.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@3a896cec0a0a4cd1bf4bed7279ead4aeeb563008/source/library/rumination-lab/sketch/sound.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@3a896cec0a0a4cd1bf4bed7279ead4aeeb563008/source/library/rumination-lab/sketch/lab-sketch.js"></script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@3a896cec0a0a4cd1bf4bed7279ead4aeeb563008/source/library/rumination-lab/vintage/vintage.css">
+<script src="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@3a896cec0a0a4cd1bf4bed7279ead4aeeb563008/source/library/rumination-lab/vintage/strips.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@3a896cec0a0a4cd1bf4bed7279ead4aeeb563008/source/library/rumination-lab/vintage/vintage.js"></script>
 </head>
 <body>
 
