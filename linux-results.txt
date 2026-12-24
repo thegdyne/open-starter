@@ -1,0 +1,31 @@
+== sine-of-our-times
+Sine of Our Times: panel 22% of a core (limit 60), sound 18% (limit 30)
+  most of it: WebKitWebProces / WebKitWebProces 21%, Sine of Our Tim / Sine of Our Tim 17%
+  the cores were going at 46% of full speed
+light enough
+== bad-channel
+Bad Channel: panel 28% of a core (limit 60), sound 7% (limit 30)
+  most of it: WebKitWebProces / WebKitWebProces 27%, Bad Channel / Bad Channel 6%
+  the cores were going at 60% of full speed
+light enough
+== sloth-no-more
+Sloth No More: panel 27% of a core (limit 60), sound 7% (limit 30)
+  most of it: WebKitWebProces / WebKitWebProces 27%, Sloth No More / Sloth No More 7%
+  the cores were going at 57% of full speed
+light enough
+== spectral-five
+Spectral Five: panel 24% of a core (limit 60), sound 9% (limit 30)
+  most of it: WebKitWebProces / WebKitWebProces 23%, Spectral Five / Spectral Five 8%
+  the cores were going at 52% of full speed
+light enough
+== forehead-looper
+ForeHead Looper: panel 21% of a core (limit 60), sound 8% (limit 30)
+  most of it: WebKitWebProces / WebKitWebProces 21%, ForeHead Looper / ForeHead Looper 6%
+  the cores were going at 46% of full speed
+light enough
+== hold-music
+Hold Music: panel 14% of a core (limit 60), sound 8% (limit 30)
+  most of it: WebKitWebProces / WebKitWebProces 13%, Hold Music / Hold Music 8%
+  the cores were going at 35% of full speed
+light enough
+ALL DONE
