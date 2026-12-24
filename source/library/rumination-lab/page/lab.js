@@ -167,6 +167,43 @@ window.Lab = (() => {
     turning = waiting.size > 0;
     if (turning) requestAnimationFrame(nextTurn);
   }
+  // Calls draw() for every frame of the screen, for a page that draws all the time. On Linux about 30 times a second, and with
+  // more than one such drawing, each in its turn. draw is told how many screen frames have gone since it last ran.
+  const drawings = [];
+  function eachFrame(draw) {
+    let last = 0;
+    const run = now => { const gone = last ? Math.max(1, Math.round((now - last) / 16.7)) : 1; last = now; draw(gone); };
+    if (!takesTurns) { const go = now => { run(now); requestAnimationFrame(go); }; requestAnimationFrame(go); return; }
+    drawings.push(run);
+    if (drawings.length > 1) return;
+    let drew = 0, at = 0;
+    const go = now => { if (now - drew >= 28) { drew = now; drawings[at++ % drawings.length](now); writeNext(); } requestAnimationFrame(go); };
+    requestAnimationFrame(go);
+  }
+  // Words and numbers that change by themselves: write(el, text) puts them in when they are new. On Linux it is one box of them
+  // a turn (.cap-line, .lorenz-meters, or a page's own .own-box), so each a few times a second. Such a box has a
+  // fixed size and is out of the page's flow. Change two in one frame, or a word anywhere else, and WebKitGTK measures the
+  // whole page again and draws all of it: 55 ms on ForeHead Looper, for one number.
+  const words = new Map(), wrote = new WeakMap(), boxOf = el => el.closest(".own-box, .cap-line, .lorenz-meters") ?? el;
+  let writing = false;
+  function writeNext() {
+    const now = performance.now(), next = [...words.keys()].find(el => now - (wrote.get(boxOf(el)) ?? 0) >= 200);   // 5 a second is as fast as they read
+    if (next) {
+      const box = boxOf(next);
+      wrote.set(box, now);
+      for (const [el, text] of [...words]) if (box.contains(el)) { words.delete(el); el.textContent = text; }
+    }
+    return words.size > 0;
+  }
+  function write(el, text) {
+    if (!takesTurns) { if (el.textContent !== text) el.textContent = text; return; }
+    if (el.textContent === text) return words.delete(el);
+    words.set(el, text);
+    if (drawings.length || writing) return;   // eachFrame's turns take it with them
+    writing = true;
+    const go = () => { if (writeNext()) setTimeout(() => requestAnimationFrame(go), 14); else writing = false; };
+    requestAnimationFrame(go);
+  }
   function inTurn(el, draw) {
     if (!takesTurns) return draw();
     waiting.set(el, draw);   // one already waiting keeps its place, with the newer drawing
@@ -184,7 +221,8 @@ window.Lab = (() => {
       const widest = Math.max(...images.map(img => img.naturalWidth));
       const draw = async () => {
         const seen = el.getBoundingClientRect().width * (window.devicePixelRatio || 1);
-        const by = Math.min(1, Math.max(drawnAt, el.offsetWidth) * seen / el.offsetWidth / widest);
+        const full = getComputedStyle(el).backgroundSize.startsWith("100%");   // stretched to the element itself, no wider
+        const by = Math.min(1, (full ? el.offsetWidth : Math.max(drawnAt, el.offsetWidth)) * seen / el.offsetWidth / widest);
         if (!seen || Math.abs(by - last) < 0.01) return;
         last = by;
         const next = await Promise.all(images.map(img => new Promise(done => {
@@ -379,7 +417,15 @@ window.Lab = (() => {
     const el = make("fader-ctrl", `${badgeHtml(badge)}<div class="fader-track"><div class="fader-slot"></div><div class="fader-cap mod-ghost"></div><div class="fader-cap"></div></div><div class="ctrl-label" data-value>${label}</div>`);
     const [ghostCap, cap] = el.querySelectorAll(".fader-cap");
     scale(el.querySelector(".fader-track"));
-    const put = (c, n) => { c.style.bottom = (8 + unit01(n) * 84) + "%"; };
+    // Moved without a new place in the page's layout: a ghost moves all the time.
+    let tall = 0;
+    const put = (c, n) => {
+      const at = 8 + unit01(n) * 84;
+      if (!(tall ||= el.querySelector(".fader-track").clientHeight)) { c.style.bottom = at + "%"; return; }
+      const to = `translate(-50%, calc(50% - ${(at / 100 * tall).toFixed(1)}px))`;
+      if (c.style.bottom !== "0px") c.style.bottom = "0px";
+      if (c.dataset.to !== to) c.style.transform = c.dataset.to = to;
+    };
     // Lab.look({ fader: { track, cap: [width, height] } }) makes them bigger.
     const [capWidth, capHeight] = look.fader?.cap ?? [28, 21];
     if (look.fader?.track) el.querySelector(".fader-track").style.width = look.fader.track + "px";
@@ -605,7 +651,7 @@ window.Lab = (() => {
 
   // A capacitor: a valve that warms as it charges and flares when it fires, and its button.
   function capacitor({ name = "C1", colour = "var(--amber)" } = {}) {
-    const el = make("cap-col", `<div class="cap-tube"></div><div class="cap-readout"><span style="color:${colour};font-weight:bold;">${name}</span><span class="cap-pct">0%</span><span class="cap-state">CHG</span></div><button type="button" class="cap-trig-btn"><span>TRIG</span></button>`);
+    const el = make("cap-col", `<div class="cap-tube"></div><div class="cap-line"><div class="cap-readout"><span style="color:${colour};font-weight:bold;">${name}</span><span class="cap-pct">0%</span><span class="cap-state">CHG</span></div></div><button type="button" class="cap-trig-btn"><span>TRIG</span></button>`);
     el.style.setProperty("--ccol", colour);
     const tube = el.querySelector(".cap-tube"), percent = el.querySelector(".cap-pct"), word = el.querySelector(".cap-state");
     const heat = picture(tube, "valve", 58, 47);
@@ -616,12 +662,13 @@ window.Lab = (() => {
       show(charge, burst, fired = false) {
         const hot = Math.max(0.6 * unit01(charge), unit01(burst));
         heat(hot);
-        el.style.setProperty("--heat", (0.3 + 0.7 * hot).toFixed(2));
+        const glow = (Math.round(20 * (0.3 + 0.7 * hot)) / 20).toFixed(2);
+        if (glow !== el.style.getPropertyValue("--heat")) el.style.setProperty("--heat", glow);
         tube.classList.toggle("burst", fired || burst > 0.25);
         const [at, state, look] = fired ? [1, "FSU", " fsu"] : burst > 0.01 ? [burst, "DEC", " dec"] : [charge, "CHG", ""];
-        percent.textContent = Math.round(unit01(at) * 100) + "%";
-        word.textContent = state;
-        word.className = "cap-state" + look;
+        write(percent, Math.round(unit01(at) * 100) + "%");
+        write(word, state);
+        if (word.className !== "cap-state" + look) word.className = "cap-state" + look;
       }
     };
   }
@@ -664,9 +711,10 @@ window.Lab = (() => {
 
   // A source's reading, -1 to 1, on a little brass slider.
   function reading(name, colour) {
-    const el = make("q-meter", `<div class="q-meter-head"><span style="color:${colour};font-weight:bold;">${name}</span><span style="color:#d8e2dc;">0.00</span></div><div class="q-bar-bg"><div class="q-bar-fill" style="left:50%;"></div></div>`);
+    const el = make("q-meter", `<div class="q-line"><div class="q-meter-head"><span style="color:${colour};font-weight:bold;">${name}</span><span style="color:#d8e2dc;">0.00</span></div></div><div class="q-bar-bg"><div class="q-bar-fill" style="left:-2px;"></div></div>`);
     const cap = el.querySelector(".q-bar-fill"), value = el.querySelector(".q-meter-head span:last-child");
-    return { el, show(v) { value.textContent = (v >= 0 ? "+" : "") + v.toFixed(2); cap.style.left = `calc(${((v + 1) * 50).toFixed(1)}% - 2px)`; } };
+    let across = 0;
+    return { el, show(v) { write(value, (v >= 0 ? "+" : "") + v.toFixed(2)); cap.style.transform = `translateX(${((v + 1) * 0.5 * (across ||= cap.parentElement.clientWidth)).toFixed(1)}px)`; } };
   }
 
   // A level meter in `el`, -60 to 0 dB. Give hit() each channel's peak as it comes; it falls by
@@ -979,7 +1027,7 @@ window.Lab = (() => {
     return { show };
   }
 
-  return { working, look: parts => {
+  return { eachFrame, write, working, look: parts => {
     Object.assign(look, parts);
     const root = document.documentElement.classList;
     root.toggle("lab-readable", !!look.readable);

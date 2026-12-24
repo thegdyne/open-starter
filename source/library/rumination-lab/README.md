@@ -18,6 +18,17 @@ git commit -m "Library from open-starter $(git rev-parse --short starter/main)"
 Before a release, `git fetch starter && git diff --stat starter/main -- source/library` shows
 whether the copy has drifted. No output means it hasn't.
 
+## Light: every panel, every time
+
+A panel must never take the processor from the music. On Linux nothing but the processor draws it.
+
+- Nothing is drawn again unless it has changed. A page that draws by itself uses `Lab.eachFrame(draw)`, and returns early when nothing is new.
+- What moves by itself goes through `Lab.inTurn(el, draw)`; words and numbers that change by themselves through `Lab.write(el, text)`, in an `.own-box` of a fixed size.
+- Move things with `transform`, never `left`, `bottom` or `width`: those make the browser measure the whole page again.
+- No `filter` on anything big, and no wide soft `box-shadow` on or under anything that moves. A shadow that never moves belongs in the rendered picture.
+- Rendered pictures are kept no bigger than twice the size they are shown at.
+- `?check` on the sketch, then `scripts/weight.sh` on the built plugin, before it goes to anyone: panel 60% of a core at most, sound 30%.
+
 ## Sound (`sound/`)
 
 Header-only C++, namespace `rumination`. Each has `prepare (sampleRate)` and can be used alone.

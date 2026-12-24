@@ -9,6 +9,7 @@ The starter's releases: each heading is a tag, `starter-<version>`, on the merge
   frame, pictures are drawn at the size they are seen, and the widest shadows are off. Sine of Our Times: 8 frames a second to 60.
 - `scripts/roll-out.sh`: takes one change from the starter into every plugin, as a new patch version.
 - The panel check (`?check`) fails a filter over a big part of the panel: it is worked out again for every change on it.
+- `Lab.eachFrame` and `Lab.write`, for pages that draw or change numbers all the time. ForeHead Looper on Linux: 100% of a core to 20%.
 - `scripts/weight.sh`: how much of a processor core the built Standalone's panel and sound take, with a limit on each.
 - `scripts/auto-test.sh` runs on Linux too: one plugin, built and tested in the container, weighed, and packaged on `[package]`.
 - A plugin's page can use the vintage set, and name the pictures it uses so only those are embedded (`source/ui/PageFiles.cmake`).

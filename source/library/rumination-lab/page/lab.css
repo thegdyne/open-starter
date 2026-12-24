@@ -57,12 +57,24 @@ html, body {
 .strip.round { border-radius: 50%; }
 .strip canvas { display: block; width: 100%; height: 100%; }
 /* Linux (inTurn in lab.js): no wide soft shadows on what is painted over and over. Blurring them was a third of the work. */
+.lab-light {
+  --slot: inset 1px 2px 0 #000, inset 0 0 0 1px rgba(0,0,0,0.7), 0 1px 0 rgba(255,225,175,0.16);
+  --ground: 1px 1px 0 rgba(0,0,0,0.45), 3px 4px 0 rgba(0,0,0,0.28);
+  --ground-small: 1px 1px 0 rgba(0,0,0,0.45), 2px 2px 0 rgba(0,0,0,0.28);
+  --glow: 0 0 0 1px #5a3415, 0 0 0 3px rgba(255,140,45,0.22);
+  --raised: inset 0 1px 0 rgba(255,232,196,0.2), inset 0 -1px 0 rgba(0,0,0,0.5), 0 0 0 1px #0d0a07, 1px 2px 0 rgba(0,0,0,0.4);
+}
+.lab-light .stage { box-shadow: none; }
+.lab-light .cap-tube:not(.burst) { box-shadow: inset 2px 3px 0 #000, inset 0 0 0 1px #000, 0 0 0 1px rgba(150,84,36,0.5); }
+.lab-light .q-bar-fill { box-shadow: 1px 1px 0 rgba(0,0,0,0.6); }
+/* The glass's shade, which was a blur as big as the screen under it. */
+.lab-light .oled-screen::after, .lab-light .lorenz-scope-wrap::after { box-shadow: inset 0 0 0 1px #000, inset 2px 3px 0 rgba(0,0,0,0.45); }
 .lab-light .panel, .lab-light .display { box-shadow: none; }
 .lab-light .panel::before { filter: none; }   /* a shadow over a frame as big as the panel is worked out over all of it */
 .lab-light .pane:is(.cream, .brown, .dark, .white, .metal) { box-shadow: 0 0 0 1px rgba(20,10,4,0.75), 2px 3px 0 rgba(0,0,0,0.35), inset 1px 1px 0 rgba(255,246,222,0.45); }
 /* Every picture is already at the size it is seen at (picture, still and shrink in lab.js), so none needs smoothing again: with
    it, a repaint in WebKitGTK 2.54 took nearly twice as long. */
-.lab-light .panel { image-rendering: pixelated; }
+.lab-light .panel, .lab-light .stage { image-rendering: pixelated; }
 .lab-light .v-face, .lab-light .v-turn { filter: none; box-shadow: none; }   /* drawn with the pane (still in lab.js) */
 .lab-light .v-turn { box-shadow: 1px 2px 0 rgba(0,0,0,0.3); border-radius: 50%; }
 canvas.still { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1; border-radius: inherit; pointer-events: none; }
@@ -100,7 +112,7 @@ canvas.still { position: absolute; inset: 0; width: 100%; height: 100%; z-index:
   background: #14120d; border-radius: 4px; padding: 3px 8px 6px; box-shadow: var(--slot);
   font-family: var(--mono); font-size: 9.5px; font-variant-numeric: tabular-nums;
 }
-.q-meter-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 3px; }
+.q-meter-head { display: flex; justify-content: space-between; align-items: center; }
 .q-bar-bg { height: 3px; margin-top: 6px; background: #050403; border-radius: 2px; position: relative; box-shadow: 0 1px 0 rgba(255,225,175,0.12); }
 .q-bar-fill {   /* a small brass slider */
   position: absolute; top: -4px; width: 16px; height: 11px; margin-left: -6px; border-radius: 3px;
@@ -128,6 +140,12 @@ canvas.still { position: absolute; inset: 0; width: 100%; height: 100%; z-index:
   background: radial-gradient(ellipse 60% 55% at 50% 58%, rgba(255,150,60,0.6), transparent);
 }
 .cap-tube.burst { box-shadow: inset 0 0 0 1px #000, 0 0 0 1px var(--ccol, #ffb53a), 0 0 16px var(--ccol, #ffb53a); }
+/* Numbers that change many times a second are in a box of their own, out of the page's flow and of a fixed height, so a new one
+   can't make the browser measure the whole page again. In WebKitGTK 2.54 each one did, at 80 ms a time on ForeHead Looper. */
+.cap-line, .q-line { position: relative; width: 100%; height: 14px; }
+.q-line { height: 11px; margin-bottom: 3px; }
+.cap-line > *, .q-line > * { position: absolute; inset: 0; overflow: hidden; }
+.cap-line > * { contain: strict; }
 .cap-readout {
   display: flex; align-items: center; justify-content: space-between; width: 100%;
   font-size: 9px; color: var(--cream); line-height: 12px;
