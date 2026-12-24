@@ -1,0 +1,4 @@
+ForeHead Looper: panel 50% of a core (limit 60), sound 7% (limit 30)
+  most of it: WebKitWebProces / WebKitWebProces 48%, ForeHead Looper / ForeHead Looper 6%
+  the cores were going at 86% of full speed
+light enough
