@@ -8,7 +8,7 @@
 - Job 2 (the flat picture) skipped, Gareth's call.
 - **Card on draws every frame**, starter 4bc9331: the editor tells the page (`panelCard`) and sends live values every frame; Lab takes no turns and keeps the full look. Card off is as it was (28 ms turns, live every other frame). **Zoom only on Linux**, starter f38351a. Same commits on `sine-of-our-times-smooth`, `forehead-looper-smooth`, `bad-channel-smooth`.
 - weight.sh, panel, card off / on: Sine of Our Times 14% / **94%**, ForeHead Looper 24% / 34%, Bad Channel 23% / 22%. Sine over the limit with the card: its main thread 73%, compositor 21%, Skia's CPU painting workers 19% (panel-lab stand-in); WebKitGTK 2.54 still paints the page on the processor with the card, so painting all of it every frame costs. Not looked into further.
-- Fallback for a card that doesn't work: proposed to Gareth, not built.
+- Then, Gareth's call: no fallback; the card stays off by default and `PLUGIN_PANEL_GPU` is only a switch for trying it, the page isn't told (50c428a). A turn every screen frame (14 ms) and live values every frame, card off: Sine of Our Times 21%, ForeHead Looper 36%, **Bad Channel 64%**, over the limit, so back to 28 ms and every other frame (28e4606). As it stands: the panels as before this pass, plus the switch, zoom on Linux and Bad Channel's turns.
 
 For Claude Code on Gareth's workstation (Fedora, GNOME on Wayland, WebKitGTK 2.54.3). Written 24 Dec 2026. Delete this file when it is done.
 
