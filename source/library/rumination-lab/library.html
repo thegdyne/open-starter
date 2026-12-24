@@ -43,18 +43,19 @@
     ["Switches and buttons", "cream", id => /rocker|slide|toggle|key_vintage/.test(id)],
     ["Transport and function keys", "dark", id => /^key_(?!n\d)/.test(id)],
     ["Number keys", "dark", id => /^key_n\d/.test(id)],
+    ["Meters", "metal", id => /meter/.test(id)],
     ["Lights, valves, sockets and screws", "brown", () => true]];
   const names = { knob: "Brass", knob_small: "Small black", knob_deck: "Deck", knob_deck_small: "Small deck", fader_cap: "Bronze cap", slider_cap: "Brass crossfader cap",
-    fader_cap_deck: "Deck cap", led: "Amber light", valve: "Valve", key_rtz: "Back to start", vintage_knob: "Burgundy", vintage_dial: "Dial", vintage_dial_black: "Black dial" };
+    fader_cap_deck: "Deck cap", led: "Amber light", valve: "Valve", key_rtz: "Back to start", vintage_knob: "Burgundy", vintage_dial: "Dial", vintage_dial_black: "Black dial", vintage_meter: "Meter, - to +" };
   const widths = [[/dial|knob_amp/, 120], [/small|mini/, 48], [/knob/, 86], [/cap/, 60], [/rocker/, 58], [/slide$/, 46], [/toggle/, 70], [/key_vintage/, 64],
-    [/^key_n/, 62], [/^key/, 88], [/led/, 30], [/screw|socket/, 46], [/valve/, 78]];
+    [/^key_n/, 62], [/^key/, 88], [/led/, 30], [/screw|socket/, 46], [/valve/, 78], [/meter/, 130]];
   const called = id => names[id] ?? id.replace(/^(key_)?(vintage_)?(knob_|key_|n(?=\d))?/, "").replace(/_/g, " ").replace(/^./, c => c.toUpperCase());
 
   function part(id) {
     const el = Object.assign(document.createElement("div"), { className: "part" }), { frames } = strips[id];
     const face = Vintage.face(id, (widths.find(([like]) => like.test(id)) ?? [0, 80])[1]);
     // Two and four frames are states to click through; more are a travel to drag along.
-    const travel = frames > 4 || frames === 3, start = frames > 13 ? 0.6 : 0;
+    const travel = frames > 4 || frames === 3, start = /meter/.test(id) ? 0.5 : frames > 13 ? 0.6 : 0;
     let at = start;
     const show = to => face.show(at = Math.max(0, Math.min(1, to)));
     show(start);

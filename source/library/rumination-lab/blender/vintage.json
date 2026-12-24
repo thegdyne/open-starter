@@ -12,7 +12,9 @@
     "enamel_cream": "#c7a86c",
     "enamel_brown": "#6d3c2d",
     "bare_metal": "#aeb2b4",
-    "enamel_white": "#dcd9d0"
+    "enamel_white": "#dcd9d0",
+    "copper": "#c07a4a",
+    "meter_face": "#e0d8a4"
   },
   "parts": [
     { "id": "vintage_screw", "type": "vintage_screw", "frames": 4, "tile": 256 },
@@ -31,7 +33,8 @@
     { "id": "vintage_knob_amp", "type": "vintage_knob_amp", "frames": 64, "tile": 256 },
     { "id": "vintage_knob_mini", "type": "vintage_knob_mini", "frames": 64, "tile": 128 },
     { "id": "vintage_socket", "type": "vintage_socket", "colour": "amber", "frames": 2, "tile": 192 },
-    { "id": "vintage_toggle", "type": "vintage_toggle", "frames": 3, "tile": 256 }
+    { "id": "vintage_toggle", "type": "vintage_toggle", "frames": 3, "tile": 256 },
+    { "id": "vintage_meter", "type": "vintage_meter", "frames": 63, "tile": 256 }
   ],
   "surfaces": [
     { "id": "enamel_cream", "colour": "enamel_cream", "width": 1400, "height": 1400, "at": [0, 0], "chips": 0.62, "grime": 0.5 },

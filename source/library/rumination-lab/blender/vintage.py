@@ -445,15 +445,78 @@ def toggle(theme, at, comp):
             lathe(rounded([(0, 0.40), (0.20, 0.38), (0.30, 0.28), (0, 0.28)], 0.06), bright), bat]
 
 
+
+def meter(theme, at, comp):
+    # A moving-coil meter with its zero in the middle, - to +, in a square black Bakelite case: how far, and which way,
+    # something is pushed. The needle swings 48 degrees each way. An odd number of frames has one exactly at 0.
+    case, ink, red = black(theme, 15), lib.plain("#17130f", 0.6), lib.plain(theme["dial_red"], 0.55)
+    ring = lambda r, start=0, stop=360, step=3: [(r * math.cos(math.radians(a)), r * math.sin(math.radians(a))) for a in range(start, stop + 1, step)]
+    body = lib.slab(0, 0, 2.0, 2.0, 0.0, 0.26, case, 0.17, 0.05)
+    lib.cut(body, 0, 0, 1.62, 1.62, -0.1, 1.0, corner=0.8099)
+    parts = [body, lathe([(0, 0.10), (0.84, 0.10), (0.84, 0.0), (0, 0.0)], lib.plain(theme["meter_face"], 0.6, glow=0.22))]
+    # The bezel, rounded over and standing proud of the case.
+    rim = lib.band(ring(0.93)[:-1], ring(0.80)[:-1], 0.05, 0.44, case)
+    parts.append(lib.smooth(rim, None, 0.045))
+    # A screw in each corner, no two turned alike.
+    for k, (x, y) in enumerate(((-1, 1), (1, 1), (-1, -1), (1, -1))):
+        head = lib.disc(0.105, 0.20, 0.315, chrome(theme, 0.6, 20 + k), 0.03, at=(0.83 * x, 0.83 * y))
+        slot = lib.slab(0, 0, 0.16, 0.030, 0.30, 0.319, lib.plain("#0b0908", 0.8))
+        slot.matrix_world = Matrix.Translation((0.83 * x, 0.83 * y, 0)) @ turned((31, 112, 74, 158)[k])
+        parts += [head, slot]
+
+    # The scale, about the needle's pivot: black below 0, red above it, a long mark at 0 and at each end.
+    pivot, reach, floor, top = -0.36, 0.84, 0.095, 0.108
+    place = lambda angle: Matrix.Translation((0, pivot, 0)) @ turned(angle)
+    for side, mat in ((1, ink), (-1, red)):
+        arc = range(90, 90 + side * 49, side * 2)
+        points = [((reach + wide) * math.cos(math.radians(a)), pivot + (reach + wide) * math.sin(math.radians(a))) for wide, way in ((0.016, 1), (-0.016, -1)) for a in list(arc)[::way]]
+        parts.append(lib.prism(points if side == 1 else points[::-1], floor, top, mat))
+        for k in range(1, 6):
+            long = k == 5
+            mark = lib.slab(0, reach + (0.075 if long else 0.05), 0.040 if long else 0.024, 0.15 if long else 0.10, floor, top, mat)
+            mark.matrix_world = place(side * 9.6 * k)
+            parts.append(mark)
+    parts.append(lib.slab(0, pivot + reach + 0.085, 0.044, 0.17, floor, top, ink))
+    zero = lib.engraved("0", 0.24, floor, top, ink)
+    zero.location.x, zero.location.y = 0, pivot + reach + 0.255
+    # The two signs, big enough to read on a small one.
+    signs = [lib.slab(-0.50, -0.06, 0.20, 0.046, floor, top, ink), lib.slab(0.50, -0.06, 0.20, 0.046, floor, top, red), lib.slab(0.50, -0.06, 0.046, 0.20, floor, top, red)]
+    parts += [zero] + signs
+
+    # The works: a dark arch with a copper coil in it, a brass bridge held by two screws, and the pivot's red boss.
+    brass, copper = old_metal(theme, 0.8, shift=17), old_metal(theme, 0.7, shift=19, kind="copper")
+    arch = [(0.33 * math.cos(math.radians(a)), pivot + 0.33 * math.sin(math.radians(a))) for a in range(0, 181, 5)]
+    parts += [lib.prism(arch, 0.09, 0.115, lib.plain("#0d0a08", 0.7)),
+              lib.band([(x, y + pivot) for x, y in ring(0.235)[:-1]], [(x, y + pivot) for x, y in ring(0.165)[:-1]], 0.11, 0.17, copper),
+              lib.slab(0, pivot - 0.015, 1.10, 0.13, 0.11, 0.20, brass, 0.02, 0.015), lib.slab(0, pivot - 0.03, 0.30, 0.20, 0.11, 0.23, brass, 0.03, 0.02)]
+    for x in (-0.42, 0.42):
+        parts += [lib.disc(0.062, 0.19, 0.245, chrome(theme, 0.8, 26), 0.015, at=(x, pivot - 0.015)), lib.slab(x, pivot - 0.015, 0.10, 0.018, 0.235, 0.249, lib.plain("#0b0908", 0.8))]
+    long = reach + 0.045
+    needle = lib.prism([(-0.030, -0.10), (0.030, -0.10), (0.012, long), (-0.012, long)], 0.262, 0.280, lib.plain("#1d0f0c", 0.45))
+    needle.matrix_world = place(48 - 96 * at)
+    boss = lib.disc(0.082, 0.22, 0.315, lib.plain("#c01a12", 0.3, coat=0.5), 0.02, at=(0, pivot))
+    parts += [needle, boss, lib.slab(0, pivot, 0.12, 0.022, 0.30, 0.319, lib.plain("#3c0805", 0.7))]
+
+    # The cover across the bottom, with the screw that sets the needle to 0.
+    low = [(0.83 * math.cos(math.radians(a)), 0.83 * math.sin(math.radians(a))) for a in range(214, 327, 2)]
+    parts += [soften(lib.prism(low, 0.08, 0.36, case)), lib.disc(0.115, 0.34, 0.415, black(theme, 23), 0.025, at=(0, -0.635))]
+    slot = lib.slab(0, 0, 0.19, 0.034, 0.40, 0.419, lib.plain("#050403", 0.8))
+    slot.matrix_world = Matrix.Translation((0, -0.635, 0)) @ turned(-38)
+    # The glass, a little domed.
+    dome = lathe([(0, 0.475)] + [(0.81 * k / 8, 0.475 - 0.045 * (k / 8) ** 2) for k in range(1, 9)] + [(0.81, 0.42), (0, 0.42)], lib.glass())
+    return parts + [slot, dome]
+
+
 PARTS = {"vintage_screw": screw, "vintage_knob": knob, "vintage_dial": dial, "vintage_button": button, "vintage_rocker": rocker,
          "vintage_slide": slide,
          "vintage_knob_spun": knob_spun, "vintage_knob_scallop": knob_scallop, "vintage_knob_split": knob_split,
          "vintage_knob_bar": knob_bar, "vintage_dial_black": dial_black, "vintage_knob_amp": knob_amp,
-         "vintage_knob_mini": knob_mini, "vintage_socket": socket, "vintage_toggle": toggle}
+         "vintage_knob_mini": knob_mini, "vintage_socket": socket, "vintage_toggle": toggle,
+         "vintage_meter": meter}
 TURNS = tuple(kind for kind in PARTS if kind.startswith("vintage_knob"))
 ROUND = TURNS + ("vintage_screw", "vintage_dial", "vintage_dial_black", "vintage_socket")
 # Cropped to one unit each way, not to what the first frame fills.
-WHOLE = ROUND + ("vintage_toggle",)
+WHOLE = ROUND + ("vintage_toggle", "vintage_meter")
 
 
 # ---- pictures ----

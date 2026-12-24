@@ -10,6 +10,8 @@
 //   Vintage.button(state, { symbol: "rec" })   rec, play or stop: a toggle, or a trigger
 //   Vintage.slide(state)                       a slide switch, one position for each of the state's labels: 2, 3, 4, 5 or 7
 //   Vintage.rocker(state)                      the same as a rocker, for three labels
+//   Vintage.meter({ size, name, help })       a needle on a scale from - to +, still at 0 in the middle. It isn't a
+//                                              control: call its show(-1 to 1), about 30 times a second
 //   Vintage.screws(pane)                       its four corner screws
 //
 // A state is Lab.control's. Each comes back as { el }.
@@ -130,6 +132,18 @@ window.Vintage = (() => {
   const rocker = (state, { width = 56 } = {}) => positions("vintage_rocker", state, width, 0.27);
   const toggle = (state, { width = 58 } = {}) => positions("vintage_toggle", state, width, 0.30);
 
+  // The needle takes a moment to get there, as a real one does.
+  function meter({ size = 96, name = "", help = "" } = {}) {
+    const part = face("vintage_meter", size);
+    part.el.style.cursor = "default";
+    let at = 0;
+    const show = v => { at += (Math.max(-1, Math.min(1, v)) - at) * 0.45; part.show(at / 2 + 0.5); };
+    part.show(0.5);
+    const el = name ? named({ name, help }, part.el) : part.el;
+    if (help) el.title = help;
+    return { el, show };
+  }
+
   function screws(pane, { size = 17 } = {}) {
     const made = [0, 1, 2, 3].map(i => {
       const part = face("vintage_screw", size);
@@ -140,5 +154,5 @@ window.Vintage = (() => {
     pane.prepend(...made);
   }
 
-  return { face, dial, knob, button, slide, rocker, toggle, matrix, screws };
+  return { face, dial, knob, button, slide, rocker, toggle, matrix, meter, screws };
 })();
