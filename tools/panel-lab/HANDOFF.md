@@ -1,5 +1,12 @@
 # Smooth panels on Linux
 
+## Done so far (24 Dec 2026)
+- **Job 1, the graphics card.** `PLUGIN_PANEL_GPU` (1 always, 0 on demand, else never, the default) read when the panel opens: `scripts/container/cmake-build.sh`, starter f9f72cd, Sine of Our Times e6703d3 on `sine-of-our-times-smooth`. JUCE turned it off in 2017 for a Parallels VM with 3D acceleration (JUCE a1794b1143); nothing newer. Sine of Our Times panel: 15% never, 5% always, 6% on demand. Gareth: looks right, still jerky at today's rates (job 2). Not yet tried: Bitwig on the synth machine, Martin's Ubuntu, a machine without a working card.
+- **Soft with the graphics card**, all over: `Lab.fit` scaled with a transform, which the card path draws unscaled and stretches. Now `zoom`: starter c9ffcdd, Sine of Our Times e0a1a8b. Sharpness (Laplacian) 0.062 before, 0.054 card with transform, 0.068 both ways with zoom; weight unchanged; pointer hits and Lab.check's scale the same.
+- **Job 3 done before job 2, Bad Channel 95% to 30%** (`bad-channel-smooth` c337f03). Not opacity, nor the canvas size (2× size made no difference), nor redraw() per message as such: the scope and the four capacitors drawn in the same frame, so WebKit repainted all between them. Both through `Lab.inTurn` now. Gareth: same, fine. Its library is older than the starter's (no bbc7165, no Lab.check): bbc7165 alone measured no gain, so it is left to roll-out.sh.
+- Sine of Our Times' matrix valves step when they drift slowly whatever the rate: 63 frames in the strip, ~1.6 px a frame. Judge smoothness on the screen, the drift trace and the meter needle.
+- Next: job 2.
+
 For Claude Code on Gareth's workstation (Fedora, GNOME on Wayland, WebKitGTK 2.54.3). Written 24 Dec 2026. Delete this file when it is done.
 
 ## Goal
