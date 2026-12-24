@@ -6,6 +6,7 @@
 #include "CapsulePagePaths.h"
 #include "PluginUI.h"
 #include "PluginUIPaths.h"
+#include <cstdlib>
 
 namespace
 {
@@ -25,6 +26,21 @@ std::optional<juce::WebBrowserComponent::Resource> loadResource (const juce::Str
         return std::nullopt;
     return juce::WebBrowserComponent::Resource { file->bytes(), file->mime };
 }
+
+// Whether the panel draws with the graphics card: on Linux, PLUGIN_PANEL_GPU 0 or 1, read as the panel's own
+// process reads it (scripts/container/cmake-build.sh). Elsewhere the web view always has the card.
+bool panelHasCard()
+{
+   #if JUCE_LINUX
+    static const bool card = [] {
+        const auto* value = std::getenv ("PLUGIN_PANEL_GPU");
+        return value != nullptr && (juce::String (value) == "0" || juce::String (value) == "1");
+    }();
+    return card;
+   #else
+    return true;
+   #endif
+}
 }
 
 PluginEditor::PluginEditor (PluginProcessor& owner)
@@ -37,6 +53,8 @@ PluginEditor::PluginEditor (PluginProcessor& owner)
                        // The page's title: PRODUCT_NAME from CMakeLists.txt.
                        .withInitialisationData ("productName", juce::String (JucePlugin_Name))
                        .withInitialisationData ("build", juce::String (JucePlugin_VersionString) + " build " + buildNumber + buildKind)
+                       // Lab takes turns drawing only without it (lab.js).
+                       .withInitialisationData ("panelCard", panelHasCard())
                        // MIDI learn (midi.js): arm, cancel, forget, and what is mapped where.
                        .withNativeFunction ("midiLearn",
                                             [&owner] (const juce::Array<juce::var>& args, juce::WebBrowserComponent::NativeFunctionCompletion completion) {
@@ -169,11 +187,9 @@ int PluginEditor::sendLive (PluginProcessor& owner, bool all)
         return 0;
     if (all)
         liveSent.clear();
-   #if JUCE_LINUX
-    // Every other frame: with no graphics card behind it, the page there draws no more than that (inTurn in lab.js).
-    else if (skipLive = !skipLive; skipLive)
+    // Every other frame without the graphics card: the page then draws no more than that (inTurn in lab.js).
+    else if (!panelHasCard() && (skipLive = !skipLive))
         return 0;
-   #endif
     auto changes = std::make_unique<juce::DynamicObject>();
     for (auto& [name, list] : owner.liveValues())
     {
