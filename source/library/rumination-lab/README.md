@@ -46,6 +46,7 @@ Header-only C++, namespace `rumination`. Each has `prepare (sampleRate)` and can
 | `Onset.h` | Hears hits (a drum, a plucked note, a syllable): a fast envelope jumping clear above a slow one |
 | `Rossler.h` | A smooth chaotic modulation source: one loop, no jumps between wings |
 | `Modulation.h` | The standard modulation: one source (Lorenz by default) as a plane, each modulated control at its own phase of it, through its attenuverter, in its own travel. `Targets<N>` does a capsule's list |
+| `PatchGrid.h` | The patchable modulation grid: any column follows any source, any row moves any target. `Rises` and `Steps` are for a target that is hit or switched. See The patchable grid below |
 | `Input.h` | The standard input stage: level in dB and Mute, smoothed, bad samples cleaned out, peaks for the meter |
 | `Seed.h` | `freshSeed()`: a new seed for each copy of a plugin, for `Sloths`, `Rossler::start`, `Window` and `Deck` |
 | `Glide.h` | Shared small things: `Glide`, `turnBack` (modulation past an end turns back), `glideOver`, `isSane`, `tickSamples` |
@@ -196,6 +197,30 @@ the buffer itself with its beats (`Deck::saved()` and `restore()`), so it reopen
 **Next, not built:** a Grid for the beat (1/16 to 4
 bars, Size in steps of it, the count kept in steps); per-slice Pan; a slice playing another slice's sound (Source);
 Length; Conditions.
+
+## The patchable grid
+
+Sine of Our Times' modulation, kept here so any instrument can have it: a modular patch for movement, with no sound going
+through it. Use it instead of the attenuverters when an instrument has several things that move by themselves and patching
+them is part of playing it. A plain effect keeps the standard modulation (`Modulation.h`).
+
+| File | What it does |
+|---|---|
+| `sound/PatchGrid.h` | Works out where every target is. The instrument gives it a `Signal` for each source and a `Travel` for each target |
+| `params/PatchButtons.h` (in `source/`) | Reads its controls in the capsule, and does Reset, Example and a column's next source with the window closed |
+| `vintage/patch-grid.js`, `patch-grid.css` | The panel: `Vintage.patchGrid.controls (spec)` its controls, `Vintage.patchGrid (c, el, spec)` the grid and its patching |
+
+The rules, all from Gareth playing it:
+- A name says section, then control. Sources and targets are picked the same way: press the name, then click the thing.
+- Every knob starts at 0, and Example holds a pattern to start from. A column shouldn't start on a source that needs an input.
+- The same source in two or more columns gives each its own phase of it, spread evenly from 0 degrees.
+- Coupling is how much of it is at work. At 0 nothing moves. It can be moved by the grid, but never up from 0.
+- A control shows where it has been moved to only while a row is patched to it. Each source has its own display on the screen.
+- A column whose source has nothing coming in dims and says so.
+
+A pushed target stops at the end of its `Travel`; it doesn't turn back, as the standard modulation does.
+
+Sine of Our Times still has its own copy, from before this one.
 
 ## Trying an idea (`sketch/`)
 

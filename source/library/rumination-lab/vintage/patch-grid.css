@@ -1,0 +1,26 @@
+/* The patchable modulation grid (patch-grid.js). Load after vintage.css. */
+
+/* A row's name is what it moves and a column's is what moves it. Both are buttons: press one, then what to patch it to. */
+.v-grid { display: flex; align-items: flex-start; }
+.v-grid .v-name { display: block; line-height: 17px; cursor: pointer; border-radius: 5px; border: 1px solid rgba(58,40,20,0.55); background: rgba(255,252,240,0.5); box-shadow: 0 1px 2px rgba(20,10,0,0.35), inset 0 1px 0 rgba(255,255,255,0.6); }
+.v-grid .v-name small { display: block; font-size: 14px; font-weight: 500; letter-spacing: 0.02em; }
+.v-grid .v-name i { display: inline-block; width: 10px; height: 10px; margin-right: 5px; border-radius: 2px; box-shadow: 0 0 0 1px rgba(20,10,4,0.7); }
+.v-grid .v-out .v-name { width: 91px; margin-left: 5px; padding: 4px 4px 4px 8px; text-align: left; }
+.v-grid .v-in .v-name { width: 52px; margin-top: 5px; padding: 4px 0 3px; text-align: center; font-size: 14px; letter-spacing: 0; }
+.v-grid .v-in .v-name i { display: block; width: 30px; height: 5px; margin: 0 auto 1px; }
+.v-grid .v-name:hover { background: rgba(255,252,240,0.85); }
+.v-grid .v-name.on { background: #ffb53a; box-shadow: 0 0 12px 3px rgba(255,150,40,0.85); }
+/* A column whose source has nothing coming in. */
+.v-grid .v-foot > * { transition: opacity 0.3s; }
+.v-grid .v-foot.deaf > * { opacity: 0.4; }
+
+/* A control shows where it has been moved to only while a row is patched to it. */
+[data-target] .v-moves { display: none; }
+[data-target].patched .v-moves { display: block; }
+.fader-ctrl[data-target] .fader-cap.mod-ghost { opacity: 0; }
+.fader-ctrl[data-target].patched .fader-cap.mod-ghost { opacity: 0.75; box-shadow: 0 0 0 2px #ff7a2e, 0 0 8px 2px rgba(255,90,24,0.7); }
+
+/* While a row waits for its target, everything it could move is lit. .glows is for one that is neither a dial nor a fader. */
+.v-patching [data-target], .v-patching [data-target] * { cursor: crosshair !important; }
+.v-patching [data-target] .v-face:has(.v-moves), .v-patching .fader-ctrl[data-target] .fader-track, .v-patching .glows { box-shadow: 0 0 0 3px #ffb53a, 0 0 16px 5px rgba(255,150,40,0.9); }
+.v-patching .v-face:has(.v-moves) { border-radius: 50%; }
