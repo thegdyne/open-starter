@@ -570,6 +570,17 @@ def glow_gas(top, core, edge, strength):
     return n.mat
 
 
+def clear_glass():
+    # Thinner than lib.glass: what is inside has to read, so it shines only near its sides.
+    n = lib.Nodes("Clear glass")
+    edge = n.add("ShaderNodeLayerWeight", {"Blend": 0.25}).outputs["Facing"]
+    clear = n.add("ShaderNodeBsdfTransparent", {"Color": (0.98, 0.98, 0.97, 1)}).outputs["BSDF"]
+    shine = n.add("ShaderNodeBsdfGlossy", {"Color": (0.9, 0.92, 0.95, 1), "Roughness": 0.08}).outputs["BSDF"]
+    mixed = n.add("ShaderNodeMixShader", {0: n.maths("MULTIPLY", n.maths("POWER", edge, 3.0), 0.55), 1: clear, 2: shine})
+    n.add("ShaderNodeOutputMaterial", {"Surface": mixed.outputs["Shader"]})
+    return n.mat
+
+
 def veil(colour, strength):
     # A faint wash of light that what is behind shows through.
     n = lib.Nodes("Veil")
@@ -640,12 +651,73 @@ def pin(theme, at, comp):
     return parts + [lathe(head, plastic)]
 
 
+def clear_valve(theme, at, comp):
+    # A clear glass valve standing on a black base, seen from the front: its grey plates, and between them a heater
+    # that goes from cold to a warm orange. The silvered top and the base are solid, so the crop finds all of it.
+    base, silver = black(theme, 61), chrome(theme, 0.55, 63)
+    plate, rib = lib.metal("#aeb3b8", 0.42), lib.metal("#d4d7da", 0.3)
+    wire, mica = lib.plain("#8d877c", 0.4), lib.plain("#b7aa8c", 0.35, coat=0.4)
+    glass = 0.45
+    parts = [lib.slab(0, -0.79, 1.08, 0.36, -0.40, 0.40, base, 0.07, 0.06),
+             lib.slab(0, -0.595, 0.98, 0.08, -0.38, 0.42, base, 0.03, 0.025),
+             lib.slab(0, -0.985, 0.90, 0.06, -0.30, 0.34, old_metal(theme, 0.5, shift=69), 0.02, 0.015)]
+    # The works: a glass press, two micas, the plates each side, their rods.
+    parts.append(lib.slab(0, -0.50, 0.30, 0.16, -0.08, 0.08, clear_glass(), 0.05, 0.03))
+    for y in (-0.33, 0.49):
+        parts.append(lib.slab(0, y, 0.74, 0.050, -0.20, 0.20, mica, 0.02, 0.01))
+    for x in (-0.195, 0.195):
+        parts.append(lib.slab(x, 0.08, 0.200, 0.72, -0.10, 0.10, plate, 0.035, 0.03))
+        for dy in (-0.21, -0.07, 0.07, 0.21):
+            parts.append(lib.slab(x, 0.08 + dy, 0.150, 0.032, 0.09, 0.125, rib, 0.014, 0.012))
+    for x in (-0.32, -0.07, 0.07, 0.32):
+        parts.append(lib.disc(0.013, -0.55, 0.60, wire, axis="Y", at=(x, 0.02)))
+    # The heater: a hairpin standing in the gap between the plates.
+    hot = at ** 1.4
+    lit = lib.plain("#ff7a1c", 0.5, glow=2.6 * hot) if at > 0 else lib.plain("#3a302a", 0.45)
+    core = lib.plain("#ffb648", 0.5, glow=2.2 * hot) if at > 0 else wire
+    parts.append(lib.disc(0.045, -0.24, 0.40, lit, 0.015, axis="Y", at=(0, 0.08)))
+    parts.append(lib.disc(0.016, -0.26, 0.44, core, axis="Y", at=(0, 0.135)))
+    for x in (-0.028, 0.028):
+        parts.append(lib.disc(0.010, -0.48, -0.22, wire, axis="Y", at=(x, 0.08)))
+    if at > 0:
+        for y in (-0.12, 0.10, 0.30):
+            bpy.ops.object.light_add(type="POINT", location=(0, y, 0.20))
+            lamp = bpy.context.active_object
+            lamp.data.energy = 1.5 * hot
+            lamp.data.color = (1.0, 0.36, 0.07)
+            lamp.data.shadow_soft_size = 0.06
+        # The glow hanging round it.
+        parts.append(lib.slab(0, 0.08, 0.17, 0.66, 0.150, 0.152, veil("#ff6a10", 0.20 * hot), 0.08))
+
+    # The envelope: a tube and a dome, the getter's silver inside the top, the sealed tip, light down both sides.
+    # Each is turned in one piece about z, from the middle of its crown, then stood up along y. The silver only lines
+    # the crown.
+    for radius, mat, first, foot in ((glass, clear_glass(), 0, -1.23), (glass * 0.985, silver, 34, None)):
+        arc = [math.radians(first + (90 - first) * k / 18) for k in range(19)]
+        profile = [(0, radius * 0.72)] + [(radius * math.cos(a), radius * 0.72 * math.sin(a)) for a in reversed(arc)]
+        low = radius * 0.72 * math.sin(arc[0])
+        if foot is not None:
+            profile.append((radius, foot))
+            low = foot
+        envelope = lathe(profile + [(0, low)], mat)
+        envelope.matrix_world = Matrix.Translation((0, 0.66, 0)) @ turned(-90, "X")
+        parts.append(envelope)
+    parts.append(lib.disc(0.050, 0.96, 1.025, clear_glass(), 0.02, axis="Y"))
+    for x, wide, strength in ((-0.35, 0.040, 0.20), (0.37, 0.016, 0.12)):
+        parts.append(lib.slab(x, 0.06, wide, 1.08, 0.452, 0.455, veil("#fff4e0", strength), wide / 2))
+    # As in the eye: the square fill lamp would show as a square in the glass.
+    for lamp in bpy.context.scene.objects:
+        if lamp.type == "LIGHT" and lamp.data.type == "AREA":
+            lamp.visible_glossy = False
+    return parts
+
+
 PARTS = {"vintage_screw": screw, "vintage_knob": knob, "vintage_dial": dial, "vintage_button": button, "vintage_rocker": rocker,
          "vintage_slide": slide,
          "vintage_knob_spun": knob_spun, "vintage_knob_scallop": knob_scallop, "vintage_knob_split": knob_split,
          "vintage_knob_bar": knob_bar, "vintage_dial_black": dial_black, "vintage_knob_amp": knob_amp,
          "vintage_knob_mini": knob_mini, "vintage_socket": socket, "vintage_toggle": toggle,
-         "vintage_meter": meter, "vintage_neon_bar": neon_bar, "vintage_eye": eye, "vintage_pin": pin}
+         "vintage_meter": meter, "vintage_neon_bar": neon_bar, "vintage_eye": eye, "vintage_pin": pin, "vintage_valve": clear_valve}
 TURNS = tuple(kind for kind in PARTS if kind.startswith("vintage_knob"))
 ROUND = TURNS + ("vintage_screw", "vintage_dial", "vintage_dial_black", "vintage_socket", "vintage_eye", "vintage_pin")
 # Cropped to one unit each way, not to what the first frame fills.

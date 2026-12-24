@@ -15,7 +15,9 @@
     "enamel_white": "#dcd9d0",
     "copper": "#c07a4a",
     "meter_face": "#e0d8a4",
-    "pin_amber": "#e89a1c"
+    "pin_amber": "#e89a1c",
+    "plate_grey": "#73767a",
+    "plate_dull": "#3d3f42"
   },
   "parts": [
     { "id": "vintage_screw", "type": "vintage_screw", "frames": 4, "tile": 256 },
@@ -38,7 +40,8 @@
     { "id": "vintage_meter", "type": "vintage_meter", "frames": 63, "tile": 256 },
     { "id": "vintage_neon_bar", "type": "vintage_neon_bar", "frames": 63, "tile": 256 },
     { "id": "vintage_eye", "type": "vintage_eye", "frames": 63, "tile": 256 },
-    { "id": "vintage_pin", "type": "vintage_pin", "frames": 4, "tile": 192 }
+    { "id": "vintage_pin", "type": "vintage_pin", "frames": 4, "tile": 192 },
+    { "id": "vintage_valve", "type": "vintage_valve", "frames": 16, "tile": 384 }
   ],
   "surfaces": [
     { "id": "enamel_cream", "colour": "enamel_cream", "width": 1400, "height": 1400, "at": [0, 0], "chips": 0.62, "grime": 0.5 },
