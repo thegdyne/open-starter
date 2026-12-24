@@ -1,0 +1,5 @@
+83490d2 1.2.1: the panel redraws only what has changed [package]
+ForeHead Looper: panel 28% of a core (limit 60), sound 6% (limit 30)
+  most of it: WebKitWebProces / WebKitWebProces 27%, ForeHead Looper / ForeHead Looper 5%
+  the cores were going at 61% of full speed
+light enough
