@@ -20,12 +20,12 @@ struct FloatParameter
     int versionHint;
 };
 
-// A knob with named positions. Up to 11 labels; count says how many are used.
+// A knob with named positions. Up to 24 labels; count says how many are used.
 struct SteppedParameter
 {
     const char* id;
     const char* name;
-    std::array<const char*, 11> labels;
+    std::array<const char*, 24> labels;
     int count;
     int defaultIndex;
     int versionHint;

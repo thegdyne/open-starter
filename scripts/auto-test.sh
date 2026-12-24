@@ -21,7 +21,7 @@ set -uo pipefail
 home="${AUTO_TEST_HOME:-$(cd "$(dirname "$0")/.." && pwd)}"   # the results go to its test-results, whichever plugin they are of
 starter_branch=starter-next
 host_branch=main
-others=("Bad Channel" "Sloth No More" "Spectral Five" "ForeHead Looper" "Hold Music")
+others=("Bad Channel" "Sloth No More" "Spectral Five" "ForeHead Looper" "Hold Music" "Sine of Our Times")
 starter="$HOME/src/open-starter-next-auto"
 host="$HOME/src/open-starter-auto"
 

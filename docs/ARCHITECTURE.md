@@ -126,6 +126,10 @@ in the plugin. The build finds those names in `index.html` and embeds the `page/
 library it names, and no others; one with no files stops the build. Only `index.html` is searched,
 so a library that a script or style sheet loads has to be named there too.
 
+A page that loads anything from a library's `vintage/` folder gets that too, at `library/<name>/vintage/`. The rendered
+pictures are large, so a page can name the ones it uses, and only those are embedded:
+`<!-- pictures: knob_small vintage_dial vintage_screw -->`. Without that line, all of them are.
+
 ### Every page
 
 Each float parameter gets a `WebSliderRelay` (the framework's page gives it a rotary knob, `rotary.js`);
