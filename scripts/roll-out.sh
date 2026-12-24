@@ -7,7 +7,7 @@
 #
 # Only that change goes, not the whole library, so nothing else in a released plugin moves (its sound, say). Each plugin
 # gets it on <its name>-next, from its main, with its patch version one up and [package] in the message, so
-# scripts/auto-test.sh tests it and makes its files. The plugins are the repos in ~/src that auto-test.sh knows, or those
+# scripts/auto-test.sh tests it and makes its files. The plugins are the repos in ~/src that auto-test.sh finds, or those
 # named (hold-music). It works in copies of its own, so nothing you have checked out moves. One it doesn't fit is left as
 # it is and said. Docs, the changelog and the example plugin don't go.
 set -euo pipefail
@@ -22,7 +22,7 @@ what=$(git log -1 --format=%s "$last")
 if [ $# -gt 0 ]; then plugins=("$@")
 else
     plugins=()
-    while IFS= read -r name; do plugins+=("$name"); done < <(sed -n 's/^others=(\(.*\))$/\1/p' scripts/auto-test.sh | grep -o '"[^"]*"' | tr -d '"' | tr '[:upper:] ' '[:lower:]-')
+    while IFS= read -r name; do plugins+=("$name"); done < <(scripts/auto-test.sh --plugins | tr '[:upper:] ' '[:lower:]-')
 fi
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT

@@ -218,7 +218,7 @@ window.Lab = (() => {
   function shrink(el, drawnAt = 1400) {
     const from = getComputedStyle(el).backgroundImage, files = [...new Set([...from.matchAll(/url\("([^"]+)"\)/g)].map(m => m[1]))];
     if (!takesTurns || !files.length) return;
-    Promise.all(files.map(src => new Promise((done, no) => { const img = new Image(); img.onload = () => done(img); img.onerror = no; img.src = src; }))).then(images => {
+    Promise.all(files.map(src => new Promise((done, no) => { const img = new Image(); if (src.startsWith("https:")) img.crossOrigin = "anonymous"; img.onload = () => done(img); img.onerror = no; img.src = src; }))).then(images => {
       let made = [], last = 0;
       const widest = Math.max(...images.map(img => img.naturalWidth));
       const draw = async () => {
@@ -755,13 +755,15 @@ window.Lab = (() => {
     shrink(stage);
     // On Linux zoom, not a transform: WebKitGTK with the graphics card draws a transformed panel at its unscaled size and
     // stretches it, so it comes out soft. zoom draws it at the size it is shown. Elsewhere the transform it was tested with.
-    const w = stage.offsetWidth, h = stage.offsetHeight;
+    let w = stage.offsetWidth, h = stage.offsetHeight;
     const scale = () => {
+      if (!onLinux) { w = stage.offsetWidth; h = stage.offsetHeight; }   // a late font can change it. zoom would change it too
       const s = Math.max(0.45, Math.min(2, Math.min((window.innerWidth - across) / w, (window.innerHeight - down) / h))).toFixed(3);
       if (onLinux) stage.style.zoom = s;
       else stage.style.transform = `scale(${s})`;
     };
     window.addEventListener("resize", scale);
+    if (!onLinux) document.fonts.ready.then(scale);
     scale();
   }
 

@@ -5,6 +5,9 @@ The starter's releases: each heading is a tag, `starter-<version>`, on the merge
 
 ## Unreleased
 
+- A new plugin needs nothing added to any script: `scripts/auto-test.sh`, `roll-out.sh` and `publish.sh` find every plugin in `~/src`.
+- `scripts/build-linux.sh`: builds and weighs plugins on the workstation. `publish.sh` takes only files it passed, of the tested commit.
+- `Lab.fit` measures the panel again when its font arrives. The sketch loads the light library.
 - Light on Linux: the web view there has no graphics card behind it and repainted whole panels. `Lab.inTurn` draws one section a
   frame, pictures are drawn at the size they are seen, and the widest shadows are off. Sine of Our Times: 8 frames a second to 60.
 - `scripts/roll-out.sh`: takes one change from the starter into every plugin, as a new patch version.

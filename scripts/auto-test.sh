@@ -5,11 +5,11 @@
 # machines. Ctrl-C stops it. A newer version of itself, once it has passed, takes over from it.
 #
 #   each plugin   <its name>-next          built, unit tested, installed and played (hold-music-next, spectral-five-next):
-#                                          this one, and each of the others that is in ~/src
+#                                          this one, and every other one that is in ~/src
 #   open-starter  starter-next             built and unit tested: the library, before it goes to main
 #   open-starter  main                     the test host: its tests proved, then the other plugins played as installed
 #
-# On Linux it is only this plugin, in the build container: built, unit tested, and its Standalone opened for 16 seconds to see
+# A plugin is watched once it is in ~/src under its own name (~/src/hold-music). On Linux it is only this plugin, in the build container: built, unit tested, and its Standalone opened for 16 seconds to see
 # how much of the processor the panel and the sound take (scripts/weight.sh). Its result is <its name>-linux.txt.
 #
 # Usage: scripts/auto-test.sh           keeps going
@@ -24,9 +24,19 @@ set -uo pipefail
 home="${AUTO_TEST_HOME:-$(cd "$(dirname "$0")/.." && pwd)}"   # the results go to its test-results, whichever plugin they are of
 starter_branch=starter-next
 host_branch=main
-others=("Bad Channel" "Sloth No More" "Spectral Five" "ForeHead Looper" "Hold Music" "Sine of Our Times")
 starter="$HOME/src/open-starter-next-auto"
 host="$HOME/src/open-starter-auto"
+
+# The plugins on this machine: the names of the repos in ~/src that are made with the library, each in a folder of its own name
+# (hold-music). So a new one is found as soon as it is cloned. scripts/roll-out.sh asks for them with --plugins.
+plugins() {
+    local at name
+    for at in "$HOME"/src/*/; do
+        [ -e "$at.git" ] && [ -e "${at}source/library/rumination-lab/page/lab.js" ] || continue
+        name=$(sed -n 's/^set(PRODUCT_NAME "\(.*\)")$/\1/p' "${at}CMakeLists.txt" 2>/dev/null | head -n 1)
+        [ -n "$name" ] && [ "$(basename "$at")" = "$(printf '%s' "$name" | tr '[:upper:] ' '[:lower:]-')" ] && printf '%s\n' "$name"
+    done
+}
 
 plugin() {   # its repo: the one the rounds below are of
     repo="$1"
@@ -38,6 +48,7 @@ plugin() {   # its repo: the one the rounds below are of
     work="$HOME/src/$slug-auto"
     log="$work.log"
 }
+[ "${1:-}" != --plugins ] || { plugins; exit 0; }
 plugin "$home" || { echo "error: no PRODUCT_NAME or CAPSULE_DIR in $home/CMakeLists.txt" >&2; exit 1; }
 
 say() { printf '==> %s\n' "$*" | tee -a "$log"; }
@@ -161,12 +172,12 @@ host_round() {   # the commit
     played "$product" "$work.heard" --prove 2>&1 | tee -a "$log" | grep -E "PROVED|MISSED"
     [ "${PIPESTATUS[0]}" = 0 ] || status=1
     # The others are told, not judged: what they fail is a finding for their own lists.
-    for name in "${others[@]}"; do
+    while IFS= read -r name; do
         [ "$name" != "$product" ] || continue
         [ -d "$HOME/Library/Audio/Plug-Ins/Components/$name.component" ] || { say "$name isn't installed"; continue; }
         say "Playing $name as installed"
-        played "$name" "$work.heard" 2>&1 | tee -a "$log" | grep -E "^FAIL|^        [^n]|passed"
-    done
+        played "$name" "$work.heard" </dev/null 2>&1 | tee -a "$log" | grep -E "^FAIL|^        [^n]|passed"
+    done < <(plugins)
     [ "$status" = 0 ] || { say "FAILED: a test of the test host's catches nothing"; return 1; }
     say "ALL PASSED: $(git -C "$host" log -1 --format='%h %s')"
 }
@@ -235,11 +246,15 @@ main() {
         echo "error: it is already running, in another window (process $other_one). Leave that one, or stop it first: kill $other_one" >&2; exit 1
     fi
     echo "$$" > "$running"
-    local now="" tested="${AUTO_TESTED:-}" once="${1:-}" name other all=("$home")
-    for name in "${others[@]}"; do
-        other="$HOME/src/$(printf '%s' "$name" | tr '[:upper:] ' '[:lower:]-')"
-        [ -n "$linux" ] || [ "$name" = "$product" ] || [ ! -e "$other/.git" ] || all+=("$other")
-    done
+    local now="" tested="${AUTO_TESTED:-}" once="${1:-}" name other all=("$home") mine="$product"
+    everyone() {   # looked for again each time round, so a new plugin needs no restart
+        all=("$home")
+        [ -z "$linux" ] || return 0
+        while IFS= read -r name; do
+            [ "$name" = "$mine" ] || all+=("$HOME/src/$(printf '%s' "$name" | tr '[:upper:] ' '[:lower:]-')")
+        done < <(plugins)
+    }
+    everyone
     # one: what it is of, its repo, its branch, its round. Tests its newest commit if that hasn't been.
     one() {
         now=$(git -C "$2" rev-parse -q --short=7 --verify "origin/$3") || return 0
@@ -255,6 +270,7 @@ main() {
     if [ -n "$linux" ]; then echo "Watching $product. Leave this open. Ctrl-C stops it."
     else echo "Watching ${#all[@]} plugins. Leave this open. Ctrl-C stops it."; fi
     while true; do
+        everyone
         for other in "${all[@]}"; do git -C "$other" fetch -q origin 2>/dev/null; done
         if [ -n "$linux" ]; then one "$slug-linux" "$repo" "$branch" linux_round
         else

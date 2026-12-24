@@ -27,7 +27,7 @@ fi
 APP_PID=$!
 trap 'kill "$APP_PID" 2>/dev/null || true' EXIT
 
-python3 - "$APP_PID" "$PRODUCT_NAME" "${PANEL_LIMIT:-60}" "${SOUND_LIMIT:-30}" <<'PY'
+python3 - "$APP_PID" "$(basename "$APP")" "${PANEL_LIMIT:-60}" "${SOUND_LIMIT:-30}" <<'PY'
 import glob, os, sys, time
 root, name, panel_limit, sound_limit = int(sys.argv[1]), sys.argv[2], int(sys.argv[3]), int(sys.argv[4])
 TICK = os.sysconf("SC_CLK_TCK")

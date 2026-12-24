@@ -4,8 +4,8 @@
 #   LINUX=<user>@<workstation> scripts/publish.sh <plugin>...      hold-music, say
 #
 # For each it needs: its branch release-<VERSION>, one commit of words (README, changelog) on top of its <name>-next; that
-# <name>-next passed and packaged by auto-test.sh, with the zip on this Desktop; and the same commit built on the workstation in
-# ~/src/<name>-linux. All of that is checked for every plugin before anything is published. What is published can't be changed,
+# <name>-next passed and packaged by auto-test.sh, with the zip on this Desktop; and the same commit built and
+# weighed on the workstation by build-linux.sh. All of that is checked for every plugin before anything is published. What is published can't be changed,
 # so a mistake after that is the next version. Safe to run again: what is already out is left alone.
 set -euo pipefail
 
@@ -14,15 +14,19 @@ main() {
     [ $# -gt 0 ] && [ -n "${LINUX:-}" ] || { echo "usage: LINUX=<user>@<workstation> scripts/publish.sh <plugin>..." >&2; exit 2; }
     PATH="$PATH:/opt/local/bin:/opt/homebrew/bin:/usr/local/bin"
     gh auth status >/dev/null 2>&1 || { echo "error: gh isn't logged in: gh auth login" >&2; exit 1; }
-    local plugin repo name version product slug tested release zip sha log bad=0 todo=() out results="$HOME/src/${RESULTS:-sine-of-our-times}"
+    local plugin repo name version product tested release zip sha log="" bad=0 todo=() out name_of others=()
     out=$(mktemp -d)
     trap "rm -rf '$out'" EXIT
-    git -C "$results" fetch -q origin "+refs/heads/test-results:refs/remotes/origin/test-results"
+    # A plugin's log is in the repo auto-test.sh was started from, whichever that was.
+    while IFS= read -r name_of; do
+        name_of="$HOME/src/$(printf '%s' "$name_of" | tr '[:upper:] ' '[:lower:]-')"
+        git -C "$name_of" fetch -q origin "+refs/heads/test-results:refs/remotes/origin/test-results" 2>/dev/null && others+=("$name_of")
+    done < <("$(dirname "$0")/auto-test.sh" --plugins)
 
     echo "Getting the Linux files from the workstation"
     # One connection for all of them, so a password is asked for once.
-    ssh "$LINUX" "cd ~/src && for p in $*; do git -C \$p-linux rev-parse HEAD > \$p-linux/build-linux-release/built.txt; done
-        tar -cf - \$(for p in $*; do v=\$(tr -d '[:space:]' < \$p-linux/VERSION); echo \$p-linux/build-linux-release/built.txt \$p-linux/build-linux-release/deb/\${p}_\${v}_amd64.deb \$p-linux/build-linux-release/\$p-\$v-vst3-linux.tar.gz; done)" > "$out/linux.tar"
+    ssh "$LINUX" "cd ~/src && for p in $*; do [ -e \$p-linux/build-linux-release/passed.txt ] || { echo \"\$p: not built and weighed there. Run scripts/build-linux.sh \$p on the workstation\" >&2; exit 1; }; done
+        tar -cf - \$(for p in $*; do v=\$(tr -d '[:space:]' < \$p-linux/VERSION); echo \$p-linux/build-linux-release/passed.txt \$p-linux/build-linux-release/deb/\${p}_\${v}_amd64.deb \$p-linux/build-linux-release/\$p-\$v-vst3-linux.tar.gz; done)" > "$out/linux.tar"
     tar -xf "$out/linux.tar" -C "$out"
 
     for plugin in "$@"; do
@@ -37,14 +41,18 @@ main() {
         [ "$(git -C "$repo" rev-parse "$release^")" = "$tested" ] || { wrong "release-$version isn't the tested commit and one more"; continue; }
         [ -z "$(git -C "$repo" diff --name-only "$tested" "$release" | grep -v '\.md$' || true)" ] || { wrong "release-$version changes more than words"; continue; }
         git -C "$repo" merge-base --is-ancestor origin/main "$release" || { wrong "main has moved on"; continue; }
-        log=$(git -C "$results" show "origin/test-results:$plugin.txt")
-        grep -q "^==> ALL PASSED: $(git -C "$repo" rev-parse --short=7 "$tested") " <<<"$log" || { wrong "its last test isn't a pass of $(git -C "$repo" rev-parse --short=7 "$tested")"; continue; }
+        for name_of in ${others[@]+"${others[@]}"}; do
+            log=$(git -C "$name_of" show "origin/test-results:$plugin.txt" 2>/dev/null) || continue
+            ! grep -q "^==> ALL PASSED: $(git -C "$repo" rev-parse --short=7 "$tested") " <<<"$log" || break
+            log=""
+        done
+        [ -n "$log" ] || { wrong "no test log says ALL PASSED for $(git -C "$repo" rev-parse --short=7 "$tested")"; continue; }
         sha=$(sed -n 's/^PACKAGED: .*, \([0-9a-f]\{64\}\)$/\1/p' <<<"$log" | tail -n 1)
         zip="$HOME/Desktop/$product-$version-macOS.zip"
         [ -f "$zip" ] || { wrong "no $zip"; continue; }
         [ "$(shasum -a 256 "$zip" | cut -d' ' -f1)" = "$sha" ] || { wrong "the zip on the Desktop isn't the one that passed"; continue; }
         name="$out/$plugin-linux/build-linux-release"
-        [ "$(cat "$name/built.txt")" = "$tested" ] || { wrong "the workstation built another commit"; continue; }
+        [ "$(cat "$name/passed.txt")" = "$tested" ] || { wrong "the workstation built another commit: run scripts/build-linux.sh $plugin there"; continue; }
         mkdir -p "$out/$plugin"
         cp "$zip" "$out/$plugin/${product// /.}-$version-macOS.zip"
         cp "$name/deb/${plugin}_${version}_amd64.deb" "$name/$plugin-$version-vst3-linux.tar.gz" "$out/$plugin/"

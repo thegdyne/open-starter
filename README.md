@@ -162,14 +162,17 @@ auval for pull requests and pushes to `main`. Each run keeps the macOS build as 
 
 ### Leave it testing
 
-`scripts/auto-test.sh`, left running on a Mac, tests every push to the plugin's `<name>-next` branch by itself: it builds it, runs the
-unit tests, installs it, plays it in a test host (`tools/play-test`), and pushes the log to the plugin's branch `test-results`.
-Nothing runs on GitHub's machines. A commit message with `[package]` in it makes the release zip too. To prove new tests, put a commit
-with the tests but not the fix in `scripts/prove.txt`, and the tests' names under it.
+`scripts/auto-test.sh`, left running on a Mac, tests every push to a plugin's `<name>-next` branch by itself: it builds it, runs the
+unit tests, installs it, plays it in a test host (`tools/play-test`), and pushes the log to the branch `test-results` of the plugin it
+was started from. It does this for every plugin cloned into `~/src` under its own name (`~/src/hold-music`), so **a new plugin needs
+only to be cloned there and have a `<name>-next` branch.** Start it from the newest plugin, which has the newest
+copy of the script. Nothing runs on GitHub's machines. A commit message with `[package]` in it
+makes the release zip too. To prove new tests, put a commit with the tests but not the fix in `scripts/prove.txt`, and the tests'
+names under it.
 
-Left running on a Linux workstation, from its desktop, it does the same for that one plugin in the build container, and opens the
-Standalone for 16 seconds to see how heavy the panel and the sound are (`scripts/weight.sh`). With `[package]` it puts the .deb and
-the VST3 on the Desktop.
+`scripts/build-linux.sh <name>`, on the Linux workstation, builds a plugin's `.deb` and VST3 from the same branch and weighs it
+(`scripts/weight.sh`: the panel at most 60% of a processor core, the sound 30%). It clones one it hasn't seen. The results go to this
+repo's branch `linux-results`.
 
 ## Taking a change into every plugin
 
@@ -179,18 +182,22 @@ change goes, so keep it in a commit of its own.
 
 ## Release
 
-A plugin that `scripts/auto-test.sh` has passed and packaged on the Mac, and that is built on the workstation, goes out with one line:
-`LINUX=<user>@<workstation> scripts/publish.sh <plugin>...`. It needs a branch `release-<VERSION>`: the tested commit and one more, with only
-the README and changelog in it. It checks every file is the tested one before it publishes any.
+Three steps, for a new plugin too. Nothing is built or tested on GitHub's machines.
 
-By hand, or for a first release or Windows:
+1. **Mac:** a commit with `[package]` on `<name>-next`, with `VERSION`, the same version in `scripts/install-mac.sh`, and the
+   changelog set. `scripts/auto-test.sh` tests it and puts the zip on the Desktop.
+2. **Workstation:** `scripts/build-linux.sh <name>`.
+3. **Mac:** a branch `release-<VERSION>`: the tested commit and one more, with only the README and changelog in it. Then
+   `LINUX=<user>@<workstation> scripts/publish.sh <name>`. It checks that every file is of the tested commit, and that it was light
+   enough, before it publishes anything. Turn release immutability on first (repo Settings, General, Releases).
 
-1. Set `VERSION`, the same version in `scripts/install-mac.sh`, and `CHANGELOG.md`, merge to `main`, and wait for CI to pass.
+By hand, or for Windows:
+
+1. Set `VERSION`, the same version in `scripts/install-mac.sh`, and `CHANGELOG.md`, and merge to `main`.
 2. Linux: `scripts/release.sh` builds the `.deb` (Standalone and VST3) and the VST3 tarball.
    Then open the standalone app with no saved settings (move `~/.config/<PRODUCT_NAME>.settings` aside): Options,
    Audio/MIDI Settings must show 48000 Hz and 512 samples, or the nearest the device has.
-3. macOS: `scripts/package-mac.sh` builds the zip on your own Mac, for both kinds of Mac, and checks it. (Or take it from the CI
-   run's artifact for that commit.)
+3. macOS: `scripts/package-mac.sh` builds the zip on your own Mac, for both kinds of Mac, and checks it.
 4. Windows (VST3 and Standalone, not signed): run the `Windows` workflow on `main` from the
    repo's Actions tab, then download its artifact and take the zip out of it. Nothing tests that
    build, so try it on a Windows machine.
