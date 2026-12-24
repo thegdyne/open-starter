@@ -754,12 +754,13 @@ window.Lab = (() => {
   // Scales a panel to fill the window, less a margin across and down.
   function fit(stage, across = 0, down = 0) {
     shrink(stage);
-    // zoom, not a transform: drawn with the graphics card, a transform scales a picture drawn at the
-    // unscaled size, and the panel comes out soft. zoom draws it at the size it is shown.
+    // On Linux zoom, not a transform: WebKitGTK with the graphics card draws a transformed panel at its unscaled size and
+    // stretches it, so it comes out soft. zoom draws it at the size it is shown. Elsewhere the transform it was tested with.
     const w = stage.offsetWidth, h = stage.offsetHeight;
     const scale = () => {
-      const s = Math.min((window.innerWidth - across) / w, (window.innerHeight - down) / h);
-      stage.style.zoom = Math.max(0.45, Math.min(2, s)).toFixed(3);
+      const s = Math.max(0.45, Math.min(2, Math.min((window.innerWidth - across) / w, (window.innerHeight - down) / h))).toFixed(3);
+      if (onLinux) stage.style.zoom = s;
+      else stage.style.transform = `scale(${s})`;
     };
     window.addEventListener("resize", scale);
     scale();
