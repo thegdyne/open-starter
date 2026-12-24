@@ -63,6 +63,6 @@ JUCE also has the panel never draw with the graphics card. The same script makes
 PLUGIN_PANEL_GPU=1 scripts/weight.sh
 ```
 
-With it on, the editor tells the page (`panelCard` in the initialisation data): Lab then draws everything every frame instead of taking turns, with the full look, and the editor sends live values every frame instead of every other. Without it, nothing changes. `Lab.fit` scales the panel with `zoom` on Linux, which the graphics card draws sharp; elsewhere with a transform.
+It is a switch for trying the card, and changes nothing else: the page takes turns and has the light look either way. `Lab.fit` scales the panel with `zoom` on Linux, which the graphics card draws sharp; elsewhere with a transform.
 
 JUCE turned it off in 2017 for a web view in a Parallels virtual machine with 3D acceleration. With it on, a machine whose graphics card or driver does not work with WebKit can get a blank panel or one that crashes.

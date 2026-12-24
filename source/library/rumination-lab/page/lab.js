@@ -141,14 +141,12 @@ window.Lab = (() => {
 
   // What moves by itself (meters, lit slots, screens) is drawn through inTurn(el, draw). On Linux, JUCE's web view has no
   // graphics card behind it, and repaints everything between the first moving thing and the last: a panel with something
-  // moving in every corner was painted whole, shadows and all, for each frame. So there it draws about 30 times a second,
+  // moving in every corner was painted whole, shadows and all, for each frame. So there it draws once a screen frame,
   // the screen (a canvas in .display) one time and one section (.pane, .plate, .well, the header) the next, each in its
   // turn. draw() returns false when nothing had changed, and the next section has the turn. Elsewhere it is drawn straight away.
   // Such a page has the class lab-light, which also takes the widest shadows off (lab.css). scripts/weight.sh measures it.
-  // With PLUGIN_PANEL_GPU set, the plugin says the card is on (panelCard) and it draws as elsewhere, every frame.
-  // turnMs is how often a turn comes round, there and in eachFrame.
-  const onLinux = /Linux/.test(navigator.userAgent), card = !!window.__JUCE__?.initialisationData?.panelCard?.[0];
-  const takesTurns = onLinux && !card, waiting = new Map(), turnMs = 28;
+  // turnMs is how often a turn comes round, there and in eachFrame: every screen frame.
+  const onLinux = /Linux/.test(navigator.userAgent), takesTurns = onLinux, waiting = new Map(), turnMs = 14;
   let turning = false, screenLast = false;
   document.documentElement.classList.toggle("lab-light", takesTurns);
   let lastTurn = 0;
@@ -170,7 +168,7 @@ window.Lab = (() => {
     turning = waiting.size > 0;
     if (turning) requestAnimationFrame(nextTurn);
   }
-  // Calls draw() for every frame of the screen, for a page that draws all the time. On Linux about 30 times a second, and with
+  // Calls draw() for every frame of the screen, for a page that draws all the time. On Linux once a screen frame, and with
   // more than one such drawing, each in its turn. draw is told how many screen frames have gone since it last ran.
   const drawings = [];
   function eachFrame(draw) {

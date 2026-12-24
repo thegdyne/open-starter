@@ -18,7 +18,6 @@ private:
     int sendLive (PluginProcessor&, bool all);
 
     bool pageWantsLive = false;
-    bool skipLive = false;   // Linux, without the graphics card
     std::map<juce::String, std::vector<float>> liveSent;
     std::vector<std::unique_ptr<juce::WebSliderRelay>> relays;
     std::vector<std::unique_ptr<juce::WebToggleButtonRelay>> toggleRelays;
