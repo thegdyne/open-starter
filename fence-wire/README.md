@@ -1,1 +1,1 @@
-Still to be added: sketches 2 to 15 (12 wasn't kept).
+Sketch 15 is the newest. Letters A to ' play notes, R learns a theme, Space plays it, Escape stops it. For a voice, use Test voice, Audio file or Mic at the top. Sketches 2 to 14 aren't here (12 wasn't kept).

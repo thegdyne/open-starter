@@ -1,0 +1,1170 @@
+<!DOCTYPE html>
+<html lang="en">
+<!--
+  RUMINATION LAB SKETCH. A pedal tried out in a browser. Change this file; nothing else is needed.
+
+  IF YOU ARE AN AI AND SOMEONE GAVE YOU THIS FILE:
+  Your job is to turn their idea for an audio effect into a working version of this file, which they open in
+  Chrome and play. Later it is turned into a real plugin (C++), so what is here has to be complete and exact.
+  1. If they haven't said what the pedal does, ask. Ask at most three short questions, then build it.
+  2. The pedal below (drive, delay, reverb) is only an example. Replace its panel, controls, wiring and sound.
+     Put the pedal's name in the title and the nameplate.
+  3. Always reply with the whole file, ready to save as .html and open. Never a fragment, and never "the rest is
+     unchanged". Keep this comment and the nine library links in the head exactly as they are.
+  4. Then say in a few lines what you changed and what to listen for.
+  5. Change only what they ask for. Keep every other control, id, range and cc as it was.
+  6. If a red error shows in the bar at the top of the page, ask them to paste it, and fix that.
+  7. When they say it is finished, fill in NOTES at the end of the file.
+
+  Rules for whoever edits it, people or AI:
+  - Keep it one file with these sections, in order: PANEL, CONTROLS, WIRING, SOUND, NOTES.
+  - Every control is one line in CONTROLS. Its id never changes once used. Give each a range, a default and a cc.
+    ids are lower_case_with_underscores. The defaults should sound good as soon as the page is opened: the effect
+    is heard at once, and the amounts that shape it (feedback, ping-pong, attenuverters) start at 0, so each one
+    is brought in to taste and its difference is felt.
+  - Take each cc from CONTROLLER below, and use each one once.
+  - A choice has 2 to 11 labels. Names are short: they have to fit under a knob.
+  - The panel can be any size: set its width on the panel element. Group controls by what they do, in plates and
+    wells, with the ones used while playing the biggest. Everything shows at once: no tabs, menus or pages.
+  - The controls come from Lab and Vintage. Don't draw your own knobs, faders or buttons, or restyle these.
+  - All the sound is in SOUND. It can't see the page: it reads controls from c, and shows things with lab.show().
+  - Use the ready-made blocks for reverb, delay, pitch and looping. Write new code only for what is new.
+  - Don't edit, copy in or replace the library files loaded from the web below. Load nothing else from the web.
+  - The page's bar already has a test sound, an audio file, the microphone and MIDI. Don't add your own. For a pedal
+    that catches or follows the beat, Lab.sketch(c, show, { test: "drums" }) makes the test sound a breakbeat;
+    { test: ["riff", "drums"] } gives a button for each.
+  STANDARD ON EVERY PEDAL. Keep these, whatever the pedal is:
+  - Modulation. The control list is wrapped in Lab.withMods(...), which gives every knob and fader an attenuverter
+    (<id>_mod, no cc), except Input, Mix and Output and any ids in its except. Lab.knob and Lab.fader draw it
+    beside the control with its phase tag, and a dot and line where the modulation has taken it. In SOUND, make
+    lab.modulation() in setup() and read every modulated control from its run(): v.time, not c.time. One Lorenz
+    moves them all, each at a different phase of it (k/n of a turn: four controls are 0, 90, 180, 270 degrees).
+    Its speed is a control the modulation doesn't move (Drift here, in except).
+  - Input stage. input_level (-24 to 12 dB) and input_mute (a toggle) in the controls, and Lab.input(c) in the
+    header. What reaches process() has already been through them, and the strip's meter fills by itself.
+  - Reset buttons. Every section with knobs has a Reset, and a Reset Mod for its attenuverters (Lab.resets). Give
+    them buttons from the second group, 101 up, in panel order.
+  - Mix. A pedal that adds a wet sound has a Mix on the big fader (59): equal power, the bottom only the dry sound,
+    the top only the wet. The wet never has the dry in it, so Mix at the top with the effects down is silent.
+  - The sketch has no host, so no host tempo. If the pedal should follow it, add a Tempo control and say so in NOTES.
+
+  CONTROLLER. The sketch is played from a MIDI controller that is already set up, and never changes, so a
+  control's cc decides which knob, fader or button under the hands moves it. The last digit is the position, 1 to 8
+  from the left.
+                        first group     second group
+    encoders (knobs)    21 to 28        41 to 48
+    faders              51 to 58        71 to 78        and the one big fader: 59
+    buttons             81 to 87        101 to 107
+    encoder pushes      111 to 118      91 to 98
+  - Use the first group for what is played, then the second. Go in the panel's order, left to right then down, with
+    no gaps: five knobs are 21, 22, 23, 24, 25.
+  - Lab.knob takes an encoder, Lab.fader a fader, Lab.button and Lab.choice a button. The big fader suits the main mix.
+  - A button that belongs to a knob can be that encoder's push: the same last digit (knob 23, push 113).
+  - Use no other numbers. 99 is FINE: keep the template's fine control and its button in the header. While it is
+    held (or Shift), knobs from the controller move 12 times less, as in the plugin. If these run out, leave cc out of
+    the least important ones.
+  - Once a control has its cc it keeps it. A new control takes the next free one.
+
+  PANEL pieces (CSS classes):
+    panel (set its width), panel-row (side by side), plate (dark metal with screws), well (cut into the wood),
+    display (black glass, brass frame; put a canvas in it), controls (a spaced row), controls faders (for faders), controls big (large buttons),
+    section-label, hairline, nameplate, subbrand.
+
+  CONTROLS fields: id, name, min, max, def, unit ("%", "ms", "Hz", "st", "dB", ""), cc, help (a line on what it is for,
+    shown when the pointer rests on it; give every control one),
+    skew (0.3 gives the low end more travel), labels: [...] for a choice, kind: "toggle" or "trigger" for a button.
+
+  WIRING parts (each gives { el }):
+    Lab.knob(c.x, { colour })   Lab.fader(c.x)   with an attenuverter beside them when c.x has one (withMods)
+    Lab.input(c)  the input strip: Input, Mute and its meter, on the header's left
+    Lab.output()  the output meter, labelled OUTPUT, on the header's right; .hit(peak.out)
+    Lab.amount(c.x, { tag: "Q1", tagClass: "q1" })  a small knob, -1 to 1, on its own
+    Lab.resets(c, [{ id, knobs: [ids] }, { id, knobs: [ids], toZero: true }])  a section's Reset buttons, put in its section-label.
+    Every section with knobs has a Reset (its knobs back to def); one with attenuverters also a Reset Mod (them to 0).
+    Each is a control with kind: "trigger", named "Reset" or "Reset Mod". Switches and choices are left alone.
+    Lab.button(c.x)  toggle, trigger, or step through labels    Lab.choice(c.x)  a button for each label
+    Lab.crossfader(element, c.x)    Lab.capacitor({ name, colour }) with show(charge, burst)
+    Lab.lorenz(canvas) returns draw(x, z, stir)    Lab.reading(name, colour) with show(-1 to 1)
+    Lab.meter(element, 2) returns hit([left, right])
+    A knob or fader also has ghost(0 to 1), which shows where modulation has moved it.
+    Lab.moved(c.x, c.y, { tag, tagClass, live }), Lab.movedFader(...)  what Lab.knob and Lab.fader use for an
+                  attenuverter; only for one that isn't from withMods.
+    Lab.waveBox(ctx, { x, y, w, h }, { wave, begin, size, head, on, colour, bars })  a buffer's peaks on a canvas, with the
+                  loop box. Several loops on one buffer: draw the first, then the others with bars: false and colour "r, g, b"
+
+  OTHER LOOKS, when they ask for a different feel, or to set one job apart from another. Without that, keep the usual look.
+    Surfaces: a section with class "pane cream", "pane brown", "pane white" (enamel), "pane metal" (brushed aluminium) or
+                  "pane dark", or "pane" alone for bare walnut, holding an <h2> title and a <div class="pane-row">. In place of a plate:
+                  give each job its own. Vintage.screws(pane) puts a screw in each corner.
+    Knobs that keep their attenuverter: Lab.look({ knob: "vintage_knob_spun", knobSize: 60 }) before making them, then Lab.knob as
+                  usual, and Lab.look({ knob: null, knobSize: undefined }) to go back. knob can be vintage_knob (burgundy, brass cap),
+                  vintage_knob_spun, vintage_knob_scallop, vintage_knob_split, vintage_knob_bar or vintage_knob_mini (all black),
+                  or knob_deck (nickel).
+    Drawn without an attenuverter, so only for controls in withMods' except, and for choices and buttons. Each gives { el }:
+    Vintage.dial(c.x, { size, kind })  a knob on a 0 to 10 dial: burgundy on cream, or kind "bar", black
+    Vintage.knob(c.x, { size, kind: "amp" })  a guitar amplifier's: its numbers turn, read against a mark above it
+    Vintage.slide(c.x)  a slide switch, for a choice of 2, 3, 4, 5 or 7 labels    Vintage.rocker(c.x)  for 3 labels
+    Vintage.toggle(c.x)  a toggle switch, for a choice of 2 or 3 labels
+    Vintage.button(c.x, { symbol })  "rec", "play" or "stop", for a toggle or a trigger
+    Vintage.matrix(sends, { ins: [names], outs: [names] })  a grid of small knobs, inputs along the bottom, outputs on the right;
+                  sends[in][out] are controls from 0 to 1. A socket is lit when something is sent from it or to it.
+    Vintage.meter({ size, name, help })  a needle on a scale from - to +, 0 in the middle, for how far something is being pushed.
+                  Not a control: call its show(-1 to 1) from Lab.sketch's show. One big one on a panel, not a row of them.
+    Vintage.neon({ height, name, help })  a neon bar tube, show(-1 to 1), half lit at 0. Good in a row: 128 to 150 high.
+    Vintage.eye({ size, name, help })  a green magic eye, show(0 to 1).  Vintage.valve({ height, name, help })  a clear valve, show(0 to 1).
+    Vintage.pins(sends, { ins, outs, cell })  the same sends as a matrix, set with coloured pins: none, a third, two thirds, full.
+    Vintage.matrix's sources: [elements] stand at the foot of its columns in place of the sockets, such as neon bars' els.
+    Vintage.dial(c.x, { moves: true })  has a slot round it that lights to where modulation has taken it: call its moved(0 to 1).
+
+  SOUND blocks, made once in setup(lab, rate). Each run() takes and gives { left, right }, n samples long:
+    lab.reverb()  set({ size 0.5-2, decay 0.5-2, preDelayMs (-1 the type's own), brightness 0-1 (0.5 the type's own),
+                  shimmer 0-1, freeze, type 1 Room 2 Chamber 3 Hall 4 Plate 5 Spring 6 Shimmer 7 Space; 0 Pedal is
+                  Time Looper's old reverb, kept for what already uses it: a new pedal's buttons start at Room })
+                  Stereo in: a sound from one side is answered from that side first, then spreads. Each type is voiced to measure like its space: Room 0.5 s, Chamber 1.6 s, Hall 2.1 s with longer lows,
+                  Plate 2.4 s instant and metallic, highs first, Spring a dripping, jangling tank, Shimmer a long tail whose
+                  octaves climb over the note (shimmer 0-1: how fast), Space a wide wash that swells in through long echoes and hangs for 18 s. Brightness 0 is muffled, 1 fully open with 12 dB of air.
+    lab.echo()    set({ seconds 0.002-3, feedback 0-1.1, pingPong 0-1, tone 0-1, flutter 0-1, hold })
+                  feedback 1 repeats for ever; past 1 it builds up and its soft clip holds it there, a delay's top.
+    lab.slip()    set({ seconds 0.003-0.5, feedback 0-0.95, semitones, tone 0-1, harmony 0-1, hold,
+                  direction 0 forward 1 both 2 reverse, interval 0 Oct Dn 1 Min 3rd 2 Maj 3rd 3 4th 4 5th 5 Oct Up 6 Detune })
+                  Use them as: const wet = s.echo.set({ seconds: 0.3 }).run(input);
+    lab.modulation()  const m = s.mod.run(c, speed 0.001-4, on = true); m.value.<id> is each modulated control where
+                  the modulation has taken it, in its own units. m.q[0] to m.q[3] and m.x, m.z are its Lorenz, to draw.
+                  lab.modulation("rossler") moves them with a Rossler instead: one smooth loop, no jumps; m.x, m.y draw it.
+    lab.lorenz()  const l = s.lorenz.run(speed 0.001-4, stir = 0); then l.q[0] to l.q[3] are -1 to 1, and l.x, l.z draw it
+    lab.looper()  const loop = s.looper.run(input, { record, clear, heads: [four of { position, size -1 to 1 (minus is
+                  backwards), semitones, level 0-1, loop, trigger, pan -1 to 1 }] }, capacitors);
+                  position is where a head's window starts, size grows it to the right.
+                  record on starts, off sets the loop, on again overdubs. Gives left, right, state (0 empty, 1 recording,
+                  2 playing, 3 overdubbing), seconds, at[4] (0 to 1), on[4], wave (280 peaks)
+    lab.capacitors()  const caps = s.caps.run(s.lorenz, { fire: [four], reset, mix }); pass s.caps to looper.run.
+                  Gives charge[4], burst[4], stir (for lorenz.run), thrown[4] of { position, size, semitones, pan } to add to the heads
+
+    lab.freeze({ seconds: 4, stereo: false })  always recording the last seconds; frozen, loops a part of them.
+                  const f = s.freeze.run(input, { on, position 0-1 (0 oldest), length seconds, semitones, snap (start on
+                  the nearest hit), sensitivity 0-1 (to hits), restart (playhead back to the start), fromNewest (Position 0 is the
+                  newest sound, reaching back only as far as the loop can go) },
+                  { position, octaves, semitones } of modulation, added on). Gives left, right (the loop only, silent
+                  when not frozen), on, where modulation took position, length and semitones, and begin, size, head
+                  and hit (a hit was heard this block). About 30 times a second, wave (the whole buffer in 800 peaks) for
+                  Lab.waveBox, and zoom (800 peaks, from the sound itself) from zoomFrom to zoomTo of the buffer: closeUp
+                  [from, to], or around the loop, for a second Lab.waveBox. sizeOfRoom: length is 0 to 1, the part of
+                  what lies from Position to the newest sound, so Size is never dead. Moving it never bends the pitch;
+                  joins are 20 ms. clear: true for one block empties it; a loop playing fades out, and it stays unfrozen
+                  until on is false again.
+    lab.buffer({ seconds: 600, stereo: true })  one buffer, always recording up to 10 minutes, and windows into it played
+                  in grains, so speed and pitch are apart. s.buffer.run(input, { on, clear }) each block, then for each
+                  window (made once: s.w = s.buffer.window()) s.w.run({ position 0-1, size 0-1 (of what lies from Position to
+                  the newest sound), semitones, speed -2 to 2 (1 as recorded, 0 holds a spot, below 0 backwards), grain
+                  seconds 0.01-0.5, playing (its transport: off fades out, on again starts from its start), engine
+                  (0 Clean: sounds like the sound, only slower or faster, hits once and sharp; 1 Grain: grains of
+                  grain's length) }): its left, right, begin, size, head. s.buffer.pictures([from, to], [wholeFrom, wholeTo])
+                  about 30 times a second: wave, zoom (800 peaks each), on, recorded (seconds).
+                  A window is a loop of exactly its length: nothing past its end is heard, and the join is a 10 ms
+                  crossfade, so it never clicks. Use it for any buffer played in grains; don't write another.
+    lab.sloths(seed)  three slow chaotic double scrolls: const m = s.sloths.run(speed 0.1-5); m.x[k], m.y[k], m.z[k]
+                  are -1 to 1 for k 0 to 2; s.sloths.kick() throws them to the other side. For modulating many
+                  controls, give each kind of control all three in a different order and from a different side.
+    lab.breakup() set({ ms }) what a PT2399 does to a delay ms long: clean up to 1200 ms, then rougher and noisier.
+
+  In process(), n is always 128. Keep anything that lasts between calls in the object setup() returns.
+  Don't make arrays or objects per sample. Each block's output is reused, so copy it if you need it later.
+-->
+<head>
+<meta charset="UTF-8">
+<title>Fence Wire</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@1c27bb1eb8cc854f20dc14a3f42a8c1f5b967d20/source/library/rumination-lab/page/lab.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@1c27bb1eb8cc854f20dc14a3f42a8c1f5b967d20/source/library/rumination-lab/sketch/sketch.css">
+<script src="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@1c27bb1eb8cc854f20dc14a3f42a8c1f5b967d20/source/library/rumination-lab/page/parts/strips.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@1c27bb1eb8cc854f20dc14a3f42a8c1f5b967d20/source/library/rumination-lab/page/lab.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@1c27bb1eb8cc854f20dc14a3f42a8c1f5b967d20/source/library/rumination-lab/sketch/sound.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@1c27bb1eb8cc854f20dc14a3f42a8c1f5b967d20/source/library/rumination-lab/sketch/lab-sketch.js"></script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@1c27bb1eb8cc854f20dc14a3f42a8c1f5b967d20/source/library/rumination-lab/vintage/vintage.css">
+<script src="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@1c27bb1eb8cc854f20dc14a3f42a8c1f5b967d20/source/library/rumination-lab/vintage/strips.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@1c27bb1eb8cc854f20dc14a3f42a8c1f5b967d20/source/library/rumination-lab/vintage/vintage.js"></script>
+<style>
+  .row { display: grid; gap: 16px; } .one { grid-template-columns: 524px 1fr 132px 188px; } .two { grid-template-columns: 1fr 268px 392px; }
+  .desk { display: grid; grid-template-columns: 1fr 166px; gap: 16px; } .desk > div { display: grid; gap: 16px; }
+  .pane.voice { padding: 12px 12px 14px; } .voice .head h2 { padding-left: 14px; } .voice .pane-row { flex-direction: column; justify-content: space-between; gap: 6px; height: 100%; }
+  .pane { padding: 12px 28px 16px; gap: 10px; } .pane-row { gap: 14px; } .one .pane { padding-left: 24px; padding-right: 24px; }
+  .head { display: flex; align-items: center; justify-content: space-between; min-height: 28px; } .head h2 { text-align: left; }
+  .v-ctrl { font-size: 17px; } .v-marks span { font-size: 15.5px; } .pane .resets .pill-btn, .panel-header .pill-btn { font-size: 14.5px; height: 26px; }
+  .pane .fader-ctrl .ctrl-label { font: 600 17px/20px "Barlow Semi Condensed", sans-serif !important; height: 20px !important; text-transform: none; letter-spacing: 0.04em; color: inherit; }
+  .input-strip, .input-strip span, .output-strip, .output-strip span { font-size: 14.5px; } .input-strip .input-db { width: 68px; }
+  .key-ctrl .key-label { font: 600 17px/20px "Barlow Semi Condensed", sans-serif; color: #f2e6c9; text-transform: none; letter-spacing: 0.04em; }
+  .keys { display: flex; gap: 14px; } .moving { display: flex; align-items: flex-start; gap: 0; } .moving .v-ctrl + .v-ctrl { width: 46px; margin: 22px 0 0 1px; } .moving .v-ctrl + .v-ctrl .v-name { font-size: 15.5px; } .keys { gap: 10px !important; }
+  .controls.levels { height: 150px; width: 122px; gap: 4px; }
+  .idles { opacity: 0.4; } .waiting { color: #9c2f10; }
+  #screen { cursor: pointer; touch-action: none; }
+  #compare { display: flex; gap: 10px; position: fixed; right: 14px; top: 8px; z-index: 50; }
+</style>
+</head>
+<body>
+
+<!-- ===== PANEL ===== -->
+<div class="panel" id="panel" style="width: 1764px;">
+  <div class="panel-header">
+    <div id="input"></div>
+    <div class="nameplate">Fence Wire</div>
+    <div style="gap:28px;"><div class="subbrand">Rumination Lab</div><div id="fineButton" style="display:flex;gap:10px;"></div><div id="output"></div></div>
+  </div>
+  <div class="display" style="height: 350px;"><canvas id="screen" width="3449" height="696"></canvas></div>
+  <div class="desk"><div>
+  <div class="row two">
+    <section class="pane dark"><div class="head"><h2>Theme</h2></div><div class="pane-row" id="theme"><div class="keys" id="keys"></div></div></section>
+    <section class="pane cream"><div class="head"><h2>Clock</h2></div><div class="pane-row" id="clock"></div></section>
+    <section class="pane white"><div class="head" id="spaceHead"><h2>Space</h2></div><div class="pane-row" id="space"></div></section>
+  </div>
+  <div class="row one">
+    <section class="pane metal"><div class="head" id="wireHead"><h2>String</h2></div><div class="pane-row" id="wire"></div></section>
+    <section class="pane cream"><div class="head" id="colourHead"><h2 id="stringName">Wire</h2></div><div class="pane-row" id="colour"></div></section>
+    <section class="pane dark"><div class="head"><h2>Drift</h2></div><div class="pane-row" id="drift"></div></section>
+    <section class="pane metal"><div class="head"><h2>Scale</h2></div><div class="pane-row" id="scale"></div></section>
+  </div>
+  </div>
+  <section class="pane brown voice"><div class="head" id="voiceHead"><h2>Voice</h2></div><div class="pane-row" id="voice"></div></section>
+  </div>
+</div>
+<div id="compare"></div>
+
+<!-- ===== CONTROLS ===== -->
+<script>
+const names = ["C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"], noteName = midi => names[((midi % 12) + 12) % 12] + (Math.floor(midi / 12) - 1);
+// The three dials of each voice. Left is how it is struck, middle what it is made of, right what is round it. The sound's START has the same starting points.
+const perVoice = [
+  [["Place", 0.2, "Where along the wire it is plucked. Left, near the end: thin and sharp. Right, the middle: round and hollow", 0.04, 0.5], ["Stretch", 0, "Pulls the harmonics away from being exact multiples, from a wire towards a bar. About 19% is a real steel string"], ["Smear", 0, "Scatters the harmonics each time round, so a note turns towards breath"]],
+  [["Finger", 0.5, "How it is plucked: soft flesh on the left, a nail near the bridge on the right"], ["Slack", 0.2, "How loose the string is. Right, a hard pluck starts sharp and sags to its note"], ["Body", 0.5, "How much of the wooden box is heard, and how hard the finger knocks it"]],
+  [["Pick", 0.5, "How it is plucked: soft on the left, sharp and close to the bridge on the right"], ["Rattle", 0.5, "How loud the bright band is that slides down as the string brushes its bridge"], ["Shimmer", 0.5, "A second string beside it, slightly out: how much of it, and how far"]],
+  [["Mallet", 0.5, "How hard the mallet's head is, from yarn to wood"], ["Wood", 0.5, "What the bar is made of: dead wood on the left, metal that rings on the right"], ["Tube", 0, "The tube under the bar, which lifts the note itself and not its overtones"]],
+  [["Hammer", 0.5, "How hard the hammer hits, from felt to iron"], ["Hum", 0.35, "How much there is of the long low hum, an octave under the note"], ["Metal", 0.4, "How much the metal round the bell rings with it"]]
+];
+const fifteen = perVoice.flatMap((dials, v) => dials.map(([name, def, help, min = 0, max = 1], i) => ({ id: `v${v}_${i + 1}`, name, def, help, min, max })));
+const hidden = (id, max, def = 0) => ({ id, name: id, min: 0, max, def, kind: "hidden" });
+let kept = [];   // the theme from last time. In the plugin it is saved with the project
+try { kept = JSON.parse(localStorage.getItem("fence-wire-theme") ?? "[]"); if (!Array.isArray(kept) || !kept.every(t => [t.semis, t.at, t.force].every(Number.isFinite))) kept = []; } catch { kept = []; }
+kept = kept.slice(0, 12);
+const c = Lab.controls(Lab.withMods([
+  { id: "input_level", name: "Input", min: -24, max: 12, def: 0, unit: "dB", cc: 41 },
+  { id: "input_mute",  name: "Mute",  kind: "toggle", cc: 86, help: "Stops what comes in. The wires ring on" },
+  { id: "pitch",   name: "Pitch",   labels: Array.from({ length: 25 }, (_, i) => noteName(38 + i)), def: 12, cc: 21, help: "The key's own note. The theme moves with it" },
+  { id: "string",  name: "String",  labels: ["Wire", "Gut", "Buzz", "Bar", "Bell"], def: 0, cc: 85, help: "What the next note is played on. Wire is steel fence wire. Gut is a gut string plucked with a finger, on a wooden box: warm, and its top goes first. Buzz rings long against its bridge, like a tanpura, and its brightness slides down. Bar is a wooden bar hit with a mallet. Bell is a cast bell: a hard hammer, a little metal ringing round it, then a long quiet hum. It sounds an octave up. Notes already ringing stay as they were" },
+  { id: "ring",    name: "Ring",    min: 0.3, max: 30, def: 5, unit: "s", cc: 22, skew: 0.35, help: "How long a note sounds. Gut is naturally the shortest string: turned past the middle, it catches up with the others" },
+  { id: "lean",    name: "Lean",    min: -1, max: 1, def: -0.35, unit: "%", cc: 23, help: "Which harmonics fade first. Left, the high ones, as on a real string. Middle, all together. Right, the low ones, and they hand their energy upwards into glass" },
+  { id: "vowel",   name: "Vowel",   min: 0, max: 1, def: 0.6, unit: "%", cc: 24, help: "How far the wires take the shape of the last vowel that came in. They keep it after the voice stops" },
+  { id: "duck",    name: "Duck",    min: 0, max: 1, def: 0.4, unit: "%", cc: 56, help: "How far the strings step back while the voice speaks, so its words stay clear. At 0 they don't. They come back by themselves when it stops" },
+  { id: "vibrato", name: "Vibrato", min: 0, max: 1, def: 0, unit: "%", cc: 55, help: "How far the newest note is rocked, as by a finger on the string. It comes in just after the pluck, so quick notes get less and long ones bloom. Gut takes most, Wire and Buzz less. Gut is short, so turn Ring up to hear it there. Bar and Bell can't bend, so it does nothing there" },
+  { id: "vib_part", name: "Vibrato part", labels: ["Vibrato: both", "Vibrato: pitch only", "Vibrato: tone only"], def: 0, help: "For comparing, not for the plugin. Which half of the vibrato is heard: the pitch moving, each harmonic's loudness moving with it, or both. V on the keyboard" },
+  { id: "change",  name: "Change",  min: 0, max: 1, def: 0, unit: "%", cc: 25, help: "At 0 the theme is exactly as it was played. Up, its notes wander inside the scale each time they play, and keep where they went. The rhythm stays. Back at 0 the original returns" },
+  { id: "speech",  name: "Speech",  min: 0, max: 1, def: 0.2, unit: "%", cc: 51, help: "How much of the voice's own sound gets onto the wires. Low, it barely scrapes them. Full, it makes them ring. It never plays the theme" },
+  ...[1, 2, 3].map(i => ({ id: "dial_" + i, name: ["Left dial", "Middle dial", "Right dial"][i - 1], min: 0, max: 1, def: 0.5, cc: String(25 + i) })),   // the three in front. Their CC is text, so that only the listener below moves them
+  ...fifteen.map(({ id, max = 1, min = 0, def }) => ({ ...hidden(id, max, def), min })),
+  ...fifteen.map(({ id }) => ({ ...hidden(id + "_mod", 1), min: -1 })),   // each voice's own attenuverters
+  { id: "learn",   name: "Learn",   kind: "trigger", cc: 81, help: "Press, play 4 to 8 notes, and press again. It keeps the notes, the rhythm and how hard each was played, and the space before the second press is the space before it repeats. Up to 12. R on the keyboard" },
+  { id: "phrase",  name: "Phrase",  kind: "trigger", cc: 82, help: "Plays the theme in the rhythm it was learnt in. With Repeat on, it goes on until this is pressed again, and stops at the end of the theme. With Repeat off, it plays once, and pressing it again starts from the top. Space on the keyboard" },
+  { id: "note",    name: "Note",    kind: "trigger", cc: 83, help: "Plays the theme's next note only, so each can be placed by hand. In the middle of a phrase, it takes over from there, and a repeat stops. Enter on the keyboard" },
+  { id: "stop",    name: "Stop",    kind: "trigger", cc: 108, help: "Stops the theme at once and lays a hand on the strings, so everything ringing dies away in a third of a second. For an ending that finishes the tune, press Phrase instead. Pressed during Learn, it keeps what you played. Esc on the keyboard" },
+  { id: "repeat",  name: "Repeat",  kind: "toggle", def: 1, cc: 107, help: "On, Phrase starts the theme and it keeps coming round. Press Phrase again and it finishes the pass it is on, then stops. In Sync it comes round on the bar. In Free, after the space you left before pressing Learn the second time. Off, Phrase plays it once. T on the keyboard" },
+  { id: "clear",   name: "Clear",   kind: "trigger", cc: 88, help: "Empties the theme and stops the phrase or Learn. Notes already ringing die away by themselves. While it is lit, pressing it again brings the theme back, until a new one is learnt. X on the keyboard" },
+  { id: "sync",    name: "Time",    labels: ["Free", "Sync"], def: 0, cc: 106, help: "Free plays the theme with the timing it was played with. Sync puts its notes on the nearest eighth, starts Phrase on the next bar and follows the tempo. Note plays at once in both. The timing as played is kept, so Free brings it back" },
+  { id: "tempo",   name: "Tempo",   labels: Array.from({ length: 201 }, (_, i) => 40 + i + " BPM"), def: 80, help: "Only in this sketch, in place of a host's tempo. In the plugin the tempo comes from the host" },
+  { id: "scale",   name: "Scale",   labels: ["Major", "Minor", "Dorian", "Phrygian", "Maj pent", "Min pent", "All"], def: 1, cc: 84, help: "The scale everything played is put into. All is every note" },
+  { id: "mix",     name: "Mix",     min: 0, max: 1, def: 0.5, unit: "%", cc: 59, help: "The voice as it came in at the bottom, only the wires at the top" },
+  { id: "speed",   name: "Speed",   min: 0.02, max: 4, def: 0.4, cc: 52, skew: 0.4, help: "How fast the modulation moves. One slow, wandering source moves the six dials that have a small knob beside them, each a sixth of a turn after the last. It does nothing while the small knobs are all at 0" },
+  { id: "room",    name: "Space",   labels: ["Room", "Chamber", "Hall", "Plate", "Spring", "Shimmer", "Space"], def: 4, cc: 87, help: "Which space the wires are heard in" },
+  { id: "decay",   name: "Decay",   min: 0.5, max: 2, def: 1, cc: 53, skew: 0.63, unit: "x", help: "How long the space rings, against its own natural length" },
+  { id: "space",   name: "Amount",  min: 0, max: 1, def: 0.22, cc: 54, unit: "%", help: "How much of the space is heard. The voice stays dry, so its words stay clear" },
+  { id: "space_reset",  name: "Reset", kind: "trigger", cc: 101, help: "Puts Decay and Amount back where they start" },
+  { id: "voice_reset",  name: "Reset", kind: "trigger", cc: 109, help: "Puts Vowel, Speech and Duck back where they start, and Vowel's small knob to 0" },
+  { id: "wire_reset",   name: "Reset", kind: "trigger", cc: 102, help: "Puts Pitch, Ring, Lean and Vibrato back where they start" },
+  { id: "wire_mod_reset", name: "Reset Mod", kind: "trigger", cc: 103, help: "Turns the small knobs of Ring and Lean back to 0" },
+  { id: "colour_reset", name: "Reset", kind: "trigger", cc: 104, help: "Puts this voice's three dials back where they start" },
+  { id: "colour_mod_reset", name: "Reset Mod", kind: "trigger", cc: 105, help: "Turns this voice's three small knobs back to 0" },
+  { id: "fine",  name: "Fine", kind: "toggle", cc: 99 },
+  { id: "plain", name: "Plain Karplus", kind: "toggle", help: "For comparing, not for the plugin. Lean, Vowel, Vibrato, String, its three dials and their modulation do nothing, and the string is the ordinary method's. P on the keyboard" },
+  ...Array.from({ length: 8 }, (_, i) => hidden("hand_" + (i + 1), 1e12)),
+  hidden("theme_count", 12, kept.length), hidden("theme_long", 600, kept[0]?.long ?? 0),
+  ...Array.from({ length: 12 }, (_, i) => [{ ...hidden("theme_note_" + (i + 1), 80, kept[i]?.semis ?? 0), min: -80 }, hidden("theme_at_" + (i + 1), 600, kept[i]?.at ?? 0), hidden("theme_force_" + (i + 1), 1, kept[i]?.force ?? 0), { ...hidden("theme_beat_" + (i + 1), 600, kept[i]?.beat ?? -1), min: -1 }]).flat()
+], { except: ["speech", "duck", "vibrato", "change", "speed", "decay", "space"] }));
+</script>
+
+<!-- ===== WIRING ===== -->
+<script>
+Lab.look({ readable: true });
+const put = (id, part) => { document.getElementById(id).append(part.el); return part; };
+put("input", Lab.input(c));
+put("fineButton", Lab.ccSwitch());
+put("fineButton", Lab.fineButton(c.fine));
+const out = put("output", Lab.output());
+put("compare", Lab.button(c.vib_part));
+put("compare", Lab.button(c.plain));
+let learning = false, spare = false, running = false;
+const keys = { learn: "rec", phrase: "play", stop: "stop", repeat: "rtz", note: "n1", clear: "eject" }, face = {};
+for (const id in keys) face[id] = put("keys", Lab.key(c[id], { symbol: keys[id], width: 86, ...(id === "learn" ? { lit: () => learning || c.learn.isOn() } : id === "phrase" ? { lit: () => running || c.phrase.isOn() } : id === "clear" ? { lit: () => spare || c.clear.isOn() } : {}) }));
+put("theme", Vintage.dial(c.change, { size: 116 }));
+put("scale", Vintage.slide(c.scale, { width: 70 }));
+put("clock", Vintage.toggle(c.sync));
+put("clock", Vintage.dial(c.tempo, { size: 86 }));
+const drift = put("drift", Vintage.dial(c.speed, { size: 94 }));
+put("space", Vintage.slide(c.room, { width: 76 }));
+for (const id of ["decay", "space"]) put("space", Vintage.dial(c[id], { size: 78, kind: "bar" }));
+put("spaceHead", Lab.resets(c, [{ id: "space_reset", knobs: ["decay", "space"] }]));
+// A dial with its attenuverter to its right, tagged with how far round the source it is, and a slot that lights to where it has been taken.
+function moving(id, options) {
+  const part = Vintage.dial(c[id], { ...options, moves: true }), el = document.createElement("div"), by = c[id + "_mod"], att = Vintage.knob(by, { size: 36, kind: "mini" }), tag = Math.round(360 * c[id].phase / c[id].phases) + "°", label = att.el.querySelector(".v-name");
+  el.className = "moving";
+  label.textContent = tag;
+  let back = 0;   // how far, while it is being turned, and then its phase again
+  by.valueChangedEvent.addListener(() => { label.textContent = by.text(); clearTimeout(back); back = setTimeout(() => { label.textContent = tag; }, 900); });
+  el.append(part.el, att.el);
+  let to = null;
+  const show = () => part.moved(Math.abs(c[id + "_mod"].getScaledValue()) < 0.005 ? c[id].getNormalisedValue() : to ?? c[id].getNormalisedValue());
+  c[id].showMoved = v => { to = v; show(); };
+  by.valueChangedEvent.addListener(show);
+  return { el, dial: part.el };
+}
+put("wire", Vintage.dial(c.pitch, { size: 86 }));
+for (const id of ["ring", "lean"]) put("wire", moving(id, { size: 86 }));
+const vibrato = put("wire", Vintage.dial(c.vibrato, { size: 86 })), bends = () => vibrato.el.classList.toggle("idles", c.string.getScaledValue() > 2);
+c.string.valueChangedEvent.addListener(bends);
+bends();
+put("colour", Vintage.slide(c.string, { width: 60 }));
+const three = [1, 2, 3].map(i => ({ el: put("colour", moving("dial_" + i, { size: 82, kind: "bar" })).dial }));
+// The voice, by itself: what it does to the strings, what they do for it, and the balance between the two.
+const listens = [put("voice", moving("vowel", { size: 80 })), ...["speech", "duck"].map(id => put("voice", Vintage.dial(c[id], { size: 80 })))];
+put("voice", Vintage.dial(c.mix, { size: 92, kind: "bar" }));
+put("voiceHead", Lab.resets(c, [{ id: "voice_reset", knobs: ["vowel", "vowel_mod", "speech", "duck"] }]));
+put("wireHead", Lab.resets(c, [{ id: "wire_reset", knobs: ["pitch", "ring", "lean", "vibrato"] }, { id: "wire_mod_reset", knobs: ["ring_mod", "lean_mod"], toZero: true }]));
+put("colourHead", Lab.resets(c, [{ id: "colour_reset", knobs: [] }, { id: "colour_mod_reset", knobs: ["dial_1_mod", "dial_2_mod", "dial_3_mod"], toZero: true }]));
+const six = ["ring", "lean", "vowel", "dial_1", "dial_2", "dial_3"], idle = () => drift.el.classList.toggle("idles", six.every(id => !(Math.abs(c[id + "_mod"].getScaledValue()) >= 0.005)));
+six.forEach(id => c[id + "_mod"].valueChangedEvent.addListener(idle));
+idle();
+
+// The three in front show the voice on the String switch, and each voice keeps its own.
+const current = () => c.string.getScaledValue(), own = i => c[`v${current()}_${i + 1}`], ownMod = i => c[`v${current()}_${i + 1}_mod`], waits = [null, null, null];
+let turning = false;
+function front() {
+  turning = true;
+  document.getElementById("stringName").textContent = c.string.text();
+  perVoice[current()].forEach(([name, , help], i) => {
+    c["dial_" + (i + 1)].setNormalisedValue(own(i).getNormalisedValue());
+    c[`dial_${i + 1}_mod`].setNormalisedValue(ownMod(i).getNormalisedValue());
+    const label = three[i].el.querySelector(".v-name");
+    label.textContent = name;
+    label.classList.remove("waiting");
+    three[i].el.title = `${name}: ${help}. Double-click to reset
+CC ${26 + i}`;
+    three[i].el.querySelectorAll("[title]").forEach(el => { el.title = three[i].el.title; });
+    waits[i] = "new";   // the controller's knob is wherever the last voice left it
+  });
+  turning = false;
+}
+[0, 1, 2].forEach(i => {
+  c["dial_" + (i + 1)].valueChangedEvent.addListener(v => { if (!turning) own(i).setNormalisedValue(v); });
+  c[`dial_${i + 1}_mod`].valueChangedEvent.addListener(v => { if (!turning) ownMod(i).setNormalisedValue(v); });
+  c["dial_" + (i + 1)].reset = () => { own(i).reset(); front(); };
+});
+c.string.valueChangedEvent.addListener(front);
+c.colour_reset.valueChangedEvent.addListener(() => { if (c.colour_reset.isOn()) { [0, 1, 2].forEach(i => own(i).reset()); front(); } });
+front();
+// From the controller, after a change of voice, a dial waits until the knob has come to where the voice has it. Then it follows.
+function turned(i, value) {
+  const state = c["dial_" + (i + 1)], to = value === 64 ? 0.5 : value / 127, is = state.getNormalisedValue(), before = waits[i], label = three[i].el.querySelector(".v-name");
+  if (before !== null) {
+    const there = Math.abs(to - is) < 0.02 || (before !== "new" && (before - is) * (to - is) <= 0);
+    waits[i] = there ? null : to;
+    label.classList.toggle("waiting", !there);
+    label.textContent = there ? perVoice[current()][i][0] : to < is ? "turn up" : "turn down";
+    if (!there) return;
+  }
+  state.setNormalisedValue(to);
+}
+document.querySelectorAll(".pane").forEach(pane => Vintage.screws(pane, { size: 15 }));
+
+// ---- playing: Launchpad, keyboard, or the keys along the bottom of the screen
+const scales = [[0, 2, 4, 5, 7, 9, 11], [0, 2, 3, 5, 7, 8, 10], [0, 2, 3, 5, 7, 9, 10], [0, 1, 3, 5, 7, 8, 10], [0, 2, 4, 7, 9], [0, 3, 5, 7, 10], [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]];
+const root = () => 38 + c.pitch.getScaledValue(), scale = () => scales[c.scale.getScaledValue()], semisOf = place => { const n = scale().length, up = Math.floor(place / n); return 12 * up + scale()[place - n * up]; };
+let count = 0;
+function hand(semis, force) { wake(); count++; c["hand_" + ((count - 1) % 8 + 1)].setScaledValue(count * 1e6 + (semis + 500) * 1000 + Math.round(999 * Math.max(0.05, Math.min(1, force)))); }
+
+// ---- the screen: the wires, the theme under them, and the keys
+const canvas = document.getElementById("screen"), g = canvas.getContext("2d"), W = canvas.width, H = canvas.height, places = 15;
+const still = new Float32Array(64), seen = { shapes: [still, still, still, still], notes: [0, 7, 12, 19], voice: 0, turn: 0, awake: false, spoke: false, pressed: -1,
+  theme: { learning: false, now: 0, at: -1, next: 0, playing: false, sync: false, beats: false, waiting: false, spare: false, bpm: 120, beat: 0, bar: 4, ending: false, list: kept.map(t => ({ at: t.at, beat: t.beat ?? -1, own: t.semis, now: t.semis })) } };
+const print = (text, x, y, size, colour, align = "left") => { g.font = `600 ${size}px "Barlow Semi Condensed", sans-serif`; g.fillStyle = colour; g.textAlign = align; g.fillText(text, x, y); };
+const left = 190, right = W - 90;
+function draw() {
+  g.fillStyle = "#0c0f10"; g.fillRect(0, 0, W, H);
+  g.fillStyle = "#3a2c1d"; g.fillRect(left - 24, 24, 24, 236); g.fillRect(right, 24, 24, 236);
+  // A wire is two waves going opposite ways, so where it is comes straight from the loop: one half against the other.
+  for (let i = 0; i < 4; i++) {
+    const s = seen.shapes[i], y = 230 - 58 * i, at = p => { const q = ((p % 64) + 64) % 64, k = Math.floor(q), f = q - k; return s[k] * (1 - f) + s[(k + 1) & 63] * f; };
+    for (let ghost = 1; ghost >= 0; ghost--) {
+      const p = seen.turn * (3 + i) + ghost * 6;
+      g.strokeStyle = ghost ? "rgba(255,190,90,0.25)" : "#ffcf85"; g.lineWidth = ghost ? 4 : 5; g.beginPath();
+      for (let k = 0; k <= 96; k++) { const x = k / 96, d = 0.5 * (at(p + 32 * x) - at(p - 32 * x)); g.lineTo(left + x * (right - left), y - 30 * Math.tanh(d * 3.2)); }
+      g.stroke();
+    }
+    print(noteName(root() + seen.notes[i]), left - 44, y + 13, 38, "#c9b78f", "right");
+  }
+  // The theme: across is time, up is pitch. Where Change has moved a note, its own place stays as a ring.
+  const t = seen.theme, list = t.list, top = 306, low = 520;
+  g.strokeStyle = "#2b3133"; g.lineWidth = 3; g.strokeRect(left, top - 14, right - left, low - top + 28);
+  const say = t.learning ? (list.length ? `Learning: ${list.length} note${list.length > 1 ? "s" : ""}. Press Learn again to keep it` : "Learning: play the theme. The first note starts it")
+    : !list.length ? (t.spare ? "No theme. Clear brings it back, or press Learn for a new one" : "No theme. Press Learn, play 4 to 8 notes, press Learn again") : "";
+  if (say && !list.length) print(say, (left + right) / 2, 424, 42, t.learning ? "#ff7a5c" : "#c9b78f", "center");
+  if (list.length) {
+    // In Sync the notes stand on their eighths, with a line for each bar. In Free, where they were played.
+    const inBeats = !t.learning && t.beats && list.every(n => n.beat >= 0), bars = Math.floor(list[list.length - 1].beat / t.bar) + 1, when = n => inBeats ? n.beat : n.at;
+    const long = inBeats ? bars * t.bar : Math.max(1, t.learning ? t.now : 0, list[list.length - 1].at), all = list.flatMap(n => [n.own, n.now]), under = Math.min(...all) - 1, over = Math.max(...all) + 1;
+    const X = n => left + 60 + (right - left - 120) * when(n) / long, Y = v => low - (low - top) * (v - under) / (over - under);
+    if (inBeats) for (let b = 0; b <= bars * t.bar; b++) {
+      const x = X({ beat: b }), line = b % t.bar === 0;
+      g.fillStyle = line ? "#7d6a45" : "#262c2e"; g.fillRect(x - (line ? 2.5 : 1.5), top - 12, line ? 5 : 3, low - top + 24);
+      if (line && b < bars * t.bar) print(String(b / t.bar + 1), x + 14, low + 8, 30, "#a8997a");
+    }
+    list.forEach((n, i) => {
+      if (n.own !== n.now) { g.strokeStyle = "#6fcfe6"; g.lineWidth = 4; g.beginPath(); g.arc(X(n), Y(n.own), 17, 0, 7); g.stroke(); }
+      const lit = !t.learning && i === t.at;
+      g.fillStyle = t.learning ? "#ff7a5c" : lit ? "#fff1cf" : "#d9942c"; g.beginPath(); g.arc(X(n), Y(n.now), lit ? 24 : 18, 0, 7); g.fill();
+      if (!t.learning && i === t.next && !t.playing) print("next", X(n), Y(n.now) + 54 > low + 10 ? Y(n.now) - 32 : Y(n.now) + 54, 32, "#c9b78f", "center");
+    });
+    if (t.learning) print(say, right - 20, top + 24, 36, "#ff7a5c", "right");
+  }
+  // Which time it is in, always, and in Sync the beat, so a theme can be played in with it.
+  const asked = t.sync ? "In time" : "Free", says = t.waiting ? "Waiting for the bar" : t.playing && t.beats !== t.sync ? `${asked}, from the next ${c.repeat.isOn() ? "pass" : "Phrase"}` : asked;
+  print(says + (t.sync ? `  ${Math.round(t.bpm)} BPM` : ""), left, 684, 42, t.waiting ? "#ff9a4c" : t.sync ? "#ffcf85" : "#c9b78f");
+  if (t.sync) for (let b = 0; b < t.bar; b++) { g.fillStyle = Math.floor(t.beat) === b ? (b ? "#ffb53a" : "#fff1cf") : "#3a3427"; g.beginPath(); g.arc(right - 24 - 46 * (t.bar - 1 - b), 670, 15, 0, 7); g.fill(); }
+  const wide = (right - left) / places;
+  for (let i = 0; i < places; i++) {
+    const semis = semisOf(i), home = ((semis % 12) + 12) % 12 === 0, on = seen.pressed === i;
+    g.fillStyle = on ? "#ffb53a" : home ? "#5d4a2c" : "#2f2a22"; g.fillRect(left + i * wide + 4, 556, wide - 8, 78);
+    print(noteName(root() + semis), left + (i + 0.5) * wide, 608, 36, on ? "#1a1206" : "#f2e6c9", "center");
+  }
+  print(!seen.awake ? "Play from the Launchpad, the keys here, or A to R on the keyboard. The first press starts the sound"
+    : c.plain.isOn() ? "Plain Karplus: Lean, Vowel, Vibrato, String and its three dials do nothing now"
+     : t.ending ? "Last time round. Phrase again to carry on" : c.vibrato.getScaledValue() > 0 && c.vib_part.getScaledValue() ? `Vibrato: ${["", "the pitch only", "the tone only"][c.vib_part.getScaledValue()]}. V for the next` : c.vibrato.getScaledValue() > 0 && c.string.getScaledValue() > 2 ? `${c.string.text()} can't bend, so Vibrato does nothing on it` : !seen.spoke && c.vowel.getScaledValue() > 0.01 ? "No voice yet, so its controls are waiting for one" : c.change.getScaledValue() >= 0.005 && list.length ? "Change is moving the theme. Rings are where the notes belong" : "",
+    (left + right) / 2, 680, 34, "#a8997a", "center");
+}
+document.fonts.ready.then(draw);
+for (const id of ["pitch", "scale", "string", "plain", "vowel", "change", "vibrato", "vib_part"]) c[id].valueChangedEvent.addListener(draw);
+const without = () => { for (const part of listens) part.el.classList.toggle("idles", !seen.spoke); for (const id of ["phrase", "note"]) face[id].el.classList.toggle("idles", !learning && !seen.theme.list.length); face.clear.el.classList.toggle("idles", !learning && !seen.theme.list.length && !spare); };
+without();
+
+// The first touch starts the sound, so it can be played before any test sound is.
+const button = what => document.querySelector(`.sketch-bar [data-do="${what}"]`);
+let waking = false;
+function wake() {
+  if (seen.awake || waking) return;
+  waking = true;
+  if ([...document.querySelectorAll(".sketch-bar button")].some(b => b.classList.contains("active"))) return;
+  button("test-voice").click();
+  const wait = setInterval(() => { if (button("test-voice").classList.contains("active")) { clearInterval(wait); button("stop").click(); } }, 15);
+}
+canvas.addEventListener("pointerdown", e => {
+  if (e.button !== 0) return;
+  const b = canvas.getBoundingClientRect(), x = (e.clientX - b.left) / b.width * W, y = (e.clientY - b.top) / b.height * H, i = Math.floor((x - left) / (right - left) * places);
+  if (y < 540 || y > 650 || i < 0 || i >= places) return wake();
+  seen.pressed = i; hand(semisOf(i), 0.75); draw();
+  window.addEventListener("pointerup", () => { seen.pressed = -1; draw(); }, { once: true });
+});
+const typed = { a: 0, s: 1, d: 2, f: 3, g: 4, h: 5, j: 6, k: 7, l: 8, ";": 9, "'": 10 }, buttons = { " ": "phrase", enter: "note", r: "learn", x: "clear", escape: "stop" };
+window.addEventListener("keydown", e => {
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  const key = e.key.toLowerCase();
+  if (key in buttons) { e.preventDefault(); document.activeElement?.blur?.(); if (!e.repeat) { wake(); c[buttons[key]].setNormalisedValue(1); } return; }
+  if (e.repeat) return;
+  if (key in typed) { seen.pressed = typed[key]; hand(semisOf(typed[key]), 0.75); draw(); }
+  if (key === "v") c.vib_part.setScaledValue((c.vib_part.getScaledValue() + 1) % 3);
+  if (key === "t") c.repeat.setNormalisedValue(c.repeat.isOn() ? 0 : 1);
+  if (key === "p") c.plain.setNormalisedValue(c.plain.isOn() ? 0 : 1);
+});
+window.addEventListener("keyup", e => { const key = e.key.toLowerCase(); if (key in buttons) setTimeout(() => c[buttons[key]].setNormalisedValue(0), 60); if (key in typed) { seen.pressed = -1; draw(); } });
+for (const id in keys) if (id !== "repeat" && id !== "stop") c[id].valueChangedEvent.addListener(() => { if (c[id].isOn()) wake(); });
+// Notes from any MIDI input but a Launchpad's DAW port, on any channel, put into the scale by the sound.
+navigator.requestMIDIAccess?.().then(access => {
+  const heard = new Set();
+  const listen = () => access.inputs.forEach(input => {
+    if (heard.has(input.id) || /DAW/i.test(input.name)) return;
+    heard.add(input.id);
+    input.addEventListener("midimessage", ({ data: [status, note, velocity] }) => { if ((status & 0xf0) === 0xb0 && note >= 26 && note <= 28) turned(note - 26, velocity); if ((status & 0xf0) === 0x90 && velocity > 0) hand(note - root(), velocity / 127); });
+  });
+  access.addEventListener("statechange", listen);
+  listen();
+}, () => {});
+
+Lab.fit(document.getElementById("panel"), 40, 100);
+Lab.check();
+
+Lab.sketch(c, (shown, peak) => {
+  out.hit(peak.out);
+  seen.awake = true;
+  if (shown.learnt) { try { localStorage.setItem("fence-wire-theme", JSON.stringify(shown.learnt)); } catch {} }
+  if (!shown.theme) return;
+  if (shown.voice > 0.05) seen.spoke = true;
+  Object.assign(seen, { shapes: shown.shapes, notes: shown.notes, theme: shown.theme, turn: seen.turn + 1 });
+  if (learning !== shown.theme.learning) { learning = shown.theme.learning; face.learn.show(); }
+  const going = shown.theme.playing || shown.theme.waiting;
+  if (running !== going) { running = going; face.phrase.show(); }
+  if (spare !== shown.theme.spare) { spare = shown.theme.spare; face.clear.show(); }
+  without();
+  draw();
+}, { test: ["voice"] });
+</script>
+
+<!-- ===== SOUND ===== -->
+<script type="text/sound" id="sound">
+// A Karplus string whose loop is one cycle of the note, N steps long, read by a clock that sets the pitch. Every time round
+// (hop), the loop is taken apart into its harmonics by an FFT, each harmonic is changed a little, and it is put back.
+// Between hops the sound crosses from the loop as it was to the loop as it is now, so nothing clicks.
+const N = 1024, TOP = 320, WIRES = 4, BARS = 32, MOST = 12, TAU = 2 * Math.PI;
+const SCALES = [[0, 2, 4, 5, 7, 9, 11], [0, 2, 3, 5, 7, 8, 10], [0, 2, 3, 5, 7, 9, 10], [0, 1, 3, 5, 7, 8, 10], [0, 2, 4, 7, 9], [0, 3, 5, 7, 10], [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]];
+// The voices. Wire is the first one, approved by ear: it has none of what follows, and must not change.
+//   slope: how fast the harmonics fall off as it is plucked (2 is a corner in a string, less is harder). place: where it is plucked.
+//   soft, hard: where its brightness ends, in Hz, for the softest and the hardest pluck. only: which harmonics it has, and how much
+//   of each, when it isn't a string. level, scrape: how loud, and how much of the plectrum is heard. ring: times Ring.
+//   dull: how much sooner the high ones die (times Lean's). climb: how much of what the low ones lose goes up instead of away.
+//   bend: how far the upper ones are from exact. twin: a second set of the same harmonics, cents higher, this much of the
+//   whole, dying this much more slowly: a string moves two ways at once, and that is why a real one shimmers and then lingers.
+//   pull: how far a hard pluck starts sharp. body: what it is mounted on, [Hz, width, how much], the same for every note.
+const VOICES = [
+  null,
+  // holds: past Ring's start (5 s), Ring reaches further than it does for the others, as a gut string is short to begin with.
+  // Gut, from published measurements. gut: how each harmonic dies, h times the note: a steady loss into the box, air (the square root
+  // of h), and loss inside the string itself (h cubed), which is small until it is suddenly everything. For a 0.9 mm gut string, 65 cm
+  // long, by the loss model of Woodhouse and Lynch-Aird, Choosing Strings for Plucked Musical Instruments (2019): stiffness 6 GPa,
+  // loss 0.04, 1320 kg/m3. slope 1 is the push a plucked string gives its bridge. The box: air near 100 Hz, top near 230 (Richardson and others, IOA).
+  { slope: 1, place: 0.2, soft: 1000, hard: 3600, level: 1, scrape: 0.3, box: 1, ring: 0.42, holds: 0.65, gut: [1, 0.27, 0.001], dull: 1, climb: 0, bend: 0, twin: [0.4, 0.1, 1], pull: 0.006,
+    body: [[100, 30, 0.35], [230, 60, 0.7], [420, 120, 0.45], [900, 500, 0.4]] },
+  // Buzz, after a tanpura. law: how each harmonic dies, h times the note: 1, h and h cubed, from the string losses in van Walstijn,
+  // Bridges and Mehes, A Real-Time Synthesis Oriented Tanpura Model (DAFx 2016), so the note rings long and the top goes first.
+  // band: the string keeps brushing its bridge, which makes a bright band that starts high and slides down: from this many times the
+  // note to this many, how wide, how loud against the low harmonics, and seconds to slide and to grow. Those are by ear.
+  { slope: 1.25, place: 0.09, soft: 1500, hard: 6500, level: 0.95, scrape: 0.45, ring: 1.5, law: [0.968, 0.033, 0.00025], band: [30, 6, 0.32, 0.24, 0.75, 0.16],
+    dull: 1, climb: 0, bend: 0.000018, twin: [1.1, 0.25, 0.85], pull: 0.006,
+    body: [[310, 120, 0.5], [900, 350, 0.7], [2400, 900, 0.6]] },
+  // Bar: its overtones die 4 and 10 times as fast as the note (Bork), and the third is a little under 10, which players liked best.
+  { slope: 0, place: 0.5, soft: 500, hard: 4200, only: { 1: 1, 4: 0.42, 10: 0.2 }, ratio: { 1: 1, 4: 4, 10: 10 }, off: { 10: -0.12 }, level: 1.5, scrape: 0.12, ring: 0.36, dull: 2.4, climb: 0, bend: 0, twin: [0.8, 0.25, 0.7], pull: 0, body: [] },
+  // A bell's partials aren't multiples of its note, so its loop is ten times as long: then they are all whole numbers. The note is
+  // Decays of the first five against the note: Rossing, The Acoustics of Bells (1984), as quoted by others. It sounds an octave up, as
+  // a bell whose octave partial is under 500 Hz is heard as two notes (Hibbert). The note is
+  // 10, the hum an octave under it 5, the minor third 12, the fifth 15, the octave 20. Each has its loudness, and how long it lasts.
+  { slope: 0, place: 0.5, soft: 1800, hard: 8500, under: 10, up: 2, only: { 5: 0.07, 10: 0.8, 12: 0.42, 15: 0.2, 20: 0.9, 25: 0.3, 27: 0.26, 30: 0.42, 42: 0.44, 54: 0.36, 68: 0.29, 83: 0.21, 99: 0.15 },
+    lasts: { 5: 3.3, 10: 1, 12: 0.72, 15: 0.38, 20: 0.5, 25: 0.16, 27: 0.15, 30: 0.14, 42: 0.1, 54: 0.075, 68: 0.055, 83: 0.042, 99: 0.034 },
+    level: 1, scrape: 0.5, metal: 1, ring: 1.7, dull: 0.25, climb: 0, bend: 0, twin: [0.6, 0.14, 0.9], pull: 0, body: [] }
+];
+// The metal round the bell, set off by the hammer: [Hz, seconds, how loud, where between left and right]. The same for every note,
+// as it is the frame that rings and not the bell, and each hit catches each part of it a little differently.
+const METAL = [[1340, 2.6, 0.011, -0.5], [2130, 2.1, 0.013, 0.4], [2870, 1.7, 0.010, -0.2], [3910, 1.3, 0.008, 0.6], [5230, 0.9, 0.006, -0.6]];
+// The knock on Gut's wooden box: the same kind of list, but low, and over so soon that it has no note of its own.
+const BOX = [[100, 0.4, 0.075, -0.1], [230, 0.2, 0.075, 0.15], [415, 0.12, 0.05, -0.2], [620, 0.08, 0.035, 0.2], [870, 0.05, 0.025, -0.1]];
+const LEVELS = [1, 1.0, 0.41, 1.42, 1.02];   // so the voices are about as loud as Wire. Set between two measures of loudness, and to be judged by ear
+const PANS = [-0.45, 0.15, -0.15, 0.45], FIRST = [0, 7, 12, 19];
+
+// Notes are semitones from the key's own note. A place in the scale is a whole number: 0 the key's note, 7 (or 5) its octave.
+const semisOf = (scale, place) => { const n = scale.length, up = Math.floor(place / n); return 12 * up + scale[place - n * up]; };
+function placeOf(scale, semis) {   // the nearest one in the scale
+  let best = 0, far = 1e9;
+  const about = Math.floor(semis / 12) * scale.length;
+  for (let p = about - 1; p <= about + scale.length; p++) { const d = Math.abs(semisOf(scale, p) - semis); if (d < far) { far = d; best = p; } }
+  return best;
+}
+
+// The three dials of each voice: how it is struck, what it is made of, what is round it. start is where the voice was judged and
+// liked, and there every dial changes nothing at all. TRIM is how many dB each takes off or adds at 0, 25, 50, 75 and 100% of its
+// travel, measured, so that turning one changes the sound and not the volume.
+const START = [[0.2, 0, 0], [0.5, 0.2, 0.5], [0.5, 0.5, 0.5], [0.5, 0.5, 0], [0.5, 0.35, 0.4]];
+const TRIM = [[[-1.06, -0.15, 0.24, 0.3, 0.58], [0, 0, 0, 0, 0], [0, 0, 0, 0, 0]], [[1.21, 0.32, 0, -0.16, -0.1], [-0.85, 0.25, 1.48, 2.84, 4.24], [0.75, 0.39, 0, -1.88, -3.43]], [[0.55, 0.28, 0, -0.47, -1.34], [1.83, 1.14, 0, -1.95, -4.56], [-0.69, -0.52, 0, 1.24, 2.58]], [[0.44, 0.16, 0, -0.15, -0.37], [6.82, 2.97, 0, -2.42, -4.47], [0, -2.15, -3.75, -4.97, -5.93]], [[-0.59, -0.38, 0, 0.98, 2.55], [0.27, 0.08, -0.03, -0.07, -0.12], [0.57, 0.21, -0.13, -0.47, -0.87]]];
+function dress(kind, x) {
+  const b = VOICES[kind], from = START[kind], pow = Math.pow;
+  let trim = 0;
+  const at = (list, v) => { const p = Math.min(3.9999, Math.max(0, v * 4)), i = Math.floor(p); return list[i] + (list[i + 1] - list[i]) * (p - i); };
+  for (let i = 0; i < 3; i++) { const place = kind === 0 && i === 0 ? v => (v - 0.04) / 0.46 : v => v; trim += at(TRIM[kind][i], place(x[i])) - at(TRIM[kind][i], place(from[i])); }
+  const level = pow(10, trim / 20);
+  if (!b) return { level };
+  const d = x.map((v, i) => v - from[i]), harder = pow(2, (kind === 2 ? 3 : 5) * d[0]), out = { ...b, level: b.level * level, soft: b.soft * harder, hard: b.hard * harder, scrape: b.scrape * pow(2, 3.2 * d[0]) * level, mark: x.join() };
+  if (kind === 1) {   // Finger, Slack, Body
+    out.place = b.place * pow(2, -1.6 * d[0]);
+    out.pull = b.pull * pow(2, 4 * d[1]); out.gut = [b.gut[0], b.gut[1] * pow(2, 1.5 * d[1]), b.gut[2] * pow(2, 5 * d[1])]; out.settle = Math.min(0.985, 0.95 + 0.04 * Math.max(0, d[1])); out.ring = b.ring * pow(2, -0.9 * d[1]);
+    const much = x[2] / from[2]; out.body = b.body.map(([f, w, g]) => [f, w, g * much]); out.box = b.box * much * level; out.floor = 0.6 + 0.5 * Math.max(0, 1 - much);
+  } else if (kind === 2) {   // Pick, Rattle, Shimmer
+    out.place = b.place * pow(2, -1.6 * d[0]);
+    out.band = b.band.slice(); out.band[3] = b.band[3] * pow(x[1] / from[1], 2); out.band[4] = b.band[4] * pow(2, 3 * d[1]); out.band[1] = b.band[1] * pow(2, 1.4 * d[1]);
+    out.law = [b.law[0], b.law[1] * pow(2, -4 * d[1]), b.law[2] * pow(2, -5 * d[1])];
+    out.twin = [b.twin[0] * pow(2, 7 * d[2]), Math.min(0.5, b.twin[1] * x[2] / from[2]), b.twin[2]];
+  } else if (kind === 3) {   // Mallet, Wood, Tube
+    out.ring = b.ring * pow(2, 3 * d[1]) * (1 - 0.25 * x[2]); out.ratio = { 1: 1, 4: 4 * pow(2, -2 * d[1]), 10: 10 * pow(2, -3 * d[1]) };
+    out.tube = 1.6 * x[2];
+  } else {   // Hammer, Hum, Metal
+    out.only = { ...b.only, 5: b.only[5] * pow(x[1] / from[1], 0.6), 12: b.only[12] * pow(2, (d[1] > 0 ? 0 : 2.2) * d[1]), 15: b.only[15] * pow(2, (d[1] > 0 ? 0 : 2.2) * d[1]) };   // the hum itself no louder, or the tune drops into it
+    out.lasts = { ...b.lasts, 5: b.lasts[5] * pow(2, d[1]), 12: b.lasts[12] * pow(2, 1.5 * Math.min(0, d[1])), 15: b.lasts[15] * pow(2, 1.5 * Math.min(0, d[1])) };
+     for (const k in out.only) if (k > 30) out.only[k] *= pow(2, 3.4 * d[0]);
+    out.metal = b.metal * pow(x[2] / from[2], 1.3) * level;
+  }
+  return out;
+}
+
+function makeFFT(n) {
+  const cos = new Float64Array(n / 2), sin = new Float64Array(n / 2), rev = new Uint32Array(n);
+  for (let i = 0; i < n / 2; i++) { cos[i] = Math.cos(TAU * i / n); sin[i] = Math.sin(TAU * i / n); }
+  for (let i = 0; i < n; i++) for (let b = 1; b < n; b *= 2) if (i & b) rev[i] |= n / 2 / b;
+  return (re, im, back) => {
+    for (let i = 0; i < n; i++) { const j = rev[i]; if (j > i) { let t = re[i]; re[i] = re[j]; re[j] = t; t = im[i]; im[i] = im[j]; im[j] = t; } }
+    for (let half = 1; half < n; half *= 2) {
+      const stride = n / 2 / half;
+      for (let start = 0; start < n; start += 2 * half) for (let k = 0; k < half; k++) {
+        const wr = cos[k * stride], wi = back ? sin[k * stride] : -sin[k * stride], a = start + k, b = a + half;
+        const x = re[b] * wr - im[b] * wi, y = im[b] * wr + re[b] * wi;
+        re[b] = re[a] - x; im[b] = im[a] - y; re[a] += x; im[a] += y;
+      }
+    }
+  };
+}
+
+function makeWire(pan) {
+  return {
+    was: new Float64Array(N), now: new Float64Array(N), fresh: new Float64Array(N),   // the loop before and after the last hop, and what has touched it since
+    re: new Float64Array(TOP + 1), im: new Float64Array(TOP + 1), re2: new Float64Array(TOP + 1), im2: new Float64Array(TOP + 1), kind: 0, age: 0, force: 0, base: 0, pull: 0, bodyAt: 0, body: new Float64Array(TOP + 1),                     // its harmonics
+    at: 0, pass: 0, passes: 1, hz: 0, touched: false, asleep: true, last: 0, level: 0,
+    left: Math.cos((pan + 1) * Math.PI / 4), right: Math.sin((pan + 1) * Math.PI / 4),
+    since: 0, peak: 0, hand: false, hit: 0, rocks: 0, turned: 0, held: 1, speed: 5, bend: 0, middle: 0, scrape: 0, scrapeFor: 0, scrapeGain: 0, semis: 0, next: null
+  };
+}
+
+function setup(lab, rate) {
+  const pair = () => ({ left: new Float32Array(128), right: new Float32Array(128) });
+  const s = {
+    lab, rate, hiss: 0, low: 0, duck: 0, reverb: lab.reverb(), mod: lab.modulation(), now: {}, wires: PANS.map(makeWire), dry: pair(), wet: pair(),
+    fft: makeFFT(N), xr: new Float64Array(N), xi: new Float64Array(N), hann: new Float64Array(N),
+    heard: new Float64Array(N), heardAt: 0, sinceHeard: 0, mouth: new Float64Array(N / 2).fill(0), spoke: false, voice: 0, slow: 0, soft: 0,
+    mags: new Float64Array(TOP + 1), goal: new Float64Array(TOP + 1), block: 0, seed: 20261224, turn: 0, own: 8128, voices: VOICES.slice(), worn: [], key: 0, was: {}, slots: new Array(8).fill(0),
+    // The theme: what was played, how far Change has taken each note from it (in places of the scale), and where playing has got to.
+    theme: [], off: [], learning: false, taking: [], clock: 0, playing: -1, from: 0, step: 0, saved: 0, begun: false,
+    spare: null, waiting: false, ending: false, between: false, hush: 0, due: 0, timed: false, wasSync: false, host: { beat: 0, bpm: 120, barStart: 0, barBeats: 4 }
+  };
+  s.metal = [...METAL, ...BOX].map(([hz, , , side]) => ({ cos: Math.cos(TAU * hz / rate), sin: Math.sin(TAU * hz / rate), re: 0, im: 0, coming: 0, left: Math.sqrt(0.5 - side / 2), right: Math.sqrt(0.5 + side / 2) }));
+  s.wires.forEach((w, i) => { w.semis = FIRST[i]; });
+  for (let i = 0; i < N; i++) s.hann[i] = 0.5 - 0.5 * Math.cos(TAU * i / N);
+  // The browser is slow the first few times: get that over before anyone listens.
+  const w = makeWire(0), all = { ring: 1, lean: 0.5, stretch: 0.5, smear: 0.5, vowel: 0 }, none = {};
+  w.hz = 60;
+  for (let i = 0; i < 300; i++) { if (i % 20 === 0) pluck(s, w, 1, 0.2, 0.3); hop(s, w, all, none, i % 50 === 0); }
+  return s;
+}
+
+const chance = s => { s.seed = (s.seed * 1664525 + 1013904223) >>> 0; return s.seed / 4294967296; };
+
+// One touch of the plectrum: a bump on the wire, and the same upside down as far away as the plectrum is from the end.
+function tick(s, w, v, place, wide) {
+  const off = Math.round(place * N), begin = Math.ceil(w.at);
+  for (let i = 0; i < wide; i++) {
+    const h = v * (0.5 - 0.5 * Math.cos(TAU * (i + 0.5) / wide)), a = (begin + i) & (N - 1), b = (a + off) & (N - 1);
+    w.fresh[a] += h; w.fresh[b] -= h;
+  }
+  w.touched = true;
+}
+
+// A pluck: the wire pulled into a corner at the plectrum and let go, then the plectrum's own scrape.
+function pluck(s, w, force, place, pick) {
+  const corner = Math.max(8, place * N / 2), begin = Math.ceil(w.at), high = 0.42 * force * (1 - 0.45 * pick);
+  for (let i = 0; i < N; i++) {
+    const side = i < N / 2 ? 1 : -1, x = i < N / 2 ? i : N - i;
+    w.fresh[(begin + i) & (N - 1)] += side * high * (x < corner ? x / corner : (N / 2 - x) / (N / 2 - corner));
+  }
+  w.touched = true;
+  w.scrapeFor = Math.round(s.rate * (0.004 + 0.32 * pick * pick));
+  w.scrape = w.scrapeFor;
+  w.scrapeGain = force * (0.12 + 0.5 * pick);
+}
+
+// The other voices' pluck, made from its harmonics, so it is as bright as it was hit hard and never quite the same twice.
+function strike(s, w, force) {
+  const b = s.voices[w.kind], { xr, xi } = s, K = Math.min(TOP, Math.floor(16500 / w.hz)), begin = Math.ceil(w.at);
+  const place = Math.max(0.04, b.place + 0.05 * (chance(s) - 0.5)), edge = b.soft * Math.pow(b.hard / b.soft, force) * (0.92 + 0.16 * chance(s));
+  xr.fill(0); xi.fill(0);
+  let sum = 1e-9;
+  for (let k = 1; k <= K; k++) {
+    const x = k * w.hz / edge, size = (b.only ? b.only[k] ?? 0 : Math.sin(Math.PI * k * place) / Math.pow(k, b.slope)) / (1 + x * x);
+    xi[k] = -size;   // a sine each, so it starts from nothing
+    sum += size * size;
+  }
+  s.fft(xr, xi, true);
+  const high = 0.3 * b.level * LEVELS[w.kind] * (0.25 + 0.75 * force) * (0.95 + 0.1 * chance(s)) / Math.sqrt(sum);
+  for (let i = 0; i < N; i++) w.fresh[(begin + i) & (N - 1)] += high * xr[i];
+  w.touched = true;
+  w.scrapeFor = w.scrape = Math.round(s.rate * (0.003 + 0.006 * force));
+  w.scrapeGain = b.scrape * force * 0.5;
+  w.pull = b.pull * force;
+  w.age = 0;
+  w.force = force;
+  if (b.box) BOX.forEach(([, , much], i) => { s.metal[METAL.length + i].coming += b.box * much * (0.1 + 0.9 * force) * (0.85 + 0.3 * chance(s)); });
+  if (b.metal) METAL.forEach(([, , much], i) => { s.metal[i].coming += b.metal * much * (0.15 + 0.85 * force) * (0.6 + 0.8 * chance(s)); });
+}
+
+// Vibrato, on the newest note only: the hand that rocks the string has gone when the next one is played. It starts a moment after the pluck and swells,
+// so quick notes get less and long ones bloom, and its speed is each note's own and steady. It goes as far above the note as below,
+// as when a finger rocks along the string. HAND is how much each voice takes: a bar and a bell can't bend.
+// What makes it sound like a string and not a synthesizer is that a real box answers every frequency differently, so as the pitch moves
+// each harmonic gets louder and quieter by its own amount (Henry, McGill, 2021, on a cello; Maher and Beauchamp, 1990, found it for singers). GRAIN is that uneven box: how
+// loud it is, in dB, at places GRAIN_STEP cents apart, a peak and a dip in turn, so that no harmonic sits still. The same for every note, and the first harmonic takes half. Only its change from the note's own pitch is heard, so with
+// no vibrato it does nothing at all. The amount is by ear.
+const STOP_SECONDS = 0.35;
+const HAND = [0.5, 1, 0.4, 0, 0], VIB_CENTS = 15, GRAIN_STEP = 45, GRAIN_DB = 8;
+const GRAIN = (() => { let seed = 5150; return Float64Array.from({ length: 256 }, (_, i) => (seed = (seed * 1664525 + 1013904223) >>> 0, (i & 1 ? 1 : -1) * (0.4 + 0.6 * seed / 4294967296))); })();
+function grain(hz) {
+  const x = 1200 * Math.log2(hz / 40) / GRAIN_STEP, i = Math.floor(x), f = x - i, a = GRAIN[i & 255], b = GRAIN[(i + 1) & 255];
+  return GRAIN_DB * (a + (b - a) * f * f * (3 - 2 * f));
+}
+// Math.hypot makes rubbish for the browser to clear away on every call, and this is called for every harmonic.
+const length = (a, b, c = 0, d = 0, e = 0, f = 0) => Math.sqrt(a * a + b * b + c * c + d * d + e * e + f * f);
+// How long a note takes to fall 60 dB.
+const ringOf = (w, ring, b) => Math.max(0.05, ring) * (b ? b.ring * Math.pow(147 / (w.hz * (b.under ?? 1)), 0.35) * (b.holds ? Math.pow(Math.max(1, ring / 5), b.holds) : 1) : 1);
+function rock(s, w, amount, dt, ring) {   // cents, for the next dt seconds
+  w.since += dt;
+  w.peak = Math.max(w.peak, w.level);
+  const t = Math.max(0, Math.min(1, (w.since - 0.12) / 0.5)), swell = t * t * (3 - 2 * t), left = w.peak > 0 ? Math.min(1, 60 * w.level / w.peak, 60 * Math.pow(10, -3 * w.since / ringOf(w, ring, w.kind ? s.voices[w.kind] : null))) : 0;   // and by the note's own time, as a voice can keep the string going long after it
+  const want = w.hand ? amount * HAND[w.kind] * swell * left * (0.6 + 0.4 * w.hit) : 0;
+  w.rocks += (want - w.rocks) * (1 - Math.exp(-dt / 0.08));
+  if (w.rocks < 0.001) { w.rocks = 0; w.turned = 0; return 0; }
+  w.turned = (w.turned + dt * w.speed) % 1;
+  return VIB_CENTS * w.rocks * Math.sin(TAU * w.turned);
+}
+
+// What the FFT does to a wire each time round.
+function hop(s, w, v, c, plain) {
+  const { xr, xi, fft } = s, b = plain || !w.kind ? null : s.voices[w.kind], under = b?.under ?? 1, dt = w.passes / w.hz / (under > 1 ? 8 : 1), K = Math.min(TOP, Math.floor(16500 / w.hz));
+  const { re2, im2 } = w, part = b ? b.twin[1] : 0;
+  if (w.touched) {
+    for (let i = 0; i < N; i++) { xr[i] = w.fresh[i]; xi[i] = 0; w.was[i] = w.now[i] + w.fresh[i]; w.fresh[i] = 0; }
+    fft(xr, xi, false);
+    if (under > 1) for (let k = 1; k <= K; k++) if (!b.only[k]) xr[k] = xi[k] = 0;
+    for (let k = 1; k <= K; k++) { w.re[k] += (1 - part) * 2 / N * xr[k]; w.im[k] += (1 - part) * 2 / N * xi[k]; }
+    if (b) for (let k = 1; k <= K; k++) { re2[k] += part * 2 / N * xr[k]; im2[k] += part * 2 / N * xi[k]; }
+    w.touched = false;
+    w.asleep = false;
+  } else w.was.set(w.now);
+  if (w.asleep) return;
+
+  const ring = ringOf(w, v.ring, b), lean = v.lean, high = Math.max(0, -lean) * (b ? b.dull : 1), low = Math.max(0, lean * (b?.law ? 0.25 : 1), b ? b.climb : 0),   // Buzz has little under its band to spare, so Lean takes less of it
+    base = 6.91 * dt / ring;
+  const bent = 0.003 * (w.kind ? 0 : v.stretch * v.stretch) + (b ? b.bend : 0), apart = b ? Math.pow(2, b.twin[0] / 1200) - 1 : 0, smear = 1.5 * (w.kind ? 0 : v.smear * v.smear) * Math.sqrt(Math.min(1, dt / 0.009));
+  let power = 0, goals = 0;
+  let climbing = 0;   // leaning up, what a low harmonic loses goes to the next one above, so the note climbs instead of only fading
+  // Buzz's band: where it has got to, and how loud, from the low harmonics that feed it.
+  let centre = 1e9, wide = 0, feeds = 0;
+  const fades = b?.band ? 1.1 : 0;
+  if (b?.band) {
+    const [from, to, across, much, slides, grows] = b.band, note = w.hz;
+    w.age += dt;
+    const first = Math.min(from, 4600 / note), last = Math.min(to, 1500 / note + 1);
+    centre = last + (first - last) * Math.exp(-w.age / slides);
+    wide = Math.max(1.2, centre * across);
+    feeds = much * (1 - Math.exp(-w.age / grows)) * length(w.re[1], w.im[1], w.re[2], w.im[2], w.re[3], w.im[3]) * (0.5 + 1.4 * w.force);
+  }
+  const shaping = !plain && s.spoke && v.vowel > 0.001;
+  for (let k = 1; k <= K; k++) {
+    if (under > 1 && !b.only[k]) continue;
+    const hz = k * w.hz, h = k / under;   // h: how many times the note it is
+    let gain, turn = 0;
+    if (plain) gain = Math.exp(-base) * Math.pow(Math.max(0, Math.cos(Math.PI * hz / s.rate)), w.passes);
+    else {
+      const up = low * Math.min(1, h / 2.5) / (1 + Math.pow(h / 7, 3));
+      const across = 6 * high * Math.pow(w.hz / 1500, 1.3);
+      gain = b?.ratio ? Math.exp(-base * ((1 + across) * (k === 1 ? 1 : (b.ratio[k] ?? 10) * Math.pow(2, -1.2 * (lean + 0.35))) + 9 * low * Math.min(1, h / 2.5) / (1 + Math.pow(h / 7, 3))))
+        : b?.law ? Math.exp(-base * (b.law[0] + b.law[1] * h + b.law[2] * (0.3 + 2 * high) * h * h * h + 0.4 * up + fades * Math.max(0, h - centre - 1.5 * wide)))
+        : b?.gut ? Math.exp(-base * (b.gut[0] + b.gut[1] * Math.sqrt(h) + b.gut[2] * (0.3 + 2 * high) * h * h * h + 0.7 * up))
+        : Math.exp(-base * (1 + 6 * high * Math.pow(hz / 1500, 1.3) + 9 * low * Math.min(1, h / 2.5) / (1 + Math.pow(h / 7, 3))) / (b?.lasts?.[k] ?? 1));
+      if (feeds && h > 3) {
+        const x = (h - centre) / wide, aim = feeds * Math.exp(-x * x), has = length(w.re[k], w.im[k]);
+        if (aim > has) {
+          const next = has + (aim - has) * (1 - Math.exp(-dt / 0.06));
+          if (has > 1e-7) gain *= next / has; else w.im[k] = -next;
+        }
+      }
+      turn = (b?.off ? TAU * dt * w.hz * (b.off[k] ?? 0) : 0) + TAU * dt * hz * (Math.sqrt(1 + bent * h * h) - Math.sqrt(1 + bent));
+      if (smear > 0) turn += smear * Math.min(1, h / 3) * (chance(s) + chance(s) - 1);
+    }
+    if (low > 0 && !plain && under === 1) {
+      const was = length(w.re[k], w.im[k]) + 1e-12, own = was * was, up = Math.sqrt(own * gain * gain + climbing) / was;
+      climbing = 0.94 * low * Math.max(0, own * (1 - gain * gain) + climbing * (1 - gain * gain));
+      gain = Math.min(up, 1e6);
+    }
+    const size = length(w.re[k], w.im[k]) * gain, most = 0.42 / Math.sqrt(Math.max(1, h));
+    if (size > most) gain *= (most + (size - most) * 0.5) / size;   // a held harmonic that is fed all the time stops here
+    const cos = Math.cos(turn) * gain, sin = Math.sin(turn) * gain, re = w.re[k];
+    w.re[k] = re * cos - w.im[k] * sin;
+    w.im[k] = re * sin + w.im[k] * cos;
+    if (b) {   // the twin: the same changes, a little sharp, and dying more slowly
+      const kept = Math.pow(Math.min(1, gain), b.twin[2]), far = turn + TAU * dt * hz * apart, c2 = Math.cos(far) * kept, s2 = Math.sin(far) * kept, r2 = re2[k];
+      re2[k] = r2 * c2 - im2[k] * s2;
+      im2[k] = r2 * s2 + im2[k] * c2;
+    }
+    if (shaping) {
+      const m = s.mags[k] = b ? length(w.re[k], w.im[k], re2[k], im2[k]) : length(w.re[k], w.im[k]), x = hz * N / s.rate, i = Math.min(N / 2 - 2, Math.floor(x));
+      const g = s.goal[k] = s.mouth[i] + (s.mouth[i + 1] - s.mouth[i]) * (x - i);
+      power += m * m; goals += g * g;
+    }
+  }
+  for (let k = K + 1; k <= TOP; k++) w.re[k] = w.im[k] = re2[k] = im2[k] = 0;
+
+  // The mouth: the harmonics are pulled towards the shape of the last vowel heard, with the same loudness between them.
+  if (shaping && power > 1e-12 && goals > 1e-12) {
+    const even = Math.sqrt(power / goals), pull = v.vowel * (1 - Math.exp(-dt / 0.05));
+    for (let k = 1; k <= K; k++) {
+      if (under > 1 && !b.only[k]) continue;
+      const by = Math.pow(Math.min(20, Math.max(k <= 4 * under ? 0.35 : 0.03, (s.goal[k] * even + 1e-6) / (s.mags[k] + 1e-6))), pull) ; if (under > 1 && k < 20 && k !== 10) continue;   // a bell's hum, third and fifth are left alone, or the tune would sink into them
+      w.re[k] *= by; w.im[k] *= by;
+      if (b) { re2[k] *= by; im2[k] *= by; }
+    }
+  }
+
+  const build = () => {
+    xr.fill(0); xi.fill(0);
+    for (let k = 1; k <= K; k++) { xr[k] = w.re[k]; xi[k] = w.im[k]; }
+    if (b) {
+      // The body is heard, but never goes round again.
+      if (w.bodyMark !== b.mark || Math.abs(w.hz / (w.bodyAt || 1) - 1) > 0.002) { w.bodyAt = w.hz; w.bodyMark = b.mark; for (let k = 1; k <= K; k++) { let g = (b.body.length ? b.floor ?? 0.6 : 1) + (k === under ? b.tube ?? 0 : 0); for (const [f, wide, much] of b.body) { const x = (k * w.hz - f) / wide; g += much / (1 + x * x); } w.body[k] = g; } }
+      for (let k = 1; k <= K; k++) { xr[k] = (xr[k] + re2[k]) * w.body[k]; xi[k] = (xi[k] + im2[k]) * w.body[k]; }
+    }
+    if (w.bend && !plain) for (let k = 1; k <= K; k++) {   // the uneven box: heard, and never goes round again
+      const by = Math.pow(10, (grain(k * w.middle * Math.pow(2, w.bend / 1200)) - grain(k * w.middle)) * (k === 1 ? 0.5 : 1) / 20);
+      xr[k] *= by; xi[k] *= by;
+    }
+    fft(xr, xi, true);   // the real part is the wire
+  };
+  build();
+  let most = 0;
+  for (let i = 0; i < N; i++) { const x = w.now[i] = xr[i]; if (x > most) most = x; else if (-x > most) most = -x; }
+  w.level = most;
+  if (most < 2e-6) { w.asleep = true; w.re.fill(0); w.im.fill(0); re2.fill(0); im2.fill(0); w.now.fill(0); }
+}
+
+// Between the steps of a loop: a curve through the four nearest.
+function read(t, i, f) {
+  const a = t[(i - 1) & (N - 1)], b = t[i], d = t[(i + 1) & (N - 1)], e = t[(i + 2) & (N - 1)];
+  return b + 0.5 * f * (d - a + f * (2 * a - 5 * b + 4 * d - e + f * (3 * (b - d) + e - a)));
+}
+
+// What comes in: how loud, how it is shaped (the vowel), and the shape is kept when it stops.
+function listen(s, input, n) {
+  const reach = 1 - Math.exp(-TAU * 3500 / s.rate);
+  let most = 0, sharp = 0;
+  for (let i = 0; i < n; i++) {
+    const x = 0.5 * (input.left[i] + input.right[i]);
+    s.heard[s.heardAt] = x; s.heardAt = (s.heardAt + 1) & (N - 1);
+    most = Math.max(most, Math.abs(x));
+    s.low += (x - s.low) * reach;
+    sharp = Math.max(sharp, Math.abs(x - s.low));
+  }
+  s.hiss += (sharp - s.hiss) * (sharp > s.hiss ? 0.5 : 0.12);
+  s.voice += (Math.min(1, most * 2) - s.voice) * (most * 2 > s.voice ? 0.6 : 0.035);
+  s.slow += (s.voice - s.slow) * 0.02;
+  if ((s.sinceHeard += n) < 512) return;
+  s.sinceHeard = 0;
+  if (s.voice < 0.03) return;
+  const { xr, xi } = s;
+  for (let i = 0; i < N; i++) { xr[i] = s.heard[(s.heardAt + i) & (N - 1)] * s.hann[i]; xi[i] = 0; }
+  s.fft(xr, xi, false);
+  const mag = k => length(xr[k], xi[k]);
+  let best = 1e-9;
+  for (let k = 1; k < N / 2 - 4; k++) {
+    let sum = 0;
+    for (let j = -3; j <= 3; j++) sum += mag(Math.max(1, k + j)) * (4 - Math.abs(j));
+    s.goal[Math.min(k, TOP)] = 0;
+    xi[N - k] = sum;   // kept out of the way until all are read
+    best = Math.max(best, sum);
+  }
+  // The upper half's own values are the lower half's mirror, so nothing above is lost by writing there.
+  for (let k = 1; k < N / 2 - 4; k++) s.mouth[k] += (xi[N - k] / best - s.mouth[k]) * (s.spoke ? 0.45 : 1);
+  s.mouth[0] = s.mouth[1];
+  s.spoke = true;
+}
+
+// A note takes the next wire, so the ones before it ring on. If that wire is still ringing it is stopped first, in 3 ms.
+function play(s, semis, force) {
+  const w = s.wires[s.turn];
+  s.turn = (s.turn + 1) % WIRES;
+  w.next = { semis, force };
+}
+
+// One note of the theme, wherever Change has taken it. A changed note stays where it went until it is changed again, as in a
+// Turing machine, and never goes further than a few places from its own. At 0 there is nothing left to undo: it is the original.
+function playTheme(s, i, change, scale) {
+  if (change > 0) {
+    if (chance(s) < 0.08 + 0.8 * change) {
+      const step = 1 + Math.floor(chance(s) * (1 + 2 * change)), far = 1 + Math.round(4 * change);
+      s.off[i] = Math.max(-far, Math.min(far, s.off[i] + (chance(s) < 0.5 ? -step : step)));
+    }
+  } else s.off[i] = 0;
+  const { semis, force } = s.theme[i];
+  play(s, semisOf(scale, placeOf(scale, semis) + s.off[i]), force);
+  s.at = i;
+}
+
+// The sketch has no host, so this stands in for one: a song that is always playing, in 4/4, at Tempo. It gives what the library's
+// Clock.h gives (beat, bpm, barStart, barBeats, in quarter notes), and nothing below knows where they come from. In the plugin
+// this goes and Clock.h takes its place. It is a stand-in, not a clock to copy.
+function standInHost(s, c, n) {
+  const h = s.host;
+  h.bpm = 40 + Math.round(c.tempo);
+  h.beat += n / s.rate * h.bpm / 60;
+  h.barStart = Math.floor(h.beat / h.barBeats) * h.barBeats;
+  return h;
+}
+
+// A theme's notes on the nearest eighth. Two notes are never on the same one: the later goes to the next, or the tune would
+// lose a note. beats: where each was played, in beats, from any bar line. It starts in the bar its first note is in.
+function snap(beats, barBeats) {
+  let last = -1;
+  const eighths = beats.map(b => (last = Math.max(last + 1, Math.round(b * 2)))), bar = Math.floor(eighths[0] / 2 / barBeats) * barBeats;
+  return eighths.map(e => e / 2 - bar);
+}
+
+function process(s, c, input, output, n) {
+  // The modulation. One Lorenz moves six targets, each a sixth of a turn further round it than the last: Ring 0, Lean 60, Vowel 120,
+  // and the three dials 180, 240 and 300 degrees. It is the library's standard, done here again for the dials, as every voice
+  // has its own three and its own amounts, and one that is still ringing keeps moving after the switch has gone to another.
+  const m = s.mod.run(c, c.speed), signal = k => Math.max(-1, Math.min(1, m.q[0] * Math.cos(TAU * k / 6) + m.q[2] * Math.sin(TAU * k / 6)));
+  const v = s.now, still = id => Math.abs(c[id + "_mod"] || 0) < 0.005;
+  for (const id of ["ring", "lean", "vowel"]) v[id] = still(id) ? c[id] : m.value[id];
+  for (let q = 0; q < 5; q++) {
+    const x = [1, 2, 3].map(i => {
+      const id = `v${q}_${i}`, low = q === 0 && i === 1 ? 0.04 : 0, high = q === 0 && i === 1 ? 0.5 : 1;
+      if (still(id)) return c[id];
+      let t = (c[id] - low) / (high - low) + c[id + "_mod"] * signal(2 + i);
+      t = t < 0 ? -t : t > 1 ? 2 - t : t;   // it turns back at the ends
+      return low + Math.round(500 * Math.max(0, Math.min(1, t))) / 500 * (high - low);
+    }), mark = x.join();
+    if (s.worn[q] !== mark) { s.worn[q] = mark; s.voices[q] = dress(q, x); if (q === 0) [v.place, v.stretch, v.smear] = x; }
+  }
+  const plain = c.plain >= 0.5, scale = SCALES[Math.round(c.scale)], key = 440 * Math.pow(2, (38 + Math.round(c.pitch) - 69) / 12), { dry, wet } = s;
+  const change = c.change < 0.005 ? 0 : c.change, press = id => { const on = c[id] >= 0.5, first = on && !s.was[id]; s.was[id] = on; return first; };
+  if (!s.begun) {   // the theme saved with the project
+    s.begun = true;
+    for (let i = 0; i < Math.round(c.theme_count); i++) s.theme.push({ semis: Math.round(c["theme_note_" + (i + 1)]), at: c["theme_at_" + (i + 1)], force: c["theme_force_" + (i + 1)], beat: c["theme_beat_" + (i + 1)] ?? -1, long: c.theme_long || 0 });
+    s.timed = s.theme.length > 0 && s.theme.every(t => t.beat >= 0);
+    s.off = s.theme.map(() => 0);
+  }
+  if (change === 0) s.off.fill(0);
+  listen(s, input, n);
+  s.clock += n / s.rate;
+  const now = standInHost(s, c, n), sync = (c.sync ?? 0) >= 0.5, bar = now.barBeats;
+
+  // The theme's buttons. at is each note's time as it was played, in seconds, and Free always plays that. beat is its place on
+  // the eighths, and Sync plays that. timed: it was learnt in Sync, so its beats are where it was played against the song.
+  const keep = () => s.lab.show("learnt", s.theme.map(t => ({ ...t, beat: s.timed ? t.beat : -1 })));
+  const place = () => { const on = snap(s.theme.map(t => t.at * now.bpm / 60), bar); s.theme.forEach((t, i) => { t.beat = on[i]; }); };
+  const halt = () => { s.playing = -1; s.waiting = s.ending = s.between = false; s.step = 0; s.at = -1; };
+  const finish = () => {
+    if (s.learning && s.taking.length) {
+      const on = snap(s.taking.map(t => t.played), bar);
+      const long = s.taking.length < MOST ? s.clock - s.from : 0;   // to the press that ended Learn: the space left before the theme comes round
+      s.theme = s.taking.map(({ semis, at, force }, i) => ({ semis, at, force, beat: on[i], long })); s.off = s.theme.map(() => 0); s.saved++; s.spare = null;
+      s.timed = sync;
+      if (sync) keep(); else { place(); keep(); }
+    }
+    s.learning = false; halt();
+  };
+  if (sync && !s.wasSync && s.theme.length && !s.timed) place();   // learnt in Free: put on the beat by the tempo there is now
+  s.wasSync = sync;
+  if (press("clear")) {
+    const was = s.learning;   // with nothing learnt yet, Clear only stops Learn
+    s.learning = false; s.taking = [];
+    if (s.theme.length) { s.spare = { theme: s.theme, off: s.off, timed: s.timed }; s.theme = []; s.off = []; s.timed = false; halt(); keep(); }
+    else if (s.spare && !was) { ({ theme: s.theme, off: s.off, timed: s.timed } = s.spare); s.spare = null; halt(); if (sync && !s.timed) place(); keep(); }
+  }
+  // Stop: the theme stops where it is and a hand is laid on the strings. A Learn is kept, as if Learn had been pressed.
+  if (press("stop")) { if (s.learning) finish(); halt(); s.hush = STOP_SECONDS; for (const w of s.wires) { w.next = null; if (!w.asleep) w.held = Math.min(w.held, 0.9999); } }
+  if (press("learn")) { if (s.learning) finish(); else { s.learning = true; s.taking = []; s.playing = -1; s.waiting = false; s.at = -1; } }
+  // Repeat: the theme comes round until Phrase is pressed again, and then it finishes the pass it is on. In Sync a pass is as many
+  // whole bars as the theme needs. In Free it is as long as Learn was held open, or, when that isn't known, the last note and an average gap.
+  const again = (c.repeat ?? 0) >= 0.5, count = s.theme.length, last = count ? s.theme[count - 1] : null;
+  const pass = () => s.beats ? (Math.floor(last.beat / bar) + 1) * bar : last.long > last.at ? Math.max(last.long, last.at + 0.1) : last.at + (count > 1 ? Math.max(0.1, last.at / (count - 1)) : 1);
+  const begin = () => {
+    s.ending = false;
+    if (sync) { s.waiting = true; s.due = now.barStart + bar; }   // one still playing goes on until then
+    else { s.waiting = s.between = false; s.playing = 0; s.from = s.clock; s.step = 0; s.beats = false; }
+  };
+  if (press("phrase")) {
+    if (s.learning) { finish(); if (s.theme.length) begin(); }
+    else if (count && again && s.waiting) { s.waiting = false; if (s.playing < 0) s.at = -1; }
+    else if (count && again && s.playing === 0) halt();   // between two passes there is nothing to finish
+    else if (count && again && s.playing > 0) s.ending = !s.ending;   // and once more, it carries on after all
+    else if (count) begin();
+  }
+  if (press("note")) {
+    if (s.learning) finish();
+    s.waiting = s.ending = s.between = false;
+    // Taken over in the middle of a phrase, it carries on from there.
+    if (s.playing >= 0) { s.step = s.playing % s.theme.length; s.playing = -1; }
+    if (s.theme.length) { playTheme(s, s.step, change, scale); s.step = (s.step + 1) % s.theme.length; }
+  }
+  const half = n / s.rate * now.bpm / 120;   // half of one of these steps, so a note is as often early as late
+  if (s.waiting && !sync) { s.waiting = s.between = false; s.playing = 0; s.from = s.clock; s.step = 0; s.beats = false; }   // no bar to wait for now
+  if (s.waiting && now.beat + half >= s.due) { s.waiting = s.between = false; s.playing = 0; s.step = 0; s.beats = true; s.fromBeat = s.due; }
+  // A phrase keeps the time it started in to its end, whatever the switch does.
+  while (s.playing >= 0 && (s.beats ? now.beat + half >= s.fromBeat + s.theme[s.playing].beat : s.clock - s.from >= s.theme[s.playing].at)) {
+    playTheme(s, s.playing, change, scale);
+    s.between = false;
+    if (++s.playing < s.theme.length) continue;
+    if (!again || s.ending) { s.playing = -1; s.ending = false; continue; }
+    // Round again. The switch between Free and Sync is taken up here, so the tune is never broken in the middle.
+    const long = pass();
+    s.playing = 0; s.between = true;   // and until its first note
+    if (s.beats === sync) { if (sync) s.fromBeat += long; else s.from += long; }
+    else if (sync) { s.playing = -1; s.between = false; s.waiting = true; s.due = Math.ceil((now.beat + (s.from + long - s.clock) * now.bpm / 60) / bar - 1e-6) * bar; }
+    else { s.from = s.clock + (s.fromBeat + long - now.beat) * 60 / now.bpm; s.beats = false; }
+  }
+  if (!again && s.between) { s.playing = -1; s.between = false; }   // Repeat went off between two passes
+
+  // What is played by hand, put in the scale. Each slot carries a count, so the same note twice is two notes.
+  for (let i = 0; i < 8; i++) {
+    const code = Math.floor(c["hand_" + (i + 1)] + 0.5);
+    if (code === s.slots[i]) continue;
+    s.slots[i] = code;
+    const semis = semisOf(scale, placeOf(scale, Math.floor(code / 1000) % 1000 - 500)), force = (code % 1000) / 999;
+    if (s.learning) {
+      if (!s.taking.length) s.from = s.clock;
+      s.taking.push({ semis, at: s.clock - s.from, force, played: now.beat });
+      if (s.taking.length >= MOST) finish();
+    }
+    play(s, semis, force);
+  }
+
+  // The voice colours the wires. Speech is how much of its sound also gets onto them: at 0 nothing, at 100% it rings them.
+  wet.left.fill(0); wet.right.fill(0);
+  const speech = c.speech * c.speech, speaks = s.hiss > 0.012 ? speech * Math.min(0.8, 3 * (s.hiss - 0.012)) : 0, feeds = speech > 0.0001 && s.voice > 0.004;
+  s.duck += ((s.voice > 0.06 ? 0.8 * (c.duck ?? 0.4) : 0) - s.duck) * (s.voice > 0.06 ? 0.03 : 0.006);   // the wires step back a little while someone speaks
+  for (const w of s.wires) {
+    const stopping = w.next && !w.asleep;
+    if (w.next && w.asleep) {
+      w.was.fill(0); w.now.fill(0); w.fresh.fill(0); w.re.fill(0); w.im.fill(0); w.re2.fill(0); w.im2.fill(0);
+      w.semis = w.next.semis; w.hz = w.base = w.pull = w.bodyAt = 0; w.at = w.pass = 0; w.kind = plain ? 0 : Math.round(c.string);
+    }
+    const want = Math.max(30, Math.min(1500, key * Math.pow(2, w.semis / 12) * (w.kind && !plain ? s.voices[w.kind].up ?? 1 : 1)));
+    w.base = w.base ? w.base + (want - w.base) * 0.25 : want;
+    w.pull *= w.kind ? s.voices[w.kind].settle ?? 0.95 : 0.95;
+    const long = w.kind && !plain ? s.voices[w.kind].under ?? 1 : 1;
+    w.hz = w.base * (1 + w.pull) / long;
+    const part = Math.round(c.vib_part ?? 0), cents = plain ? 0 : rock(s, w, c.vibrato ?? 0, n / s.rate, v.ring);   // 0 both, 1 the pitch only, 2 the tone only
+    w.middle = w.hz;
+    w.bend = part === 1 ? 0 : cents;
+    if (cents && part !== 2) w.hz *= Math.pow(2, cents / 1200);
+    if (w.next && !stopping) {
+      if (w.kind) strike(s, w, w.next.force); else pluck(s, w, (0.25 + 0.75 * w.next.force) * s.voices[0].level, v.place, 0.05 + 0.1 * w.next.force);
+      s.own = (s.own * 1664525 + 1013904223) >>> 0;   // its own chance, so it doesn't use up the plucks'
+      for (const other of s.wires) other.hand = other === w;
+      w.held = 1;
+      w.since = w.peak = w.rocks = w.turned = 0; w.hit = w.next.force; w.speed = 4.7 + 0.7 * s.own / 4294967296;
+      w.next = null;
+    }
+    if (w.asleep && !w.touched && !speaks && !feeds) { w.level = 0; continue; }
+    const step = w.hz * N / s.rate, wideIn = Math.max(3, Math.round(0.00016 * w.hz * N));
+    for (let i = 0; i < n; i++) {
+      const slip = 0.09 * (chance(s) - 0.5);
+      // Velvet noise: single touches at random moments, each at its own strength and never quite at the same place.
+      if (w.scrape > 0) {
+        const left = w.scrape-- / w.scrapeFor;
+        if (chance(s) < 2600 / s.rate) tick(s, w, w.scrapeGain * left * (chance(s) - 0.5), (w.kind ? 0.2 : v.place) + slip, wideIn);
+      }
+      if (speaks && chance(s) < 1500 / s.rate) tick(s, w, 0.6 * speaks * (chance(s) - 0.5), 0.2 + slip, 3 * wideIn);
+
+      const cell = Math.floor(w.at), f = w.at - cell, across = long > 1 ? w.at % (N / 8) / (N / 8) : (w.pass + w.at / N) / w.passes;
+      const a = read(w.was, cell, f), b = read(w.now, cell, f);
+      let y = a + (b - a) * across + w.fresh[cell] * (1 - f) + w.fresh[(cell + 1) & (N - 1)] * f;
+      if (stopping) y *= 1 - (i + 1) / n;
+      if (w.held < 1) { w.held = Math.max(0, w.held - 1 / (STOP_SECONDS * s.rate)); y *= w.held * w.held; }
+      wet.left[i] += y * w.left; wet.right[i] += y * w.right;
+
+      // What comes in is laid on the wire as it goes past, so whatever is in tune with it builds up.
+      const next = w.at + step;
+      if (feeds) {
+        const x = 0.05 * speech * (input.left[i] + input.right[i]);
+        for (let k = cell + 1; k <= next; k++) w.fresh[k & (N - 1)] += w.last + (x - w.last) * (k - w.at) / step;
+        w.last = x;
+        w.touched = true;
+      }
+      w.at = next;
+      if (long > 1) {
+        const turned = Math.floor(next / (N / 8)) !== Math.floor((next - step) / (N / 8));
+        if (w.at >= N) w.at -= N;
+        if (turned) { w.passes = 1; hop(s, w, v, c, plain); }
+      } else if (w.at >= N) {
+        w.at -= N;
+        if (++w.pass >= w.passes) { w.pass = 0; w.passes = Math.max(1, Math.ceil(w.hz / 480)); hop(s, w, v, c, plain); }
+      }
+    }
+    if (stopping) { w.asleep = true; w.touched = false; w.scrape = 0; }
+    if (w.held === 0) { for (const t of [w.was, w.now, w.fresh, w.re, w.im, w.re2, w.im2]) t.fill(0); w.asleep = true; w.touched = false; w.scrape = w.level = w.rocks = 0; w.held = 1; }
+  }
+
+  // The metal takes about 12 ms to answer, so it comes after the hammer and not with it.
+  const hushed = s.hush > 0 ? Math.exp(-n / s.rate / 0.05) : 1;
+  s.hush = Math.max(0, s.hush - n / s.rate);
+  s.metal.forEach((m, q) => {
+    if (hushed < 1) { m.re *= hushed; m.im *= hushed; m.coming *= hushed; }
+    if (m.coming < 1e-7 && Math.abs(m.re) + Math.abs(m.im) < 1e-6) return;
+    const box = q >= METAL.length, lasts = box ? BOX[q - METAL.length][1] : METAL[q][1] * Math.sqrt(Math.max(0.05, v.ring) / 5);
+    const keep = Math.pow(10, -3 / (lasts * s.rate)), push = box ? 0.012 : 0.0017;   // the box answers at once
+    for (let i = 0; i < n; i++) {
+      // Pushed along the way it is already swinging, or the push would cancel itself.
+      const comes = m.coming * push, size = length(m.re, m.im), grow = size > 1e-9 ? keep + comes / size : 0;
+      m.coming -= comes;
+      const re = grow ? m.re * grow : comes, im = m.im * grow;
+      m.re = re * m.cos - im * m.sin;
+      m.im = re * m.sin + im * m.cos;
+      wet.left[i] += m.im * m.left; wet.right[i] += m.im * m.right;
+    }
+  });
+
+  // The reverb hears the wires. Mix is what comes in against the wires and their room, equal power, with the shared ceiling.
+  for (let i = 0; i < n; i++) { const g = 1.25 * (1 - s.duck); wet.left[i] *= g; wet.right[i] *= g; }
+  const room = s.reverb.set({ type: Math.round(c.room) + 1, decay: c.decay }).run(wet), angle = c.mix * Math.PI / 2, dryGain = c.mix >= 1 ? 0 : Math.cos(angle), wetGain = Math.sin(angle);
+  const ceiling = x => { const a = Math.abs(x); return a <= 0.7 ? x : Math.sign(x) * (0.7 + 0.28 * Math.tanh((a - 0.7) / 0.28)); };
+  for (let i = 0; i < n; i++) {
+    output.left[i] = ceiling(input.left[i] * dryGain + (wet.left[i] + room.left[i] * c.space) * wetGain);
+    output.right[i] = ceiling(input.right[i] * dryGain + (wet.right[i] + room.right[i] * c.space) * wetGain);
+  }
+
+  if (s.block++ % 10) return;
+  const bars = new Float32Array(BARS), shapes = [];
+  for (const w of s.wires) {
+    const shape = new Float32Array(64);
+    if (!w.asleep) {
+      for (let k = 1; k <= BARS; k++) bars[k - 1] = Math.max(bars[k - 1], length(w.re[k], w.im[k]));
+      for (let i = 0; i < 64; i++) shape[i] = w.now[i * N / 64];
+    }
+    shapes.push(shape);
+  }
+  s.lab.show("bars", bars); s.lab.show("shapes", shapes); s.lab.show("voice", s.voice);
+  s.lab.show("notes", s.wires.map(w => w.semis));
+  const list = s.learning ? s.taking : s.theme;
+  s.lab.show("theme", { learning: s.learning, now: s.learning ? s.clock - s.from : 0, at: s.at ?? -1, next: s.step, playing: s.playing >= 0, waiting: s.waiting, ending: s.ending, beats: s.playing >= 0 ? s.beats : sync, sync, spare: !!s.spare, bpm: now.bpm, beat: now.beat - now.barStart, bar,
+    list: list.map((t, i) => ({ at: t.at, beat: t.beat ?? -1, own: t.semis, now: s.learning ? t.semis : semisOf(scale, placeOf(scale, t.semis) + s.off[i]) })) });
+}
+</script>
+
+<!-- ===== NOTES =====
+  For whoever makes the plugin. The sketch isn't finished: nobody has judged it by ear yet.
+  What it is: a plucked string instrument that learns a short theme and plays it through a piece, coloured by a voice.
+  Signal path, in order: input stage; its vowel shapes the wires and Speech lays its sound on them; four strings, each with an
+    FFT inside its loop; reverb, on the wires only; Mix; ceiling. The wires drop while there is a voice, by Duck (3 dB where it starts).
+  How it is played: notes from a Launchpad, put in the scale; Learn, Phrase, Stop, Repeat, Note, Clear; Change.
+  What the plugin must do that this sketch can't: MIDI notes (the framework ignores them now), and the theme saved with the project
+    (the hidden theme_ controls). The hidden hand_ controls stand in for note events and are not parameters.
+  Tempo is a stand-in for a host, only in this sketch: standInHost gives beat, bpm, barStart and barBeats, as if a song were always
+    playing in 4/4. In the plugin both go, and the library's Clock.h is used, as in claude/SPEC-library-clock.md. Don't write another clock.
+    Not settled by this sketch, as it can't stop or jump: what Sync does while the host is stopped (say so on the screen, and play as in
+    Free, is the suggestion), and what a phrase does when the host cycles.
+  The theme: at (seconds, as played) is never changed. beat is worked out from it by the tempo when Sync goes on, or from the song itself
+    when it was learnt in Sync. Save both. Two notes never share an eighth: the later one goes to the next.
+  Vibrato: see rock() and grain() in the sound. vib_part is only for comparing here. The unevenness (GRAIN_DB) is by ear.
+  Repeat: Phrase starts and stops it, and a stop waits for the end of the pass. A change between Free and Sync is taken up at the next
+    pass. In Free a pass is theme_long seconds, from the first note to the end of Learn: save it with the theme.
+  Clear keeps the theme it took away until another is learnt. That spare isn't saved.
+  Library parts: Input, Reverb, Modulation (Targets, six of them: Ring, Lean, Vowel and the three dials), Lorenz, and Spectrum.h's FFT in place of makeFFT.
+  Voices: the VOICES table in the sound. Wire is frozen: it is v2's sound exactly.
+  The three dials: fifteen values and fifteen attenuverters, three for each voice, all saved. A voice still ringing moves by its own. The plugin needs the same waiting for the controller's knob.
+  Left out of this version: Tuning, Wind, Bleed, Buzz, the finger, strumming. Pitch and Change have no attenuverter on purpose: the tune must hold.
+-->
+</body>
+</html>
