@@ -5,6 +5,8 @@ The starter's releases: each heading is a tag, `starter-<version>`, on the merge
 
 ## Unreleased
 
+- Library: the first instrument parts, `Breath.h`, `Reed.h`, `Tube.h`, `Movement.h` and `Noise.h`, from Wind's sketch 8, held to a
+  take of it in `tests/InstrumentParts.cpp`. Not in the sketches' sound (`sketch/sound.js`) yet.
 - A new plugin needs nothing added to any script: `scripts/auto-test.sh`, `roll-out.sh` and `publish.sh` find every plugin in `~/src`.
 - `scripts/build-linux.sh`: builds and weighs plugins on the workstation. `publish.sh` takes only files it passed, of the tested commit.
 - `Lab.fit` measures the panel again when its font arrives. The sketch loads the light library.

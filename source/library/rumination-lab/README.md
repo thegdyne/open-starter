@@ -58,7 +58,12 @@ Header-only C++, namespace `rumination`. Each has `prepare (sampleRate)` and can
 | `Rossler.h` | A smooth chaotic modulation source: one loop, no jumps between wings |
 | `Modulation.h` | The standard modulation: one source (Lorenz by default) as a plane, each modulated control at its own phase of it, through its attenuverter, in its own travel. `Targets<N>` does a capsule's list |
 | `Input.h` | The standard input stage: level in dB and Mute, smoothed, bad samples cleaned out, peaks for the meter |
-| `Seed.h` | `freshSeed()`: a new seed for each copy of a plugin, for `Sloths`, `Rossler::start`, `Window` and `Deck` |
+| `Breath.h` | Lungs and the pressure they make: they empty as they are blown, and breaths are taken between notes. For anything blown |
+| `Reed.h` | An exciter: a moving reed with the tongue, its bite as it catches, and a slipping lip. A duduk's, or with other numbers a clarinet's |
+| `Tube.h` | A resonator: a straight tube open at the far end, with a vent. Slides or leaps to a new length |
+| `Movement.h` | What moves a note: slurs, leaps, vibrato in surges, leaning in and giving way |
+| `Noise.h` | Air that isn't note: hiss in bursts with the reed, a puff, what is left at the end, and the breath in |
+| `Seed.h` | `freshSeed()`: a new seed for each copy of a plugin, for `Sloths`, `Rossler::start`, `Window` and `Deck`. `Chance`: the same chances from the same seed, for the instrument parts |
 | `Glide.h` | Shared small things: `Glide`, `turnBack` (modulation past an end turns back), `glideOver`, `isSane`, `tickSamples` |
 
 ### Standard on every pedal
@@ -87,6 +92,15 @@ down beside what is recorded, and `Phase::tick` says where the loop is. The rule
 - Speed or Rev changes: the loop carries on from where it is, and joins the song again on the next bar once back at 1.
 - Restart waits for the next bar. The host stops: the loop plays on, free, from where it is.
 - Place is where the loop should be. A player cuts to it only when `jumped`; otherwise it eases there.
+
+**Instrument parts.** `Breath`, `Reed`, `Tube`, `Movement` and `Noise` make an instrument, and `tests/InstrumentParts.cpp` is
+the example of putting them together. An instrument is a recipe: which parts, plus its own numbers (tuning, the balance of
+its overtones, levels), and those stay in the capsule. Their sound was matured by ear at 128 samples a block of controls, so
+run the controls that often, counted from the start.
+- An exciter and a resonator meet `fastSteps` times a sample. The resonator says what is arriving, the exciter answers with
+  what it adds, and the resonator puts that in. A bow or another tube uses the same three calls.
+- Enhancing never changes what is already made: a new behaviour is a new setting whose starting value is exactly the old
+  sound, and the take in the test holds it there.
 
 **Resets.** Each section with knobs has a Reset and a Reset Mod (`params/Resets.h`, `Lab.resets`).
 

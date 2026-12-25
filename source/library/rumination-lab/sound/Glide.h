@@ -45,4 +45,10 @@ inline double turnBackTime (double value, double lowest, double highest) noexcep
 
 // The step for one that takes this long.
 inline double glideOver (double seconds, double rate) noexcept { return 1.0 - std::exp (-1.0 / (seconds * rate)); }
+
+// The step of a one-pole filter at hz.
+inline double filterAt (double hz, double rate) noexcept { return 1.0 - std::exp (-6.283185307179586 * hz / rate); }
+
+// An exciter and its resonator (Reed.h, Tube.h) are worked out this many times for each sample.
+inline constexpr int fastSteps = 2;
 }
