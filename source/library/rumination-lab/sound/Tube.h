@@ -29,7 +29,9 @@ public:
     {
         fast = sampleRate * fastSteps;
         set = chosen;
-        const auto needs = static_cast<std::size_t> (fast / (2.0 * set.lowestHz)) + 16;
+        // Never under 2048, though a low note needs less: a leap to a longer tube reads one step past the newest, which is the
+        // oldest there is, so how much is kept is part of the sound (Wind's sketch has 2048).
+        const auto needs = std::max (std::size_t { 2048 }, static_cast<std::size_t> (fast / (2.0 * set.lowestHz)) + 16);
         line.assign (std::bit_ceil (needs), 0.0);
         spare.assign (line.size(), 0.0);
         size = static_cast<int> (line.size());
