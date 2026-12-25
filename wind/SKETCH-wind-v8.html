@@ -1,0 +1,893 @@
+<!DOCTYPE html>
+<html lang="en">
+<!--
+  RUMINATION LAB SKETCH. A pedal tried out in a browser. Change this file; nothing else is needed.
+
+  IF YOU ARE AN AI AND SOMEONE GAVE YOU THIS FILE:
+  Your job is to turn their idea for an audio effect into a working version of this file, which they open in
+  Chrome and play. Later it is turned into a real plugin (C++), so what is here has to be complete and exact.
+  1. If they haven't said what the pedal does, ask. Ask at most three short questions, then build it.
+  2. The pedal below (drive, delay, reverb) is only an example. Replace its panel, controls, wiring and sound.
+     Put the pedal's name in the title and the nameplate.
+  3. Always reply with the whole file, ready to save as .html and open. Never a fragment, and never "the rest is
+     unchanged". Keep this comment and the nine library links in the head exactly as they are.
+  4. Then say in a few lines what you changed and what to listen for.
+  5. Change only what they ask for. Keep every other control, id, range and cc as it was.
+  6. If a red error shows in the bar at the top of the page, ask them to paste it, and fix that.
+  7. When they say it is finished, fill in NOTES at the end of the file.
+
+  Rules for whoever edits it, people or AI:
+  - Keep it one file with these sections, in order: PANEL, CONTROLS, WIRING, SOUND, NOTES.
+  - Every control is one line in CONTROLS. Its id never changes once used. Give each a range, a default and a cc.
+    ids are lower_case_with_underscores. The defaults should sound good as soon as the page is opened: the effect
+    is heard at once, and the amounts that shape it (feedback, ping-pong, attenuverters) start at 0, so each one
+    is brought in to taste and its difference is felt.
+  - Take each cc from CONTROLLER below, and use each one once.
+  - A choice has 2 to 11 labels. Names are short: they have to fit under a knob.
+  - The panel can be any size: set its width on the panel element. Group controls by what they do, in plates and
+    wells, with the ones used while playing the biggest. Everything shows at once: no tabs, menus or pages.
+  - The controls come from Lab and Vintage. Don't draw your own knobs, faders or buttons, or restyle these.
+  - All the sound is in SOUND. It can't see the page: it reads controls from c, and shows things with lab.show().
+  - Use the ready-made blocks for reverb, delay, pitch and looping. Write new code only for what is new.
+  - Don't edit, copy in or replace the library files loaded from the web below. Load nothing else from the web.
+  - The page's bar already has a test sound, an audio file, the microphone and MIDI. Don't add your own. For a pedal
+    that catches or follows the beat, Lab.sketch(c, show, { test: "drums" }) makes the test sound a breakbeat;
+    { test: ["riff", "drums"] } gives a button for each.
+  STANDARD ON EVERY PEDAL. Keep these, whatever the pedal is:
+  - Modulation. The control list is wrapped in Lab.withMods(...), which gives every knob and fader an attenuverter
+    (<id>_mod, no cc), except Input, Mix and Output and any ids in its except. Lab.knob and Lab.fader draw it
+    beside the control with its phase tag, and a dot and line where the modulation has taken it. In SOUND, make
+    lab.modulation() in setup() and read every modulated control from its run(): v.time, not c.time. One Lorenz
+    moves them all, each at a different phase of it (k/n of a turn: four controls are 0, 90, 180, 270 degrees).
+    Its speed is a control the modulation doesn't move (Drift here, in except).
+  - Input stage. input_level (-24 to 12 dB) and input_mute (a toggle) in the controls, and Lab.input(c) in the
+    header. What reaches process() has already been through them, and the strip's meter fills by itself.
+  - Reset buttons. Every section with knobs has a Reset, and a Reset Mod for its attenuverters (Lab.resets). Give
+    them buttons from the second group, 101 up, in panel order.
+  - Mix. A pedal that adds a wet sound has a Mix on the big fader (59): equal power, the bottom only the dry sound,
+    the top only the wet. The wet never has the dry in it, so Mix at the top with the effects down is silent.
+  - The sketch has no host, so no host tempo. If the pedal should follow it, add a Tempo control and say so in NOTES.
+
+  CONTROLLER. The sketch is played from a MIDI controller that is already set up, and never changes, so a
+  control's cc decides which knob, fader or button under the hands moves it. The last digit is the position, 1 to 8
+  from the left.
+                        first group     second group
+    encoders (knobs)    21 to 28        41 to 48
+    faders              51 to 58        71 to 78        and the one big fader: 59
+    buttons             81 to 87        101 to 107
+    encoder pushes      111 to 118      91 to 98
+  - Use the first group for what is played, then the second. Go in the panel's order, left to right then down, with
+    no gaps: five knobs are 21, 22, 23, 24, 25.
+  - Lab.knob takes an encoder, Lab.fader a fader, Lab.button and Lab.choice a button. The big fader suits the main mix.
+  - A button that belongs to a knob can be that encoder's push: the same last digit (knob 23, push 113).
+  - Use no other numbers. 99 is FINE: keep the template's fine control and its button in the header. While it is
+    held (or Shift), knobs from the controller move 12 times less, as in the plugin. If these run out, leave cc out of
+    the least important ones.
+  - Once a control has its cc it keeps it. A new control takes the next free one.
+
+  PANEL pieces (CSS classes):
+    panel (set its width), panel-row (side by side), plate (dark metal with screws), well (cut into the wood),
+    display (black glass, brass frame; put a canvas in it), controls (a spaced row), controls faders (for faders), controls big (large buttons),
+    section-label, hairline, nameplate, subbrand.
+
+  CONTROLS fields: id, name, min, max, def, unit ("%", "ms", "Hz", "st", "dB", ""), cc, help (a line on what it is for,
+    shown when the pointer rests on it; give every control one),
+    skew (0.3 gives the low end more travel), labels: [...] for a choice, kind: "toggle" or "trigger" for a button.
+
+  WIRING parts (each gives { el }):
+    Lab.knob(c.x, { colour })   Lab.fader(c.x)   with an attenuverter beside them when c.x has one (withMods)
+    Lab.input(c)  the input strip: Input, Mute and its meter, on the header's left
+    Lab.output()  the output meter, labelled OUTPUT, on the header's right; .hit(peak.out)
+    Lab.amount(c.x, { tag: "Q1", tagClass: "q1" })  a small knob, -1 to 1, on its own
+    Lab.resets(c, [{ id, knobs: [ids] }, { id, knobs: [ids], toZero: true }])  a section's Reset buttons, put in its section-label.
+    Every section with knobs has a Reset (its knobs back to def); one with attenuverters also a Reset Mod (them to 0).
+    Each is a control with kind: "trigger", named "Reset" or "Reset Mod". Switches and choices are left alone.
+    Lab.button(c.x)  toggle, trigger, or step through labels    Lab.choice(c.x)  a button for each label
+    Lab.crossfader(element, c.x)    Lab.capacitor({ name, colour }) with show(charge, burst)
+    Lab.lorenz(canvas) returns draw(x, z, stir)    Lab.reading(name, colour) with show(-1 to 1)
+    Lab.meter(element, 2) returns hit([left, right])
+    A knob or fader also has ghost(0 to 1), which shows where modulation has moved it.
+    Lab.moved(c.x, c.y, { tag, tagClass, live }), Lab.movedFader(...)  what Lab.knob and Lab.fader use for an
+                  attenuverter; only for one that isn't from withMods.
+    Lab.waveBox(ctx, { x, y, w, h }, { wave, begin, size, head, on, colour, bars })  a buffer's peaks on a canvas, with the
+                  loop box. Several loops on one buffer: draw the first, then the others with bars: false and colour "r, g, b"
+
+  OTHER LOOKS, when they ask for a different feel, or to set one job apart from another. Without that, keep the usual look.
+    Surfaces: a section with class "pane cream", "pane brown", "pane white" (enamel), "pane metal" (brushed aluminium) or
+                  "pane dark", or "pane" alone for bare walnut, holding an <h2> title and a <div class="pane-row">. In place of a plate:
+                  give each job its own. Vintage.screws(pane) puts a screw in each corner.
+    Knobs that keep their attenuverter: Lab.look({ knob: "vintage_knob_spun", knobSize: 60 }) before making them, then Lab.knob as
+                  usual, and Lab.look({ knob: null, knobSize: undefined }) to go back. knob can be vintage_knob (burgundy, brass cap),
+                  vintage_knob_spun, vintage_knob_scallop, vintage_knob_split, vintage_knob_bar or vintage_knob_mini (all black),
+                  or knob_deck (nickel).
+    Drawn without an attenuverter, so only for controls in withMods' except, and for choices and buttons. Each gives { el }:
+    Vintage.dial(c.x, { size, kind })  a knob on a 0 to 10 dial: burgundy on cream, or kind "bar", black
+    Vintage.knob(c.x, { size, kind: "amp" })  a guitar amplifier's: its numbers turn, read against a mark above it
+    Vintage.slide(c.x)  a slide switch, for a choice of 2, 3, 4, 5 or 7 labels    Vintage.rocker(c.x)  for 3 labels
+    Vintage.toggle(c.x)  a toggle switch, for a choice of 2 or 3 labels
+    Vintage.button(c.x, { symbol })  "rec", "play" or "stop", for a toggle or a trigger
+    Vintage.matrix(sends, { ins: [names], outs: [names] })  a grid of small knobs, inputs along the bottom, outputs on the right;
+                  sends[in][out] are controls from 0 to 1. A socket is lit when something is sent from it or to it.
+    Vintage.meter({ size, name, help })  a needle on a scale from - to +, 0 in the middle, for how far something is being pushed.
+                  Not a control: call its show(-1 to 1) from Lab.sketch's show. One big one on a panel, not a row of them.
+    Vintage.neon({ height, name, help })  a neon bar tube, show(-1 to 1), half lit at 0. Good in a row: 128 to 150 high.
+    Vintage.eye({ size, name, help })  a green magic eye, show(0 to 1).  Vintage.valve({ height, name, help })  a clear valve, show(0 to 1).
+    Vintage.pins(sends, { ins, outs, cell })  the same sends as a matrix, set with coloured pins: none, a third, two thirds, full.
+    Vintage.matrix's sources: [elements] stand at the foot of its columns in place of the sockets, such as neon bars' els.
+    Vintage.dial(c.x, { moves: true })  has a slot round it that lights to where modulation has taken it: call its moved(0 to 1).
+
+  SOUND blocks, made once in setup(lab, rate). Each run() takes and gives { left, right }, n samples long:
+    lab.reverb()  set({ size 0.5-2, decay 0.5-2, preDelayMs (-1 the type's own), brightness 0-1 (0.5 the type's own),
+                  shimmer 0-1, freeze, type 1 Room 2 Chamber 3 Hall 4 Plate 5 Spring 6 Shimmer 7 Space; 0 Pedal is
+                  Time Looper's old reverb, kept for what already uses it: a new pedal's buttons start at Room })
+                  Stereo in: a sound from one side is answered from that side first, then spreads. Each type is voiced to measure like its space: Room 0.5 s, Chamber 1.6 s, Hall 2.1 s with longer lows,
+                  Plate 2.4 s instant and metallic, highs first, Spring a dripping, jangling tank, Shimmer a long tail whose
+                  octaves climb over the note (shimmer 0-1: how fast), Space a wide wash that swells in through long echoes and hangs for 18 s. Brightness 0 is muffled, 1 fully open with 12 dB of air.
+    lab.echo()    set({ seconds 0.002-3, feedback 0-1.1, pingPong 0-1, tone 0-1, flutter 0-1, hold })
+                  feedback 1 repeats for ever; past 1 it builds up and its soft clip holds it there, a delay's top.
+    lab.slip()    set({ seconds 0.003-0.5, feedback 0-0.95, semitones, tone 0-1, harmony 0-1, hold,
+                  direction 0 forward 1 both 2 reverse, interval 0 Oct Dn 1 Min 3rd 2 Maj 3rd 3 4th 4 5th 5 Oct Up 6 Detune })
+                  Use them as: const wet = s.echo.set({ seconds: 0.3 }).run(input);
+    lab.modulation()  const m = s.mod.run(c, speed 0.001-4, on = true); m.value.<id> is each modulated control where
+                  the modulation has taken it, in its own units. m.q[0] to m.q[3] and m.x, m.z are its Lorenz, to draw.
+                  lab.modulation("rossler") moves them with a Rossler instead: one smooth loop, no jumps; m.x, m.y draw it.
+    lab.lorenz()  const l = s.lorenz.run(speed 0.001-4, stir = 0); then l.q[0] to l.q[3] are -1 to 1, and l.x, l.z draw it
+    lab.looper()  const loop = s.looper.run(input, { record, clear, heads: [four of { position, size -1 to 1 (minus is
+                  backwards), semitones, level 0-1, loop, trigger, pan -1 to 1 }] }, capacitors);
+                  position is where a head's window starts, size grows it to the right.
+                  record on starts, off sets the loop, on again overdubs. Gives left, right, state (0 empty, 1 recording,
+                  2 playing, 3 overdubbing), seconds, at[4] (0 to 1), on[4], wave (280 peaks)
+    lab.capacitors()  const caps = s.caps.run(s.lorenz, { fire: [four], reset, mix }); pass s.caps to looper.run.
+                  Gives charge[4], burst[4], stir (for lorenz.run), thrown[4] of { position, size, semitones, pan } to add to the heads
+
+    lab.freeze({ seconds: 4, stereo: false })  always recording the last seconds; frozen, loops a part of them.
+                  const f = s.freeze.run(input, { on, position 0-1 (0 oldest), length seconds, semitones, snap (start on
+                  the nearest hit), sensitivity 0-1 (to hits), restart (playhead back to the start), fromNewest (Position 0 is the
+                  newest sound, reaching back only as far as the loop can go) },
+                  { position, octaves, semitones } of modulation, added on). Gives left, right (the loop only, silent
+                  when not frozen), on, where modulation took position, length and semitones, and begin, size, head
+                  and hit (a hit was heard this block). About 30 times a second, wave (the whole buffer in 800 peaks) for
+                  Lab.waveBox, and zoom (800 peaks, from the sound itself) from zoomFrom to zoomTo of the buffer: closeUp
+                  [from, to], or around the loop, for a second Lab.waveBox. sizeOfRoom: length is 0 to 1, the part of
+                  what lies from Position to the newest sound, so Size is never dead. Moving it never bends the pitch;
+                  joins are 20 ms. clear: true for one block empties it; a loop playing fades out, and it stays unfrozen
+                  until on is false again.
+    lab.buffer({ seconds: 600, stereo: true })  one buffer, always recording up to 10 minutes, and windows into it played
+                  in grains, so speed and pitch are apart. s.buffer.run(input, { on, clear }) each block, then for each
+                  window (made once: s.w = s.buffer.window()) s.w.run({ position 0-1, size 0-1 (of what lies from Position to
+                  the newest sound), semitones, speed -2 to 2 (1 as recorded, 0 holds a spot, below 0 backwards), grain
+                  seconds 0.01-0.5, playing (its transport: off fades out, on again starts from its start), engine
+                  (0 Clean: sounds like the sound, only slower or faster, hits once and sharp; 1 Grain: grains of
+                  grain's length) }): its left, right, begin, size, head. s.buffer.pictures([from, to], [wholeFrom, wholeTo])
+                  about 30 times a second: wave, zoom (800 peaks each), on, recorded (seconds).
+                  A window is a loop of exactly its length: nothing past its end is heard, and the join is a 10 ms
+                  crossfade, so it never clicks. Use it for any buffer played in grains; don't write another.
+    lab.sloths(seed)  three slow chaotic double scrolls: const m = s.sloths.run(speed 0.1-5); m.x[k], m.y[k], m.z[k]
+                  are -1 to 1 for k 0 to 2; s.sloths.kick() throws them to the other side. For modulating many
+                  controls, give each kind of control all three in a different order and from a different side.
+    lab.breakup() set({ ms }) what a PT2399 does to a delay ms long: clean up to 1200 ms, then rougher and noisier.
+
+  In process(), n is always 128. Keep anything that lasts between calls in the object setup() returns.
+  Don't make arrays or objects per sample. Each block's output is reused, so copy it if you need it later.
+-->
+<head>
+<meta charset="UTF-8">
+<title>Wind, sketch 8</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@1c27bb1eb8cc854f20dc14a3f42a8c1f5b967d20/source/library/rumination-lab/page/lab.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@1c27bb1eb8cc854f20dc14a3f42a8c1f5b967d20/source/library/rumination-lab/sketch/sketch.css">
+<script src="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@1c27bb1eb8cc854f20dc14a3f42a8c1f5b967d20/source/library/rumination-lab/page/parts/strips.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@1c27bb1eb8cc854f20dc14a3f42a8c1f5b967d20/source/library/rumination-lab/page/lab.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@1c27bb1eb8cc854f20dc14a3f42a8c1f5b967d20/source/library/rumination-lab/sketch/sound.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@1c27bb1eb8cc854f20dc14a3f42a8c1f5b967d20/source/library/rumination-lab/sketch/lab-sketch.js"></script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@1c27bb1eb8cc854f20dc14a3f42a8c1f5b967d20/source/library/rumination-lab/vintage/vintage.css">
+<script src="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@1c27bb1eb8cc854f20dc14a3f42a8c1f5b967d20/source/library/rumination-lab/vintage/strips.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@1c27bb1eb8cc854f20dc14a3f42a8c1f5b967d20/source/library/rumination-lab/vintage/vintage.js"></script>
+<style>
+  .wd-desk { display: grid; grid-template-columns: 316px 1fr 316px 356px; gap: 16px; }
+  .wd-desk .pane { padding: 12px 26px 16px; } .wd-desk .pane-row { gap: 14px; }
+  .wd-head { display: flex; align-items: center; justify-content: space-between; min-height: 28px; } .wd-head h2 { text-align: left; }
+  .wd-desk .v-ctrl { font-size: 18px; }
+  .wd-desk .resets .pill-btn, .panel-header .pill-btn { font-size: 14.5px; height: 26px; }
+  .wd-breath { height: 316px; } .wd-breath .fader-ctrl { height: 100%; }
+  .wd-desk .fader-ctrl .ctrl-label { font: 600 20px/24px "Barlow Semi Condensed", sans-serif !important; height: 24px !important; text-transform: none; letter-spacing: 0.04em; color: inherit; }
+  .wd-desk .key-ctrl .key-label { font: 600 18px/22px "Barlow Semi Condensed", sans-serif; color: #f2e6c9; text-transform: none; letter-spacing: 0.04em; }
+  .output-strip, .output-strip span { font-size: 14.5px; }
+  .wd-lungs { display: flex; flex-direction: column; justify-content: space-evenly; height: 100%; }
+  .wd-off { opacity: 0.4; }
+  #screen { cursor: pointer; touch-action: none; }
+  /* Nothing comes in yet, so the bar's test sound, file and microphone would do nothing. */
+  .sketch-bar button { display: none; }
+</style>
+</head>
+<body>
+
+<!-- ===== PANEL ===== -->
+<div class="panel" id="panel" style="width: 1590px;">
+  <div class="panel-header">
+    <div class="subbrand" style="justify-self:start;">Sketch 8: in parts</div>
+    <div class="nameplate">Wind</div>
+    <div style="gap:28px;"><div class="subbrand">Rumination Lab</div><div id="fineButton" style="display:flex;gap:10px;"></div><div id="output"></div></div>
+  </div>
+  <div class="display" style="height: 420px;"><canvas id="screen" width="2952" height="812"></canvas></div>
+  <div class="wd-desk">
+    <section class="pane cream"><div class="wd-head"><h2>Breath</h2></div><div class="pane-row wd-breath" id="breath"></div></section>
+    <section class="pane metal"><div class="wd-head" id="lifeHead"><h2>Duduk</h2></div><div class="pane-row" id="life"></div></section>
+    <section class="pane white"><div class="wd-head"><h2>Notes</h2></div><div class="pane-row" id="notes"></div></section>
+    <section class="pane dark"><div class="wd-head"><h2>Play</h2></div><div class="pane-row" id="keys"></div><div class="pane-row" id="wander"></div></section>
+  </div>
+</div>
+
+<!-- ===== CONTROLS ===== -->
+<script>
+const names = ["C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"], noteName = midi => names[((midi % 12) + 12) % 12] + (Math.floor(midi / 12) - 1);
+const c = Lab.controls([
+  { id: "breath", name: "Breath", min: 0, max: 1, def: 0.55, unit: "%", cc: 51, help: "How hard it is blown. The bottom is only air, and it speaks from about a fifth of the way up. Near the top a lip slips now and then and the note cracks. With Alone on, it is how hard the strongest breath is" },
+  { id: "waver",  name: "Vibrato",  min: 0, max: 1, def: 0.5, unit: "%", cc: 21, help: "How much the lower lip rocks the note. It comes in surges that grow and die away, never steadily, and low notes get much less than high ones. Quick notes have none. Halfway is what the real player does. At 0 there is none" },
+  { id: "air",    name: "Air",    min: 0, max: 1, def: 0.35, unit: "%", cc: 22, help: "How much of the air going out is heard: before the note catches, round it, as the fingers move, and after it ends. High, a note takes longer to catch" },
+  { id: "space",  name: "Space",  min: 0, max: 1, def: 0.3,  unit: "%", cc: 23, help: "The room it is played in: the first echoes off its walls, then a hall. At 0 there is no room at all, which no real recording has, so it sounds more like a machine" },
+  { id: "wander", name: "Wander", min: 0, max: 1, def: 0.5,  unit: "%", cc: 24, help: "For Alone. At 0 every breath is the same. Up, each breath grows out of the last: some of its length, shape, strength, start and tonguing changes, and the rest is remembered" },
+  { id: "lungs",  name: "Lungs",  min: 3, max: 30, def: 10, unit: "s", cc: 26, skew: 0.5, help: "How long a breath lasts at a middling strength. Harder uses it faster. When it runs low the next change of note waits a moment for a breath, and if it runs out in a held note, the note sags and stops for one. Right up, it never runs out, as when a player blows from the cheeks while breathing in" },
+  { id: "inhale", name: "Inhale", min: 0, max: 1, def: 0.4, unit: "%", cc: 27, help: "How loud the breaths in are. At 0 they still take their time, but aren't heard" },
+  { id: "blow",   name: "Blow",   kind: "trigger", cc: 81, help: "Held, it blows the note your fingers are on. Each press puts the tongue to the reed. Space on the keyboard. A Launchpad pad picks its note and blows it as well" },
+  { id: "alone",  name: "Alone",  kind: "toggle", cc: 82, help: "It breathes by itself: a breath, a rest, another. The Breath fader and the notes are still yours. P on the keyboard" },
+  { id: "stop",   name: "Stop",   kind: "trigger", cc: 83, help: "Takes the breath away, so the note ends. Esc on the keyboard" },
+  { id: "pitch",  name: "Pitch",  labels: Array.from({ length: 13 }, (_, i) => noteName(45 + i)), def: 5, cc: 25, help: "The key's own note, the lowest on the screen's keys" },
+  { id: "scale",  name: "Scale",  labels: ["Major", "Minor", "Dorian", "Phrygian", "Maj pent", "Min pent", "All"], def: 1, cc: 84, help: "The scale the keys and pads are put into. All is every note" },
+  { id: "life_reset", name: "Reset", kind: "trigger", cc: 101, help: "Puts Vibrato, Air and Space back where they start" },
+  { id: "fine",   name: "Fine",   kind: "toggle", cc: 99 },
+  { id: "note", name: "note", min: -12, max: 36, def: 12, kind: "hidden" },   // semitones from the key's own note
+  { id: "pads", name: "pads", min: 0, max: 1, def: 0, kind: "hidden" },
+  { id: "taps", name: "taps", min: 0, max: 1e9, def: 0, kind: "hidden" }
+]);
+</script>
+
+<!-- ===== WIRING ===== -->
+<script>
+Lab.look({ readable: true, fader: { track: 62, cap: [58, 43] } });
+const put = (id, part) => { document.getElementById(id).append(part.el); return part; };
+put("fineButton", Lab.ccSwitch());
+put("fineButton", Lab.fineButton(c.fine));
+const out = put("output", Lab.output());
+put("breath", Lab.fader(c.breath));
+const lungs = document.createElement("div");
+lungs.className = "wd-lungs";
+for (const id of ["lungs", "inhale"]) lungs.append(Vintage.dial(c[id], { size: 84, kind: "bar" }).el);
+document.getElementById("breath").append(lungs);
+for (const id of ["waver", "air", "space"]) put("life", Vintage.dial(c[id], { size: 112 }));
+put("lifeHead", Lab.resets(c, [{ id: "life_reset", knobs: ["waver", "air", "space"] }]));
+const seen = { awake: false, trace: [], wave: null, state: null, cracked: 0, slips: 0 };
+const blow = put("keys", Lab.key(c.blow, { symbol: "n1", width: 92, lit: () => c.blow.isOn() || c.pads.isOn() }));
+put("keys", Lab.key(c.alone, { symbol: "play", width: 92 }));
+put("keys", Lab.key(c.stop, { symbol: "stop", width: 92 }));
+const wander = put("wander", Vintage.dial(c.wander, { size: 104, kind: "bar" }));
+put("notes", Vintage.dial(c.pitch, { size: 104 }));
+put("notes", Vintage.slide(c.scale, { width: 76 }));
+const idle = () => wander.el.classList.toggle("wd-off", !c.alone.isOn());
+c.alone.valueChangedEvent.addListener(idle); idle();
+document.querySelectorAll(".pane").forEach(pane => Vintage.screws(pane, { size: 15 }));
+
+// The first touch starts the sound. There is nothing to play into it yet, so the bar's own test sound is started and stopped again.
+const button = what => document.querySelector(`.sketch-bar [data-do="${what}"]`);
+let waking = false;
+function wake() {
+  if (seen.awake || waking) return;
+  waking = true;
+  button("test-riff").click();
+  const wait = setInterval(() => { if (button("test-riff").classList.contains("active")) { clearInterval(wait); button("stop").click(); } }, 15);
+}
+for (const id of ["blow", "alone"]) c[id].valueChangedEvent.addListener(() => { if (c[id].isOn()) wake(); });
+
+// ---- notes: the keys choose, Space blows. A change of note with the breath still going is a slur, and so is a second pad pressed before the first is let go.
+const scales = [[0, 2, 4, 5, 7, 9, 11], [0, 2, 3, 5, 7, 8, 10], [0, 2, 3, 5, 7, 9, 10], [0, 1, 3, 5, 7, 8, 10], [0, 2, 4, 7, 9], [0, 3, 5, 7, 10], [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]];
+const root = () => 45 + c.pitch.getScaledValue(), scale = () => scales[c.scale.getScaledValue()], semisOf = place => { const n = scale().length, up = Math.floor(place / n); return 12 * up + scale()[place - n * up]; };
+const places = 15, highest = 81;   // A5
+function nearest(semis) { let best = 0, far = 1e9; for (let p = -14; p <= 40; p++) { const d = Math.abs(semisOf(p) - semis), midi = root() + semisOf(p); if (d < far && midi >= 45 && midi <= highest) { far = d; best = semisOf(p); } } return best; }
+const fingers = [];   // the notes held down, the newest last. Let one go and the one before it comes back. Let them all go and the last note stays
+function finger(which, semis, down) {
+  const was = fingers.findIndex(f => f.which === which);
+  if (was >= 0) fingers.splice(was, 1);
+  if (down) { fingers.push({ which, semis }); wake(); }
+  if (fingers.length) c.note.setScaledValue(nearest(fingers[fingers.length - 1].semis));
+  draw();
+}
+for (const id of ["scale", "pitch"]) c[id].valueChangedEvent.addListener(() => { c.note.setScaledValue(nearest(c.note.getScaledValue())); draw(); });
+
+// Breath: Space, Blow, a pad or a key on the screen. Starting it is the tongue.
+const pads = new Set();
+function pad(which, down) {
+  if (down) { if (!pads.size) c.taps.setScaledValue(c.taps.getScaledValue() + 1); pads.add(which); wake(); } else pads.delete(which);
+  c.pads.setNormalisedValue(pads.size ? 1 : 0);
+  blow.show();
+}
+c.stop.valueChangedEvent.addListener(() => { if (!c.stop.isOn()) return; c.alone.setNormalisedValue(0); c.blow.setNormalisedValue(0); pads.clear(); c.pads.setNormalisedValue(0); blow.show(); });
+const typed = { a: 0, s: 1, d: 2, f: 3, g: 4, h: 5, j: 6, k: 7, l: 8, ";": 9, "'": 10 };
+window.addEventListener("keydown", e => {
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  const key = e.key.toLowerCase();
+  if (key === " ") { e.preventDefault(); document.activeElement?.blur?.(); if (!e.repeat) pad("space", true); }
+  if (key === "arrowup" || key === "arrowdown") { e.preventDefault(); c.breath.setNormalisedValue(Math.max(0, Math.min(1, c.breath.getNormalisedValue() + (key === "arrowup" ? 0.02 : -0.02)))); }
+  if (e.repeat) return;
+  if (key in typed) finger("key" + key, semisOf(typed[key]), true);
+  if (key === "p") c.alone.setNormalisedValue(c.alone.isOn() ? 0 : 1);
+  if (key === "escape") { c.stop.setNormalisedValue(1); setTimeout(() => c.stop.setNormalisedValue(0), 80); }
+});
+window.addEventListener("keyup", e => { const key = e.key.toLowerCase(); if (key === " ") pad("space", false); if (key in typed) finger("key" + key, 0, false); });
+window.addEventListener("blur", () => { pads.clear(); fingers.length = 0; c.pads.setNormalisedValue(0); blow.show(); });
+navigator.requestMIDIAccess?.().then(access => {
+  const heard = new Set();
+  const listen = () => access.inputs.forEach(input => {
+    if (heard.has(input.id) || /DAW/i.test(input.name)) return;
+    heard.add(input.id);
+    input.addEventListener("midimessage", ({ data: [status, note, velocity] }) => {
+      const kind = status & 0xf0;
+      if (kind === 0x90 || kind === 0x80) { const down = kind === 0x90 && velocity > 0; finger(input.id + note, note - root(), down); pad(input.id + note, down); }
+    });
+  });
+  access.addEventListener("statechange", listen);
+  listen();
+}, () => {});
+
+// ---- the screen: the last 20 seconds of breath, with the note it made, and on the right the sound as it is now
+const canvas = document.getElementById("screen"), g = canvas.getContext("2d"), W = canvas.width, H = canvas.height, LONG = 600, L = 40, R = 2160, TOP = 96, LOW = 560;
+const print = (text, x, y, size, colour, align = "left") => { g.font = `600 ${size}px "Barlow Semi Condensed", sans-serif`; g.fillStyle = colour; g.textAlign = align; g.fillText(text, x, y); };
+const KEYS = 606, SPEAKS = 0.29, tall = m => LOW - (LOW - TOP) * Math.min(1, m / 1.42);
+function draw() {
+  g.fillStyle = "#0c0f10"; g.fillRect(0, 0, W, H);
+  const t = seen.trace, X = i => R - (t.length - 1 - i) * (R - L) / LONG, s = seen.state;
+  g.strokeStyle = "#2b3133"; g.lineWidth = 3; g.strokeRect(L, TOP - 10, R - L, LOW - TOP + 10);
+  if (t.length > 1) {
+    g.beginPath(); g.moveTo(X(0), LOW);
+    t.forEach((p, i) => g.lineTo(X(i), tall(p.mouth)));
+    g.lineTo(R, LOW); g.closePath(); g.fillStyle = "rgba(255,181,58,0.20)"; g.fill();
+    g.beginPath(); t.forEach((p, i) => g.lineTo(X(i), tall(p.mouth))); g.strokeStyle = "#ffb53a"; g.lineWidth = 5; g.stroke();
+    // The note: as wide as it is loud.
+    g.beginPath(); g.moveTo(X(0), LOW);
+    t.forEach((p, i) => g.lineTo(X(i), LOW - Math.min(1, p.level * 4.6) * (LOW - TOP) * 0.62));
+    g.lineTo(R, LOW); g.closePath(); g.fillStyle = "rgba(111,207,230,0.55)"; g.fill();
+    // The breaths in, and how much air is left.
+    t.forEach((p, i) => { if (p.taking) { g.fillStyle = "rgba(168,220,140,0.28)"; g.fillRect(X(i), TOP, (R - L) / LONG + 1, LOW - TOP); } });
+    g.beginPath(); t.forEach((p, i) => g.lineTo(X(i), LOW - p.lungs * (LOW - TOP - 8))); g.strokeStyle = "#a8dc8c"; g.lineWidth = 4; g.stroke();
+    t.forEach((p, i) => { if (p.crack) { g.fillStyle = "#ff7a5c"; g.beginPath(); g.arc(X(i), tall(p.mouth) - 22, 11, 0, 7); g.fill(); } });
+  }
+  g.setLineDash([14, 12]); g.strokeStyle = "#8d7f60"; g.lineWidth = 3; g.beginPath(); g.moveTo(L, tall(SPEAKS)); g.lineTo(R, tall(SPEAKS)); g.stroke(); g.setLineDash([]);
+  print("Dashed line: it speaks above here", R, 60, 34, "#a8997a", "right");
+  print("Breath", L, 60, 42, "#ffb53a"); print("Note", L + 150, 60, 42, "#6fcfe6"); print("Air left", L + 262, 60, 42, "#a8dc8c"); print("Cracks", L + 420, 60, 42, "#ff7a5c");
+  const says = !seen.awake ? "Hold Space to blow, and choose notes with A to ' on the keyboard. The first press starts the sound" : c.breath.getScaledValue() < 0.01 && (s?.blowing) ? "Breath is at the bottom, so nothing is blowing"
+    : s?.taking ? "Taking a breath" : s?.alone ? (s.resting ? "Alone: resting" : `Alone: breath ${s.count}`) : s?.blowing ? (s.mouth < SPEAKS ? "Only air: push Breath up until it speaks" : !s.endless && s.lungs < 0.16 ? "Nearly out of air" : "Blowing") : "Resting. Choose a note and it breathes in, then Space blows";
+  print(says, L, 780, 40, "#c9b78f");
+  const at = c.note.getScaledValue(), sounding = s?.blowing, wide = (W - 2 * L) / places;
+  for (let i = 0; i < places; i++) {
+    const semis = semisOf(i), home = ((semis % 12) + 12) % 12 === 0, on = semis === at, x = L + i * wide, high = root() + semis > highest;
+    g.fillStyle = high ? "#17191a" : on ? (sounding ? "#ffb53a" : "#8a6a33") : home ? "#5d4a2c" : "#2f2a22"; g.fillRect(x + 4, KEYS, wide - 8, 112);
+    if (high) continue;
+    print(noteName(root() + semis), x + wide / 2, KEYS + 52, 42, on && sounding ? "#1a1206" : "#f2e6c9", "center");
+    if (i < 11) print("ASDFGHJKL;'"[i], x + wide / 2, KEYS + 96, 34, on && sounding ? "#5c3f0c" : "#a8997a", "center");
+  }
+  // The reed, open and shut, and the sound outside the tube.
+  const A = 2230, B = W - 40;
+  print("Sound", A, 60, 42, "#c9b78f");
+  g.strokeStyle = "#2b3133"; g.lineWidth = 3; g.strokeRect(A, TOP - 10, B - A, LOW - TOP + 10);
+  if (seen.wave) { g.beginPath(); seen.wave.forEach((y, i) => g.lineTo(A + 12 + (B - A - 24) * i / 127, (TOP + LOW) / 2 - 1.5 * 190 * Math.tanh(y * 1.6))); g.strokeStyle = "#ffcf85"; g.lineWidth = 6; g.stroke(); }
+}
+document.fonts.ready.then(draw);
+// The mouse has one hand, so a key on the screen picks its note and blows it. Dragged along the keys, it slurs.
+const keyAt = e => { const b = canvas.getBoundingClientRect(), x = (e.clientX - b.left) / b.width * W, y = (e.clientY - b.top) / b.height * H, i = Math.floor((x - L) / ((W - 2 * L) / places)); return i >= 0 && i < places && root() + semisOf(i) <= highest ? { i, over: y > KEYS - 10 && y < KEYS + 122 } : { i: -1, over: false }; };
+canvas.addEventListener("pointerdown", e => {
+  if (e.button !== 0) return;
+  const k = keyAt(e);
+  if (!k.over) return wake();
+  canvas.setPointerCapture(e.pointerId);
+  finger("screen", semisOf(k.i), true); pad("screen", true);
+});
+canvas.addEventListener("pointermove", e => { if (!pads.has("screen")) return; const k = keyAt(e); if (k.i >= 0 && nearest(semisOf(k.i)) !== c.note.getScaledValue()) finger("screen", semisOf(k.i), true); });
+for (const type of ["pointerup", "pointercancel"]) canvas.addEventListener(type, () => { finger("screen", 0, false); pad("screen", false); });
+
+Lab.fit(document.getElementById("panel"), 40, 60);
+Lab.check();
+
+Lab.sketch(c, (shown, peak) => {
+  out.hit(peak.out);
+  seen.awake = true;
+  if (shown.state) {
+    const s = seen.state = shown.state;
+    seen.trace.push({ mouth: s.mouth, level: s.level, lungs: s.lungs, taking: s.taking, endless: s.endless, crack: s.slips > seen.slips });
+    seen.slips = s.slips;
+    if (seen.trace.length > LONG) seen.trace.shift();
+  }
+  if (shown.wave) seen.wave = shown.wave;
+  draw();
+});
+</script>
+
+<!-- ===== SOUND ===== -->
+<script type="text/sound" id="sound">
+// A duduk, made of parts: a mouth, a reed, a tube. It is sketch 7's sound exactly, taken apart (25 Dec 2026).
+// THE PARTS, which know nothing of duduks:  makeBreath  makeReed  makeTube  makeMovement  makeNoise
+// THE DUDUK, which is only numbers:         DUDUK, TUNE, SHAPE
+// WIND'S OWN, not for the library:          makeOutside  makeWalls  makeAlone
+// Then setup() and process(), which put them together. W1 to W12 are the rows in claude/REFERENCE-sound-details.md: what listening
+// found, and why each of these is as it is. Pressures are parts of the one that shuts the reed (about 4.5 kPa).
+const TAU = 2 * Math.PI, OVER = 2;   // the reed and tube are worked out at twice the rate
+const eased = (hz, rate) => 1 - Math.exp(-TAU * hz / rate);   // how far a one-pole filter at hz moves each step
+const makeChance = seed => () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+
+// ===== THE DUDUK'S NUMBERS =====
+// From Maugeais and Dalmont, What makes the duduk special (Acta Acustica 2024): the reed's own note is 480 Hz with a Q of 3.3, very low and
+// soft (a clarinet's in the same model is 2000 and 10), a slit of 5.4 mm2, on a tube of 6 mm radius: that makes flow 0.375. Here it goes from
+// 0.34 to 0.54, as the lips open with the breath (lips), so that louder is brighter as well: that part is by ear.
+const DUDUK = {
+  lowest: 45, highest: 81, middle: 293.665,   // D4, about the middle of a duduk in A, where the reed is the measured one
+  // hardest: the top of Breath. Much past it the reed is blown shut and the note can't start (W10), so that is out of reach.
+  // catches: the most a note can start at. slips: where the breath is held while a lip slips.
+  breath: { least: 0.17, hardest: 1.32, most: 1.42, bend: 1.3, catches: 0.85, slips: 0.85 },
+  // up, down: how the reed is scaled with the note. It can't play near its own note, so a higher note gets a smaller duduk's.
+  reed: { hz: 480, q: 3.3, up: 1, down: 0.6, flow: 0.34, lips: 0.2, hardest: 1.32, stiffHz: 1900, stiffQ: 9 },
+  tube: { keeps: 0.95, dullHz: 2000, ventHz: 420, vent: 0.6 },
+  // deep: vibrato by note, [midi, cents each way at the player's lip]. A little less reaches the note.
+  movement: { step: 2.5, swap: 0.045, rate: 5.6, scoop: -22,
+    deep: [[45, 6], [55, 8], [60, 13], [62, 16], [64, 25], [67, 33], [69, 34], [70, 40], [81, 40]] },
+  noise: { hiss: 2, mouth: [[520, 1.2, 1], [1450, 2.0, 0.8], [2500, 2.4, 0.3]] },
+  // As the lip squeezes, how much each of these falls for every cent the note rises (W2).
+  lip: { level: -0.025, top: -0.017, even: -0.03, buzz: -0.12 },
+  buzz: 0.18, snap: 2, sharp: 3, leap: 0.5, loud: 0.4
+};
+// How long the tube has to be for each note and each breath, against its plain length, or a note would climb as it got louder: measured.
+// A row for every third note from A2, a column for each breath in STRENGTHS. A player does this with the lips.
+const STRENGTHS = [0.34, 0.42, 0.52, 0.66, 0.86, 1.08, 1.32], LOWEST = DUDUK.lowest;
+const TUNE = /*TUNE*/[
+  [0.9460, 0.9382, 0.9315, 0.9184, 0.9386, 0.9476, 0.9511],
+  [0.9405, 0.9328, 0.9291, 0.9235, 0.9421, 0.9472, 0.9486],
+  [0.9341, 0.9272, 0.9259, 0.9265, 0.9418, 0.9432, 0.9433],
+  [0.9269, 0.9213, 0.9218, 0.9252, 0.9365, 0.9359, 0.9354],
+  [0.9184, 0.9139, 0.9159, 0.9174, 0.9266, 0.9251, 0.9246],
+  [0.9076, 0.9039, 0.9076, 0.9027, 0.9119, 0.9101, 0.9101],
+  [0.8987, 0.8956, 0.8991, 0.8901, 0.8993, 0.8979, 0.8986],
+  [0.8993, 0.8962, 0.8998, 0.8908, 0.9000, 0.8986, 0.8992],
+  [0.9001, 0.8970, 0.9006, 0.8916, 0.9008, 0.8994, 0.9001],
+  [0.9010, 0.8979, 0.9015, 0.8926, 0.9018, 0.9003, 0.9011],
+  [0.9021, 0.8990, 0.9026, 0.8938, 0.9029, 0.9014, 0.9022],
+  [0.9033, 0.9001, 0.9038, 0.8951, 0.9042, 0.9028, 0.9035],
+  [0.9047, 0.9016, 0.9053, 0.8966, 0.9058, 0.9043, 0.9050]]/*TUNE*/;
+function tuneAt(midi, g) {
+  const row = Math.max(0, Math.min(TUNE.length - 1.001, (midi - LOWEST) / 3)), y = Math.floor(row);
+  let i = 0;
+  while (i < STRENGTHS.length - 2 && STRENGTHS[i + 1] < g) i++;
+  const x = Math.max(0, Math.min(1, (g - STRENGTHS[i]) / (STRENGTHS[i + 1] - STRENGTHS[i]))), at = t => t[i] + (t[i + 1] - t[i]) * x;
+  return at(TUNE[y]) + (at(TUNE[y + 1]) - at(TUNE[y])) * (row - y);
+}
+// How it sounds outside, held against a real player: juskiddink's recordings of a duduk (freesound.org 180004 and 184267, CC BY 4.0), 40 held
+// notes measured. Only the figures are used, never the sound. For each row of TUNE: how much of the even overtones there is, and where the top
+// falls away, set so that the second and third overtones are as strong against the first as his are on that note. His second grows from
+// 27 dB under on G3 to nearly level with the first on Bb4: a duduk isn't hollow like a clarinet up there.
+const SHAPE = /*SHAPE*/[[0.429, 789, 1.121], [0.403, 876, 1.082], [0.394, 868, 1.054], [0.406, 920, 1.034], [0.438, 785, 1.053], [1.245, 1060, 0.977], [2.135, 1115, 0.920], [4.136, 907, 0.851], [6.000, 641, 0.965], [6.000, 828, 0.923], [5.456, 1020, 0.942], [4.267, 1224, 1.030], [3.610, 1332, 1.154]]/*SHAPE*/;
+const shapeAt = (midi, k) => { const row = Math.max(0, Math.min(SHAPE.length - 1.001, (midi - LOWEST) / 3)), y = Math.floor(row); return SHAPE[y][k] + (SHAPE[y + 1][k] - SHAPE[y][k]) * (row - y); };
+
+// ===== PART: BREATH =====
+// Lungs and the pressure they make (W7). They empty as it is blown, faster when it is blown harder, and a breath is taken:
+//   when the breath is let go, if some was used; when a note is chosen and nothing is blowing, as a player gets ready;
+//   between two notes, when they are getting low; and when they are empty, whatever is being played.
+// A player who breathes in through the nose while blowing from the cheeks (endless) never has to stop.
+// Each block: run(), then aim(). Each fast step: tick(). Gives flows, taking, low, sucks (for the noise), mouth (the pressure).
+function makeBreath(set, luck) {
+  const b = { lungs: 1, intake: null, fresh: false, blew: false, flows: false, taking: false, low: 0, sucks: 0, began: false, back: false, blows: 0.5, fader: 0, asked: 0, goal: 0, eases: 0, mouth: 0 };
+  const strengthOf = v => v <= 0.002 ? 0 : set.least + (set.hardest - set.least) * Math.pow(v, set.bend);
+  b.take = (long, to, forced = false, wait = 0) => { b.intake = { t: -wait, long: long * (0.9 + 0.2 * luck()), from: b.lungs, to, forced, tone: 0.9 + 0.2 * luck() }; b.fresh = true; };
+  b.clear = () => { b.fresh = false; b.intake = null; };
+  // blowing: asked to blow. moved: another note was chosen. drains: how much of the lungs goes in a second. itself: something else decides when it breathes in.
+  b.run = (dt, { blowing, moved, drains, endless, itself }) => {
+    b.began = blowing && !b.blew; b.back = false;
+    if (b.began) { if (b.intake && !b.intake.forced) b.intake = null; b.lungs = Math.max(0.3, b.lungs); }
+    if (!blowing && b.intake?.forced) b.intake.forced = false;
+    if (!itself) {
+      if (blowing && !b.intake && !endless) {
+        if (moved && b.lungs < 0.45) b.take(0.27, Math.max(0.85, b.lungs), true, 0.05);
+        else if (b.lungs <= 0) b.take(0.42, 1, true, 0.05);
+      }
+      if (!blowing && b.blew && b.lungs < 0.8 && !b.intake) b.take(0.22 + 0.3 * (1 - b.lungs), 1, false, 0.16);
+      if (!blowing && moved && !b.fresh && !b.intake) b.take(0.34, 1);
+    }
+    b.blew = blowing;
+    b.taking = !!b.intake?.forced;
+    if (blowing && !b.taking) { b.fresh = false; b.lungs = endless ? 1 : Math.max(0, b.lungs - dt * drains); }
+    else if (!blowing && !b.intake) b.lungs = Math.min(1, b.lungs + dt / 2.5);
+    b.sucks = 0;
+    if (b.intake) {
+      const t = b.intake, p = (t.t += dt) / t.long;
+      if (p > 0) { b.sucks = Math.pow(Math.sin(Math.PI * Math.min(1, Math.pow(p, 0.8))), 0.8) * (0.55 + 0.45 * Math.min(1, t.long / 0.4)); b.lungs = Math.max(b.lungs, t.from + (t.to - t.from) * Math.min(1, p)); }
+      if (p >= 1) { b.intake = null; b.back = t.forced; }   // back: the note starts again, off the tongue
+    }
+    b.flows = blowing && !b.taking;
+    b.low = endless || itself ? 0 : Math.max(0, 1 - b.lungs / 0.16);   // nearly empty, the breath sags and shakes
+  };
+  // hand: the fader. part: how much of it is wanted now. lean, drift, shift, lasted: from the movement. alive: how much drift shakes it.
+  // slow: seconds longer to build up. rings: the tube is ringing. slips: the lip is slipping on the reed.
+  b.aim = (dt, fast, { hand, part, lean, drift, shift, lasted, alive, slow, rings, slips }) => {
+    b.fader += (hand - b.fader) * (1 - Math.exp(-dt / 0.025));   // the fader has 128 steps, so it is eased over 25 ms
+    b.blows = Math.max(hand * part, 0);
+    b.asked = b.flows ? strengthOf(b.fader * part * (1 - 0.3 * b.low) * lean) : 0;
+    const want = Math.min(set.most, b.asked * (1 + (alive + 0.12 * b.low) * drift - 0.1 * shift));
+    // A reed blown shut stays shut, and the note would never come back. A player feels it and eases off, so until the tube is ringing the
+    // breath goes no higher than a note can start at (W10). The same while a lip slips.
+    b.goal = Math.min(want, rings ? 9 : set.catches, slips ? set.slips : 9);
+    b.eases = 1 - Math.exp(-1 / ((b.goal > b.mouth ? 0.04 + slow : b.flows ? 0.04 : b.taking ? 0.03 : 0.06 + 0.1 * lasted) * fast));
+  };
+  b.tick = () => { b.mouth += (b.goal - b.mouth) * b.eases; };
+  return b;
+}
+
+// ===== PART: REED =====
+// A small spring with a weight on it. Breath pushes it shut, the wave in the tube pushes it open again, and the air that gets through feeds
+// the wave. Nothing here is a recorded or drawn waveform: it sounds when there is breath enough, and not before.
+// THE CONNECTION, each fast step:  soak = reed.touch();  arriving = tube.arriving(soak, ...);  tube.put(reed.meet(arriving, ...)).
+// Each block: run(). tap() puts the tongue to it. Gives flow (the air through it), bright, snap, bite, slipping, slips.
+function makeReed(set, chance, luck) {
+  const r = { x: 1, v: 0, flow: 0, blocked: 0, blockedTo: 0, tongue: 0, bite: 0, snap: 0, caught: false, bright: 0, slip: 0, slipRest: 1, slips: 0, slipping: false };
+  let w = 0, q = 1, tongueMoves = 0;
+  // The bite (W5): how sharply the reed catches. When the player tongues a note its edge is there within 20 or 30 ms, louder than it will be, and
+  // settles in about a tenth of a second. Breathed in softly, it has none. Harder has more, and no two are the same.
+  r.tap = blows => { r.tongue = Math.max(r.tongue, 0.045); r.bite = Math.max(0, Math.min(1, (1.5 * blows - 0.25) * (0.55 + 0.75 * luck()))); r.caught = false; };
+  r.scaled = size => Math.pow(size, size > 1 ? set.up : set.down);
+  // size: how high the note is against the one the reed was measured on. hard: how hard it is pushed, 0 to 1. ringing: from the tube.
+  r.run = (dt, fast, { size, flows, hard, held, ringing }) => {
+    // Pushed hard, a lip now and then slips on the reed: it goes stiff for a moment and the note cracks upwards (W12).
+    r.slipRest -= dt;
+    if (r.slip > 0) r.slip -= dt;
+    else if (flows && hard > 0.9 && held > 0.25 && r.slipRest <= 0 && chance() < dt * 0.3) { r.slip = 0.07 + 0.08 * chance(); r.slipRest = 0.7; r.slips++; }
+    r.slipping = r.slip > 0;
+    // The overtones come in after the note does (W6).
+    if (ringing > 0.05 && !r.caught) { r.caught = true; r.snap = r.bite; }
+    if (!flows) r.caught = false;
+    r.bright += ((ringing > 0.05 ? 1 : 0) - r.bright) * (1 - Math.exp(-dt / (0.09 - 0.075 * r.bite)));
+    r.snap *= Math.exp(-dt / 0.055);
+    w = TAU * (r.slipping ? set.stiffHz * size : set.hz * r.scaled(size)) / fast; q = r.slipping ? set.stiffQ : set.q;
+    r.tongue -= dt;
+    r.blockedTo = r.tongue > 0 ? 1 : 0;
+    tongueMoves = 1 - Math.exp(-1 / (0.0025 * fast));
+  };
+  // A tongue on the reed is soft, and soaks up some of the wave.
+  r.touch = () => { r.blocked += (r.blockedTo - r.blocked) * tongueMoves; return 0.22 * r.blocked; };
+  // The air through the slit, worked out exactly: the root of the pressure across it, times how far it is open. rough: noise in the air.
+  r.meet = (arriving, mouth, rough) => {
+    const across = mouth - 2 * arriving + rough, open = (set.flow + set.lips * Math.min(1, mouth / set.hardest)) * Math.max(0, r.x) * (1 - r.blocked), root = (Math.sqrt(open * open + 4 * Math.abs(across)) - open) / 2, side = across < 0 ? -1 : 1;
+    const flow = open * side * root;
+    r.v += w * ((1 - side * root * root - r.x) * w - r.v / q);
+    r.x += r.v;
+    if (r.x < -0.4) { r.x = -0.4; r.v = 0; }
+    r.flow = Math.abs(flow);
+    return flow;
+  };
+  return r;
+}
+
+// ===== PART: TUBE =====
+// Straight, open at the far end. The wave comes back from there upside down, a little weaker and duller.
+// It has one vent, which lets the lowest wave out and leaves the next one up, a twelfth higher: a slipping lip, or a clarinet's upper notes.
+// Each block: to(), run(), and settle() at the end. Gives heard (the wave at the open end) and ringing (how much is going round).
+function makeTube(set) {
+  const N = 2048, t = { heard: 0, ringing: 0, length: 0 };
+  let line = new Float64Array(N), spare = new Float64Array(N), at = 0, lengthTo = 0, long = 0, dulled = 0, home = 0, low = 0, vented = 0, vent = 0, dull = 0, lows = 0, cycle = 0, glide = 0, moves = 0, ring = 0;
+  // Between its steps: a curve through the four nearest.
+  const between = (line, back) => {
+    const k = Math.floor(back), f = back - k, a = line[(k - 1) & (N - 1)], b = line[k & (N - 1)], d = line[(k + 1) & (N - 1)], e = line[(k + 2) & (N - 1)];
+    return b + 0.5 * f * (d - a + f * (2 * a - 5 * b + 4 * d - e + f * (3 * (b - d) + e - a)));
+  };
+  // A leap (W4). The wave that is in the tube is handed over to the new length, stretched or squeezed to fit it, so the note goes on without
+  // sliding through the ones between and without starting again. Two tubes at once, one fading into the other, was tried: they cancel, and
+  // blown hard the reed shuts.
+  const refit = (from, to) => { spare.set(line); for (let j = 0, far = Math.ceil(to) + 6; j <= far; j++) line[(at - 1 - j) & (N - 1)] = between(spare, at - 1 - j * from / to + N); };
+  // to: how long it is to be, in seconds a wave. leaps: change at once. Otherwise it slides, twice eased: a finger takes about 50 ms, measured.
+  t.to = (to, leaps, fast) => {
+    long = to; cycle = fast / 2; glide = 1 - Math.exp(-1 / (0.011 * fast));
+    if (!t.length) t.length = lengthTo = long;
+    if (leaps) { refit(cycle * t.length, cycle * long); t.length = lengthTo = long; }
+  };
+  t.run = (fast, { size, scaled, open }) => { dull = 1 - Math.exp(-TAU * set.dullHz * scaled / fast); lows = 1 - Math.exp(-TAU * set.ventHz * size / fast); vent = open ? 1 : 0; moves = 1 - Math.exp(-1 / (0.0025 * fast)); };
+  t.arriving = (soak, leaks) => {
+    lengthTo += (long - lengthTo) * glide; t.length += (lengthTo - t.length) * glide;
+    t.heard = between(line, at - cycle * t.length + N);
+    dulled += (t.heard - dulled) * dull;
+    home = -(set.keeps - soak - leaks) * dulled;
+    low += (home - low) * lows; vented += (vent - vented) * moves;
+    home -= vented * set.vent * low;
+    return home;
+  };
+  t.put = added => { line[at] = home + added; at = (at + 1) & (N - 1); };
+  t.count = () => { ring += Math.abs(dulled); };   // once a sample
+  t.settle = n => { t.ringing += (ring / n - t.ringing) * (ring / n > t.ringing ? 0.3 : 0.12); ring = 0; };
+  return t;
+}
+
+// ===== PART: MOVEMENT =====
+// Everything that moves a note and nothing that makes it: slurs, leaps, vibrato, how it leans in and gives way (W2, W3, W4, W8).
+// Each block: note(), then run(). Each sample: tick(). Gives midi, cents, tone (for the overtones), lean, drift, shift, swap, leap, jumps.
+//
+// Vibrato, measured on the recordings swing by swing (29 held notes, over 800 half swings). It is never steady. It comes in surges of half a
+// second to a second and a half: the swings grow, ease off, and grow again. One note went 4 7 12 15 22 30 24 16 10 15 24 32 22 cents. A note
+// starts straight, for anything from a moment to three seconds. The rate is slower for the first few swings, and no two are quite the same
+// length. Each surge here is smaller than the last, so a long note comes to rest: his phrase endings do (23 21 16 11 7 5 3).
+// It is made by the lower lip. As it squeezes, the note goes sharp and everything gets quieter at once, the high overtones most: use tone for
+// that. If some rise while others fall, it is heard as a mouth changing vowel, like a singing machine.
+function makeMovement(set, chance) {
+  const m = { midi: 0, held: 0, since: 0, lasted: 0, shift: 0, swap: 1, leap: 0, jumps: false, drift: 0, cents: 0, tone: 0, lean: 1 };
+  const v = { t: 0, wait: 0, surge: 0, from: 0, to: 0, took: 1, at: 0, depth: 0, one: 1, spin: 0, ease: 0, note: 0, live: false, cycles: 0, speed: 5 };
+  let pending = 0, driftTo = 0, driftFor = 0, shifts = 0, swaps = 0;
+  const between = (a, b) => a + (b - a) * chance(), DEEP = set.deep;
+  const deepest = midi => { let i = 0; while (i < DEEP.length - 2 && DEEP[i + 1][0] < midi) i++; const [a, x] = DEEP[i], [b, y] = DEEP[i + 1]; return x + (y - x) * Math.max(0, Math.min(1, (midi - a) / (b - a))); };
+  // One swing: a short squeeze upwards and a slack rest, not a sine: on a deep one the peaks go about twice as far above the note as the
+  // dips go below. A shallow one is rounder. From its rest it is 2 from bottom to top, and it leaves the note's average where it was.
+  const squeeze = (turn, sharp) => 2 * Math.pow(0.5 - 0.5 * Math.cos(TAU * turn), sharp) - Math.pow(sharp, -0.42);
+  function vibrato(dt, midi, flows, amount) {
+    if (flows && (!v.live || midi !== v.note)) {   // a new note. After a slur it comes sooner
+      const r = chance();
+      v.wait = (v.live ? 0.7 : 1) * (0.25 + 0.5 * r + (r > 0.8 ? 5 * (r - 0.8) : 0)); v.t = 0; v.surge = 0; v.from = v.depth * 0.3; v.to = 0; v.took = 0.15; v.at = 0; v.note = midi; v.cycles = 0;
+    }
+    v.live = flows;
+    v.t += dt; v.at += dt;
+    if (v.t > v.wait && v.at >= v.took) {
+      const most = Math.max(0.3, Math.pow(0.85, Math.floor(v.surge / 2)));   // each surge less than the one before
+      v.from = v.to; v.at = 0;
+      if (v.surge % 2 === 0) { v.to = most * between(0.8, 1.15); v.took = between(0.45, 0.95); } else { v.to = v.to * between(0.3, 0.6); v.took = between(0.35, 0.8); }
+      v.surge++;
+    }
+    const p = Math.min(1, v.at / v.took), goes = v.from + (v.to - v.from) * p * p * (3 - 2 * p);
+    v.depth += ((flows ? goes : 0) - v.depth) * (1 - Math.exp(-dt / (flows ? 0.04 : 0.12)));
+    const was = v.spin;
+    v.spin += dt * v.speed;
+    if (Math.floor(v.spin * 2) !== Math.floor(was * 2)) { v.one = between(0.84, 1.16); v.speed = (set.rate - 1.0 * Math.exp(-v.cycles / 2.5)) * between(0.94, 1.06); if (v.depth > 0.1) v.cycles += 0.5; }
+    if (v.spin >= 1) v.spin -= 1;
+    const cents = deepest(midi) * amount * v.depth * v.one * squeeze(v.spin, 1 + 1.3 * Math.min(1, v.depth)), eases = 1 - Math.exp(-dt / 0.011);
+    v.ease += (cents - v.ease) * eases; m.tone += (v.ease - m.tone) * eases;   // the tone changes when the pitch does: the tube takes this long to follow
+    return cents;
+  }
+  m.begin = () => { m.held = 0; };   // a new breath or a tongued note
+  // picked: the note wanted. may: it can change now. More than step semitones isn't a slide: the holes open and the tube is another length, and
+  // it changes at the bottom of a dip.
+  m.note = (dt, picked, flows, may) => {
+    m.jumps = false;
+    if (flows && m.held === 0) m.since = 0;
+    m.held = flows ? m.held + dt : 0;
+    if (flows) m.lasted = Math.min(1, m.since / 1.5);   // a long note is let go more slowly than a short one
+    if (!may) return;
+    const leaps = flows && m.midi && Math.abs(picked - m.midi) > set.step;
+    if (leaps && pending !== picked) { if (!pending || m.swap >= 1) m.swap = 0; pending = picked; m.leap = Math.min(1, 0.5 + Math.abs(picked - m.midi) / 14); }
+    if (!leaps || m.swap >= 0.2) {
+      if (m.midi !== picked) { if (flows && m.midi) { m.shift = 1; m.jumps = !!leaps; } m.since = 0; }
+      m.midi = picked; pending = 0;
+    }
+  };
+  // amount: vibrato, 1 is the real player's. alive: how many cents the slow wandering moves it. tires: a held note slowly gives way.
+  m.run = (dt, rate, { picked, flows, amount, alive, tires }) => {
+    if ((driftFor -= dt) <= 0) { driftTo = 2 * chance() - 1; driftFor = 0.12 + 0.5 * chance(); }
+    m.drift += (driftTo - m.drift) * (1 - Math.exp(-dt / 0.18));
+    m.since += dt;
+    const cents = vibrato(dt, m.midi || picked, flows, amount);
+    // Each note leans in: a little under at first, full after about half a second. A new breath starts a little flat and comes up to the note.
+    m.lean = (1 - 0.13 * Math.exp(-m.since / 0.28)) * (tires ? 1 - 0.2 * (1 - Math.exp(-Math.max(0, m.since - 1.3) / 2.2)) : 1);
+    m.cents = cents + alive * m.drift + set.scoop * Math.exp(-m.held / 0.06);
+    shifts = Math.exp(-1 / (0.045 * rate)); swaps = 1 / (set.swap * rate * OVER);
+  };
+  m.tick = () => { m.shift *= shifts; for (let o = 0; o < OVER; o++) if (m.swap < 1) m.swap = Math.min(1, m.swap + swaps); };
+  // How far a leap dips what is heard, 1 when there is none.
+  m.dip = depth => m.swap < 1 ? 1 - depth * m.leap * Math.pow(Math.sin(Math.PI * Math.sqrt(m.swap)), 2) : 1;
+  return m;
+}
+
+// ===== PART: NOISE =====
+// Air that isn't note (W1, W7). The hiss comes in bursts as the reed lets the air through: on the recordings it is 35 to 45 dB under the note,
+// most of it from 2 to 4 kHz. Round it, a puff before the reed catches, a breath of it as the fingers move, and what is left after the note ends.
+// The breath in is air rushing past the lips and through the mouth, so noise with the mouth's own resonances in it, mouth: [Hz, Q, how much].
+// Measured breaths fall away upwards, with weak peaks under 3 kHz, most like the vowel in "uh" (Werner and others, JSLHR 2023).
+// Each block: run(). Each sample: tick(), into() for the reed at each fast step, then out(). Gives hissed and inhaled.
+function makeNoise(set, chance) {
+  const z = { puff: 0, tail: 0, hissed: 0, inhaled: 0 }, MOUTH = set.mouth, ins = MOUTH.map(() => ({ low: 0, band: 0 })), pull = MOUTH.map(() => 0);
+  let rough = 0, loose = 0, hiss = 0, hiss2 = 0, hissLow = 0, sucks = 0, soft = 0, puffs = 0, tails = 0, top = 0, bottom = 0, first = 0, air = 0, loudIn = 0, sucksTo = 0, flows = false;
+  // amount: Air. inhale: how loud the breaths in are. breath: the part above, or anything with sucks, flows, lungs and intake.
+  z.run = (rate, { amount, inhale, breath }) => {
+    flows = breath.flows; sucksTo = breath.sucks; air = Math.pow(amount, 1.4); loudIn = 0.12 * Math.pow(inhale, 1.5);
+    puffs = Math.exp(-1 / (0.07 * rate)); tails = Math.exp(-1 / (0.13 * rate)); top = eased(2300, rate); bottom = eased(1500, rate);
+    // It rises a little as the lungs fill.
+    for (let k = 0; k < MOUTH.length; k++) pull[k] = 2 * Math.sin(Math.PI * Math.min(0.16, MOUTH[k][0] * (breath.intake?.tone ?? 1) * (0.92 + 0.2 * breath.lungs) / rate));
+    first = 0.22 + 0.78 * Math.max(0, Math.min(1, (amount - 0.35) / 0.5));   // until the reed catches there is little air to be heard, unless Air is up (W5)
+    if (flows) z.tail = 1;
+  };
+  z.tick = (shift, mouth) => {
+    rough = 2 * chance() - 1;
+    z.puff *= puffs; if (!flows) z.tail *= tails;
+    loose = first * (0.5 * z.puff + 0.3 * shift) * Math.min(1, mouth * 2) + (flows ? 0 : 0.2 * z.tail);
+  };
+  z.into = flow => rough * ((0.001 + 0.02 * air) * flow + 0.06 * air * loose);
+  z.out = (flow, bright) => {
+    hiss += (rough - hiss) * top; hiss2 += (hiss - hiss2) * top; hissLow += (hiss2 - hissLow) * bottom;
+    z.hissed = set.hiss * air * (hiss2 - hissLow) * (flow * (first + (1 - first) * bright) + 0.5 * loose);
+    sucks += (sucksTo - sucks) * 0.002;
+    let inward = 0;
+    if (sucks > 1e-4) { for (let k = 0; k < ins.length; k++) { const m = ins[k], high = rough - m.low - m.band / MOUTH[k][1]; m.band += pull[k] * high; m.low += pull[k] * m.band; inward += m.band / MOUTH[k][1] * MOUTH[k][2]; } soft += (inward - soft) * top; inward = soft; }
+    z.inhaled = loudIn * sucks * inward;
+  };
+  return z;
+}
+
+// ===== WIND'S OWN: WHAT IS HEARD OUTSIDE =====
+// The even overtones, which the tube itself has little of, a top that falls away (W6), and the edge of the reed: the bursts of air it lets
+// through, heard straight from it, mostly from 1.2 to 3.5 kHz.
+function makeOutside(set) {
+  const o = { level: 1 };
+  let outside = 0, one = 0, two = 0, usual = 0, a = 0, b = 0, c = 0, d = 0, even = 0, edge = 0, still = 0, buzz = 0, buzzTop = 0, buzzLow = 0;
+  o.run = (fast, { midi, tone, mouth, reed }) => {
+    const lip = set.lip, falls = by => Math.pow(10, by * tone / 20);
+    even = shapeAt(midi, 0) * falls(lip.even); o.level = shapeAt(midi, 2) * falls(lip.level);
+    const opens = (0.72 + 0.5 * Math.min(1, mouth)) * Math.pow(2, lip.top * tone);
+    edge = eased(Math.min(9000, shapeAt(midi, 1) * opens * (0.35 + 0.65 * reed.bright) * (1 + 0.7 * reed.snap)), fast);
+    still = eased(60, fast); buzzTop = eased(3000, fast); buzzLow = eased(1300, fast);
+    buzz = set.buzz * reed.bright * (1 + set.snap * reed.snap) * (0.35 + 0.9 * Math.min(1, mouth)) * falls(lip.buzz);
+  };
+  o.tick = (heard, flow, ringing) => {
+    const bent = heard + even * heard * heard / (0.25 + ringing);
+    outside += (bent - outside) * still;
+    one += (bent - outside - one) * edge; two += (one - two) * edge;
+    usual += (flow - usual) * still; const burst = Math.min(3, flow / (usual + 1e-4)), pulse = usual * Math.pow(burst, set.sharp);   // against its own average, so soft notes have it too
+    a += (pulse - a) * buzzTop; b += (a - b) * buzzTop; c += (b - c) * buzzLow; d += (b - c - d) * buzzLow;
+    return two + buzz * (b - c - d);
+  };
+  return o;
+}
+
+// ===== WIND'S OWN: THE WALLS =====
+// The room he sits in (W9): the first echoes off its walls, [ms, how loud], left and right. With vibrato each overtone slides across the
+// peaks and dips they make, so each swings by its own amount, as in the recordings (up to 12 dB). Without them it sounds like a wire.
+const WALLS = [[[4.3, 0.42], [9.7, -0.3], [15.1, 0.34], [21.9, 0.27], [29.3, -0.22], [37.7, 0.17]], [[5.9, 0.4], [8.3, 0.28], [17.3, -0.33], [24.1, 0.26], [31.7, 0.21], [41.9, -0.16]]];
+function makeWalls(rate) {
+  const LONG = 8192, wall = new Float64Array(LONG), steps = WALLS.map(side => side.map(([ms]) => Math.round(ms * rate / 1000))), w = { left: 0, right: 0 };
+  let at = 0;
+  w.tick = y => {
+    wall[at] = y;
+    let left = 0, right = 0;
+    for (let k = 0; k < 6; k++) { left += WALLS[0][k][1] * wall[(at - steps[0][k]) & (LONG - 1)]; right += WALLS[1][k][1] * wall[(at - steps[1][k]) & (LONG - 1)]; }
+    at = (at + 1) & (LONG - 1);
+    w.left += (left - w.left) * 0.45; w.right += (right - w.right) * 0.45;
+  };
+  return w;
+}
+
+// ===== WIND'S OWN: ALONE =====
+// A breath it plays by itself. long, gap: seconds. peak: how far through it is strongest. top: how strong, against the Breath fader. from: how
+// strong it starts. soft: seconds to start in, where 0 is off the tongue. dip: how far it sinks in the middle. taps: where the tongue touches
+// the note again, as parts of its length.
+const FIRST = { long: 5.5, gap: 1.6, peak: 0.42, top: 1, from: 0.55, soft: 0.25, dip: 0, taps: [] };
+function makeAlone(luck) {
+  const a = { on: false, breath: { ...FIRST, taps: [] }, count: 0, t: 0, resting: false, part: 1 };
+  let nextTap = 0;
+  // The next breath grows out of the last one: some of what it was is changed, the rest is remembered. At 0 they are all the first one.
+  function nextBreath(wander) {
+    if (wander < 0.005) return { ...FIRST, taps: [] };
+    const b = { ...a.breath }, far = 0.25 + 0.75 * wander, moves = () => luck() < 0.15 + 0.75 * wander, between = (low, high) => low + (high - low) * luck();
+    const to = (id, low, high) => { if (moves()) b[id] = b[id] + (between(low, high) - b[id]) * far; };
+    to("long", 1.6, 9); to("gap", 0.5, 4.5); to("peak", 0.12, 0.85); to("top", 0.5, 1); to("from", 0.3, 0.9); to("dip", 0, 0.5);
+    if (moves()) b.soft = luck() < 0.4 ? 0 : between(0.12, 0.9);
+    if (moves()) {
+      const many = Math.floor(luck() * (1 + 3.4 * wander));
+      b.taps = Array.from({ length: many }, () => between(0.15, 0.85)).sort((p, q) => p - q).filter((t, i, all) => !i || t - all[i - 1] > 0.05);
+    }
+    return b;
+  }
+  function strengthIn(b, p) {   // p: how far through, 0 to 1
+    const smooth = x => x * x * (3 - 2 * x), up = p < b.peak ? b.from + (1 - b.from) * smooth(p / b.peak) : 1 - 0.62 * Math.pow((p - b.peak) / (1 - b.peak), 1.6);
+    const sinks = 1 - b.dip * Math.exp(-Math.pow((p - (b.peak + 1) / 2) / 0.12, 2));
+    return b.top * up * sinks * Math.min(1, b.soft ? p * b.long / b.soft : 1);
+  }
+  // Gives whether it is blowing. begin: a new breath. tap: the tongue.
+  a.run = (dt, on, wander, breath, begin, tap) => {
+    if (on && !a.on) { a.breath = { ...FIRST, taps: [] }; a.count = 0; a.t = FIRST.gap - 0.6; a.resting = true; nextTap = 0; begin(); breath.clear(); }
+    a.on = on; a.part = 1;
+    if (!on) return false;
+    a.t += dt;
+    if (!a.resting && a.t >= a.breath.long) { a.resting = true; a.t = 0; }
+    else if (a.resting && a.t >= a.breath.gap) { if (a.count) a.breath = nextBreath(wander); a.count++; a.resting = false; a.t = 0; nextTap = 0; begin(); if (!a.breath.soft) tap(); }
+    const b = a.breath, takes = Math.min(0.55, b.gap * 0.7);
+    if (a.resting && !breath.intake && !breath.fresh && a.t >= b.gap - takes) breath.take(takes, 1);   // it knows when the next breath comes, so it breathes in just before it, as a player does
+    if (!a.resting) {
+      a.part = strengthIn(b, a.t / b.long);
+      if (nextTap < b.taps.length && a.t / b.long >= b.taps[nextTap]) { tap(); nextTap++; }
+    }
+    return !a.resting;
+  };
+  return a;
+}
+
+// ===== THE INSTRUMENT =====
+const ENDLESS = 29.5;
+function setup(lab, rate) {
+  const chance = makeChance(20261225), luck = makeChance(1225);   // the breaths have their own chance, so the hiss doesn't use it up
+  return {
+    lab, rate, reverb: lab.reverb(), dry: { left: new Float32Array(128), right: new Float32Array(128) },
+    breath: makeBreath(DUDUK.breath, luck), reed: makeReed(DUDUK.reed, chance, luck), tube: makeTube(DUDUK.tube), move: makeMovement(DUDUK.movement, chance), noise: makeNoise(DUDUK.noise, chance),
+    outside: makeOutside(DUDUK), walls: makeWalls(rate), alone: makeAlone(luck),
+    taps: 0, wasHeld: false, picked: 0, level: 0, block: 0, wave: new Float32Array(128), waveAt: 0, near: 0
+  };
+}
+
+function process(s, c, input, output, n) {
+  const { breath, reed, tube, move, noise, outside, walls, alone } = s, dt = n / s.rate, fast = s.rate * OVER;
+  const hand = c.blow >= 0.5 || c.pads >= 0.5, tapped = Math.round(c.taps) !== s.taps || (hand && !s.wasHeld), on = c.alone >= 0.5;
+  s.taps = Math.round(c.taps); s.wasHeld = hand;
+
+  // Where the breath comes from: the hand, or by itself.
+  const tap = () => reed.tap(breath.blows), byItself = alone.run(dt, on, c.wander, breath, move.begin, tap), blowing = on ? byItself : hand, part = alone.part;
+  if (tapped && hand) { tap(); if (!on) move.begin(); }
+
+  // Lungs right up never run out. The first note chosen counts as a change too: the sound starts as it is pressed.
+  const endless = c.lungs >= ENDLESS, picked = Math.max(DUDUK.lowest, Math.min(DUDUK.highest, Math.round(c.pitch) + 45 + Math.round(c.note))), moved = picked !== s.picked && (s.picked > 0 || !blowing);
+  s.picked = picked;
+  breath.run(dt, { blowing, moved, drains: on ? 1 / (1.15 * alone.breath.long) : (0.45 + c.breath) / c.lungs, endless, itself: on });
+  if (breath.began) noise.puff = 1;
+  if (breath.back) { tap(); move.begin(); noise.puff = 0.8; }
+  const flows = breath.flows;
+
+  // The note and how it moves, then how hard it is blown, then the reed.
+  move.note(dt, picked, flows, !breath.taking || !breath.intake || breath.intake.t > 0.02);
+  move.run(dt, s.rate, { picked, flows, amount: c.waver * 2, alive: 2 + 2.5 * c.waver, tires: !on });
+  breath.aim(dt, fast, { hand: c.breath, part, lean: move.lean, drift: move.drift, shift: move.shift, lasted: move.lasted, alive: 0.02 + 0.09 * c.waver, slow: 0.12 * Math.max(0, c.air - 0.35), rings: tube.ringing > 0.12, slips: reed.slip > 0 });
+  const midi = move.midi, hz = 440 * Math.pow(2, (midi - 69) / 12), size = hz / DUDUK.middle;
+  reed.run(dt, fast, { size, flows, hard: breath.fader * part, held: move.held, ringing: tube.ringing });
+  tube.to(tuneAt(midi, breath.asked || breath.mouth) / hz * Math.pow(2, -move.cents / 1200), move.jumps, fast);
+  tube.run(fast, { size, scaled: reed.scaled(size), open: reed.slipping });
+  outside.run(fast, { midi, tone: move.tone, mouth: breath.mouth, reed });
+  noise.run(s.rate, { amount: c.air, inhale: c.inhale, breath });
+
+  const near = Math.min(1, 2.2 * c.space);
+  let power = 0;
+  for (let i = 0; i < n; i++) {
+    let sum = 0;
+    move.tick(); noise.tick(move.shift, breath.mouth);
+    for (let o = 0; o < OVER; o++) {
+      breath.tick();
+      const arriving = tube.arriving(reed.touch(), 0.16 * move.shift);   // fingers on the move leak a little
+      tube.put(reed.meet(arriving, breath.mouth, noise.into(reed.flow)));
+      sum += outside.tick(tube.heard, reed.flow, tube.ringing);
+    }
+    tube.count(); noise.out(reed.flow, reed.bright);
+    const y = DUDUK.loud * (outside.level * sum / OVER * move.dip(DUDUK.leap) + noise.hissed) + noise.inhaled;
+    power += y * y;
+    walls.tick(y);   // heard more as Space goes up, and not at all at 0
+    s.dry.left[i] = y + near * walls.left; s.dry.right[i] = y + near * walls.right;
+    // One picture of the wave, starting where it crosses upwards.
+    if (s.waveAt < 0) { if (y > 0 && s.near <= 0) s.waveAt = 0; }
+    if (s.waveAt >= 0 && s.waveAt < 384) { if (s.waveAt % 3 === 0) s.wave[s.waveAt / 3] = y; s.waveAt++; }
+    s.near = y;
+  }
+  tube.settle(n);
+  const room = s.reverb.set({ type: 3, decay: 1 }).run(s.dry), ceiling = x => { const a = Math.abs(x); return a <= 0.7 ? x : Math.sign(x) * (0.7 + 0.28 * Math.tanh((a - 0.7) / 0.28)); };
+  for (let i = 0; i < n; i++) {
+    output.left[i] = ceiling(s.dry.left[i] + room.left[i] * c.space);
+    output.right[i] = ceiling(s.dry.right[i] + room.right[i] * c.space);
+  }
+  s.level += (Math.sqrt(power / n) - s.level) * 0.12;
+  if (s.block++ % 10) return;
+  s.lab.show("state", { mouth: breath.mouth, level: s.level, x: reed.x, blowing: flows, hand, lungs: breath.lungs, endless, taking: !!breath.intake && breath.intake.t > 0, alone: on, count: alone.count, resting: alone.resting, midi, slip: reed.slipping, slips: reed.slips, tongue: reed.blockedTo });
+  if (s.waveAt >= 384) { s.lab.show("wave", s.wave.slice()); s.waveAt = -1; }
+}
+</script>
+
+<!-- ===== NOTES =====
+  For whoever makes the plugin. Sketch 8 is sketch 7's sound exactly, taken apart: claude/CHECK-wind-parts.mjs plays the same takes on both and every
+    sample is the same. Sketch 7 was matured by ear. It has no name.
+  The parts, for the library: makeBreath, makeReed, makeTube, makeMovement, makeNoise. They hold no duduk numbers but those handed to them, and a
+    few by ear that are in the code. The duduk is DUDUK, TUNE and SHAPE. Wind's own: makeOutside, makeWalls, makeAlone. See claude/SPEC-instrument-parts.md.
+  What it is: a modelled duduk, one note at a time, A2 to A5. Sketch 1 was the one note D4. Its breath, crack and Alone are the same here.
+  Signal path: breath (fader, or by itself) and tongue; reed and tube, at twice the rate; what comes out of the end, and the hiss; hall; ceiling.
+  How it is played: Space blows, A to ' choose notes, a change while blowing slurs. A pad does both. Ride the Breath fader. Alone breathes by itself, on the note chosen.
+  Left out on purpose: an input and a Voice panel, attenuverters, other voices, Mix.
+  The lungs: see makeBreath in the sound. A breath between notes holds the new note back by about a third of a second, on purpose. The colour of the
+    breath in is from measured ones (Werner and others 2023); its length, about 0.3 s, from wind players (Fuks); its loudness by ear.
+  Set from two recordings of a real duduk by juskiddink, played by Steen (freesound.org 180004 and 184267, CC BY 4.0; credit them): the balance
+    of the overtones for each note (SHAPE), the hiss, how loud the breaths in are, how long a slur takes, how a note starts and leans in, the vibrato.
+    The recordings cover G3 to Bb4. Notes outside that are guessed from their neighbours. Nothing recorded is in the sketch.
+  Leaps of three semitones or more jump: see refit in makeTube. Smaller ones slide in about 50 ms, as a finger does. In sketch 5 an octave slid
+    like a slide whistle.
+  Vibrato: see makeMovement. Measured swing by swing on the same recordings. Tone and pitch must stay in step: as the pitch rises, every
+    overtone falls. In sketch 4 some rose, and it was heard as a vocal synthesizer.
+  By ear: how fast the surges die away, how far the lips open (lips), the crack, how the breaths of Alone change, when it breathes.
+  What the plugin must do that this sketch can't: MIDI notes, with note off.
+-->
+</body>
+</html>
