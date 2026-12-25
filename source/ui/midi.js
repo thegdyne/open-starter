@@ -7,16 +7,18 @@ import { getNativeFunction } from "./index.js";
 // "CC 21" badge. Controls with nothing learned follow the default CC map
 // (the capsule's midi-map.json), shown in the menu; forgetting gives the default back. The plugin
 // does the learning; this page only asks and shows.
+// The menu, anywhere on the page, also chooses the one MIDI channel that the default CCs are heard on, or all of them.
 const learn = getNativeFunction("midiLearn");
 const cancelLearn = getNativeFunction("midiCancelLearn");
 const forget = getNativeFunction("midiForget");
 const forgetAll = getNativeFunction("midiForgetAll");
+const setChannel = getNativeFunction("midiChannel");
 const readState = getNativeFunction("midiState");
 
 // nameOf (id), if given, is the parameter's name for the top of the menu; without it, or when it
 // has none, the name comes from the control's own text.
 export function setUpMidiLearn(nameOf = () => "") {
-  let state = { learning: "", mappings: {}, defaults: {} };
+  let state = { learning: "", mappings: {}, defaults: {}, channel: 0 };
   let menu = null;
 
   const controlOf = target => target instanceof Element ? target.closest("[data-param]") : null;
@@ -73,7 +75,7 @@ export function setUpMidiLearn(nameOf = () => "") {
     menu = document.createElement("div");
     menu.className = "midi-menu";
     menu.setAttribute("role", "menu");
-    for (const { label, run, hint } of items) {
+    for (const { label, run, hint, more } of items) {
       if (hint) {
         const note = document.createElement("div");
         note.className = "midi-menu-hint";
@@ -87,7 +89,8 @@ export function setUpMidiLearn(nameOf = () => "") {
       item.textContent = label;
       item.addEventListener("click", () => {
         closeMenu();
-        act(run());
+        if (more) more();
+        else act(run());
       });
       menu.append(item);
     }
@@ -115,15 +118,19 @@ export function setUpMidiLearn(nameOf = () => "") {
         || control.querySelector("button")?.textContent)?.trim();
       if (name) items.push({ hint: name });
       const fallback = state.defaults?.[id];
-      if (fallback) items.push({ hint: `Default: ${fallback}, any channel` });
+      if (fallback) items.push({ hint: `Default: ${fallback}, ${state.channel ? "channel " + state.channel : "any channel"}` });
       items.push({ label: "MIDI Learn", run: () => learn(id) });
       const mapped = mappingsOf(id);
       if (mapped.length) items.push({ label: `Forget ${mapped.join(", ")}`, run: () => forget(id) });
     }
     if (state.learning) items.push({ label: "Cancel MIDI Learn", run: () => cancelLearn() });
     if (anyMappings()) items.push({ label: "Forget all learned mappings (defaults return)", run: () => forgetAll() });
-    if (items.some(item => !item.hint)) openMenu(event.clientX, event.clientY, items);
-    else closeMenu();
+    const channelName = channel => channel ? `Channel ${channel}` : "All channels";
+    items.push({ label: `MIDI Channel: ${state.channel || "All"}…`, more: () => openMenu(event.clientX, event.clientY, [
+      { hint: "MIDI channel to listen to" },
+      ...Array.from({ length: 17 }, (_, channel) => ({ label: channelName(channel) + (channel === state.channel ? " ✓" : ""), run: () => setChannel(channel) }))
+    ]) });
+    openMenu(event.clientX, event.clientY, items);
   });
 
   // Right-click and Ctrl-click open the menu; they mustn't also turn a knob or press a button.

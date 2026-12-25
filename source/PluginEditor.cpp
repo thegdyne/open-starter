@@ -60,6 +60,12 @@ PluginEditor::PluginEditor (PluginProcessor& owner)
                                                 owner.midiForgetAll();
                                                 completion ({});
                                             })
+                       .withNativeFunction ("midiChannel",
+                                            [&owner] (const juce::Array<juce::var>& args, juce::WebBrowserComponent::NativeFunctionCompletion completion) {
+                                                if (!args.isEmpty())
+                                                    owner.midiChannel (static_cast<int> (args[0]));
+                                                completion ({});
+                                            })
                        .withNativeFunction ("midiState",
                                             [&owner] (const juce::Array<juce::var>&, juce::WebBrowserComponent::NativeFunctionCompletion completion) {
                                                 completion (owner.midiState());

@@ -45,7 +45,9 @@ public:
     void midiCancelLearn();
     void midiForget (const juce::String& id);
     void midiForgetAll();
-    // { learning: id or "", mappings: { id: [ "CC 21", "CC 7 ch 2" ] }, defaults: { id: "CC 14" } } for
+    // The one channel the default CCs are heard on, 1 to 16, or 0 for all of them. Saved with the project.
+    void midiChannel (int channel);
+    // { learning: id or "", mappings: { id: [ "CC 21", "CC 7 ch 2" ] }, defaults: { id: "CC 14" }, channel: 0 } for
     // the UI; defaults lists the default map's CC for controls with nothing learned.
     juce::var midiState() const;
     // Typed values (params/TypedValue.h). Message thread. The readout a control shows now

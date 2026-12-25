@@ -5,6 +5,7 @@ The starter's releases: each heading is a tag, `starter-<version>`, on the merge
 
 ## Unreleased
 
+- A MIDI channel for the default CCs: right-click the panel, MIDI Channel. All, as before, or one of the 16, saved with the project.
 - Library: the first instrument parts, `Breath.h`, `Reed.h`, `Tube.h`, `Movement.h` and `Noise.h`, from Wind's sketch 8, held to a
   take of it in `tests/InstrumentParts.cpp`. Not in the sketches' sound (`sketch/sound.js`) yet.
 - A new plugin needs nothing added to any script: `scripts/auto-test.sh`, `roll-out.sh` and `publish.sh` find every plugin in `~/src`.

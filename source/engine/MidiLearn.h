@@ -182,6 +182,11 @@ public:
         publishLocked();
     }
 
+    // The one channel the default map listens to, 1 to 16, or 0 for all of them. What is learned keeps the channel it was
+    // learned on, whatever this is. From any thread.
+    void setChannel (int channel) noexcept { onlyChannel.store (channel >= 1 && channel <= midiChannels ? channel : 0, std::memory_order_relaxed); }
+    int channel() const noexcept { return onlyChannel.load (std::memory_order_relaxed); }
+
     // Whether a control has a learned mapping (and so its default is off).
     bool learned (int target) const
     {
@@ -216,7 +221,7 @@ public:
             return;
 
         // A learned CC moves only its learned controls; otherwise the default map, on every
-        // channel, for a control with nothing learned.
+        // channel or the one chosen, for a control with nothing learned.
         auto anyLearned = false;
         for (std::size_t word = 0; word < maskWords; ++word)
         {
@@ -229,7 +234,8 @@ public:
                 move (follow (target), v, before, fine ? std::max (fineBy, finer (follow (target))) : 1.0f, current, set);
             }
         }
-        if (anyLearned)
+        const auto only = onlyChannel.load (std::memory_order_relaxed);
+        if (anyLearned || (only != 0 && only != channel + 1))
             return;
         if (const auto target = defaultTarget[static_cast<std::size_t> (controller)];
             target >= 0 && (learnedTargets[wordOf (target)].load (std::memory_order_acquire) & bit (target)) == 0)
@@ -367,6 +373,7 @@ private:
     // Shared, lock-free.
     std::array<std::array<std::atomic<std::uint64_t>, maskWords>, midiSlots> learnedMask {};
     std::array<std::atomic<std::uint64_t>, maskWords> learnedTargets {};
+    std::atomic<int> onlyChannel { 0 };
     std::atomic<int> armedSlot { notArmed };   // notArmed, waitingForCc, or the CC caught
 
     std::atomic<bool> mappingsChanged { false };   // learned, forgotten or loaded: knobs line up again

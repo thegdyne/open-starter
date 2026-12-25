@@ -514,3 +514,44 @@ TEST_CASE ("MIDI learn engine: controls past the first 64 learn, share a CC and 
     cc (70, 0);
     CHECK (values[150] == Catch::Approx (0.0f));
 }
+
+TEST_CASE ("The default CCs are heard on the channel chosen, and what is learned on its own", "[midi]")
+{
+    Fixture f;
+    const auto cc = [&] {
+        const auto text = f.processor.midiState()["defaults"][knobId].toString();
+        return text.isEmpty() ? -1 : text.fromFirstOccurrenceOf ("CC ", false, false).getIntValue();
+    }();
+    if (cc < 0)
+        SKIP ("the knob has no default CC");
+
+    // All of them, until one is chosen.
+    CHECK (static_cast<int> (f.processor.midiState()["channel"]) == 0);
+    send (f.processor, { { 13, cc, 127 } });
+    CHECK (value (f.processor, knobId) > 0.99f);
+
+    f.processor.midiChannel (8);
+    send (f.processor, { { 13, cc, 0 } });
+    CHECK (value (f.processor, knobId) > 0.99f);
+    send (f.processor, { { 8, cc, 0 } });
+    CHECK (value (f.processor, knobId) < 0.01f);
+
+    // Learned on channel 3, it answers there.
+    f.processor.midiLearn (knobId);
+    send (f.processor, { { 3, f.cc[0], 64 } });
+    send (f.processor, { { 3, f.cc[0], 127 } });
+    CHECK (value (f.processor, knobId) > 0.99f);
+
+    // Saved with the project. One that says nothing about it hears them all.
+    juce::MemoryBlock state;
+    f.processor.getStateInformation (state);
+    PluginProcessor other;
+    other.setStateInformation (state.getData(), static_cast<int> (state.getSize()));
+    CHECK (static_cast<int> (other.midiState()["channel"]) == 8);
+    f.processor.midiChannel (0);
+    f.processor.getStateInformation (state);
+    other.setStateInformation (state.getData(), static_cast<int> (state.getSize()));
+    CHECK (static_cast<int> (other.midiState()["channel"]) == 0);
+    f.processor.midiChannel (17);
+    CHECK (static_cast<int> (f.processor.midiState()["channel"]) == 0);
+}

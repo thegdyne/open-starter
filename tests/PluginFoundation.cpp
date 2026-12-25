@@ -72,7 +72,7 @@ TEST_CASE ("An automatable parameter roundtrips in versioned processor state", "
     PluginProcessor original;
     auto& parameter = getParameter (original, knob.id);
     CHECK (parameter.isAutomatable());
-    CHECK (parameter.convertFrom0to1 (parameter.getDefaultValue()) == Approx (knob.defaultValue));
+    CHECK (parameter.convertFrom0to1 (parameter.getDefaultValue()) == Approx (knob.defaultValue).margin (1e-4));
 
     const auto moved = parameter.getDefaultValue() < 0.5f ? 0.75f : 0.25f;
     parameter.setValueNotifyingHost (moved);

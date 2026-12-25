@@ -5,7 +5,11 @@ in each host. What the plugin does with MIDI is specified in [SPEC.md](SPEC.md) 
 
 ## The default CC map
 
-The plugin listens to MIDI CC on all 16 channels. Default CCs are listed in the capsule's
+The plugin listens to MIDI CC on all 16 channels to start with. With more than one of these plugins, or more than one
+controller, give each its own channel: right-click anywhere on the panel, **MIDI Channel**. It is saved with the project, so set it
+once in each. A control you have mapped yourself keeps the channel it was learned on.
+
+Default CCs are listed in the capsule's
 `midi-map.json` (`source/capsules/<name>/midi-map.json`); a control with `"cc": null` there has
 none, and is mapped with MIDI learn. Only CC messages are used;
 notes do nothing.
