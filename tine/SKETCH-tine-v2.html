@@ -1,0 +1,500 @@
+<!DOCTYPE html>
+<html lang="en">
+<!--
+  RUMINATION LAB SKETCH. A pedal tried out in a browser. Change this file; nothing else is needed.
+
+  IF YOU ARE AN AI AND SOMEONE GAVE YOU THIS FILE:
+  Your job is to turn their idea for an audio effect into a working version of this file, which they open in
+  Chrome and play. Later it is turned into a real plugin (C++), so what is here has to be complete and exact.
+  1. If they haven't said what the pedal does, ask. Ask at most three short questions, then build it.
+  2. The pedal below (drive, delay, reverb) is only an example. Replace its panel, controls, wiring and sound.
+     Put the pedal's name in the title and the nameplate.
+  3. Always reply with the whole file, ready to save as .html and open. Never a fragment, and never "the rest is
+     unchanged". Keep this comment and the nine library links in the head exactly as they are.
+  4. Then say in a few lines what you changed and what to listen for.
+  5. Change only what they ask for. Keep every other control, id, range and cc as it was.
+  6. If a red error shows in the bar at the top of the page, ask them to paste it, and fix that.
+  7. When they say it is finished, fill in NOTES at the end of the file.
+
+  Rules for whoever edits it, people or AI:
+  - Keep it one file with these sections, in order: PANEL, CONTROLS, WIRING, SOUND, NOTES.
+  - Every control is one line in CONTROLS. Its id never changes once used. Give each a range, a default and a cc.
+    ids are lower_case_with_underscores. The defaults should sound good as soon as the page is opened: the effect
+    is heard at once, and the amounts that shape it (feedback, ping-pong, attenuverters) start at 0, so each one
+    is brought in to taste and its difference is felt.
+  - Take each cc from CONTROLLER below, and use each one once.
+  - A choice has 2 to 11 labels. Names are short: they have to fit under a knob.
+  - The panel can be any size: set its width on the panel element. Group controls by what they do, in plates and
+    wells, with the ones used while playing the biggest. Everything shows at once: no tabs, menus or pages.
+  - The controls come from Lab and Vintage. Don't draw your own knobs, faders or buttons, or restyle these.
+  - All the sound is in SOUND. It can't see the page: it reads controls from c, and shows things with lab.show().
+  - Use the ready-made blocks for reverb, delay, pitch and looping. Write new code only for what is new.
+  - Don't edit, copy in or replace the library files loaded from the web below. Load nothing else from the web.
+  - The page's bar already has a test sound, an audio file, the microphone and MIDI. Don't add your own. For a pedal
+    that catches or follows the beat, Lab.sketch(c, show, { test: "drums" }) makes the test sound a breakbeat;
+    { test: ["riff", "drums"] } gives a button for each.
+  STANDARD ON EVERY PEDAL. Keep these, whatever the pedal is:
+  - Modulation. The control list is wrapped in Lab.withMods(...), which gives every knob and fader an attenuverter
+    (<id>_mod, no cc), except Input, Mix and Output and any ids in its except. Lab.knob and Lab.fader draw it
+    beside the control with its phase tag, and a dot and line where the modulation has taken it. In SOUND, make
+    lab.modulation() in setup() and read every modulated control from its run(): v.time, not c.time. One Lorenz
+    moves them all, each at a different phase of it (k/n of a turn: four controls are 0, 90, 180, 270 degrees).
+    Its speed is a control the modulation doesn't move (Drift here, in except).
+  - Input stage. input_level (-24 to 12 dB) and input_mute (a toggle) in the controls, and Lab.input(c) in the
+    header. What reaches process() has already been through them, and the strip's meter fills by itself.
+  - Reset buttons. Every section with knobs has a Reset, and a Reset Mod for its attenuverters (Lab.resets). Give
+    them buttons from the second group, 101 up, in panel order.
+  - Mix. A pedal that adds a wet sound has a Mix on the big fader (59): equal power, the bottom only the dry sound,
+    the top only the wet. The wet never has the dry in it, so Mix at the top with the effects down is silent.
+  - The sketch has no host, so no host tempo. If the pedal should follow it, add a Tempo control and say so in NOTES.
+
+  CONTROLLER. The sketch is played from a MIDI controller that is already set up, and never changes, so a
+  control's cc decides which knob, fader or button under the hands moves it. The last digit is the position, 1 to 8
+  from the left.
+                        first group     second group
+    encoders (knobs)    21 to 28        41 to 48
+    faders              51 to 58        71 to 78        and the one big fader: 59
+    buttons             81 to 87        101 to 107
+    encoder pushes      111 to 118      91 to 98
+  - Use the first group for what is played, then the second. Go in the panel's order, left to right then down, with
+    no gaps: five knobs are 21, 22, 23, 24, 25.
+  - Lab.knob takes an encoder, Lab.fader a fader, Lab.button and Lab.choice a button. The big fader suits the main mix.
+  - A button that belongs to a knob can be that encoder's push: the same last digit (knob 23, push 113).
+  - Use no other numbers. 99 is FINE: keep the template's fine control and its button in the header. While it is
+    held (or Shift), knobs from the controller move 12 times less, as in the plugin. If these run out, leave cc out of
+    the least important ones.
+  - Once a control has its cc it keeps it. A new control takes the next free one.
+
+  PANEL pieces (CSS classes):
+    panel (set its width), panel-row (side by side), plate (dark metal with screws), well (cut into the wood),
+    display (black glass, brass frame; put a canvas in it), controls (a spaced row), controls faders (for faders), controls big (large buttons),
+    section-label, hairline, nameplate, subbrand.
+
+  CONTROLS fields: id, name, min, max, def, unit ("%", "ms", "Hz", "st", "dB", ""), cc, help (a line on what it is for,
+    shown when the pointer rests on it; give every control one),
+    skew (0.3 gives the low end more travel), labels: [...] for a choice, kind: "toggle" or "trigger" for a button.
+
+  WIRING parts (each gives { el }):
+    Lab.knob(c.x, { colour })   Lab.fader(c.x)   with an attenuverter beside them when c.x has one (withMods)
+    Lab.input(c)  the input strip: Input, Mute and its meter, on the header's left
+    Lab.output()  the output meter, labelled OUTPUT, on the header's right; .hit(peak.out)
+    Lab.amount(c.x, { tag: "Q1", tagClass: "q1" })  a small knob, -1 to 1, on its own
+    Lab.resets(c, [{ id, knobs: [ids] }, { id, knobs: [ids], toZero: true }])  a section's Reset buttons, put in its section-label.
+    Every section with knobs has a Reset (its knobs back to def); one with attenuverters also a Reset Mod (them to 0).
+    Each is a control with kind: "trigger", named "Reset" or "Reset Mod". Switches and choices are left alone.
+    Lab.button(c.x)  toggle, trigger, or step through labels    Lab.choice(c.x)  a button for each label
+    Lab.crossfader(element, c.x)    Lab.capacitor({ name, colour }) with show(charge, burst)
+    Lab.lorenz(canvas) returns draw(x, z, stir)    Lab.reading(name, colour) with show(-1 to 1)
+    Lab.meter(element, 2) returns hit([left, right])
+    A knob or fader also has ghost(0 to 1), which shows where modulation has moved it.
+    Lab.moved(c.x, c.y, { tag, tagClass, live }), Lab.movedFader(...)  what Lab.knob and Lab.fader use for an
+                  attenuverter; only for one that isn't from withMods.
+    Lab.waveBox(ctx, { x, y, w, h }, { wave, begin, size, head, on, colour, bars })  a buffer's peaks on a canvas, with the
+                  loop box. Several loops on one buffer: draw the first, then the others with bars: false and colour "r, g, b"
+
+  OTHER LOOKS, when they ask for a different feel, or to set one job apart from another. Without that, keep the usual look.
+    Surfaces: a section with class "pane cream", "pane brown", "pane white" (enamel), "pane metal" (brushed aluminium) or
+                  "pane dark", or "pane" alone for bare walnut, holding an <h2> title and a <div class="pane-row">. In place of a plate:
+                  give each job its own. Vintage.screws(pane) puts a screw in each corner.
+    Knobs that keep their attenuverter: Lab.look({ knob: "vintage_knob_spun", knobSize: 60 }) before making them, then Lab.knob as
+                  usual, and Lab.look({ knob: null, knobSize: undefined }) to go back. knob can be vintage_knob (burgundy, brass cap),
+                  vintage_knob_spun, vintage_knob_scallop, vintage_knob_split, vintage_knob_bar or vintage_knob_mini (all black),
+                  or knob_deck (nickel).
+    Drawn without an attenuverter, so only for controls in withMods' except, and for choices and buttons. Each gives { el }:
+    Vintage.dial(c.x, { size, kind })  a knob on a 0 to 10 dial: burgundy on cream, or kind "bar", black
+    Vintage.knob(c.x, { size, kind: "amp" })  a guitar amplifier's: its numbers turn, read against a mark above it
+    Vintage.slide(c.x)  a slide switch, for a choice of 2, 3, 4, 5 or 7 labels    Vintage.rocker(c.x)  for 3 labels
+    Vintage.toggle(c.x)  a toggle switch, for a choice of 2 or 3 labels
+    Vintage.button(c.x, { symbol })  "rec", "play" or "stop", for a toggle or a trigger
+    Vintage.matrix(sends, { ins: [names], outs: [names] })  a grid of small knobs, inputs along the bottom, outputs on the right;
+                  sends[in][out] are controls from 0 to 1. A socket is lit when something is sent from it or to it.
+    Vintage.meter({ size, name, help })  a needle on a scale from - to +, 0 in the middle, for how far something is being pushed.
+                  Not a control: call its show(-1 to 1) from Lab.sketch's show. One big one on a panel, not a row of them.
+    Vintage.neon({ height, name, help })  a neon bar tube, show(-1 to 1), half lit at 0. Good in a row: 128 to 150 high.
+    Vintage.eye({ size, name, help })  a green magic eye, show(0 to 1).  Vintage.valve({ height, name, help })  a clear valve, show(0 to 1).
+    Vintage.pins(sends, { ins, outs, cell })  the same sends as a matrix, set with coloured pins: none, a third, two thirds, full.
+    Vintage.matrix's sources: [elements] stand at the foot of its columns in place of the sockets, such as neon bars' els.
+    Vintage.dial(c.x, { moves: true })  has a slot round it that lights to where modulation has taken it: call its moved(0 to 1).
+
+  SOUND blocks, made once in setup(lab, rate). Each run() takes and gives { left, right }, n samples long:
+    lab.reverb()  set({ size 0.5-2, decay 0.5-2, preDelayMs (-1 the type's own), brightness 0-1 (0.5 the type's own),
+                  shimmer 0-1, freeze, type 1 Room 2 Chamber 3 Hall 4 Plate 5 Spring 6 Shimmer 7 Space; 0 Pedal is
+                  Time Looper's old reverb, kept for what already uses it: a new pedal's buttons start at Room })
+                  Stereo in: a sound from one side is answered from that side first, then spreads. Each type is voiced to measure like its space: Room 0.5 s, Chamber 1.6 s, Hall 2.1 s with longer lows,
+                  Plate 2.4 s instant and metallic, highs first, Spring a dripping, jangling tank, Shimmer a long tail whose
+                  octaves climb over the note (shimmer 0-1: how fast), Space a wide wash that swells in through long echoes and hangs for 18 s. Brightness 0 is muffled, 1 fully open with 12 dB of air.
+    lab.echo()    set({ seconds 0.002-3, feedback 0-1.1, pingPong 0-1, tone 0-1, flutter 0-1, hold })
+                  feedback 1 repeats for ever; past 1 it builds up and its soft clip holds it there, a delay's top.
+    lab.slip()    set({ seconds 0.003-0.5, feedback 0-0.95, semitones, tone 0-1, harmony 0-1, hold,
+                  direction 0 forward 1 both 2 reverse, interval 0 Oct Dn 1 Min 3rd 2 Maj 3rd 3 4th 4 5th 5 Oct Up 6 Detune })
+                  Use them as: const wet = s.echo.set({ seconds: 0.3 }).run(input);
+    lab.modulation()  const m = s.mod.run(c, speed 0.001-4, on = true); m.value.<id> is each modulated control where
+                  the modulation has taken it, in its own units. m.q[0] to m.q[3] and m.x, m.z are its Lorenz, to draw.
+                  lab.modulation("rossler") moves them with a Rossler instead: one smooth loop, no jumps; m.x, m.y draw it.
+    lab.lorenz()  const l = s.lorenz.run(speed 0.001-4, stir = 0); then l.q[0] to l.q[3] are -1 to 1, and l.x, l.z draw it
+    lab.looper()  const loop = s.looper.run(input, { record, clear, heads: [four of { position, size -1 to 1 (minus is
+                  backwards), semitones, level 0-1, loop, trigger, pan -1 to 1 }] }, capacitors);
+                  position is where a head's window starts, size grows it to the right.
+                  record on starts, off sets the loop, on again overdubs. Gives left, right, state (0 empty, 1 recording,
+                  2 playing, 3 overdubbing), seconds, at[4] (0 to 1), on[4], wave (280 peaks)
+    lab.capacitors()  const caps = s.caps.run(s.lorenz, { fire: [four], reset, mix }); pass s.caps to looper.run.
+                  Gives charge[4], burst[4], stir (for lorenz.run), thrown[4] of { position, size, semitones, pan } to add to the heads
+
+    lab.freeze({ seconds: 4, stereo: false })  always recording the last seconds; frozen, loops a part of them.
+                  const f = s.freeze.run(input, { on, position 0-1 (0 oldest), length seconds, semitones, snap (start on
+                  the nearest hit), sensitivity 0-1 (to hits), restart (playhead back to the start), fromNewest (Position 0 is the
+                  newest sound, reaching back only as far as the loop can go) },
+                  { position, octaves, semitones } of modulation, added on). Gives left, right (the loop only, silent
+                  when not frozen), on, where modulation took position, length and semitones, and begin, size, head
+                  and hit (a hit was heard this block). About 30 times a second, wave (the whole buffer in 800 peaks) for
+                  Lab.waveBox, and zoom (800 peaks, from the sound itself) from zoomFrom to zoomTo of the buffer: closeUp
+                  [from, to], or around the loop, for a second Lab.waveBox. sizeOfRoom: length is 0 to 1, the part of
+                  what lies from Position to the newest sound, so Size is never dead. Moving it never bends the pitch;
+                  joins are 20 ms. clear: true for one block empties it; a loop playing fades out, and it stays unfrozen
+                  until on is false again.
+    lab.buffer({ seconds: 600, stereo: true })  one buffer, always recording up to 10 minutes, and windows into it played
+                  in grains, so speed and pitch are apart. s.buffer.run(input, { on, clear }) each block, then for each
+                  window (made once: s.w = s.buffer.window()) s.w.run({ position 0-1, size 0-1 (of what lies from Position to
+                  the newest sound), semitones, speed -2 to 2 (1 as recorded, 0 holds a spot, below 0 backwards), grain
+                  seconds 0.01-0.5, playing (its transport: off fades out, on again starts from its start), engine
+                  (0 Clean: sounds like the sound, only slower or faster, hits once and sharp; 1 Grain: grains of
+                  grain's length) }): its left, right, begin, size, head. s.buffer.pictures([from, to], [wholeFrom, wholeTo])
+                  about 30 times a second: wave, zoom (800 peaks each), on, recorded (seconds).
+                  A window is a loop of exactly its length: nothing past its end is heard, and the join is a 10 ms
+                  crossfade, so it never clicks. Use it for any buffer played in grains; don't write another.
+    lab.sloths(seed)  three slow chaotic double scrolls: const m = s.sloths.run(speed 0.1-5); m.x[k], m.y[k], m.z[k]
+                  are -1 to 1 for k 0 to 2; s.sloths.kick() throws them to the other side. For modulating many
+                  controls, give each kind of control all three in a different order and from a different side.
+    lab.breakup() set({ ms }) what a PT2399 does to a delay ms long: clean up to 1200 ms, then rougher and noisier.
+
+  In process(), n is always 128. Keep anything that lasts between calls in the object setup() returns.
+  Don't make arrays or objects per sample. Each block's output is reused, so copy it if you need it later.
+-->
+<head>
+<meta charset="UTF-8">
+<title>Tine and pickup, sketch 2</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@1c27bb1eb8cc854f20dc14a3f42a8c1f5b967d20/source/library/rumination-lab/page/lab.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@1c27bb1eb8cc854f20dc14a3f42a8c1f5b967d20/source/library/rumination-lab/sketch/sketch.css">
+<script src="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@1c27bb1eb8cc854f20dc14a3f42a8c1f5b967d20/source/library/rumination-lab/page/parts/strips.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@1c27bb1eb8cc854f20dc14a3f42a8c1f5b967d20/source/library/rumination-lab/page/lab.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@1c27bb1eb8cc854f20dc14a3f42a8c1f5b967d20/source/library/rumination-lab/sketch/sound.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@1c27bb1eb8cc854f20dc14a3f42a8c1f5b967d20/source/library/rumination-lab/sketch/lab-sketch.js"></script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@1c27bb1eb8cc854f20dc14a3f42a8c1f5b967d20/source/library/rumination-lab/vintage/vintage.css">
+<script src="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@1c27bb1eb8cc854f20dc14a3f42a8c1f5b967d20/source/library/rumination-lab/vintage/strips.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@1c27bb1eb8cc854f20dc14a3f42a8c1f5b967d20/source/library/rumination-lab/vintage/vintage.js"></script>
+<style>
+  .tp-desk { display: grid; grid-template-columns: 190px 1fr 330px; gap: 16px; }
+  .tp-desk .pane { padding: 14px 24px 16px; } .tp-row { justify-content: space-evenly; gap: 18px; }
+  .tp-force { height: 230px; justify-content: center; } .tp-force .fader-ctrl { height: 100%; }
+  .tp-desk .v-ctrl { font-size: 19px; } .tp-desk .v-marks span { font-size: 17px; }
+  .tp-desk .fader-ctrl .ctrl-label { font: 600 20px/24px "Barlow Semi Condensed", sans-serif !important; height: 24px !important; text-transform: none; letter-spacing: 0.04em; color: inherit; }
+  .output-strip, .output-strip span, .panel-header .pill-btn { font-size: 14.5px; } .panel-header .pill-btn { height: 26px; }
+  .tp-off { opacity: 0.35; }
+  #screen { cursor: pointer; touch-action: none; }
+  /* Nothing comes in, so the bar's test sound, file and microphone would do nothing. */
+  .sketch-bar button { display: none; }
+</style>
+</head>
+<body>
+
+<!-- ===== PANEL ===== -->
+<div class="panel" id="panel" style="width: 1400px;">
+  <div class="panel-header">
+    <div class="subbrand" style="justify-self:start;">Sketch 2: the pickup</div>
+    <div class="nameplate">Tine</div>
+    <div style="gap:28px;"><div class="subbrand">Rumination Lab</div><div id="fineButton" style="display:flex;gap:10px;"></div><div id="output"></div></div>
+  </div>
+  <div class="display" style="height: 430px;"><canvas id="screen" width="2640" height="850" style="width:100%;height:100%"></canvas></div>
+  <div class="tp-desk">
+    <section class="pane cream"><div class="pane-row tp-force" id="force"></div></section>
+    <section class="pane metal"><div class="pane-row tp-row" id="dials"></div></section>
+    <section class="pane dark"><div class="pane-row tp-row" id="switches"></div></section>
+  </div>
+</div>
+
+<!-- ===== CONTROLS ===== -->
+<script>
+const hidden = (id, max) => ({ id, name: id, min: 0, max, def: 0, kind: "hidden" });
+const c = Lab.controls([
+  { id: "force", name: "Force", min: 0, max: 1, def: 0.6, unit: "%", cc: 51, help: "How hard the computer's keys and the keys on the screen hit. A MIDI keyboard or Launchpad uses its own. Soft is pure, hard growls" },
+  { id: "voicing", name: "Voicing", min: 0, max: 1, def: 0.4, unit: "%", cc: 21, help: "Where the metal rests in front of the pickup. Left, off to one side: round. Right, straight in front: hollow, nasal, an octave up. 40% is a real one's. A tine is nearly pure, so its left half is gentle" },
+  { id: "distance", name: "Distance", min: -1, max: 1, def: 0, unit: "%", cc: 22, help: "How near the pickup is. Left, far away: pure. Right, close: it growls sooner" },
+  { id: "bell", name: "Bell", min: 0, max: 1, def: 0.4, unit: "%", cc: 23, help: "How much chime there is as it is struck. 40% is about a real one's, gone in a moment. Past that there is more, and it rings longer. A string has none, so it is dimmed there" },
+  { id: "space", name: "Space", min: 0, max: 1, def: 0.15, unit: "%", cc: 24, help: "How much of a hall it is heard in" },
+  { id: "listen", name: "In front", labels: ["Tine", "String"], def: 0, cc: 81, help: "What the pickup is in front of: a struck steel tine, or a plucked steel string. The next note is on it" },
+  { id: "pickup", name: "Pickup", labels: ["Out", "In"], def: 1, cc: 82, help: "Out, you hear how the metal itself moves, with no pickup. In, what the pickup makes of it. For comparing" },
+  { id: "fine", name: "Fine", kind: "toggle", cc: 99 },
+  ...Array.from({ length: 8 }, (_, i) => [hidden("note_" + (i + 1), 1e12), hidden("held_" + (i + 1), 1)]).flat()
+]);
+</script>
+
+<!-- ===== WIRING ===== -->
+<script>
+Lab.look({ readable: true, fader: { track: 62, cap: [58, 43] } });
+const put = (id, part) => { document.getElementById(id).append(part.el); return part; };
+put("fineButton", Lab.ccSwitch());
+put("fineButton", Lab.fineButton(c.fine));
+const out = put("output", Lab.output());
+put("force", Lab.fader(c.force));
+for (const id of ["voicing", "distance"]) put("dials", Vintage.dial(c[id], { size: 124 }));
+const bell = put("dials", Vintage.dial(c.bell, { size: 124 }));
+put("dials", Vintage.dial(c.space, { size: 124 }));
+const chimes = () => bell.el.classList.toggle("tp-off", c.listen.getScaledValue() > 0);   // a string has no chime, so Bell does nothing there
+c.listen.valueChangedEvent.addListener(chimes); chimes();
+put("switches", Vintage.toggle(c.listen)); put("switches", Vintage.toggle(c.pickup));
+document.querySelectorAll(".pane").forEach(pane => Vintage.screws(pane, { size: 15 }));
+
+// The first note starts the sound. Nothing comes in, so the bar's own test sound is started and stopped again.
+const seen = { awake: false, rest: 0.38, reach: 0, sounding: [], wave: null };
+const button = what => document.querySelector(`.sketch-bar [data-do="${what}"]`);
+let waking = false;
+function wake() {
+  if (seen.awake || waking) return;
+  waking = true;
+  button("test-riff").click();
+  const wait = setInterval(() => { if (button("test-riff").classList.contains("active")) { clearInterval(wait); button("stop").click(); } }, 15);
+}
+// Eight notes at once. A new one takes a voice that is let go, the oldest first.
+const voices = Array.from({ length: 8 }, () => ({ which: null, midi: 0, at: 0, down: false }));
+let count = 0, pedal = false;
+const hold = (i, on) => c["held_" + (i + 1)].setNormalisedValue(on ? 1 : 0);
+function down(which, midi, force) {
+  if (midi < 28 || midi > 100) return;
+  wake();
+  let i = voices.findIndex(v => v.midi === midi && v.at);
+  if (i < 0) i = voices.map((v, k) => [v.down ? 1 : 0, v.at, k]).sort((a, b) => a[0] - b[0] || a[1] - b[1])[0][2];
+  voices[i] = { which, midi, at: ++count, down: true };
+  hold(i, true); c["note_" + (i + 1)].setScaledValue(count * 1e6 + midi * 1000 + Math.round(999 * Math.max(0.03, Math.min(1, force)))); draw();
+}
+function up(which) { voices.forEach((v, i) => { if (v.which === which && v.down) { v.down = false; if (!pedal) hold(i, false); } }); draw(); }
+function foot(on) { pedal = on; if (!on) voices.forEach((v, i) => { if (!v.down) hold(i, false); }); }
+let low = 48;
+const typed = "awsedftgyhujkolp;'";
+window.addEventListener("keydown", e => {
+  if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
+  const key = e.key.toLowerCase(), i = typed.indexOf(key);
+  if (i >= 0 && key.length === 1) down("key" + key, low + i, c.force.getScaledValue());
+  if (key === "z" || key === "x") { low = Math.max(36, Math.min(72, low + (key === "x" ? 12 : -12))); draw(); }
+  if (key === " ") { e.preventDefault(); foot(true); }
+});
+window.addEventListener("keyup", e => { up("key" + e.key.toLowerCase()); if (e.key === " ") foot(false); });
+window.addEventListener("blur", () => { foot(false); voices.forEach(v => up(v.which)); });
+navigator.requestMIDIAccess?.().then(access => {
+  const heard = new Set();
+  const listen = () => access.inputs.forEach(input => {
+    if (heard.has(input.id) || /DAW/i.test(input.name)) return;
+    heard.add(input.id);
+    input.addEventListener("midimessage", ({ data: [status, note, velocity] }) => { const kind = status & 0xf0; if (kind === 0x90 && velocity) down(input.id + note, note, velocity / 127); else if (kind === 0x80 || kind === 0x90) up(input.id + note); else if (kind === 0xb0 && note === 64) foot(velocity >= 64); });
+  });
+  access.addEventListener("statechange", listen);
+  listen();
+}, () => {});
+
+// ---- the screen: the pickup's pull, with how far the metal swings through it, the sound that makes, and the keys
+const canvas = document.getElementById("screen"), g = canvas.getContext("2d"), W = canvas.width, H = canvas.height, KEYS = 25, TOPK = 610, WIDE = (W - 100) / 15;
+const print = (text, x, y, size, colour, align = "left") => { g.font = `600 ${size}px "Barlow Semi Condensed", sans-serif`; g.fillStyle = colour; g.textAlign = align; g.fillText(text, x, y); };
+const isBlack = k => [1, 3, 6, 8, 10].includes(k % 12), whiteOf = k => Array.from({ length: k }, (_, i) => i).filter(i => !isBlack(i)).length;
+const pull = x => Math.pow(1 + x * x + 0.0324, -1.5);
+function draw() {
+  g.fillStyle = "#0c0f10"; g.fillRect(0, 0, W, H);
+  const L = 50, M = 1280, A = 1360, R = W - 50, T = 90, B = 540, X = x => (L + M) / 2 + x * (M - L) / 6, Y = v => B - 20 - v * (B - T - 60);
+  print("The magnet's pull, and the metal swinging through it", L, 60, 40, "#ffb53a"); print("Sound", A, 60, 40, "#6fcfe6");
+  g.strokeStyle = "#2b3133"; g.lineWidth = 3; g.strokeRect(L, T, M - L, B - T); g.strokeRect(A, T, R - A, B - T);
+  const curve = (from, to) => { g.beginPath(); for (let i = 0; i <= 120; i++) { const x = from + (to - from) * i / 120; g.lineTo(X(x), Y(pull(x))); } };
+  curve(-3, 3); g.strokeStyle = "#7d6a45"; g.lineWidth = 6; g.stroke();
+  const far = Math.min(2.6, seen.reach), at = -seen.rest;
+  if (far > 0.002) { curve(Math.max(-3, at - far), Math.min(3, at + far)); g.strokeStyle = "#ffb53a"; g.lineWidth = 18; g.lineCap = "round"; g.stroke(); g.lineCap = "butt"; }
+  g.fillStyle = "#fff1cf"; g.beginPath(); g.arc(X(at), Y(pull(at)), 15, 0, 7); g.fill();
+  if (seen.wave) { g.beginPath(); seen.wave.forEach((y, i) => g.lineTo(A + (R - A) * i / 255, (T + B) / 2 - 190 * Math.tanh(2.2 * y))); g.strokeStyle = "#6fcfe6"; g.lineWidth = 6; g.stroke(); }
+  if (!seen.awake) print("Play: A to ' on the keyboard, the keys below, or MIDI. Z and X change octave, Space is the pedal", (L + M) / 2 + 640, 320, 44, "#c9b78f", "center");
+  for (const black of [false, true]) for (let k = 0; k < KEYS; k++) {
+    if (isBlack(k) !== black) continue;
+    const midi = low + k, on = voices.some(v => v.down && v.midi === midi), x = L + whiteOf(k) * WIDE - (black ? 50 : 0);
+    g.fillStyle = on ? "#ffb53a" : black ? "#14100b" : "#d8ccb0"; g.fillRect(x + 3, TOPK, black ? 94 : WIDE - 6, black ? 120 : 210);
+    if (typed[k]) print(typed[k].toUpperCase(), x + (black ? 50 : WIDE / 2), TOPK + (black ? 84 : 180), 38, on ? "#1a1206" : black ? "#c9b78f" : "#6b5a3a", "center");
+    if (k % 12 === 0) print("C" + (Math.floor(midi / 12) - 1), x + 16, TOPK + 180, 32, "#8d5a1c");
+  }
+}
+document.fonts.ready.then(draw);
+for (const id of ["voicing", "distance", "listen"]) c[id].valueChangedEvent.addListener(() => { const v = c.voicing.getScaledValue(); seen.rest = c.listen.getScaledValue() ? 0.62 - 0.6 * v : v < 0.4 ? 0.5 - 0.3 * v : 0.38 * (1 - (v - 0.4) / 0.6); draw(); });
+const keyAt = e => { const b = canvas.getBoundingClientRect(), x = (e.clientX - b.left) / b.width * W, y = (e.clientY - b.top) / b.height * H; if (y < TOPK || y > TOPK + 210) return -1; for (const black of [true, false]) for (let k = 0; k < KEYS; k++) if (isBlack(k) === black) { const l = 50 + whiteOf(k) * WIDE - (black ? 50 : 0); if (x >= l && x < l + (black ? 100 : WIDE) && (!black || y < TOPK + 120)) return k; } return -1; };
+canvas.addEventListener("pointerdown", e => { const k = keyAt(e); if (e.button || k < 0) return; canvas.setPointerCapture(e.pointerId); down("screen", low + k, c.force.getScaledValue()); });
+for (const type of ["pointerup", "pointercancel"]) canvas.addEventListener(type, () => up("screen"));
+
+Lab.fit(document.getElementById("panel"), 40, 60);
+Lab.check();
+Lab.sketch(c, (shown, peak) => { out.hit(peak.out); seen.awake = true; if (shown.state) Object.assign(seen, shown.state); if (shown.wave) seen.wave = shown.wave; draw(); });
+</script>
+
+<!-- ===== SOUND ===== -->
+<script type="text/sound" id="sound">
+// A tine and a pickup. Struck metal in front of a magnet, as in an electric piano, and the same pickup in front of a plucked string.
+// CREDIT: the approach and the figures marked NE are from NACHTEULE by swtdr34mz (@errorkit), https://github.com/swtdr34mz-afk/NACHTEULE,
+// GPL-3.0-or-later, Copyright (C) 2026 swtdr34mz. It was tuned against jRhodes3d by Jeff Learman (CC BY 4.0). The code here is written afresh.
+const TAU = 2 * Math.PI, OVER = 4;   // the pickup bends the wave, which makes new overtones, so it is worked out at four times the rate
+const eased = (hz, rate) => 1 - Math.exp(-TAU * hz / rate);
+
+// ===== PART: SET OF MODES =====
+// One small spring for each partial, each with its own pitch, its own decay and its own loudness (rule 2). Bars, bells, drums, a string's box.
+// It has the tube's connection: arriving() and put(). A list of partials: at (times the note), lasts (times Ring), push (how much the air moves
+// it), back (how much of it whoever is blowing feels, 0 to 1) and loud (how much is heard).
+// Each block: run(), and settle() at the end. Each fast step: arriving(), put(). knock() sets every partial off at once, off the tongue.
+// Gives heard (the sound), ringing (how much the reed feels) and level(k).
+// push is moved by the rate, so it is the same bell at 44.1 and 48 kHz. With back at 1 what goes in is what is felt, as in any real thing. At 0 a
+// partial is pushed and never answers, which nothing real does: it rings on by itself whatever the reed is doing.
+function makeModes(list) {
+  const K = list.length, m = { heard: 0, ringing: 0 }, re = new Float64Array(K), im = new Float64Array(K), cos = new Float64Array(K), sin = new Float64Array(K), push = new Float64Array(K), back = new Float64Array(K), loud = Float64Array.from(list, p => p.loud);
+  let sum = 0;
+  // hz: the note. ring: seconds for it to fall 60 dB.
+  m.run = (fast, { hz, ring }) => {
+    for (let k = 0; k < K; k++) {
+      const p = list[k], turn = TAU * hz * p.at / fast, keep = Math.pow(10, -3 / (ring * p.lasts * fast));
+      cos[k] = keep * Math.cos(turn); sin[k] = keep * Math.sin(turn); push[k] = p.push / fast; back[k] = 0.5 * p.back;   // half, as the reed counts the wave coming back twice
+    }
+  };
+  m.arriving = soak => { let felt = 0; for (let k = 0; k < K; k++) felt += back[k] * re[k]; sum += Math.abs(felt); return (1 - soak) * felt; };
+  m.put = added => {
+    let out = 0;
+    for (let k = 0; k < K; k++) { const a = re[k] + push[k] * added, b = im[k]; re[k] = a * cos[k] - b * sin[k]; im[k] = a * sin[k] + b * cos[k]; out += loud[k] * im[k]; }
+    m.heard = out;
+  };
+  // each(k): how strongly partial k takes it, so no two knocks are alike (rule 5).
+  m.knock = (force, each) => { for (let k = 0; k < K; k++) re[k] += force * list[k].knock * each(k); };
+  m.settle = n => { const now = sum / (n * OVER); m.ringing += (now - m.ringing) * (now > m.ringing ? 0.3 : 0.12); sum = 0; };
+  m.level = k => Math.sqrt(re[k] * re[k] + im[k] * im[k]);
+  return m;
+}
+
+// ===== PART: PICKUP =====
+// A magnet and a coil. The magnet's pull on the metal is strongest straight in front of it and falls away on both sides, so as the metal swings past
+// the pull rises and falls. The coil hears only how fast the pull is changing. That is all there is to it, and it is why a pure swing comes out full of
+// overtones: small swings stay pure, big ones go past the middle and out the other side, and growl.
+// Checked against a real 1977 Rhodes (jRhodes3d by Jeff Learman, CC BY 4.0): four keys, soft to hard, overtones 2 to 4 within 0.3 to 2.2 dB.
+// Distances are in parts of the gap between the magnet and the metal, so a swing of 1 is as wide as the gap.
+// rest: how far to one side the metal is when still. Straight in front (0) it hears each swing twice, so the note's octave comes up. near: how many times
+// nearer than usual. What a dial does to these two belongs to the instrument.
+// Each block: run(). Each fast step: tick(where the metal is). Gives what the coil hears.
+function makePickup() {
+  const p = { rest: 0.38, near: 1, side: 0.18 }, pull = x => { const u = 1 + x * x + p.side * p.side; return 1 / (u * Math.sqrt(u)); };
+  let last = null, gain = 0, gainTo = 0, restTo = 0.38, nearTo = 1, ease = 0, a1 = 0, a2 = 0, b1 = 0, b2 = 0, f = [0, 0, 0, 0, 0], made = "";
+  // hz, swing: the note, and a middling swing of it, so that turning voicing or distance changes the sound and not how loud it is.
+  p.run = (fast, { rest, near, hz, swing }) => {
+    ease = 1 - Math.exp(-1 / (0.02 * fast));
+    const mark = [rest, near, hz, swing].join();
+    if (mark === made) return;
+    const w = TAU * 5200 / fast, al = Math.sin(w) / 1.6, a0 = 1 + al, k = (1 - Math.cos(w)) / 2 / a0;   // the coil itself: dull above 5.2 kHz (NE)
+    f = [k, 2 * k, k, -2 * Math.cos(w) / a0, (1 - al) / a0];
+    restTo = rest; nearTo = near;
+    let sum = 0, was = pull(-restTo);
+    for (let i = 1; i <= 128; i++) { const now = pull(swing * nearTo * Math.sin(TAU * i / 128) - restTo); sum += (now - was) ** 2; was = now; }
+    gainTo = 0.1 / Math.sqrt(sum / 128) / (128 * hz / fast);
+    if (!made) { gain = gainTo; p.rest = restTo; p.near = nearTo; }
+    made = mark;
+  };
+  p.clear = () => { last = null; made = ""; };
+  p.tick = x => {
+    gain += (gainTo - gain) * ease; p.rest += (restTo - p.rest) * ease; p.near += (nearTo - p.near) * ease;
+    const now = pull(x * p.near - p.rest), volts = last === null ? 0 : (now - last) * gain;
+    last = now;
+    const y = f[0] * volts + f[1] * a1 + f[2] * a2 - f[3] * b1 - f[4] * b2;
+    a2 = a1; a1 = volts; b2 = b1; b1 = y;
+    return y;
+  };
+  return p;
+}
+
+// ===== WHAT IS IN FRONT OF IT =====
+const table = (keys, values, m) => { let i = 0; while (i < keys.length - 2 && keys[i + 1] < m) i++; return values[i] + (values[i + 1] - values[i]) * Math.max(0, Math.min(1, (m - keys[i]) / (keys[i + 1] - keys[i]))); };
+const KEYS = [24, 35, 45, 50, 57, 62, 65, 71, 76, 81, 88, 100];
+const HARD = [2, 1.75, 1.6, 1.4, 1.05, 0.85, 0.68, 0.55, 0.38, 0.25, 0.13, 0.06], SOFT = [0.22, 0.21, 0.18, 0.15, 0.1, 0.08, 0.065, 0.055, 0.038, 0.024, 0.014, 0.008];   // how far a tine swings, hardest and softest (NE)
+const FADES = [1.5, 1.5, 1.7, 2.3, 3, 3.6, 4, 4.8, 6, 6.8, 9, 20];   // dB a second (NE)
+const TOUCHES = [[28, 40, 48, 60, 72, 84, 100], [0.085, 0.12, 0.15, 0.19, 0.22, 0.25, 0.3]];   // how long the hammer stays on, in parts of a swing (NE)
+// Each partial: at (times the note), fades (dB a second), push. push is how far it swings against the note, before the hammer has its say.
+function tine(m, hz, bell, dies) {   // dies: 1 as a real one's, less and the chime rings on
+  const up = Math.max(0, Math.min(1, (m - 28) / 73)), d = table(KEYS, FADES, m), low = Math.pow(2, (60 - m) / 24), own = ((m * 7919) % 97) / 97;   // own: each key its own, always the same
+  const high = 0.26 / (1 + Math.pow(2, (m - 66) / 6)) * Math.pow(10, -Math.max(0, 55 - m) * 0.55 / 20) / (0.82 * (1 - 0.45 * up)) * (1 - 0.45 * up) * bell, short = Math.pow(low, 0.3);
+  // The rod twice, a hair apart, as it is one prong of a fork: that is the slow movement in a long note. Then its three upper bends, the chime (NE).
+  return [{ at: 1, fades: d, push: 0.82 }, { at: 1 + (0.08 + 0.13 * own) / hz, fades: 1.9 * d, push: 0.09 },
+    { at: 7.15 + 0.3 * (own - 0.5), fades: 150 * dies / short + d, push: high * (3.9 + 1.5 * up) / 7.15 }, { at: 20.1, fades: 330 * dies / short + d, push: high * (3.6 + 7.4 * up) / 20.1 }, { at: 37.8, fades: 600 * dies / short + d, push: high * (1 + 9.8 * up) / 37.8 }];
+}
+// A steel string, plucked near its end and heard near its end. By guess: this is only to hear the pickup on something else.
+function string(m, hz) {
+  const d = 5 * Math.pow(2, (m - 52) / 24);
+  return Array.from({ length: 22 }, (_, i) => { const h = i + 1; return { at: h * Math.sqrt(1 + 0.00004 * h * h), fades: d * (1 + 0.35 * Math.sqrt(h) + 0.012 * h * h), push: 2.2 * Math.sin(Math.PI * h * 0.17) * Math.sin(Math.PI * h * 0.13) / (h * h) / (Math.sin(Math.PI * 0.17) * Math.sin(Math.PI * 0.13)) / 2.2 }; });
+}
+
+// What Voicing and Distance do. A string brings overtones of its own, so a little goes a long way. A tine is nearly pure and has only what the pickup
+// makes, so its dials reach further at the top. Both pass through the same place at 40% and 0,
+// where a real one's is: 0.38, by fitting four keys, which ran from 0.28 to 0.5. For a tine the purest is 0.5, so that is the bottom.
+const place = (c, wire) => wire ? { rest: 0.62 - 0.6 * c.voicing, near: Math.pow(1.9, c.distance) }
+  : { rest: c.voicing < 0.4 ? 0.5 - 0.3 * c.voicing : 0.38 * (1 - (c.voicing - 0.4) / 0.6), near: Math.pow(c.distance > 0 ? 3.8 : 2.4, c.distance) };
+
+// ===== THE INSTRUMENT =====
+const VOICES = 8, BELL = 6;
+function setup(lab, rate) {
+  const pair = () => ({ left: new Float32Array(128), right: new Float32Array(128) });
+  return { lab, rate, reverb: lab.reverb(), dry: pair(), block: 0, wave: new Float32Array(256), waveAt: -1, was: 0, newest: 0,
+    voices: Array.from({ length: VOICES }, () => ({ code: 0, on: false, midi: 0, hz: 0, swing: 1, modes: null, pickup: makePickup(), hit: 0, hitLong: 1, force: 0, held: false, damp: 0, through: 1, top: 0, level: 0 })) };
+}
+// A tine at 60% swings about as far as a real one played at a middling strength (jRhodes3d).
+function strike(v, code, c, fast) {
+  const m = Math.floor(code / 1000) % 1000, force = (code % 1000) / 999, wire = c.listen >= 0.5;
+  v.midi = m; v.hz = 440 * Math.pow(2, (m - 69) / 12);
+  const list = (wire ? string(m, v.hz) : tine(m, v.hz, c.bell * BELL * Math.max(1, Math.pow(c.bell / 0.4, 0.7)) * (0.12 + 0.88 * force), 1 / (1 + 2.5 * Math.max(0, c.bell - 0.4)))).filter(p => p.at * v.hz < 15000);
+  v.modes = makeModes(list.map(p => ({ at: p.at, lasts: 60 / p.fades, push: 1, back: 0, loud: p.push, knock: 0 })));   // struck alike, each heard by its own amount
+  const hard = wire ? 1.1 * table(KEYS, HARD, m) : table(KEYS, HARD, m), soft = table(KEYS, SOFT, m), swing = soft * Math.pow(hard / soft, Math.pow(force, wire ? 0.8 : 0.5));
+  v.wire = wire; v.swing = soft * Math.pow(hard / soft, 0.55); v.pickup.clear(); v.held = true; v.damp = 0; v.on = true; v.top = 1;
+  // The hammer: a push that rises and falls, shorter the harder it is hit. Its size is set so that the note itself swings as far as it should.
+  v.hitLong = Math.max(6, Math.round(fast * (wire ? 0.0009 : table(TOUCHES[0], TOUCHES[1], m) / v.hz) * (1.35 - 0.35 * force)));
+  let a = 0, b = 0; const w = TAU * v.hz / fast;
+  for (let i = 0; i < v.hitLong; i++) { const f = Math.sin(Math.PI * (i + 0.5) / v.hitLong); a += f * Math.cos(w * i); b += f * Math.sin(w * i); }
+  v.force = swing * fast / Math.sqrt(a * a + b * b) / (wire ? 1 : 0.9); v.hit = v.hitLong;
+  v.trim = (wire ? 0.6 : 1) * Math.pow(10, -(0.5 * Math.max(0, m - 66) - 0.08 * Math.max(0, 57 - m)) / 20);   // the ear hears the high ones loudest
+}
+function process(s, c, input, output, n) {
+  const fast = s.rate * OVER, { dry } = s, bypass = c.pickup < 0.5, opens = eased(30, s.rate);
+  dry.left.fill(0);
+  s.voices.forEach((v, i) => {
+    const code = Math.floor(c["note_" + (i + 1)] + 0.5);
+    if (code !== v.code) { v.code = code; if (code) { strike(v, code, c, fast); s.newest = i; } }
+    if (!v.on) return;
+    v.held = c["held_" + (i + 1)] >= 0.5;
+    v.damp += ((v.held ? 0 : 1) - v.damp) * (1 - Math.exp(-n / s.rate / 0.012));
+    v.modes.run(fast, { hz: v.hz, ring: 1 / (1 + 14 * v.damp * Math.pow(2, (v.midi - 60) / 30)) });
+    v.pickup.run(fast, { ...place(c, v.wire), hz: v.hz, swing: v.swing });
+    let most = 0;
+    for (let j = 0; j < n; j++) {
+      let y = 0, x = 0;
+      for (let o = 0; o < OVER; o++) { v.modes.put(v.hit > 0 ? v.force * Math.sin(Math.PI * (v.hit-- - 0.5) / v.hitLong) : 0); x = v.modes.heard; y = v.pickup.tick(x); }
+      v.through += ((bypass ? 0 : 1) - v.through) * opens;
+      const out = v.trim * (y * v.through + 0.141 * x / v.swing * (1 - v.through));   // without it: only where the metal is
+      dry.left[j] += out; most = Math.max(most, Math.abs(x));
+      if (i === s.newest) { if (s.waveAt < 0 && s.was <= 0 && x > 0) s.waveAt = 0; if (s.waveAt >= 0 && s.waveAt < 1024) { if (s.waveAt % 4 === 0) s.wave[s.waveAt / 4] = out; s.waveAt++; } s.was = x; }
+    }
+    v.level += (most - v.level) * (most > v.level ? 1 : 0.1);
+    if (most < 1e-5 && v.hit <= 0) v.on = false;
+  });
+  for (let j = 0; j < n; j++) dry.right[j] = dry.left[j];
+  const room = s.reverb.set({ type: 3, decay: 1 }).run(dry), ceiling = x => { const a = Math.abs(x); return a <= 0.7 ? x : Math.sign(x) * (0.7 + 0.28 * Math.tanh((a - 0.7) / 0.28)); };
+  for (let j = 0; j < n; j++) { output.left[j] = ceiling(1.1 * (dry.left[j] + room.left[j] * c.space)); output.right[j] = ceiling(1.1 * (dry.right[j] + room.right[j] * c.space)); }
+  if (s.block++ % 10) return;
+  const v = s.voices[s.newest];
+  s.lab.show("state", { rest: v.pickup.rest, reach: v.on ? v.level * v.pickup.near : 0, sounding: s.voices.filter(q => q.on && q.held).map(q => q.midi) });
+  if (s.waveAt >= 1024) { s.lab.show("wave", s.wave.slice()); s.waveAt = -1; }
+}
+</script>
+
+<!-- ===== NOTES =====
+  Sketch 2, 25 Dec 2026: the tine's dials reach further, and Bell is dimmed for the string, where it does nothing. The string is sketch 1's, sample for sample.
+  Sketch 1, 25 Dec 2026. Both liked by ear, the string most. "Tine" is a working name.
+  What it is for: to hear whether a pickup is worth having as a part. The pickup is makePickup. In front of it, makeModes (the bell's set of modes) as a
+    struck tine or a plucked string.
+  From NACHTEULE by swtdr34mz (GPL-3.0-or-later, 2026), and to be credited wherever this goes: the order of things (modes, then a magnet's field, then its
+    rate of change, then a dull coil), how far a tine swings on each key, its decays, the pitches of its chime, how long the hammer stays on. open-starter is
+    AGPL-3.0, which may be combined with it. Nothing is copied line for line.
+  Measured against jRhodes3d by Jeff Learman (1977 Mark I Stage 73, CC BY 4.0, credit it): the pickup's position, and how the chime grows with force. No recording is in it.
+  By guess: the string, Bell's range, Space.
+  Left out: the hammer feeling the tine, sympathetic ringing, key noise, vibrato, drive.
+-->
+</body>
+</html>
