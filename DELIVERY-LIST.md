@@ -4,8 +4,8 @@
 
 | Instrument | What it is | Now | What's left |
 |---|---|---|---|
-| **Fence Wire** | Plucked strings that learn a theme | Sketch 15 | MIDI notes, then a plugin |
-| **Wind** | A duduk | Sketch 8, mature | MIDI notes, then a plugin |
+| **Fence Wire** | Plucked strings that learn a theme | `fence-wire/SKETCH-fence-wire-v15.html` | MIDI notes, then a plugin |
+| **Wind** | A duduk | `wind/SKETCH-wind-v8.html`, mature | MIDI notes, then a plugin |
 | **Tine** | Electric piano and electric string, through one pickup | Sketch 2 | Its parts into the library, more punch on a hard hit, key noise, MIDI notes, then a plugin |
 | **Brass** | Lips, a tube and a bell | Not started | A first sketch, one note |
 
