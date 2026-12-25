@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en">
+<!-- Records real sounds to measure, so the physics starts from something real (rule 8, claude/REFERENCE-sound-details.md). Open in Chrome.
+     To add an instrument, add a set to SETS. Nothing else needs changing. -->
+<head>
+<meta charset="UTF-8">
+<title>Capture</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@1c27bb1eb8cc854f20dc14a3f42a8c1f5b967d20/source/library/rumination-lab/page/lab.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@1c27bb1eb8cc854f20dc14a3f42a8c1f5b967d20/source/library/rumination-lab/sketch/sketch.css">
+<script src="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@1c27bb1eb8cc854f20dc14a3f42a8c1f5b967d20/source/library/rumination-lab/page/parts/strips.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@1c27bb1eb8cc854f20dc14a3f42a8c1f5b967d20/source/library/rumination-lab/page/lab.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@1c27bb1eb8cc854f20dc14a3f42a8c1f5b967d20/source/library/rumination-lab/sketch/sound.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@1c27bb1eb8cc854f20dc14a3f42a8c1f5b967d20/source/library/rumination-lab/sketch/lab-sketch.js"></script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@1c27bb1eb8cc854f20dc14a3f42a8c1f5b967d20/source/library/rumination-lab/vintage/vintage.css">
+<script src="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@1c27bb1eb8cc854f20dc14a3f42a8c1f5b967d20/source/library/rumination-lab/vintage/strips.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@1c27bb1eb8cc854f20dc14a3f42a8c1f5b967d20/source/library/rumination-lab/vintage/vintage.js"></script>
+<style>
+  .cap-desk { display: grid; grid-template-columns: 400px 1fr; gap: 16px; }
+  .cap-left { display: grid; gap: 16px; grid-template-rows: auto 1fr; }
+  .cap-desk .pane { padding: 16px 24px; }
+  .cap-field { display: block; font: 600 19px/26px "Barlow Semi Condensed", sans-serif; margin-bottom: 10px; }
+  .cap-field select, .cap-field input { width: 100%; font: 500 18px "Barlow Semi Condensed", sans-serif; padding: 6px 8px; border-radius: 4px; border: 1px solid #5d4a2c; background: #14100b; color: #f2e6c9; box-sizing: border-box; }
+  .cap-list { list-style: none; margin: 0; padding: 0; } .cap-list li { font: 600 20px/34px "Barlow Semi Condensed", sans-serif; color: #c9b78f; padding: 0 10px; border-radius: 4px; cursor: pointer; display: flex; justify-content: space-between; }
+  .cap-list li.cap-now { background: #5d4a2c; color: #fff1cf; } .cap-good { color: #a8dc8c; } .cap-bad { color: #ff7a5c; }
+  .cap-foot { display: flex; align-items: center; gap: 28px; padding-top: 16px; } .cap-foot .key-ctrl .key-label { font: 600 19px/24px "Barlow Semi Condensed", sans-serif; color: #f2e6c9; text-transform: none; letter-spacing: 0.04em; }
+  .cap-sets { margin-left: auto; display: flex; gap: 10px; } .cap-sets button { font: 600 20px "Barlow Semi Condensed", sans-serif; padding: 10px 20px; border-radius: 6px; border: 1px solid #8a6a33; background: #2f2a22; color: #f2e6c9; cursor: pointer; } .cap-sets button.cap-on { background: #ffb53a; color: #1a1206; }
+</style>
+</head>
+<body>
+<div class="panel" id="panel" style="width: 1500px;">
+  <div class="panel-header"><div class="subbrand" style="justify-self:start;">Real sounds to measure</div><div class="nameplate">Capture</div><div class="subbrand" style="justify-self:end;">Rumination Lab</div></div>
+  <div class="cap-desk">
+    <div class="cap-left">
+      <section class="pane cream">
+        <label class="cap-field">Input<select id="device"><option>Press Record to open the microphone</option></select></label>
+        <label class="cap-field" style="margin:0">Mic and distance<input id="mic" value="SM58, 5 cm, a little to one side"></label>
+      </section>
+      <section class="pane dark"><ul class="cap-list" id="list"></ul></section>
+    </div>
+    <div class="display"><canvas id="screen" width="2040" height="1240" style="width:100%;height:100%"></canvas></div>
+  </div>
+  <div class="cap-foot"><div id="keys" style="display:flex;gap:18px"></div><div class="cap-sets" id="sets"></div></div>
+</div>
+<script>
+// ===== WHAT IS RECORDED ===== do: the words on the screen. go: [seconds, how hard 0 to 1], joined by lines, for the curve to follow.
+// kind: level (sets the gain, and which input), room (say nothing), sound, or small (quiet by nature).
+const slow = top => [[0, 0], [0.5, 0], [5.5, top], [7.5, top], [7.7, 0], [8.5, 0]];
+const quick = [[0, 0], [0.5, 0], [0.55, 0.35], [1.7, 0.35], [1.75, 0], [3, 0], [3.05, 0.65], [4.2, 0.65], [4.25, 0], [5.5, 0], [5.55, 1], [6.7, 1], [6.75, 0], [7.5, 0]];
+const taps = [[0, 0], ...[0, 1, 2, 3, 4].flatMap(i => [[0.8 + 1.4 * i, 0], [0.82 + 1.4 * i, 0.5], [1.3 + 1.4 * i, 0.5], [1.32 + 1.4 * i, 0]]), [8, 0]];
+const fade = [[0, 0], [0.5, 0], [0.7, 0.9], [1.8, 0.9], [6.8, 0], [8, 0]];
+const steady = [[0, 0], [0.4, 0], [0.8, 1], [3.6, 1], [3.8, 0], [4, 0]], nothing = [[0, 0], [5, 0]];
+const ROOM = { name: "Room", kind: "room", do: "Silence. Sit still, like you're hiding", go: nothing };
+const SETS = {
+  Lips: [
+    { name: "Level", kind: "level", do: "“BRRRRR”. No voice. Your loudest, fattest buzz, like a motorbike ticking over", go: steady }, ROOM,
+    { name: "Build, soft", kind: "sound", do: "“fff-brrr”. No voice. Air, then a small lazy buzz, like a sleepy bee", go: slow(0.4) },
+    { name: "Build, medium", kind: "sound", do: "“fff-BRRR”. No voice. Air, then a fuller buzz, like an electric razor", go: slow(0.7) },
+    { name: "Build, hard", kind: "sound", do: "“fff-BRRRRR”. No voice. Air, then your biggest buzz, like the motorbike pulling away", go: slow(1) },
+    { name: "Quick starts", kind: "sound", do: "“Brr. Brrr. BRRRR.” No voice. Three buzzes, each louder, like a phone on a table", go: quick },
+    { name: "Dying away", kind: "sound", do: "“BRRRrrr-r-r-fff”. No voice. A big buzz running out, like an engine stalling", go: fade },
+    { name: "Air only", kind: "small", do: "“ffffff”. Only air, no buzz, like a slow puncture", go: slow(0.8) },
+    { name: "Lips close, part", kind: "small", do: "“puh”. No voice, no hum. Lips shut, then open, five times, like a fish", go: taps }
+  ],
+  "Lips into tube": [
+    { name: "Level", kind: "level", do: "Buzz into the flute's body, no head joint, as hard as you ever will", go: steady }, ROOM,
+    { name: "Build 1", kind: "sound", do: "Air first. Follow the curve up until the tube takes the note, and hold", go: slow(0.7) },
+    { name: "Build 2", kind: "sound", do: "The same again", go: slow(0.7) }, { name: "Build, hard", kind: "sound", do: "The same, all the way up", go: slow(1) },
+    { name: "Quick starts", kind: "sound", do: "Three notes, straight in: soft, medium, hard", go: quick }, { name: "Dying away", kind: "sound", do: "Straight in, then let the breath run out slowly", go: fade }
+  ],
+  Flute: [
+    { name: "Level", kind: "level", do: "A low note, as loud as you ever will", go: steady }, ROOM,
+    { name: "Low, breath start", kind: "sound", do: "Low note, no tongue. Air first, follow the curve up, and hold. No vibrato", go: slow(0.6) },
+    { name: "Low, tongued", kind: "sound", do: "Low note, tongued three times: soft, medium, hard", go: quick },
+    { name: "Middle, breath start", kind: "sound", do: "Middle note, no tongue. Follow the curve up, and hold", go: slow(0.6) },
+    { name: "Middle, tongued", kind: "sound", do: "Middle note, tongued three times: soft, medium, hard", go: quick },
+    { name: "Jump up", kind: "sound", do: "Low note, blown harder and harder until it jumps the octave", go: slow(1) },
+    { name: "Air only", kind: "small", do: "Air across the hole, never letting the note speak", go: slow(0.7) }
+  ]
+};
+
+// ===== THE PAGE =====
+const RATE = 48000, el = id => document.getElementById(id), canvas = el("screen"), g = canvas.getContext("2d"), W = canvas.width, H = canvas.height;
+const c = Lab.controls([
+  { id: "record", name: "Record", kind: "trigger", help: "Counts two beats, then records this take and stops by itself. Space" },
+  { id: "hear", name: "Hear it", kind: "trigger", help: "Plays the take that is chosen. P" },
+  { id: "keep", name: "Next", kind: "trigger", help: "Goes to the next take, keeping this one as it is. N" },
+  { id: "save", name: "Save", kind: "trigger", help: "Saves every take in this set as one WAV, with what each one is written inside. S" }]);
+let set = "Lips", at = 0, state = "idle", waited = 0, buffer = [], got = 0, context = null, stream = null, source = null, tap = null, channel = -1, peaks = [], now = -99, trouble = "", said = "", settings = {}, saved = true, playing = null;
+const taken = Object.fromEntries(Object.keys(SETS).map(k => [k, []]));   // for each set, its takes: { sound, bad, note, channel }
+const take = () => SETS[set][at], mine = () => taken[set][at], long = t => t.go[t.go.length - 1][0], db = x => 20 * Math.log10(x + 1e-9);
+const hard = (t, s) => { const p = t.go; let i = 0; while (i < p.length - 2 && p[i + 1][0] <= s) i++; const [a, x] = p[i], [b, y] = p[i + 1]; return x + (y - x) * Math.max(0, Math.min(1, (s - a) / (b - a))); };
+
+// The microphone, with everything the browser would do to a voice turned off.
+async function open(id) {
+  trouble = "";
+  try {
+    stream?.getTracks().forEach(t => t.stop());
+    const ask = { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: { ideal: 8 }, ...(id ? { deviceId: { exact: id } } : {}) };
+    stream = await navigator.mediaDevices.getUserMedia({ audio: ask });
+    const inputs = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === "audioinput" && !["default", "communications"].includes(d.deviceId)), track = stream.getAudioTracks()[0], m6 = inputs.find(d => /\bM6\b|MOTU/i.test(d.label));
+    if (!id && m6 && track.getSettings().deviceId !== m6.deviceId) return open(m6.deviceId);
+    settings = track.getSettings();
+    el("device").replaceChildren(...inputs.map(d => new Option(d.label || "Microphone", d.deviceId, false, d.deviceId === settings.deviceId)));
+    if (!context) {
+      context = new AudioContext({ sampleRate: RATE });
+      const code = `registerProcessor("tap", class extends AudioWorkletProcessor { constructor() { super(); this.b = []; this.n = 0; } process([input]) { if (input.length) { this.b.push(input.map(x => x.slice())); if (++this.n === 8) { this.port.postMessage(this.b); this.b = []; this.n = 0; } } return true; } });`;
+      await context.audioWorklet.addModule("data:text/javascript;charset=utf-8," + encodeURIComponent(code));
+      tap = new AudioWorkletNode(context, "tap", { numberOfOutputs: 1, channelCountMode: "max", channelInterpretation: "discrete" });
+      tap.port.onmessage = e => e.data.forEach(heard);
+      tap.connect(context.destination);   // silent: it only keeps it running
+    }
+    await context.resume();
+    source?.disconnect(); source = context.createMediaStreamSource(stream); source.connect(tap);
+    track.onended = () => { trouble = "The microphone went away. Press Record to open it again"; stream = null; if (state !== "idle") state = "idle"; };
+    if (["echoCancellation", "noiseSuppression", "autoGainControl"].some(k => settings[k] === true)) trouble = "This input is still being cleaned up by the browser. Don't use it";
+    return true;
+  } catch (e) { stream = null; trouble = e.name === "NotAllowedError" ? "Chrome isn't allowed the microphone. Allow it in the address bar, and on the Mac in System Settings, Privacy, Microphone" : "No microphone: " + e.message; return false; }
+}
+function heard(block) {   // 128 samples of every input
+  const n = block[0].length;
+  block.forEach((x, k) => { let p = 0; for (const v of x) p = Math.max(p, Math.abs(v)); peaks[k] = Math.max(p, (peaks[k] ?? 0) * 0.985); });
+  peaks.length = block.length;
+  if (state === "counting") { waited += n; if (waited >= 2 * RATE) { state = "recording"; buffer = []; got = 0; } }
+  else if (state === "recording") { buffer.push(block); got += n; if (got >= long(take()) * RATE) finish(); }
+}
+const loudest = (x, part = 0.05) => { let most = 0; const n = Math.floor(part * RATE); for (let i = 0; i + n <= x.length; i += n) { let e = 0; for (let k = 0; k < n; k++) e += x[i + k] ** 2; most = Math.max(most, Math.sqrt(e / n)); } return most; };
+function finish() {
+  state = "idle";
+  const t = take(), sides = buffer[0].length, all = Array.from({ length: sides }, (_, k) => { const x = new Float32Array(got); let i = 0; for (const b of buffer) { if (b[k]) x.set(b[k], i); i += 128; } return x; });
+  if (t.kind === "level" || channel < 0 || channel >= sides) channel = all.map(x => loudest(x)).reduce((best, v, k, a) => v > a[best] ? k : best, 0);
+  const sound = all[channel], most = sound.reduce((p, v) => Math.max(p, Math.abs(v)), 0), top = db(most), room = SETS[set].findIndex(x => x.kind === "room"), quiet = taken[set][room]?.sound, over = quiet ? db(loudest(sound)) - db(loudest(quiet)) : 99;
+  let note = `Peak ${top.toFixed(0)} dB`, bad = false;
+  if (most > 0.98) { bad = true; note = "Too loud, it clipped. Turn the gain down and do Level again"; }
+  else if (t.kind === "level" && top < -20) { bad = true; note += `. Too quiet: turn the gain up about ${Math.round(-12 - top)} dB and go again`; }
+  else if (t.kind === "level" && top > -5) { bad = true; note += ". Too close to the top: turn the gain down a little and go again"; }
+  else if (t.kind === "level") note += `, on input ${channel + 1}. Good. Leave the gain alone now`;
+  else if (t.kind === "room") { const r = db(loudest(sound)); bad = r > -45; note = bad ? `Something is making noise (${r.toFixed(0)} dB). Go again, or press Next to keep it` : `Quiet: ${r.toFixed(0)} dB`; }
+  else if (over < (t.kind === "small" ? 3 : 12)) { bad = true; note += `, only ${over.toFixed(0)} dB over the room. Go again closer, or press Next to keep it`; }
+  else note += quiet ? `, ${over.toFixed(0)} dB over the room. Good` : ". Good";
+  taken[set][at] = { sound, bad, note, channel }; said = note; saved = false; buffer = [];
+  if (!bad && at < SETS[set].length - 1) { said = `${t.name}: ${note}`; at++; }
+  list();
+}
+async function record() {
+  playing?.stop(); playing = null;
+  if (state !== "idle") { state = "idle"; said = "Stopped. Nothing was kept"; return; }
+  if (!stream && !(await open())) return;
+  waited = 0; said = ""; state = "counting";
+}
+function hear() {
+  if (playing) { playing.stop(); playing = null; return; }
+  const done = mine() ?? taken[set][at - 1]; if (!done || !context || state !== "idle") return;
+  const b = context.createBuffer(1, done.sound.length, RATE); b.copyToChannel(done.sound, 0);
+  playing = context.createBufferSource(); playing.buffer = b; playing.connect(context.destination); playing.onended = () => { playing = null; }; playing.start();
+}
+// One WAV, 24 bit, the takes end to end. Where each begins is marked, and all that is known about it is written in the file's comment.
+function save() {
+  const kept = SETS[set].map((t, i) => ({ t, x: taken[set][i] })).filter(k => k.x);
+  if (!kept.length) { said = "Nothing to save yet"; return; }
+  let begin = 0;
+  const marks = kept.map(({ t, x }) => { const m = { name: t.name, kind: t.kind, begin, length: x.sound.length, input: x.channel + 1, bad: x.bad, note: x.note, guide: t.go }; begin += x.sound.length; return m; });
+  const when = new Date(), about = JSON.stringify({ capture: 1, set, when: when.toISOString(), mic: el("mic").value, device: el("device").selectedOptions[0]?.text, deviceRate: settings.sampleRate, rate: RATE, takes: marks }), utf = s => new TextEncoder().encode(s);
+  const u32 = n => new Uint8Array(new Uint32Array([n]).buffer), u16 = n => new Uint8Array(new Uint16Array([n]).buffer), join = parts => { const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0)); let i = 0; for (const p of parts) { out.set(p, i); i += p.length; } return out; };
+  const chunk = (id, body) => join([utf(id), u32(body.length), body, new Uint8Array(body.length % 2)]);
+  const data = new Uint8Array(begin * 3); let j = 0;
+  for (const { x } of kept) for (const v of x.sound) { const q = Math.round(Math.max(-1, Math.min(1, v)) * 8388607); data[j++] = q & 255; data[j++] = q >> 8 & 255; data[j++] = q >> 16 & 255; }
+  const body = join([utf("WAVE"), chunk("fmt ", join([u16(1), u16(1), u32(RATE), u32(RATE * 3), u16(3), u16(24)])), chunk("data", data),
+    chunk("cue ", join([u32(marks.length), ...marks.flatMap((m, i) => [u32(i + 1), u32(m.begin), utf("data"), u32(0), u32(0), u32(m.begin)])])),
+    chunk("LIST", join([utf("adtl"), ...marks.map((m, i) => chunk("labl", join([u32(i + 1), utf(m.name), new Uint8Array(1)])))])), chunk("LIST", join([utf("INFO"), chunk("ICMT", join([utf(about), new Uint8Array(1)]))]))]);
+  const two = n => String(n).padStart(2, "0"), a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([chunk("RIFF", body)], { type: "audio/wav" }));
+  a.download = `capture-${set.toLowerCase().replace(/ /g, "-")}-${when.getFullYear()}${two(when.getMonth() + 1)}${two(when.getDate())}-${two(when.getHours())}${two(when.getMinutes())}.wav`;
+  a.click(); saved = true; said = `Saved ${a.download} in Downloads`;
+}
+function list() {
+  el("list").replaceChildren(...SETS[set].map((t, i) => { const li = document.createElement("li"), x = taken[set][i], mark = document.createElement("span"); li.append(t.name, mark); if (x) { mark.textContent = x.bad ? "again?" : "done"; mark.className = x.bad ? "cap-bad" : "cap-good"; } li.classList.toggle("cap-now", i === at); li.onclick = () => { if (state === "idle") { at = i; said = x?.note ?? ""; list(); } }; return li; }));
+  el("sets").replaceChildren(...Object.keys(SETS).map(k => { const b = document.createElement("button"); b.textContent = k; b.classList.toggle("cap-on", k === set); b.onclick = () => { if (state !== "idle") return; set = k; at = 0; channel = -1; said = ""; list(); b.blur(); }; return b; }));
+}
+const next = () => { if (state === "idle" && at < SETS[set].length - 1) { at++; said = ""; list(); } };
+for (const [id, symbol, act] of [["record", "rec", record], ["hear", "play", hear], ["keep", "n1", next], ["save", "eject", save]]) {
+  const k = Lab.key(c[id], { symbol: id === "keep" ? "rtz" : symbol, width: 96, lit: () => c[id].isOn() || (id === "record" && state !== "idle") || (id === "hear" && !!playing) });
+  if (id === "keep") k.el.querySelector(".key-face").style.transform = "scaleX(-1)";   // back to the start, the other way round
+  el("keys").append(k.el); c[id].valueChangedEvent.addListener(() => { if (c[id].isOn()) act(); }); c[id].face = k;
+}
+window.addEventListener("keydown", e => {
+  if (e.target.matches("input, select") || e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
+  const act = { " ": record, p: hear, n: next, s: save }[e.key.toLowerCase()]; if (act) { e.preventDefault(); act(); }
+});
+el("device").addEventListener("change", e => { if (state === "idle") { channel = -1; open(e.target.value); } });
+window.addEventListener("beforeunload", e => { if (!saved) e.preventDefault(); });
+
+// ===== THE SCREEN =====
+const print = (text, x, y, size, colour, align = "left") => { g.font = `600 ${size}px "Barlow Semi Condensed", sans-serif`; g.fillStyle = colour; g.textAlign = align; g.fillText(text, x, y); };
+function wrapped(text, x, y, size, colour, wide) { g.font = `600 ${size}px "Barlow Semi Condensed", sans-serif`; let line = ""; for (const word of text.split(" ")) { if (g.measureText(line + word).width > wide) { print(line, x, y, size, colour); y += size * 1.2; line = ""; } line += word + " "; } print(line, x, y, size, colour); }
+function draw() {
+  requestAnimationFrame(draw);
+  const t = take(), L = 60, R = W - 60, TOP = 330, LOW = 900, all = long(t), X = s => L + (R - L) * s / all, Y = v => LOW - 20 - v * (LOW - TOP - 60), s = state === "recording" ? got / RATE : 0;
+  g.fillStyle = "#0c0f10"; g.fillRect(0, 0, W, H);
+  print(`${at + 1}. ${t.name}`, L, 90, 64, "#ffb53a");
+  print(state === "recording" ? `Recording ${(all - s).toFixed(1)}` : state === "counting" ? `In ${Math.max(1, Math.ceil(2 - waited / RATE))}` : "", R, 90, 64, state === "recording" ? "#ff7a5c" : "#fff1cf", "right");
+  wrapped(t.do, L, 170, 52, "#f2e6c9", R - L);
+  g.strokeStyle = "#2b3133"; g.lineWidth = 3; g.strokeRect(L, TOP, R - L, LOW - TOP);
+  const done = mine();
+  if (done && state === "idle") { g.fillStyle = "rgba(111,207,230,0.6)"; const x = done.sound, wide = R - L, step = x.length / wide; for (let i = 0; i < wide; i += 2) { let p = 0; for (let k = Math.floor(i * step); k < (i + 2) * step && k < x.length; k += 3) p = Math.max(p, Math.abs(x[k])); const h = Math.max(1, p * (LOW - TOP) / 2); g.fillRect(L + i, (TOP + LOW) / 2 - h, 2, 2 * h); } }
+  if (t.kind === "room") print("Nothing to do but wait", (L + R) / 2, (TOP + LOW) / 2, 48, "#a8997a", "center");
+  else {
+    g.beginPath(); t.go.forEach(([a, v]) => g.lineTo(X(a), Y(v))); g.strokeStyle = "#ffb53a"; g.lineWidth = 9; g.lineJoin = "round"; g.stroke();
+    print("Harder", L + 16, TOP + 46, 36, "#a8997a"); print("Nothing", L + 16, LOW - 34, 36, "#a8997a");
+  }
+  if (state === "recording") { g.strokeStyle = "#ff7a5c"; g.lineWidth = 5; g.beginPath(); g.moveTo(X(s), TOP); g.lineTo(X(s), LOW); g.stroke(); if (t.kind !== "room") { g.fillStyle = "#fff1cf"; g.beginPath(); g.arc(X(s), Y(hard(t, s)), 22, 0, 7); g.fill(); } }
+  // The meter: the loudest input, or the one Level settled on. Green is where Level's loudest should land.
+  const p = channel >= 0 && channel < peaks.length ? peaks[channel] : Math.max(0, ...peaks), M = v => L + 180 + (R - L - 180) * Math.max(0, Math.min(1, (v + 60) / 60)), level = db(p);
+  print(channel >= 0 ? `Input ${channel + 1}` : "Input", L, 988, 40, "#c9b78f");
+  g.fillStyle = "#1a1d1e"; g.fillRect(M(-60), 950, M(0) - M(-60), 50); g.fillStyle = "rgba(168,220,140,0.3)"; g.fillRect(M(-20), 950, M(-5) - M(-20), 50);
+  g.fillStyle = level > -1 ? "#ff7a5c" : "#6fcfe6"; g.fillRect(M(-60), 960, Math.max(0, M(level) - M(-60)), 30);
+  for (const v of [-60, -40, -20, -5]) print(v + " dB", M(v), 1040, 30, "#a8997a", v === -60 ? "left" : "center");
+  wrapped(trouble || (state !== "idle" ? "Follow the dot. Space stops it" : said) || (!stream ? "Plug the mic into the M6 and press Space. Chrome asks to use it the first time" : done ? done.note + ". Space records it again" : "Space to record"), L, 1125, 46, trouble || /again|clipped|Too /.test(said) ? "#ff7a5c" : "#a8dc8c", R - L);
+  c.record.face.show(); c.hear.face.show();
+}
+document.querySelectorAll(".pane").forEach(p => Vintage.screws(p, { size: 15 }));
+list(); document.fonts.ready.then(draw);
+Lab.fit(el("panel"), 40, 40);
+</script>
+</body>
+</html>
