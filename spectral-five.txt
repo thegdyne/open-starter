@@ -1,0 +1,151 @@
+==> spectral-five dea66eb, 26 Dec 16:10
+HEAD is now at dea66eb 0.2.1: its version everywhere a release has it, and the Mac zip's script [package]
+==> Building the test host
+HEAD is now at dcc5c59 Library: Tape Echo and Crush, from Noise Engine [skip ci]
+-- Configuring juceaide
+-- Building juceaide
+-- Exporting juceaide
+-- Testing juceaide
+-- Finished setting up juceaide
+-- Configuring done (0.4s)
+-- Generating done (0.0s)
+-- Build files have been written to: ~/src/open-starter-auto/Builds/play-test
+[0/2] Re-checking globbed directories...
+ninja: no work to do.
+HEAD is now at dea66eb 0.2.1: its version everywhere a release has it, and the Mac zip's script [package]
+==> Building the unit tests
+-- Version: 0.2.1
+-- CMake version: 4.5.1
+-- CMAKE_BUILD_TYPE: Release
+-- Compiler: AppleClang 21.0.0.21000401
+-- System: Darwin arm64
+-- Generator: Ninja
+-- CPM: Adding package Catch2@3.8.1 (v3.8.1)
+-- Configuring juceaide
+-- Building juceaide
+-- Exporting juceaide
+-- Testing juceaide
+-- Finished setting up juceaide
+-- Building CLAP with CLAP_CXX_STANDARD=17
+-- CLAP version: 1.2.7
+-- Creating CLAP Pamplejuce_CLAP from Pamplejuce
+-- Setting Misbehaviour handler level to 'Ignore'
+-- Setting Checking handler level to 'Minimal'
+-- Setting event resolution to 0 samples (no sample-accurate automation)
+-- Setting "Always split block" to OFF
+-- Setting "Use JUCE parameter ranges" to OFF
+-- Copy After Build
+-- Configuring done (1.8s)
+-- Generating done (0.2s)
+-- Build files have been written to: ~/src/spectral-five-auto/Builds/local
+[0/2] Re-checking globbed directories...
+ninja: no work to do.
+==> Unit tests
+Randomness seeded to: 191898291
+===============================================================================
+All tests passed (139925 assertions in 120 test cases)
+
+Filters: [.write-controls-doc] [.write-controls-doc]
+Randomness seeded to: 2053370298
+===============================================================================
+All tests passed (2 assertions in 1 test case)
+
+==> docs/CONTROLS.md is up to date
+==> Building and installing the plugin
+==> Building dea66eb 0.2.1: its version everywhere a release has it, and the Mac zip's script [package]
+-- Version: 0.2.1
+-- CMake version: 4.5.1
+-- CMAKE_BUILD_TYPE: Release
+-- Compiler: AppleClang 21.0.0.21000401
+-- System: Darwin arm64
+-- Generator: Ninja
+-- CPM: Adding package Catch2@3.8.1 (v3.8.1)
+-- Configuring juceaide
+-- Building juceaide
+-- Exporting juceaide
+-- Testing juceaide
+-- Finished setting up juceaide
+-- Building CLAP with CLAP_CXX_STANDARD=17
+-- CLAP version: 1.2.7
+-- Creating CLAP Pamplejuce_CLAP from Pamplejuce
+-- Setting Misbehaviour handler level to 'Ignore'
+-- Setting Checking handler level to 'Minimal'
+-- Setting event resolution to 0 samples (no sample-accurate automation)
+-- Setting "Always split block" to OFF
+-- Setting "Use JUCE parameter ranges" to OFF
+-- Copy After Build
+-- Configuring done (1.6s)
+-- Generating done (0.2s)
+-- Build files have been written to: ~/src/spectral-five-auto/Builds/local
+[0/2] Re-checking globbed directories...
+[1/2] Building VST3 manifest helper for Pamplejuce
+-- Configuring done (0.0s)
+-- Generating done (0.0s)
+-- Build files have been written to: ~/src/spectral-five-auto/Builds/local/vst3_helpers/Pamplejuce
+ninja: no work to do.
+==> Installed ~/Library/Audio/Plug-Ins/Components/Spectral Five.component
+==> Installed ~/Library/Audio/Plug-Ins/VST3/Spectral Five.vst3
+==> Running auval aumf Spc5 Rmlb (try 1)
+==> PASS. Quit and reopen your DAW to load the new build.
+==> Play tests
+==> Building the test host
+[0/2] Re-checking globbed directories...
+ninja: no work to do.
+==> Playing Spectral Five, installed 24 Dec 18:46, 1 script(s) of its own
+Spectral Five 0.2.1, AudioUnit, 26 Dec 2026 4:10:19pm
+      Every plugin: opens, and drums come through
+PASS  Every plugin: opens, and drums come through
+      Every plugin: any sample rate and block size
+PASS  Every plugin: any sample rate and block size
+      Every plugin: play, stop, cycle, jump, tempo, meter
+PASS  Every plugin: play, stop, cycle, jump, tempo, meter
+      Every plugin: each control, end to end
+PASS  Every plugin: each control, end to end
+      Every plugin: controls thrown about at once
+PASS  Every plugin: controls thrown about at once
+      Every plugin: a project saved and opened again
+PASS  Every plugin: a project saved and opened again
+        note: switches not saved, fine if they are only presses: Freeze
+      Every plugin: a project loaded while it is playing
+PASS  Every plugin: a project loaded while it is playing
+        note: turned off: nothing; the project is 1 KB
+
+7 passed, 0 failed
+==> ALL PASSED
+==> Making the release zip
+-- Version: 0.2.1
+-- CMake version: 4.5.1
+-- CMAKE_BUILD_TYPE: Release
+-- Compiler: AppleClang 21.0.0.21000401
+-- System: Darwin arm64
+-- Generator: Ninja
+-- CPM: Adding package Catch2@3.8.1 (v3.8.1)
+-- Configuring juceaide
+-- Building juceaide
+-- Exporting juceaide
+-- Testing juceaide
+-- Finished setting up juceaide
+-- Building CLAP with CLAP_CXX_STANDARD=17
+-- CLAP version: 1.2.7
+-- Creating CLAP Pamplejuce_CLAP from Pamplejuce
+-- Setting Misbehaviour handler level to 'Ignore'
+-- Setting Checking handler level to 'Minimal'
+-- Setting event resolution to 0 samples (no sample-accurate automation)
+-- Setting "Always split block" to OFF
+-- Setting "Use JUCE parameter ranges" to OFF
+-- Copy After Build
+-- INTEL IPP FOUND at ~/src/spectral-five-auto/Builds/package/_deps/ipp_include-src
+-- Configuring done (1.9s)
+-- Generating done (0.2s)
+-- Build files have been written to: ~/src/spectral-five-auto/Builds/package
+[0/2] Re-checking globbed directories...
+[1/2] Building VST3 manifest helper for Pamplejuce
+-- Configuring done (0.0s)
+-- Generating done (0.0s)
+-- Build files have been written to: ~/src/spectral-five-auto/Builds/package/vst3_helpers/Pamplejuce
+ninja: no work to do.
+Builds/package/zip/AU/Spectral Five.component: replacing existing signature
+Builds/package/zip/VST3/Spectral Five.vst3: replacing existing signature
+Builds/package/zip/Standalone/Spectral Five.app: replacing existing signature
+PACKAGED: ~/Desktop/Spectral Five-0.2.1-macOS.zip, 144M, edb9aeacaaea91b7b082eb8f344d4d05a018b7e9b0db05235562be54dcab7d66
+==> ALL PASSED: dea66eb 0.2.1: its version everywhere a release has it, and the Mac zip's script [package]
