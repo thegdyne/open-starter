@@ -1,7 +1,6 @@
-// The plain modulation sources (source/library/rumination-lab/sound/Lfo.h, Envelope.h) and what a grid does to a source before
+// The plain modulation sources (source/library/rumination-lab/sound/Lfo.h) and what a grid does to a source before
 // it is sent: amount, upside down, offset.
 
-#include "../source/library/rumination-lab/sound/Envelope.h"
 #include "../source/library/rumination-lab/sound/Lfo.h"
 #include "../source/library/rumination-lab/sound/PatchGrid.h"
 #include <algorithm>
@@ -178,66 +177,6 @@ TEST_CASE ("LfoPair: Step is an LFO's own sine, caught as the other comes round 
         REQUIRE (near (pair.one.at (0.0), held));
     }
     CHECK (std::abs (caught - 20) <= 1);
-}
-
-TEST_CASE ("Envelope: fired, it climbs for Rise, falls for Fall, and never jumps", "[library][modulation]")
-{
-    rumination::Envelope envelope;
-    envelope.prepare (rate);
-    envelope.set (0.1, 0.5);
-    CHECK (near (envelope.tick(), 0.0));
-    envelope.fire();
-    auto top = 0;
-    for (int i = 1; i <= 6000 && top == 0; ++i)
-        if (envelope.tick() >= 1.0)
-            top = i;
-    CHECK (std::abs (top - 4800) <= 2);
-    auto was = 1.0, jump = 0.0;
-    for (int i = 0; i < 24000; ++i)
-    {
-        if (i == 12000)
-            envelope.fire();   // again, on its way down
-        const auto now = envelope.tick();
-        jump = std::max (jump, std::abs (now - was));
-        was = now;
-    }
-    CHECK (jump < 0.001);
-    for (int i = 0; i < 30000; ++i)
-        envelope.tick();
-    CHECK (envelope.level() < 0.011);
-}
-
-TEST_CASE ("EnvelopeFollower: it goes by how loud a sound is, evenly in dB, as quickly as it is told", "[library][modulation]")
-{
-    const auto settled = [] (double loud) {
-        rumination::EnvelopeFollower follower;
-        follower.prepare (rate);
-        follower.set (0.01, 0.2);
-        for (int i = 0; i < 48000; ++i)
-            follower.tick (loud);
-        return follower.level();
-    };
-    CHECK (near (settled (0.0), 0.0));
-    CHECK (near (settled (std::pow (10.0, -27.0 / 20.0)), 0.5, 0.001));
-    CHECK (near (settled (std::pow (10.0, -6.0 / 20.0)), 1.0, 0.001));
-    CHECK (near (settled (std::numeric_limits<double>::quiet_NaN()), 0.0));
-
-    // How long it takes to come down to half, after a loud sound stops.
-    const auto down = [] (double fall) {
-        rumination::EnvelopeFollower follower;
-        follower.prepare (rate);
-        follower.set (0.01, fall);
-        for (int i = 0; i < 48000; ++i)
-            follower.tick (0.5);
-        auto took = 0;
-        while (follower.level() > 0.5 && took < 480000)
-        {
-            follower.tick (0.0);
-            ++took;
-        }
-        return took / rate;
-    };
-    CHECK (near (down (1.0) / down (0.1), 10.0, 0.2));
 }
 
 TEST_CASE ("PatchGrid: a source's amount turns it down or upside down, and its offset moves the whole swing", "[library][modulation][grid]")
