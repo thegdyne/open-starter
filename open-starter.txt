@@ -1,6 +1,6 @@
-==> open-starter 81d394b, 26 Dec 16:39
-Previous HEAD position was 92b3d2e Library: Isolator, Compressor and Limiter, from Noise Engine
-HEAD is now at 81d394b Dynamics page: the library at the Auto release commit
+==> open-starter 1937312, 26 Dec 16:47
+Previous HEAD position was 81d394b Dynamics page: the library at the Auto release commit
+HEAD is now at 1937312 Library: every compressor and limiter knob measured in dB
 ==> Building the library's unit tests
 -- Version: 0.2.0
 -- CMake version: 4.5.1
@@ -35,8 +35,8 @@ HEAD is now at 81d394b Dynamics page: the library at the Auto release commit
 1 warning generated.
 [3/4] Linking CXX executable Tests
 ==> Unit tests
-Randomness seeded to: 3703075179
+Randomness seeded to: 2276408887
 ===============================================================================
-All tests passed (609048 assertions in 198 test cases)
+All tests passed (609100 assertions in 200 test cases)
 
-==> ALL PASSED: 81d394b Dynamics page: the library at the Auto release commit
+==> ALL PASSED: 1937312 Library: every compressor and limiter knob measured in dB
