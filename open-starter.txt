@@ -1,5 +1,6 @@
-==> open-starter ad93606, 26 Dec 16:02
-HEAD is now at ad93606 MIDI: one channel for the default CCs, or all of them [skip ci]
+==> open-starter b02bc92, 26 Dec 16:12
+Previous HEAD position was ad93606 MIDI: one channel for the default CCs, or all of them [skip ci]
+HEAD is now at b02bc92 Library: Filter and Dual Filter, from Noise Engine
 ==> Building the library's unit tests
 -- Version: 0.2.0
 -- CMake version: 4.5.1
@@ -26,10 +27,12 @@ HEAD is now at ad93606 MIDI: one channel for the default CCs, or all of them [sk
 -- Generating done (0.2s)
 -- Build files have been written to: ~/src/open-starter-next-auto/Builds/local
 [0/2] Re-checking globbed directories...
-ninja: no work to do.
+[1/4] Building CXX object CMakeFiles/Tests.dir/source/PluginEditor.cpp.o
+[2/4] Building CXX object CMakeFiles/Tests.dir/tests/Library.cpp.o
+[3/4] Linking CXX executable Tests
 ==> Unit tests
-Randomness seeded to: 1451638286
+Randomness seeded to: 3807909105
 ===============================================================================
-All tests passed (608628 assertions in 174 test cases)
+All tests passed (608913 assertions in 190 test cases)
 
-==> ALL PASSED: ad93606 MIDI: one channel for the default CCs, or all of them [skip ci]
+==> ALL PASSED: b02bc92 Library: Filter and Dual Filter, from Noise Engine
