@@ -22,7 +22,9 @@ scoped_lock (mutex&) -> scoped_lock<mutex>;
 #include "../sound/Capacitors.h"
 #include "../sound/Deck.h"
 #include "../sound/Echo.h"
+#include "../sound/Fold.h"
 #include "../sound/Freeze.h"
+#include "../sound/Heat.h"
 #include "../sound/Input.h"
 #include "../sound/Looper.h"
 #include "../sound/Lorenz.h"
@@ -80,6 +82,14 @@ EXPORT ("reverb_run") void reverbRun (Reverb* b, int n) { run (*b, n); }
 EXPORT ("echo_new") Echo* echoNew (double rate) { auto* b = new Echo; b->prepare (rate); return b; }
 EXPORT ("echo_set") void echoSet (Echo* b) { b->set ({ value (0), value (1), value (2), value (3), value (4), isOn (5) }); }
 EXPORT ("echo_run") void echoRun (Echo* b, int n) { run (*b, n); }
+
+EXPORT ("heat_new") Heat* heatNew (double rate) { auto* b = new Heat; b->prepare (rate); return b; }
+EXPORT ("heat_set") void heatSet (Heat* b) { b->set ({ whole (0), value (1), value (2), value (3), value (4) }); }
+EXPORT ("heat_run") void heatRun (Heat* b, int n) { run (*b, n); }
+
+EXPORT ("fold_new") Fold* foldNew (double rate) { auto* b = new Fold; b->prepare (rate); return b; }
+EXPORT ("fold_set") void foldSet (Fold* b) { b->set ({ value (0), value (1), value (2) }); }
+EXPORT ("fold_run") void foldRun (Fold* b, int n) { run (*b, n); }
 
 EXPORT ("slip_new") Slip* slipNew (double rate) { auto* b = new Slip; b->prepare (rate); return b; }
 EXPORT ("slip_set") void slipSet (Slip* b) { b->set ({ value (0), value (1), value (2), value (3), value (4), whole (5), whole (6), isOn (7) }); }

@@ -125,6 +125,9 @@
                   octaves climb over the note (shimmer 0-1: how fast), Space a wide wash that swells in through long echoes and hangs for 18 s. Brightness 0 is muffled, 1 fully open with 12 dB of air.
     lab.echo()    set({ seconds 0.002-3, feedback 0-1.1, pingPong 0-1, tone 0-1, flutter 0-1, hold })
                   feedback 1 repeats for ever; past 1 it builds up and its soft clip holds it there, a delay's top.
+    lab.heat()    set({ circuit 0 Tape 1 Tube 2 Crunch 3 Fuzz, drive 0-1, low and high -12 to 12 dB, mix 0-1 })  distortion, as loud
+                  at any drive. 48 samples late, its dry too: give anything mixed with it the same.
+    lab.fold()    set({ amount 0-1, offset -1 to 1, mix 0-1 })  a wavefolder, 48 samples late.
     lab.slip()    set({ seconds 0.003-0.5, feedback 0-0.95, semitones, tone 0-1, harmony 0-1, hold,
                   direction 0 forward 1 both 2 reverse, interval 0 Oct Dn 1 Min 3rd 2 Maj 3rd 3 4th 4 5th 5 Oct Up 6 Detune })
                   Use them as: const wet = s.echo.set({ seconds: 0.3 }).run(input);

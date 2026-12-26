@@ -7,7 +7,9 @@
 #include "../source/library/rumination-lab/sound/Deck.h"
 #include "../source/library/rumination-lab/sound/Drive.h"
 #include "../source/library/rumination-lab/sound/Echo.h"
+#include "../source/library/rumination-lab/sound/Fold.h"
 #include "../source/library/rumination-lab/sound/Freeze.h"
+#include "../source/library/rumination-lab/sound/Heat.h"
 #include "../source/library/rumination-lab/sound/Input.h"
 #include "../source/library/rumination-lab/sound/Looper.h"
 #include "../source/library/rumination-lab/sound/Lorenz.h"
@@ -288,6 +290,209 @@ TEST_CASE ("Library: the drive's harmonics don't fold back as wrong notes", "[li
     }
     CHECK (std::hypot (plain[0], plain[1]) > 0.05f);
     CHECK (std::hypot (ours[0], ours[1]) < 0.001f);
+}
+
+namespace
+{
+// A second of a tone through a block, after a second to settle.
+template <typename Block>
+std::vector<float> toneThrough (Block& block, double hz, float level, double atRate = rate)
+{
+    const auto n = static_cast<int> (atRate);
+    std::vector<float> out;
+    out.reserve (static_cast<std::size_t> (n));
+    for (int i = 0; i < 2 * n; ++i)
+    {
+        const auto in = level * static_cast<float> (std::sin (6.283185307179586 * hz * i / atRate));
+        const auto heard = block.tick ({ in, in }).left;
+        if (i >= n)
+            out.push_back (heard);
+    }
+    return out;
+}
+// How much of one whole number of Hz is in a second of sound.
+double partOf (const std::vector<float>& sound, int hz)
+{
+    auto a = 0.0, b = 0.0;
+    const auto n = static_cast<double> (sound.size());
+    for (std::size_t i = 0; i < sound.size(); ++i)
+    {
+        const auto turn = 6.283185307179586 * hz * static_cast<double> (i) / n;
+        a += static_cast<double> (sound[i]) * std::cos (turn);
+        b += static_cast<double> (sound[i]) * std::sin (turn);
+    }
+    return 2.0 * std::hypot (a, b) / n;
+}
+double loudness (const std::vector<float>& sound)
+{
+    auto sum = 0.0;
+    for (const auto s : sound)
+        sum += static_cast<double> (s) * static_cast<double> (s);
+    return 10.0 * std::log10 (sum / static_cast<double> (sound.size()) + 1.0e-12);
+}
+rumination::Heat heatAt (int circuit, float drive, float low = 0.0f, float high = 0.0f, float mix = 1.0f, double atRate = rate)
+{
+    rumination::Heat heat;
+    heat.set ({ circuit, drive, low, high, mix });
+    heat.prepare (atRate);
+    return heat;
+}
+}
+
+TEST_CASE ("Library: heat and fold at Mix 0 are the sound as it came, 48 samples late", "[library][heat]")
+{
+    auto heat = heatAt (rumination::Heat::fuzz, 1.0f, 12.0f, 12.0f, 0.0f);
+    rumination::Fold fold;
+    fold.set ({ 1.0f, 1.0f, 0.0f });
+    fold.prepare (rate);
+    auto same = true;
+    for (int i = 0; i < second / 5; ++i)
+    {
+        const rumination::Frame in { burstAt (i), -0.5f * burstAt (i + 50) };
+        const auto a = heat.tick (in), b = fold.tick (in);
+        const auto was = i - rumination::Heat::latencySamples;
+        const auto left = was < 0 ? 0.0f : burstAt (was), right = was < 0 ? 0.0f : -0.5f * burstAt (was + 50);
+        same = same && std::bit_cast<std::uint32_t> (a.left + 0.0f) == std::bit_cast<std::uint32_t> (left + 0.0f) && std::abs (a.right - right) < 1.0e-9f
+               && std::abs (b.left - left) < 1.0e-9f && std::abs (b.right - right) < 1.0e-9f;
+    }
+    CHECK (same);
+}
+
+TEST_CASE ("Library: each heat circuit bends the sound its own way", "[library][heat]")
+{
+    // 200 Hz at -12 dB: what is in the overtones, the even ones and the odd, against the note.
+    std::array<double, rumination::Heat::count> even {}, odd {};
+    for (int k = 0; k < rumination::Heat::count; ++k)
+    {
+        auto heat = heatAt (k, 0.6f);
+        const auto out = toneThrough (heat, 200.0, 0.25f);
+        const auto note = partOf (out, 200);
+        const auto at = static_cast<std::size_t> (k);
+        for (int h = 2; h <= 9; ++h)
+            (h % 2 == 0 ? even : odd)[at] += std::pow (partOf (out, 200 * h) / note, 2.0);
+        INFO ("circuit " << k << " even " << even[at] << " odd " << odd[at]);
+        CHECK (even[at] + odd[at] > 0.02);   // none of them is subtle
+        auto dc = 0.0;
+        for (const auto s : out)
+            dc += static_cast<double> (s);
+        CHECK (std::abs (dc / static_cast<double> (out.size())) < 0.0005);
+    }
+    CHECK (even[rumination::Heat::tape] < 1.0e-6);                                    // Tape bends both sides the same
+    CHECK (even[rumination::Heat::tube] > 0.02);                                      // Tube leans
+    CHECK (odd[rumination::Heat::crunch] > 20.0 * even[rumination::Heat::crunch]);    // Crunch is nearly all odd
+    CHECK (even[rumination::Heat::fuzz] > 0.04);                                      // Fuzz has its octave
+}
+
+TEST_CASE ("Library: heat's Drive changes the sound, not how loud it is", "[library][heat]")
+{
+    for (int k = 0; k < rumination::Heat::count; ++k)
+    {
+        auto quietest = 100.0, loudest = -100.0;
+        for (const auto drive : { 0.0f, 0.25f, 0.5f, 0.75f, 1.0f })
+        {
+            auto heat = heatAt (k, drive);
+            const auto level = loudness (toneThrough (heat, 200.0, 0.18f));
+            quietest = std::min (quietest, level);
+            loudest = std::max (loudest, level);
+        }
+        INFO ("circuit " << k << " from " << quietest << " to " << loudest);
+        CHECK (loudest - quietest < 7.0);   // its gain moves by 24 to 28 dB
+    }
+}
+
+TEST_CASE ("Library: heat's and fold's overtones don't fold back as wrong notes", "[library][heat]")
+{
+    // 5 kHz at half scale, everything up full: what is left between its overtones, up to 20 kHz.
+    const auto wrong = [] (const std::vector<float>& out) {
+        auto most = 0.0;
+        for (int hz = 500; hz < 20000; hz += 499)
+            if (hz % 5000 > 40 && hz % 5000 < 4960)
+                most = std::max (most, partOf (out, hz));
+        // Where the overtones that are too high for it would land: 5 kHz tones only fold onto each other at 48 kHz, so 4999 is played.
+        for (int h = 5; h < 60; ++h)
+        {
+            const auto folded = std::abs (h * 4999 - 48000 * static_cast<int> (std::lround (h * 4999 / 48000.0)));
+            if (folded > 200 && folded < 20000 && folded % 4999 != 0)
+                most = std::max (most, partOf (out, folded));
+        }
+        return 20.0 * std::log10 (most + 1.0e-9) - loudness (out);
+    };
+    for (int k = 0; k < rumination::Heat::count; ++k)
+    {
+        auto heat = heatAt (k, 1.0f);
+        const auto left = wrong (toneThrough (heat, 4999.0, 0.5f));
+        INFO ("circuit " << k << " " << left);
+        CHECK (left < -50.0);
+    }
+    rumination::Fold fold;
+    fold.set ({ 1.0f, 0.5f, 1.0f });
+    fold.prepare (rate);
+    CHECK (wrong (toneThrough (fold, 4999.0, 0.5f)) < -50.0);
+}
+
+TEST_CASE ("Library: heat's Low and High work on every circuit, both ways", "[library][heat]")
+{
+    for (int k = 0; k < rumination::Heat::count; ++k)
+    {
+        const auto level = [k] (double hz, float low, float high) {
+            auto heat = heatAt (k, 0.3f, low, high);
+            return 20.0 * std::log10 (partOf (toneThrough (heat, hz, 0.05f), static_cast<int> (hz)) + 1.0e-9);
+        };
+        INFO ("circuit " << k);
+        CHECK (level (100.0, 12.0f, 0.0f) - level (100.0, 0.0f, 0.0f) > 5.0);
+        CHECK (level (100.0, -12.0f, 0.0f) - level (100.0, 0.0f, 0.0f) < -5.0);
+        CHECK (level (5000.0, 0.0f, 12.0f) - level (5000.0, 0.0f, 0.0f) > 5.0);
+        CHECK (level (5000.0, 0.0f, -12.0f) - level (5000.0, 0.0f, 0.0f) < -5.0);
+    }
+}
+
+TEST_CASE ("Library: heat and fold stay in bounds and don't click, whatever is moved, at any rate", "[library][heat]")
+{
+    for (const auto atRate : { 44100.0, 48000.0, 96000.0 })
+    {
+        auto heat = heatAt (rumination::Heat::tape, 0.0f, 0.0f, 0.0f, 1.0f, atRate);
+        rumination::Fold fold;
+        fold.prepare (atRate);
+        Heard loud;
+        auto last = 0.0f, step = 0.0f;
+        const auto part = static_cast<int> (atRate / 5.0);
+        for (int i = 0; i < part * 24; ++i)
+        {
+            if (i % part == 0)
+            {
+                const auto n = i / part;
+                heat.set ({ n % 4, n % 3 == 0 ? 1.0f : 0.0f, n % 2 == 0 ? 12.0f : -12.0f, n % 5 < 2 ? 12.0f : -12.0f, 1.0f });
+                fold.set ({ n % 2 == 0 ? 1.0f : 0.0f, n % 3 == 0 ? 1.0f : -1.0f, n % 4 == 0 ? 0.0f : 1.0f });
+            }
+            // A low, quiet note: what the curves make of it is smooth, so a jump would show.
+            const auto in = 0.02f * static_cast<float> (std::sin (6.283185307179586 * 60.0 * i / atRate));
+            const auto out = heat.tick ({ in, in });
+            loud.add (out);
+            loud.add (fold.tick ({ 40.0f * in, in }));
+            step = std::max (step, std::abs (out.left - last));
+            last = out.left;
+        }
+        INFO ("rate " << atRate << " step " << step);
+        CHECK (loud.sensible);
+        CHECK (loud.peak < 4.0f);
+        CHECK (step < 0.25f);
+    }
+    // Silence in is silence out, after something very loud.
+    for (int k = 0; k < rumination::Heat::count; ++k)
+    {
+        auto heat = heatAt (k, 1.0f);
+        for (int i = 0; i < second; ++i)
+            heat.tick ({ 4.0f, -4.0f });
+        auto left = 0.0f;
+        for (int i = 0; i < 6 * second; ++i)
+        {
+            const auto out = heat.tick ({});
+            if (i > 5 * second)
+                left = std::max (left, std::abs (out.left) + std::abs (out.right));
+        }
+        INFO ("circuit " << k << " left " << left);
+        CHECK (left < 0.0001f);
+    }
 }
 
 TEST_CASE ("Library: a spectrum left alone gives the sound back, its size late", "[library]")
