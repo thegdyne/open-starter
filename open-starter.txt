@@ -1,6 +1,6 @@
-==> open-starter 017f713, 26 Dec 16:16
-Previous HEAD position was b02bc92 Library: Filter and Dual Filter, from Noise Engine
-HEAD is now at 017f713 Filter page: the library at the clock commit
+==> open-starter a5e9889, 26 Dec 16:18
+Previous HEAD position was 017f713 Filter page: the library at the clock commit
+HEAD is now at a5e9889 Filter page: the library at the centred commit
 ==> Building the library's unit tests
 -- Version: 0.2.0
 -- CMake version: 4.5.1
@@ -27,36 +27,12 @@ HEAD is now at 017f713 Filter page: the library at the clock commit
 -- Generating done (0.2s)
 -- Build files have been written to: ~/src/open-starter-next-auto/Builds/local
 [0/2] Re-checking globbed directories...
-[1/6] Building CXX object CMakeFiles/Tests.dir/tests/Clock.cpp.o
-[2/6] Building CXX object CMakeFiles/Tests.dir/tests/DeckClock.cpp.o
-[3/6] Building CXX object CMakeFiles/Tests.dir/source/PluginEditor.cpp.o
-[4/6] Building CXX object CMakeFiles/Tests.dir/tests/Library.cpp.o
-[5/6] Linking CXX executable Tests
+[1/4] Building CXX object CMakeFiles/Tests.dir/source/PluginEditor.cpp.o
+[2/4] Building CXX object CMakeFiles/Tests.dir/tests/Library.cpp.o
+[3/4] Linking CXX executable Tests
 ==> Unit tests
-Randomness seeded to: 2285246489
-
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-Tests is a Catch2 v3.8.1 host application.
-Run with -? for options
-
--------------------------------------------------------------------------------
-Library: the dual filter's Grain, Shake and Ring each change the sound a lot,
-         not how loud it is
--------------------------------------------------------------------------------
-~/src/open-starter-next-auto/tests/Library.cpp:874
-...............................................................................
-
-~/src/open-starter-next-auto/tests/Library.cpp:932: FAILED:
-  CHECK( middle (*out) < 0.01 )
-with expansion:
-  0.09335895514232107 < 0.01
-with messages:
-  above 2 kHz: plain -40.691 grain -22.8316 shake -23.1915
-  loud: plain -14.7974 grain -14.8775 shake -14.5098 ring -13.6332
-  220 Hz against 330: plain 1.75671 ring 1.12711
-
+Randomness seeded to: 3437948753
 ===============================================================================
-test cases:    193 |    192 passed | 1 failed
-assertions: 608949 | 608948 passed | 1 failed
+All tests passed (608949 assertions in 193 test cases)
 
-==> FAILED: unit tests
+==> ALL PASSED: a5e9889 Filter page: the library at the centred commit
