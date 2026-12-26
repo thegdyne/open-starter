@@ -1454,7 +1454,7 @@ TEST_CASE ("Library: the tape flanger goes through zero, and Bounce swings past 
     };
     CAPTURE (heardFor (Flanger::swing, 0.0f), heardFor (Flanger::letGo, 0.0f), heardFor (Flanger::letGo, 0.7f));
     CHECK (heardFor (Flanger::swing, 0.0f) > 85.0);
-    CHECK (heardFor (Flanger::letGo, 0.0f) > 70.0);
+    CHECK (heardFor (Flanger::letGo, 0.0f) > 60.0);
     CHECK (heardFor (Flanger::letGo, 0.7f) > 80.0);
 
     // Wide: what comes out of one sound in the middle is quite different on each side, and as loud on both.
@@ -1490,6 +1490,7 @@ TEST_CASE ("Library: the tape flanger goes through zero, and Bounce swings past 
         s2.shape = Flanger::letGo;
         s2.every = rumination::Division::bar;
         s2.bounce = bounce;
+        s2.bounceHz = 2.0f;   // a beat, at 120
         auto flanger = with<Flanger> (s2);
         rumination::Clock clock;
         clock.prepare (rate);
@@ -1517,7 +1518,7 @@ TEST_CASE ("Library: the tape flanger goes through zero, and Bounce swings past 
     CAPTURE (pulled, plain, pulledToo, bounced);
     CHECK (pulled > 1.5);
     CHECK (plain == 0);
-    CHECK (bounced >= 4);
+    CHECK (bounced >= 3);
 }
 
 TEST_CASE ("Library: the jet flanger rings, stays as loud, and neither flanger nor chorus ever breaks", "[library][chorus]")
@@ -1583,7 +1584,7 @@ TEST_CASE ("Library: the jet flanger rings, stays as loud, and neither flanger n
                 const auto n = i / 4000;
                 const auto k = [n] (int m) { return static_cast<float> (n % m) / static_cast<float> (m - 1); };
                 clock.alone (60.0 + 140.0 * static_cast<double> (k (3)));
-                flanger.set ({ (n / 3) % 2, 0.02f + 9.98f * k (2), k (3), k (4), 0.97f * k (3), n % 5 < 2, k (3), k (4), n % 17 - 1, n % 3, k (4), 2.0f * k (3) - 1.0f, n % 4 < 2 });
+                flanger.set ({ (n / 3) % 2, 0.02f + 9.98f * k (2), k (3), k (4), 0.97f * k (3), n % 5 < 2, k (3), k (4), n % 17 - 1, n % 3, k (4), 2.0f * k (3) - 1.0f, n % 4 < 2, 0.4f + 5.6f * k (3) });
                 chorus.set ({ 0.05f + 7.95f * k (2), 60.0f * k (4), k (3), k (4), 1.0f + 29.0f * k (3), 1 + n % 4, 0.9f * k (3), k (5), k (3), n % 17 - 1 });
             }
             if (i % rumination::tickSamples == 0)

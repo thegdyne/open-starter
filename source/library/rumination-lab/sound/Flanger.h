@@ -28,7 +28,7 @@ namespace rumination
 //   Random   somewhere new each time round.
 // Bounce is what the reel does when it is let go of: the motor overshoots, and it swings past where it should be, a little less
 // each time, before it settles. (The Eventide Instant Flanger of 1975 had it first, and Juergen Haible's Storm Tide flangers after
-// it.) It answers anything sudden: Let Go, Random, a turn of Place, or a hit through Follow, which moves it with how loud the sound is.
+// it.) Turning with the song, it swings in time too, at the nearest note to Bounce Hz. It answers anything sudden: Let Go, Random, a turn of Place, or a hit through Follow, which moves it with how loud the sound is.
 //
 // Place is where it sits when nothing moves; Depth sweeps it, and at full takes in the whole range wherever Place is. Depth 0
 // is a still, tuned comb. Flip turns the copy over: hollow, odd harmonics. Feedback is Jet's only.
@@ -57,6 +57,7 @@ public:
         float bounce = 0.0f;          // 0 to 1
         float follow = 0.0f;          // -1 to 1
         bool wide = false;
+        float bounceHz = 1.5f;        // 0.4 to 6: how fast it swings
     };
 
     void prepare (double newRate)
@@ -75,12 +76,8 @@ public:
         wheel.prepare (rate);
         follower.prepare (rate);
         calm = glideOver (0.008, rate);
-        for (std::size_t k = 0; k < turnHz.size(); ++k)
-        {
-            const auto g = std::tan (std::numbers::pi * turnHz[k] / rate);
-            turns[k] = (1.0 - g) / (1.0 + g);
-        }
-        spring = 2.0 * std::numbers::pi * bounceHz / rate;
+        const auto g = std::tan (std::numbers::pi * turnHz / rate);
+        turn = (1.0 - g) / (1.0 + g);
         set (settings);
         for (auto* g : { &depth, &place, &feedback, &sign, &spread, &mix, &jetness, &bounce, &follow, &wide })
             g->jump();
@@ -101,10 +98,21 @@ public:
         bounce.to = part (s.bounce);
         follow.to = std::clamp (static_cast<double> (s.follow), -1.0, 1.0);
         wide.to = s.wide ? 1.0 : 0.0;
+        if (s.every == Wheel::isFree)
+            spring = 2.0 * std::numbers::pi * swingHz() / rate;
     }
 
     // What Clock::tick gave, every tickSamples, for `every`.
-    void time (const Clock::Now& now) noexcept { wheel.time (now); }
+    void time (const Clock::Now& now) noexcept
+    {
+        wheel.time (now);
+        if (settings.every != Wheel::isFree)
+        {
+            // A whole bar, a half, a quarter, an eighth or a sixteenth: whichever is nearest.
+            const auto beats = std::exp2 (std::clamp (std::round (std::log2 (rate / (swingHz() * now.samplesPerBeat))), -2.0, 2.0));
+            spring = 2.0 * std::numbers::pi / (beats * now.samplesPerBeat);
+        }
+    }
 
     Frame tick (Frame in) noexcept
     {
@@ -130,13 +138,14 @@ private:
         double aim = 0.0, where = 0.0, speed = 0.0, last = 0.0, chance = 0.0;   // the reel
     };
 
-    static constexpr double bounceHz = 3.2;
-    static constexpr std::array<double, 4> turnHz { 160.0, 480.0, 1500.0, 4500.0 };
+    // Four the same, 10 k and 10 n, as Haible has them.
+    static constexpr double turnHz = 1591.5;
+    double swingHz() const noexcept { return std::clamp (static_cast<double> (settings.bounceHz), 0.4, 6.0); }
 
     double allPass (Side& s, std::size_t k, double x) const noexcept
     {
-        const auto out = s.turned[k] - turns[k] * x;
-        s.turned[k] = x + turns[k] * out;
+        const auto out = s.turned[k] - turn * x;
+        s.turned[k] = x + turn * out;
         return out;
     }
 
@@ -150,7 +159,7 @@ private:
             s.chance = static_cast<double> (chaos >> 8) / 8388608.0 - 1.0;
         }
         s.last = t;
-        const auto moving = settings.shape == letGo ? -std::max (0.0, (t - 0.15) / 0.85) : settings.shape == random ? s.chance : Wheel::swing (around);
+        const auto moving = settings.shape == letGo ? -std::max (0.0, (t - 0.25) / 0.75) : settings.shape == random ? s.chance : Wheel::swing (around);
         s.aim += (place.now * (1.0 - depth.now) + moving * depth.now + pushed - s.aim) * calm;
         // A weight on a spring: the less it is held, the longer it swings.
         const auto held = 1.0 - 0.95 * std::sqrt (bounce.now);
@@ -206,7 +215,7 @@ private:
     Settings settings;
     Wheel wheel;
     Glide depth { 1.0, 1.0 }, place, feedback, sign { 1.0, 1.0 }, spread, mix { 0.5, 0.5 }, jetness, bounce, follow, wide;
-    std::array<double, 4> turns {};
+    double turn = 0.8;
     Follower follower;
     std::array<Side, 2> sides;
 };

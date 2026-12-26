@@ -87,6 +87,7 @@ const c = Lab.controls([
   { id: "depth", name: "Depth", min: 0, max: 1, def: 1, unit: "%", cc: 42, help: "How far it moves. At 0 it stands still where Place is" },
   { id: "place", name: "Place", min: 0, max: 1, def: 0.5, unit: "%", cc: 43, help: "Where it sits. With Tape the middle is where they cross" },
   { id: "bounce", name: "Bounce", min: 0, max: 1, def: 0.7, unit: "%", cc: 44, help: "Let go of, the reel swings past where it should be, again and again, and settles" },
+  { id: "bounce_hz", name: "Bounce Hz", min: 0.4, max: 6, def: 1.5, unit: "Hz", cc: 49, skew: 0.5, help: "How fast it swings. In time, it takes the nearest note" },
   { id: "follow", name: "Follow", min: -1, max: 1, def: 0, unit: "%", cc: 45, help: "How loud the sound is pushes it. With Bounce, every hit sets it swinging" },
   { id: "feedback", name: "Feedback", min: 0, max: 0.97, def: 0.7, unit: "%", cc: 46, help: "Jet's: up to a ringing, whistling tube" },
   { id: "flanger_spread", name: "Spread", min: 0, max: 1, def: 0, unit: "%", cc: 47, help: "How far the right is behind the left" },
@@ -105,7 +106,7 @@ const at = id => document.getElementById(id), put = (id, part) => { at(id).appen
 put("input", Lab.input(c));
 for (const id of ["hear", "which", "voices", "chorus_every", "kind", "shape", "flanger_every"]) put(id, Lab.choice(c[id]));
 for (const id of ["flip", "wide"]) put("flips", Lab.button(c[id]));
-const rows = { chorusRow: ["rate", "cents", "spread", "chorus_mix"], chorusLow: ["delay", "chorus_feedback", "tone", "fast"], flangerRow: ["flanger_rate", "depth", "place", "bounce", "follow"], flangerLow: ["feedback", "flanger_spread", "flanger_mix", "tempo"] };
+const rows = { chorusRow: ["rate", "cents", "spread", "chorus_mix"], chorusLow: ["delay", "chorus_feedback", "tone", "fast"], flangerRow: ["flanger_rate", "depth", "place", "bounce", "bounce_hz"], flangerLow: ["follow", "feedback", "flanger_spread", "flanger_mix", "tempo"] };
 const colours = { cents: "var(--coral)", depth: "var(--coral)", bounce: "var(--coral)", rate: "var(--cyan)", flanger_rate: "var(--cyan)", chorus_mix: "var(--cream)", flanger_mix: "var(--cream)" }, parts = {};
 for (const [row, ids] of Object.entries(rows)) for (const id of ids) parts[id] = put(row, Lab.knob(c[id], colours[id] ? { colour: colours[id] } : {}));
 put("chorusLabel", Lab.resets(c, [{ id: "chorus_reset", knobs: [...rows.chorusRow, ...rows.chorusLow] }]));
@@ -197,7 +198,7 @@ function process(s, c, input, output, n) {
   const chorus = s.chorus.set({ hz: c.rate, cents: c.cents, spread: c.spread, mix: c.chorus_mix, delayMs: c.delay, voices: c.voices + 1, feedback: c.chorus_feedback, tone: c.tone, fast: c.fast,
     every: TIMES[c.chorus_every], bpm: c.tempo }).run(input);
   const flanger = s.flanger.set({ kind: c.kind, hz: c.flanger_rate, depth: c.depth, place: c.place, feedback: c.feedback, flip: c.flip, spread: c.flanger_spread, mix: c.flanger_mix,
-    every: TIMES[c.flanger_every], shape: c.shape, bounce: c.bounce, follow: c.follow, wide: c.wide, bpm: c.tempo }).run(input);
+    every: TIMES[c.flanger_every], shape: c.shape, bounce: c.bounce, follow: c.follow, wide: c.wide, bounceHz: c.bounce_hz, bpm: c.tempo }).run(input);
   const old = { hz: Math.max(0.1, Math.min(5, c.rate)), depth: Math.min(1, c.cents / 60), mix: c.chorus_mix, spread: c.spread };
   for (let i = 0; i < n; i++) {
     let any = 0;

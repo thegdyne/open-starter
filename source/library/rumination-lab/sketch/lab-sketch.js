@@ -84,7 +84,7 @@ Lab.sketch = (() => {
       },
       // apart() is how many ms behind the copy is just now; below 0, in front.
       flanger() {
-        const b = new Block("flanger", { kind: 0, hz: 0.12, depth: 1, place: 0.5, feedback: 0, flip: false, spread: 0, mix: 0.5, every: -1, shape: 0, bounce: 0, follow: 0, wide: false, bpm: 120 });
+        const b = new Block("flanger", { kind: 0, hz: 0.12, depth: 1, place: 0.5, feedback: 0, flip: false, spread: 0, mix: 0.5, every: -1, shape: 0, bounce: 0, follow: 0, wide: false, bounceHz: 1.5, bpm: 120 });
         b.restart = () => wasm.flanger_restart(b.self);
         b.apart = () => wasm.flanger_apart(b.self);
         return b;
