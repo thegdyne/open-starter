@@ -1,6 +1,6 @@
-==> open-starter 2196a87, 26 Dec 17:12
-Previous HEAD position was da086b3 Flanger: a repeated name
-HEAD is now at 2196a87 Library tests: the compiler's three warnings
+==> open-starter 04351d9, 26 Dec 17:26
+Previous HEAD position was 2196a87 Library tests: the compiler's three warnings
+HEAD is now at 04351d9 Library: sketches load from two small branches, the effects' load printed with the tests, and the docs
 ==> Building the library's unit tests
 -- Version: 0.2.0
 -- CMake version: 4.5.1
@@ -24,15 +24,31 @@ HEAD is now at 2196a87 Library tests: the compiler's three warnings
 -- Setting "Use JUCE parameter ranges" to OFF
 -- Copy After Build
 -- Configuring done (1.6s)
--- Generating done (0.2s)
+-- Generating done (0.1s)
 -- Build files have been written to: ~/src/open-starter-next-auto/Builds/local
 [0/2] Re-checking globbed directories...
 [1/4] Building CXX object CMakeFiles/Tests.dir/source/PluginEditor.cpp.o
 [2/4] Building CXX object CMakeFiles/Tests.dir/tests/Library.cpp.o
 [3/4] Linking CXX executable Tests
 ==> Unit tests
-Randomness seeded to: 2556289463
+Randomness seeded to: 1637282629
+LOAD Heat, Tape            1.29% of a core
+LOAD Heat, Tube            2.06% of a core
+LOAD Heat, Crunch          1.03% of a core
+LOAD Heat, Fuzz            1.07% of a core
+LOAD Fold                  1.10% of a core
+LOAD Crush                 0.07% of a core
+LOAD Tape Echo             1.35% of a core
+LOAD Tape Echo, Spring     5.23% of a core
+LOAD Filter                1.76% of a core
+LOAD Dual Filter           4.81% of a core
+LOAD Isolator              0.11% of a core
+LOAD Compressor            0.09% of a core
+LOAD Limiter               0.10% of a core
+LOAD Chorus, 4 voices      0.91% of a core
+LOAD Flanger, Tape         0.49% of a core
+LOAD Flanger, Jet          0.70% of a core
 ===============================================================================
-All tests passed (609174 assertions in 204 test cases)
+All tests passed (609206 assertions in 205 test cases)
 
-==> ALL PASSED: 2196a87 Library tests: the compiler's three warnings
+==> ALL PASSED: 04351d9 Library: sketches load from two small branches, the effects' load printed with the tests, and the docs
