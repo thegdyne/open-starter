@@ -1,0 +1,61 @@
+/* For sketches: a panel drawn by the stylesheet, close to the rendered ones, that can be any size. */
+.panel {
+  position: relative; display: flex; flex-direction: column; gap: 14px; width: 1000px; padding: 16px 50px 24px;
+  border-radius: 10px; transform-origin: center center; flex-shrink: 0;
+  /* The raised cheeks, the shadow each throws, then the board. build_library.py --wood renders them. */
+  background:
+    url("walnut_cheek_left.jpg") 0 0 / 26px max(1400px, 100%) no-repeat,
+    url("walnut_cheek_right.jpg") 100% 0 / 26px max(1400px, 100%) no-repeat,
+    linear-gradient(90deg, rgba(0,0,0,0.62), transparent) 26px 0 / 11px 100% no-repeat,
+    linear-gradient(270deg, rgba(0,0,0,0.5), transparent) calc(100% - 26px) 0 / 3px 100% no-repeat,
+    url("walnut_board.jpg") 50% 0 / max(1400px, 100%) max(1400px, 100%) #6a4024;
+  box-shadow: 0 30px 70px rgba(0,0,0,0.85), inset 0 1px 0 rgba(255,235,200,0.2), inset 0 0 90px rgba(0,0,0,0.3);
+}
+/* A screw in each corner: the sheet's four quarters. */
+.panel::before {
+  content: ""; position: absolute; inset: 5px 33px; pointer-events: none;
+  border: 16px solid transparent; border-image: url("panel_screws.png") 50% / 16px stretch;
+}
+.panel > * { position: relative; }
+.panel-header { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; height: 34px; }
+.panel-header > :last-child { justify-self: end; display: flex; align-items: center; gap: 10px; }
+.panel-row { display: flex; gap: 16px; align-items: stretch; }
+.panel-row > * { flex: 1; min-width: 0; }
+/* plate: painted metal with screws. well: cut into the wood. display: black glass in a brass frame. */
+.plate, .well { border-radius: 8px; padding: 14px 20px 16px; display: flex; flex-direction: column; gap: 12px; }
+.plate {
+  position: relative;
+  background: linear-gradient(160deg, #322c23, #262119 45%, #1f1b14);
+  box-shadow: 0 0 0 2px #0b0805, 0 2px 0 2px rgba(255,225,175,0.12), inset 0 1px 0 rgba(255,230,190,0.14), inset 0 0 30px rgba(0,0,0,0.35);
+}
+.plate::before, .plate::after {
+  content: ""; position: absolute; top: 6px; bottom: 6px; width: 8px; pointer-events: none;
+  background: radial-gradient(circle at 3px 3px, #dcbf85 0 0.5px, #8f7038 2.5px, #4a3616 3.8px, transparent 4.2px) 0 0 / 8px 8px no-repeat, radial-gradient(circle at 3px 3px, #dcbf85 0 0.5px, #8f7038 2.5px, #4a3616 3.8px, transparent 4.2px) 0 100% / 8px 8px no-repeat;
+}
+.plate::before { left: 6px; } .plate::after { right: 6px; }
+.well { background: url("walnut_well.jpg") 50% 50% / max(1000px, 100%) max(600px, 100%) #4d2c17; box-shadow: inset 4px 5px 10px rgba(0,0,0,0.8), inset 0 0 0 1px rgba(0,0,0,0.6), 0 1px 0 rgba(255,225,175,0.15); }
+.display {
+  background: #12120e; border-radius: 6px; overflow: hidden; border: 7px solid; border-color: #b4935c #7d6235 #6d5329 #a3834c;
+  box-shadow: 3px 5px 10px rgba(0,0,0,0.7), inset 4px 6px 14px #000;
+}
+.display canvas { display: block; width: 100%; height: 100%; }
+.controls { display: flex; justify-content: space-around; align-items: center; gap: 12px; flex-wrap: wrap; }
+.controls .ctrl, .controls .fader-ctrl { min-width: 74px; }
+.controls .ctrl { padding-top: 13px; }
+.controls .ctrl > .cc-badge { top: -2px; right: auto; left: 50%; transform: translateX(-50%); }
+.controls .q-meter { min-width: 110px; }
+.controls.faders { flex-wrap: nowrap; align-items: stretch; height: 250px; }
+/* For the buttons that are hit while performing. */
+.controls.big { flex-wrap: nowrap; align-items: stretch; }
+.controls.big .pill-ctrl { flex: 1; }
+.controls.big .pill-btn { height: 62px; font-size: 20px; border-radius: 11px; }
+.plate .pill-ctrl, .well .pill-ctrl { min-width: 92px; }
+
+.sketch-bar {
+  position: fixed; top: 8px; left: 50%; transform: translateX(-50%); z-index: 1000; display: flex; gap: 8px; align-items: center;
+  font: 11px var(--mono); color: #b8c2ba; white-space: nowrap;
+}
+.sketch-bar button { background: #1f2421; color: #f2e8cc; border: 1px solid #4d5950; border-radius: 4px; padding: 5px 10px; font: inherit; cursor: pointer; }
+.sketch-bar button:hover { border-color: #c59b43; }
+.sketch-bar button.active { background: #fbcf85; color: #2a1605; border-color: #ffd795; }
+.sketch-bar [data-say="error"]:not(:empty) { background: #7a1c10; color: #fff; border-radius: 4px; padding: 5px 10px; max-width: 620px; overflow: hidden; text-overflow: ellipsis; }
