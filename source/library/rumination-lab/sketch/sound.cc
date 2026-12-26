@@ -44,7 +44,7 @@ scoped_lock (mutex&) -> scoped_lock<mutex>;
 #include "../sound/Sloths.h"
 #include "../sound/TapeEcho.h"
 #include "../sound/Window.h"
-#include "patched.h"
+#include "matrix-mixer.h"
 
 #define EXPORT(name) __attribute__ ((export_name (name)))
 
@@ -446,11 +446,11 @@ EXPORT ("breakup_run") void breakupRun (Breakups* b, int n)
     }
 }
 
-// patched.h: 16 sends a column at a time, 4 sources, 4 targets, 13 controls in Target's order, the filter's type, Freeze.
-EXPORT ("patched_new") Patched* patchedNew (double rate) { auto* b = new Patched; b->prepare (rate); return b; }
-EXPORT ("patched_run") void patchedRun (Patched* b, int n)
+// matrix-mixer.h: 16 sends a column at a time, 4 sources, 4 targets, 13 controls in Target's order, the filter's type, Freeze.
+EXPORT ("mixer_new") MixerSketch* mixerNew (double rate) { auto* b = new MixerSketch; b->prepare (rate); return b; }
+EXPORT ("mixer_run") void mixerRun (MixerSketch* b, int n)
 {
-    Patched::Settings s;
+    MixerSketch::Settings s;
     auto* v = values;
     for (auto& column : s.grid.sends)
         for (auto& send : column)
@@ -467,11 +467,11 @@ EXPORT ("patched_run") void patchedRun (Patched* b, int n)
     run (*b, n);
     // Back: how loud the four sounds are, what the columns send, where the controls are.
     v = values;
-    for (std::size_t k = 0; k < Patched::sounds; ++k)
-        *v++ = static_cast<float> (b->loudness (k));
-    for (std::size_t k = 0; k < Patched::columns; ++k)
-        *v++ = static_cast<float> (b->sending (k));
-    for (std::size_t k = 0; k < Patched::targetCount; ++k)
+    for (std::size_t k = 0; k < MixerSketch::soundCount; ++k)
+        *v++ = static_cast<float> (b->where().loudness (k));
+    for (std::size_t k = 0; k < MixerSketch::columns; ++k)
+        *v++ = static_cast<float> (b->where().sending()[k]);
+    for (std::size_t k = 0; k < MixerSketch::targetCount; ++k)
         *v++ = static_cast<float> (b->where().place (k));
     *v = static_cast<float> (b->wander());
 }

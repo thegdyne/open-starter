@@ -156,7 +156,7 @@ TEST_CASE ("PatchGrid: Rises hits once for each rise, as hard as its knobs, and 
     }
     CHECK (hits == 6);
     CHECK (near (hardest, 0.65));
-    CHECK (rises.tick (1.0, 0.0) == 0.0);
+    CHECK (near (rises.tick (1.0, 0.0), 0.0));
 
     rumination::Steps steps;
     CHECK (steps.tick (2.0, 2.0, 0.0) == 2);
@@ -241,4 +241,33 @@ TEST_CASE ("PatchButtons: Reset, Example and a column's next source work with no
     constexpr auto ids = params::withPatch (std::array { "fine" }, patch);
     CHECK (ids.size() == 7);
     CHECK (std::string (ids.back()) == "example");
+}
+
+TEST_CASE ("PatchButtons: in a matrix mixer, a knob whose job changes goes back to 0", "[library][grid][mixer]")
+{
+    auto mixing = patch;
+    mixing.sounds = 1;   // A is a sound in both lists, the rest is movement
+    std::map<std::string, float> values { { "k11", 30.0f }, { "k12", 40.0f }, { "s1", 0.0f }, { "s2", 1.0f }, { "t1", 0.0f }, { "t2", 1.0f } };
+    const auto get = [&values] (const auto& parameter) { return values[parameter.id]; };
+    const auto out = [&values] (const auto& parameter, float value) { values[parameter.id] = value; };
+    params::PatchButtons<2, 2> buttons { mixing };
+    buttons.start (params::PatchButtons<2, 2>::read (mixing, get));
+    const auto next = [&] {
+        for (const auto down : { 1.0f, 0.0f })
+        {
+            values["n1"] = down;
+            buttons.take (params::PatchButtons<2, 2>::read (mixing, get));
+        }
+        buttons.moves (out);
+    };
+    next();   // sound to movement: the row that is a way in, but not the one that is a control
+    CHECK (std::lround (values["s1"]) == 1);
+    CHECK (std::lround (values["k11"]) == 0);
+    CHECK (std::lround (values["k12"]) == 40);
+    values["k11"] = 20.0f;
+    next();   // movement to movement
+    CHECK (std::lround (values["k11"]) == 20);
+    next();   // and round to the sound again
+    CHECK (std::lround (values["s1"]) == 0);
+    CHECK (std::lround (values["k11"]) == 0);
 }

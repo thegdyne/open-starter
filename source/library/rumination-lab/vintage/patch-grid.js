@@ -24,6 +24,11 @@
 // A source with input: true needs something coming in: its column dims while silent. loop: true is a pattern, read from a
 // different place by each column on it. A target with hits: true is hit, not turned.
 //
+// To send sound through it as well (sound/MatrixMixer.h), put carries: "sound" on the sources that are sounds and on the
+// targets that are a sound's way in. Where two of those cross, the knob passes sound; everywhere else it moves the control.
+// Orange lines carry sound and blue ones movement. A knob that changes from one to the other goes back to 0. Give each
+// source's own pane data-source with its id, and let pick find that, so a column is patched by clicking the pane.
+//
 // surface: a colour for each section, the one its pane has. pick (event): the id of the source whose display was clicked,
 // or null. display: the element the displays are on, so a click there while patching doesn't also work it. say (text): puts
 // a line on the screen. changed(): called when the patching changes, for a screen drawn only when needed.
@@ -44,16 +49,17 @@
 
   // Its controls: the knobs, what each column follows and each row moves, the buttons that patch them, Reset and Example.
   // The CCs are the fixed set's: encoder pushes 91 on for the rows and 111 on for the columns, and green 104 and 105.
-  // { cc: { id: number } } moves any of them.
-  const controls = ({ sources, targets, columns, rows, example, cc = {} }) => [
+  // { cc: { id: number } } moves any of them, and gives the knobs theirs, as they have none otherwise.
+  // { starts: { id: 0 to 1 } } is for a knob that doesn't start at 0.
+  const controls = ({ sources, targets, columns, rows, example, cc = {}, starts = {} }) => [
     ...columns.flatMap((_, col) => rows.map((_, row) => ({ id: send(col, row), name: `Column ${col + 1} to row ${row + 1}`, min: 0, max: 1, def: 0, unit: "%" }))),
     ...columns.map((id, col) => ({ id: sourceOf(col), name: `Column ${col + 1}`, labels: sources.map(s => s.id), def: indexIn(sources, id) })),
     ...columns.map((_, col) => ({ id: nextOf(col), name: `Column ${col + 1}`, kind: "trigger", cc: 111 + col })),
     ...rows.map((id, row) => ({ id: targetOf(row), name: `Row ${row + 1}`, labels: targets.map(t => t.id), def: indexIn(targets, id) })),
     ...rows.map((_, row) => ({ id: patchOf(row), name: `Row ${row + 1}`, kind: "trigger", cc: 91 + row })),
-    { id: "web_reset", name: "Reset", kind: "trigger", cc: 104, help: "Takes every knob in the grid to 0, and puts its rows and columns back where they start" },
+    { id: "web_reset", name: "Reset", kind: "trigger", cc: 104, help: `${Object.keys(starts).length ? "Puts every knob in the grid, and" : "Takes every knob in the grid to 0, and puts"} its rows and columns, back where they start` },
     ...(example ? [{ id: "web_example", name: "Example", kind: "trigger", cc: 105, help: "Sets the grid, its rows and its columns to a pattern to start from, replacing what is there. Reset takes it all back" }] : [])
-  ].map(one => one.id in cc ? { ...one, cc: cc[one.id] } : one);
+  ].map(one => ({ ...one, ...(one.id in cc && { cc: cc[one.id] }), ...(one.id in starts && { def: starts[one.id] }) }));
 
   function patchGrid(c, el, { sources, targets, columns, rows, example, coupling, surface = {}, pick = () => null, display = null, say = () => {}, changed = () => {}, sound = false, cell = 54, size = 42, neon = 100 }) {
     const sends = columns.map((_, col) => rows.map((_, row) => c[send(col, row)]));

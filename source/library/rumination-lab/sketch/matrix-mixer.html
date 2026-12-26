@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <!-- One patchable grid for sound and movement: Sine of Our Times' grid, with sound able to go through it as well.
-     A sketch to play, not a plugin. The sound is patched.h. -->
+     A sketch to play, not a plugin. The sound is matrix-mixer.h. -->
 <head>
 <meta charset="UTF-8">
 <title>Sound and movement in one grid</title>
@@ -58,7 +58,7 @@
 
 <!-- ===== CONTROLS ===== -->
 <script>
-// In patched.h's order, both lists: the first four of each carry sound.
+// In matrix-mixer.h's order, both lists: the first four of each carry sound.
 const sources = [
   { id: "from_input", section: "Input", what: "sound", input: true, carries: "sound", help: "The sound coming in" },
   { id: "from_echo", section: "Echo", what: "sound", carries: "sound", help: "What comes out of the echo: only its repeats" },
@@ -69,6 +69,7 @@ const targets = [["out_in", "Output"], ["echo_in", "Echo"], ["filter_in", "Filte
   ["cutoff", "Filter"], ["resonance", "Filter"], ["drive", "Filter"], ["size", "Freeze"], ["pitch", "Freeze"], ["speed", "Drift"]].map(([id, section], k) => k < 4 ? { id, section, carries: "sound" } : { id, section });
 const spec = { sources, targets, columns: ["from_input", "from_echo", "from_filter", "from_drift"], rows: ["out_in", "echo_in", "filter_in", "cutoff"],
   // It loads with only the input into the output, at 50%: every other knob in the grid is at 0. Example has a row of these for each column.
+  starts: { col1_row1: 0.5 },
   example: [[0.7, 0.55, 0, 0], [0.45, 0, 0.8, 0], [0.6, 0.5, 0, 0], [0, 0.35, 0, 0.6]],
   // The UC4's encoders are two rows of four, as the grid is: its first group is the top two rows, its second the bottom two.
   cc: Object.fromEntries([0, 1, 2, 3].flatMap(col => [0, 1, 2, 3].map(row => [`col${col + 1}_row${row + 1}`, [21, 25, 41, 45][row] + col]))) };
@@ -92,8 +93,7 @@ const c = Lab.controls([
   { id: "speed", name: "Speed", min: 0.05, max: 5, def: 1, unit: "x", cc: 74, skew: 0.4, help: "How fast Drift wanders" },
   { id: "out_in", name: "Level", def: 0.8, unit: "%", cc: 78, help: "How loud it all is" },
   { id: "fine", name: "Fine", kind: "toggle", cc: 99, help: "While it is on, or Shift is held, knobs move in small steps" },
-  ...Vintage.patchGrid.controls(spec).map(one => one.id === "col1_row1" ? { ...one, def: 0.5 }
-    : one.id === "web_reset" ? { ...one, help: "Takes the grid back to how it loads: the input into the output at 50%, every other knob at 0, and its rows and columns where they start" } : one)
+  ...Vintage.patchGrid.controls(spec)
 ]);
 </script>
 
@@ -198,7 +198,7 @@ window.addEventListener("pointerdown", e => {
 <script type="text/sound" id="sound">
 const CONTROLS = ["out_in", "echo_in", "filter_in", "freeze_in", "echo_time", "echo_repeats", "echo_spring", "cutoff", "resonance", "drive", "size", "pitch", "speed"];
 
-function setup(lab, rate) { return { lab, all: lab.patched() }; }
+function setup(lab, rate) { return { lab, all: lab.matrixMixer() }; }
 
 function process(s, c, input, output, n) {
   const settings = [];

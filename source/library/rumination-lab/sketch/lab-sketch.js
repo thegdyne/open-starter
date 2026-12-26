@@ -329,13 +329,13 @@ Lab.sketch = (() => {
         out.kick = () => wasm.sloths_kick(self);
         return out;
       },
-      // patched.html's sound (patched.h). settings: its sends a column at a time, sources, targets, controls, type and freeze.
-      patched() {
-        const self = wasm.patched_new(sampleRate), out = pair();
+      // matrix-mixer.html's sound (matrix-mixer.h). settings: its sends a column at a time, sources, targets, controls, type and freeze.
+      matrixMixer() {
+        const self = wasm.mixer_new(sampleRate), out = pair();
         out.run = (input, settings) => {
           settings.forEach((x, i) => { at(5)[i] = number(x); });
           at(0).set(input.left); at(1).set(input.right);
-          wasm.patched_run(self, 128);
+          wasm.mixer_run(self, 128);
           out.left.set(at(2)); out.right.set(at(3));
           const v = at(5);
           [out.loud, out.turned, out.places, out.wander] = [[...v.subarray(0, 4)], [...v.subarray(4, 8)], [...v.subarray(8, 21)], v[21]];
