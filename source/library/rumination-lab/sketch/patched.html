@@ -115,7 +115,7 @@ const laneAt = e => {
   const box = glass.getBoundingClientRect();
   return sources[Math.min(4, Math.max(0, Math.floor((e.clientY - box.top) / box.height * 5)))].id;
 };
-let said = "", saidAt = -1e9;
+let said = "", saidAt = -1e9, begun = false;
 const say = text => { said = text; saidAt = performance.now(); };
 const surface = { Input: "#8a5a34", Echo: "#d0ae6c", Filter: "#b4b6b8", Freeze: "#7d4030", Drift: "#2c271f", Output: "#d9d1bf" };
 const grid = Vintage.patchGrid(c, at("grid"), { ...spec, surface, cell: 74, size: 56, neon: 130, pick: laneAt, display: glass, say });
@@ -166,7 +166,7 @@ function draw() {
     else { g.lineWidth = 5; g.beginPath(); past[k].forEach((v, i) => g.lineTo(210 + i * 7, middle - v * LANE * 0.42)); g.stroke(); }
     g.font = '600 32px "Barlow Semi Condensed", sans-serif'; g.textAlign = "left"; g.fillText(source.section, 24, middle + 10);
   });
-  const asking = grid.asking(), text = asking || (performance.now() - saidAt < 2200 ? said : fed("out_in") ? "" : "Nothing goes to the output yet: turn up an orange knob on its row");
+  const asking = grid.asking(), text = asking || (performance.now() - saidAt < 2200 ? said : !begun ? "Click anywhere to start the drums" : fed("out_in") ? "" : "Nothing goes to the output yet: turn up an orange knob on its row");
   if (!text) return;
   g.font = '600 34px "Barlow Semi Condensed", sans-serif'; g.textAlign = "right";
   const wide = g.measureText(text).width;
@@ -185,6 +185,13 @@ Lab.sketch(c, (shown, peak) => {
   [...loud, shown.drift].forEach((v, k) => { past[k].push(v); past[k].shift(); });
   if (grid.show({ turned, places, silent: performance.now() - heardAt > 1500 })) works.show();
 }, { test: ["voice", "drums", "riff"] });
+
+// Something in the input from the start: the first press on the page plays the drums, as a browser allows no sound before one.
+// A press on the bar at the top picks something else, or nothing.
+window.addEventListener("pointerdown", e => {
+  begun = true;
+  if (!e.target.closest?.(".sketch-bar")) document.querySelector('[data-do="test-drums"]').click();
+}, { capture: true, once: true });
 </script>
 
 <!-- ===== SOUND ===== -->
