@@ -12,7 +12,7 @@ The starter's releases: each heading is a tag, `starter-<version>`, on the merge
   `vintage/patch-grid.js`.
 - Library: a matrix mixer whose ins and outs can be changed, for sound and movement at once: `MatrixMixer.h`, on the grid above, with
   the same panel. Any effect can feed any other or itself, one sample apart, and paths that meet are kept in step. `sketch/matrix-mixer.html` is it to play.
-- Library: plain modulation: `Lfo.h` (every wave can be skewed, and a pair step each other) and `Envelope.h` (fired, or following how loud a sound is). In a grid or a matrix mixer, every
+- Library: plain modulation: `Lfo.h` (every wave can be skewed, and a pair step each other). In a grid or a matrix mixer, every
   source has an amount, which can turn it upside down, and an offset.
 - Library: `RiseFall.h`, an envelope with a Rise, a Fall and a Curve that takes a trigger or cycles, and `LevelFollower.h`, which follows a
   sound against its own recent loudest and gives a gate. `Trigger` makes a trigger from any movement as it comes up through 0. Both are

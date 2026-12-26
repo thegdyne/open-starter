@@ -73,7 +73,6 @@ Header-only C++, namespace `rumination`. Each has `prepare (sampleRate)` and can
 | `Onset.h` | Hears hits (a drum, a plucked note, a syllable): a fast envelope jumping clear above a slow one |
 | `Rossler.h` | A smooth chaotic modulation source: one loop, no jumps between wings |
 | `Lfo.h` | An LFO: sine, triangle, ramp, square, hump and random, free (down to once in twenty minutes) or once every `Division` of the song. Skew pushes the middle of any wave to one side. `LfoPair` is two, each with Step: its own sine, caught as the other comes round. Any column can read one from its own place in the turn |
-| `Envelope.h` | `Envelope`, fired by a hit or a note, and `EnvelopeFollower`, which goes by how loud a sound is. Rise and Fall in seconds. Turned upside down, either one ducks |
 | `RiseFall.h` | An envelope with a Rise, a Fall and a Curve that bends both. A trigger sends it up and down once, or on Cycle it goes round by itself. `Trigger` makes one from any movement that comes up through 0 |
 | `LevelFollower.h` | Follows how loud a sound is against its own recent loudest, with a Rise and a Fall, and gives a gate while it is loud enough |
 | `Modulation.h` | The standard modulation: one source (Lorenz by default) as a plane, each modulated control at its own phase of it, through its attenuverter, in its own travel. `Targets<N>` does a capsule's list |
