@@ -743,10 +743,37 @@ def clear_valve(theme, at, comp):
 
 # ---- a Eurorack module's parts: clean and new, not aged ----
 
+def studio(scene, sky, sun):
+    # A photographer's light in place of the cabin's: white, from the same side, brighter above so that metal is bright.
+    nodes = scene.world.node_tree.nodes
+    ramp = next(n for n in nodes if n.type == "VALTORGB").color_ramp.elements
+    ramp[0].color, ramp[1].color = (0.080, 0.086, 0.096, 1), (1.0, 1.0, 1.02, 1)
+    next(n for n in nodes if n.type == "BACKGROUND").inputs["Strength"].default_value = sky
+    for lamp in [o for o in scene.objects if o.type == "LIGHT"]:
+        lamp.data.color = (1.0, 0.99, 0.97)
+        if lamp.data.type == "SUN":
+            lamp.data.energy = sun
+        else:
+            lamp.data.energy = 8
+
+
+def clean_metal(theme, roughness, spun=False):
+    # New metal: one even tone. Spun, it has the fine rings of the lathe, and a fan of light across them.
+    n = lib.Nodes("Clean metal")
+    values = dict(Base_Color=lib.srgb(theme["silver"]), Metallic=1.0, Roughness=roughness)
+    if spun:
+        xyz = n.add("ShaderNodeSeparateXYZ", {"Vector": n.add("ShaderNodeTexCoord").outputs["Object"]})
+        x, y = xyz.outputs["X"], xyz.outputs["Y"]
+        reach = n.maths("SQRT", n.maths("ADD", n.maths("MULTIPLY", x, x), n.maths("MULTIPLY", y, y)), 0.0)
+        rings = n.noise(n.add("ShaderNodeCombineXYZ", {"X": reach}).outputs["Vector"], 95.0, 1.0, 0.5)
+        values.update(Normal=n.bump(rings, 0.10, 0.006), Anisotropic=0.88, Tangent=n.add("ShaderNodeTangent", direction_type="RADIAL", axis="Z").outputs["Tangent"])
+    return n.finish(**values)
+
+
 def module_knob(theme, at, comp):
     # An encoder's knob in bright aluminium: knurled for the fingers, and a turned top that throws a fan of light.
     # It turns for ever, so nothing on it points. The frames take it round by one of its 60 ridges, and then repeat.
-    side, top = lib.metal(theme["silver"], 0.34), lib.metal(theme["silver"], 0.20, spun=True)
+    side, top = clean_metal(theme, 0.32), clean_metal(theme, 0.24, spun=True)
     cap = rounded([(0, 0.93), (0.30, 0.93), (0.315, 0.915), (0.33, 0.93), (0.82, 0.93), (0.90, 0.85), (0.90, 0.70), (0, 0.70)], 0.012)
     parts = [lathe(rounded([(0, 0.10), (0.96, 0.10), (1.0, 0.04), (1.0, 0.0), (0, 0.0)], 0.03), lib.plain("#0a0b0c", 0.5)),
              lib.fluted(0.97, 0.06, 0.80, 0.955, 60, 0.045, side), lathe(cap, top)]
@@ -784,7 +811,7 @@ def module_jack(theme, at, comp):
         reach = 0.995 * math.cos(math.radians(30)) / math.cos(math.radians(a % 60 - 30))
         nut.append((reach * math.cos(math.radians(a + 15)), reach * math.sin(math.radians(a + 15))))
     circle = lambda size, start=0: [(size * math.cos(math.radians(a + start)), size * math.sin(math.radians(a + start))) for a in range(0, 360, 4)]
-    bright, dull = lib.metal(theme["silver"], 0.24), lib.metal(theme["silver"], 0.32)
+    bright, dull = clean_metal(theme, 0.20), clean_metal(theme, 0.30)
     ring = rounded([(0, -0.55), (0.40, -0.55), (0.40, 0.44), (0.47, 0.50), (0.60, 0.50), (0.655, 0.44), (0.655, -0.60), (0, -0.60)], 0.02)
     parts = [lib.smooth(lib.band(nut, circle(0.64, 15), 0.0, 0.26, dull), None, 0.035), lathe(ring, bright),
              lib.disc(0.41, -0.58, -0.40, lib.plain("#020203", 0.8)), lib.slab(0.24, 0, 0.10, 0.20, -0.45, -0.20, bright, 0.02)]
@@ -800,12 +827,12 @@ def module_jack(theme, at, comp):
 def module_light(theme, at, comp):
     # A 3 mm lamp, off and on.
     lit = at > 0.5
-    lens = lib.plain(theme[comp["colour"]], 0.18, glow=3.2) if lit else lib.plain("#4a3608", 0.12, coat=0.9)
+    lens = lib.plain(theme[comp["colour"]], 0.18, glow=1.15) if lit else lib.plain("#4a3608", 0.12, coat=0.9)
     dome = [(math.sin(math.radians(a)) * 0.80, 0.10 + 0.55 * math.cos(math.radians(a))) for a in range(0, 91, 6)]
     parts = [lathe(rounded([(0, 0.12), (0.93, 0.12), (1.0, 0.05), (1.0, 0.0), (0, 0.0)], 0.03), lib.plain("#08090a", 0.45)),
              lathe([(0, dome[0][1])] + dome[1:] + [(0, 0.10)], lens)]
     if lit:
-        parts.append(lib.disc(0.34, 0.60, 0.662, lib.plain("#fff6cf", 0.3, glow=5.0), top_radius=0.20))
+        parts.append(lib.disc(0.34, 0.60, 0.662, lib.plain("#ffe9a8", 0.3, glow=1.6), top_radius=0.12))
     return parts
 
 
@@ -817,7 +844,7 @@ def powder(theme, colour):
     place = n.add("ShaderNodeNewGeometry").outputs["Position"]
     normal = n.add("ShaderNodeBevel", {"Radius": 0.02}, samples=8).outputs["Normal"]
     grain = n.noise(place, 55.0, 3.0, 0.6)
-    return n.finish(Base_Color=lib.srgb(theme[colour]), Roughness=n.span(grain, 0.35, 0.65, 0.50, 0.62), Specular_IOR_Level=0.42,
+    return n.finish(Base_Color=lib.srgb(theme[colour]), Roughness=n.span(grain, 0.35, 0.65, 0.50, 0.62), Specular_IOR_Level=0.12,
                     Normal=n.bump(grain, 0.10, 0.006, normal))
 
 
@@ -952,7 +979,7 @@ def build_front(front, plan, theme):
     lib.cut(body, x, y, mw + 0.05, mh + 0.05, 0.20, 1.0, corner=0.05)   # it sits in the case, with a dark gap round it
     lib.slab(x, y, mw + 0.2, mh + 0.2, 0.10, 0.22, lib.plain("#030304", 0.9))
     plate = lib.slab(x, y, mw, mh, 0.22, face, coat, 0.035, 0.020)
-    metal = lib.metal(theme["silver"], 0.30)
+    metal = clean_metal(theme, 0.28)
     for k, (sx, sy) in enumerate(front["screws"]):
         px, py = at(sx, sy)
         lib.cut(plate, px, py, 0.27, 0.14, 0.0, 1.0, corner=0.069)
@@ -988,6 +1015,11 @@ def build_front(front, plan, theme):
         written.data.space_character = words.get("spacing", 1.0)
         written.location.x, written.location.y = at(*words["at"])
 
+    for flat in (body, plate):   # smoothing would smear the light between the holes in them
+        for side in flat.data.polygons:
+            side.use_smooth = False
+        flat.modifiers.remove(flat.modifiers["Normals"])
+
     # What moves: here only for its shadow, which stays put when it turns.
     kinds = {p["id"]: p for p in plan["parts"]}
     for thing in front["controls"]:
@@ -1008,12 +1040,13 @@ def render_front(scene, path, plan, theme, force):
     used = sorted({c["part"] for c in front["controls"]})
     kinds = {p["id"]: p for p in plan["parts"]}
     parts = [recipe(PARTS[kinds[k]["type"]], kinds[k], theme) for k in used]
-    same, done = lib.up_to_date("front_" + os.path.basename(os.path.dirname(folder)), [front, parts], recipe(build_front, front, theme), picture, force)
+    same, done = lib.up_to_date("front_" + os.path.basename(os.path.dirname(folder)), [front, parts, recipe(studio, {}, theme)], recipe(build_front, front, theme), picture, force)
     if same:
         print("[kept]", picture)
     else:
         w, h = front["width"] / 100, front["height"] / 100
-        lib.new_scene(scene, max(w, h), sun=2.6, sky=0.6, fill=False)
+        lib.new_scene(scene, max(w, h), fill=False)
+        studio(scene, 0.8, 2.6)
         build_front(front, plan, theme["palette"])
         scene.render.resolution_x, scene.render.resolution_y = front["width"] * scale, front["height"] * scale
         image = scene.render.image_settings
@@ -1069,12 +1102,21 @@ def recipe(make, plan, theme):
 
 def render_part(scene, comp, theme, force):
     # build_library.py's own strips, with this set's shapes.
-    make = PARTS[comp["type"]]
+    make, whole = PARTS[comp["type"]], theme
     theme = recipe(make, comp, theme)
     lib.CONTROLS[comp["type"]] = lambda colours, at: make(colours, at, comp)
     if comp["type"] in TURNS and comp["type"] not in lib.TURNS:
         lib.TURNS += (comp["type"],)
+    cabin = lib.new_scene
+    if comp["type"].startswith("module_"):   # the same scene, in the studio's light
+        theme["studio"] = recipe(studio, {}, whole)["script"]
+
+        def lit(*args, **settings):
+            cabin(*args, **settings)
+            studio(scene, 1.35, 1.6)
+        lib.new_scene = lit
     lib.render_strip(scene, comp, theme, OUT, force)
+    lib.new_scene = cabin
 
 
 def render_surface(scene, piece, theme, force):
