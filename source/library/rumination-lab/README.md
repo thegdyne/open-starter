@@ -257,6 +257,10 @@ a neon bar tube that shows the level of a source. `Vintage.eye` is a green
 magic eye that closes as a level rises. `Vintage.pins` is a send matrix set with coloured pins.
 `Vintage.valve` is a clear valve whose heater warms.
 
+The `module_...` parts are a Eurorack module's, clean and new: a silver encoder knob that turns for ever, an ivory pot, red and
+white round push buttons (up, pressed, lit), a 3.5 mm jack with and without a cable, and a small lamp. `--front` renders a
+whole window's background from its `front.json`, with every shadow in it, so that nothing is shaded while it runs.
+
 In a plugin, load `vintage/vintage.css`, `strips.js` and `vintage.js` as the shared parts are loaded
 (`../../../library/rumination-lab/vintage/...`), and name the pictures the page uses in a
 `<!-- pictures: ... -->` line (`source/ui/PageFiles.cmake`): all of them together are over 60 MB.

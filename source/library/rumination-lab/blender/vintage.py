@@ -3,12 +3,15 @@
 #
 #   blender --background --python-exit-code 1 --python source/library/rumination-lab/blender/vintage.py -- --all
 #
-#   --new renders only what has no picture yet, --only <id> one part or surface, --samples 32 is a quick look, --force renders what is unchanged too.
+#   A whole plugin window's background, from its front.json (sizes and boxes in window pixels), beside that file, with
+#   the strips it uses:  -- --front <folder>/front.json     It has every shadow in it, so the window draws no shadows.
+#
+#   --new renders only what has no picture yet, --only <id> one part or surface, --set module every part whose name starts so, --samples 32 is a quick look, --force renders what is unchanged too.
 #
 # It is apart from build_library.py because that re-renders every picture when its script or theme.json changes. It
 # borrows that script's light, so the two sets sit together. Pictures go in vintage/, not page/, because every plugin
 # carries all of page/. vintage/gallery.html shows them.
-import argparse, ast, hashlib, json, math, os, sys
+import argparse, ast, hashlib, json, math, os, shutil, sys
 import bpy
 from mathutils import Matrix
 
@@ -738,14 +741,239 @@ def clear_valve(theme, at, comp):
     return parts
 
 
+# ---- a Eurorack module's parts: clean and new, not aged ----
+
+def module_knob(theme, at, comp):
+    # An encoder's knob in bright aluminium: knurled for the fingers, a turned top that throws a fan of light, and a
+    # small dark dimple, so it can be seen to turn. It has no ends: the last frame leads back to the first.
+    side, top = lib.metal(theme["silver"], 0.34), lib.metal(theme["silver"], 0.20, spun=True)
+    cap = rounded([(0, 0.93), (0.30, 0.93), (0.315, 0.915), (0.33, 0.93), (0.82, 0.93), (0.90, 0.85), (0.90, 0.70), (0, 0.70)], 0.012)
+    parts = [lathe(rounded([(0, 0.10), (0.96, 0.10), (1.0, 0.04), (1.0, 0.0), (0, 0.0)], 0.03), lib.plain("#0a0b0c", 0.5)),
+             lib.fluted(0.97, 0.06, 0.80, 0.955, 60, 0.045, side), lathe(cap, top),
+             lib.disc(0.070, 0.80, 0.934, lib.plain("#08090a", 0.35, coat=0.5), at=(0, 0.655))]
+    turn = turned(-360 * at * (comp["frames"] - 1) / comp["frames"])
+    for part in parts:
+        part.matrix_world = turn
+    return parts
+
+
+def module_pot(theme, at, comp):
+    # A pot's knob in ivory: eight finger scoops, a dished top, and a black pointer that runs over its edge.
+    ivory, ink = lib.plain(theme["ivory"], 0.34, coat=0.45), lib.plain("#0b0b0c", 0.4)
+    outline = lambda size: [(size * r * math.cos(a), size * r * math.sin(a)) for a, r in
+                            ((2 * math.pi * k / 320, 0.97 - 0.085 * (0.5 - 0.5 * math.cos(8 * 2 * math.pi * k / 320)) ** 1.5) for k in range(320))]
+    grip = lib.smooth(lib.prism(outline(1.0), 0.0, 0.86, ivory), None, 0.07, 5)
+    dish = lathe(rounded([(0, 0.845), (0.52, 0.862), (0.66, 0.885), (0.70, 0.86), (0.70, 0.80), (0, 0.80)], 0.03), ivory)
+    return [grip, dish, lib.slab(0, 0.55, 0.085, 0.74, 0.70, 0.896, ink, 0.035, 0.012), lib.slab(0, 0.93, 0.085, 0.075, 0.10, 0.83, ink, 0.01)]
+
+
+def module_push(theme, at, comp):
+    # A round push button in a black collar: up, pressed, and lit from inside.
+    frame = round(at * (comp["frames"] - 1))
+    high, colour = (0.62, 0.34, 0.62)[frame], theme[comp["colour"]]
+    cap = lib.plain(colour, 0.28, glow=1.5, coat=0.5) if frame == 2 else lib.plain(colour, 0.30, coat=0.6)
+    top = rounded([(0, high), (0.55, high - 0.012), (0.76, high - 0.05), (0.83, high - 0.16), (0.83, 0.04), (0, 0.04)], 0.09)
+    collar = rounded([(0, -0.02), (0.87, -0.02), (0.87, 0.17), (0.94, 0.19), (1.0, 0.13), (1.0, 0.0), (1.0, -0.06), (0, -0.06)], 0.04)
+    return [lathe(collar, lib.plain("#0b0c0e", 0.38, coat=0.35)), lathe(top, cap)]
+
+
+def module_jack(theme, at, comp):
+    # A 3.5 mm jack: a six-sided nut, the threaded barrel, a black mouth with a glint of the contact. The second frame
+    # has a cable in it.
+    nut = []   # its corners, and points along its sides to match the round hole's
+    for a in range(0, 360, 4):
+        reach = 0.995 * math.cos(math.radians(30)) / math.cos(math.radians(a % 60 - 30))
+        nut.append((reach * math.cos(math.radians(a + 15)), reach * math.sin(math.radians(a + 15))))
+    circle = lambda size, start=0: [(size * math.cos(math.radians(a + start)), size * math.sin(math.radians(a + start))) for a in range(0, 360, 4)]
+    bright, dull = lib.metal(theme["silver"], 0.24), lib.metal(theme["silver"], 0.32)
+    ring = rounded([(0, -0.55), (0.40, -0.55), (0.40, 0.44), (0.47, 0.50), (0.60, 0.50), (0.655, 0.44), (0.655, -0.60), (0, -0.60)], 0.02)
+    parts = [lib.smooth(lib.band(nut, circle(0.64, 15), 0.0, 0.26, dull), None, 0.035), lathe(ring, bright),
+             lib.disc(0.41, -0.58, -0.40, lib.plain("#020203", 0.8)), lib.slab(0.24, 0, 0.10, 0.20, -0.45, -0.20, bright, 0.02)]
+    for height in (0.29, 0.35, 0.41):   # the thread
+        parts.append(lib.smooth(lib.band(circle(0.685), circle(0.62), height - 0.017, height + 0.017, bright), None, 0.008, 2))
+    if at > 0.5:
+        rubber = lib.plain(theme[comp["colour"]], 0.42, coat=0.25)
+        parts += [lathe(rounded([(0, 1.55), (0.30, 1.55), (0.36, 1.45), (0.56, 1.30), (0.62, 1.10), (0.62, 0.50), (0, 0.50)], 0.08), rubber),
+                  lathe(rounded([(0, 1.575), (0.17, 1.575), (0.20, 1.54), (0.20, 1.50), (0, 1.50)], 0.02), lib.plain("#0a0a0b", 0.5))]
+    return parts
+
+
+def module_light(theme, at, comp):
+    # A 3 mm lamp, off and on.
+    lit = at > 0.5
+    lens = lib.plain(theme[comp["colour"]], 0.18, glow=3.2) if lit else lib.plain("#4a3608", 0.12, coat=0.9)
+    dome = [(math.sin(math.radians(a)) * 0.80, 0.10 + 0.55 * math.cos(math.radians(a))) for a in range(0, 91, 6)]
+    parts = [lathe(rounded([(0, 0.12), (0.93, 0.12), (1.0, 0.05), (1.0, 0.0), (0, 0.0)], 0.03), lib.plain("#08090a", 0.45)),
+             lathe([(0, dome[0][1])] + dome[1:] + [(0, 0.10)], lens)]
+    if lit:
+        parts.append(lib.disc(0.34, 0.60, 0.662, lib.plain("#fff6cf", 0.3, glow=5.0), top_radius=0.20))
+    return parts
+
+
+# ---- a window's background ----
+
+def powder(theme, colour):
+    # Matt powder coat, new: a fine even grain and nothing else, so white print on it is as clear as can be.
+    n = lib.Nodes("Powder")
+    place = n.add("ShaderNodeNewGeometry").outputs["Position"]
+    normal = n.add("ShaderNodeBevel", {"Radius": 0.02}, samples=8).outputs["Normal"]
+    grain = n.noise(place, 55.0, 3.0, 0.6)
+    return n.finish(Base_Color=lib.srgb(theme[colour]), Roughness=n.span(grain, 0.35, 0.65, 0.50, 0.62), Specular_IOR_Level=0.42,
+                    Normal=n.bump(grain, 0.10, 0.006, normal))
+
+
+def anodised(theme, colour):
+    # Dark aluminium, finely brushed along X and dyed.
+    n = lib.Nodes("Anodised")
+    place = n.add("ShaderNodeNewGeometry").outputs["Position"]
+    normal = n.add("ShaderNodeBevel", {"Radius": 0.03}, samples=8).outputs["Normal"]
+    fine = n.noise(n.stretch(place, (0.30, 95, 1)), 1.0, 5.0, 0.7)
+    broad = n.noise(n.stretch(place, (0.10, 9, 1)), 1.0, 3.0, 0.5)
+    grain = n.maths("ADD", n.maths("MULTIPLY", fine, 0.7), n.maths("MULTIPLY", broad, 0.3))
+    tone = n.blend(1.0, lib.srgb(theme[colour]), n.ramp(grain, [(0.34, (0.80, 0.80, 0.80, 1)), (0.66, (1.18, 1.18, 1.18, 1))]), "MULTIPLY")
+    return n.finish(Base_Color=tone, Metallic=0.85, Roughness=n.span(grain, 0.35, 0.65, 0.46, 0.36), Normal=n.bump(grain, 0.10, 0.006, normal))
+
+
+def inlay(points, width, bottom, top, mat):
+    # A line of even width along some points, inlaid.
+    left, right = [], []
+    for k, (x, y) in enumerate(points):
+        (ax, ay), (bx, by) = points[max(0, k - 1)], points[min(len(points) - 1, k + 1)]
+        length = math.hypot(bx - ax, by - ay)
+        nx, ny = -(by - ay) / length * width / 2, (bx - ax) / length * width / 2
+        left.append((x + nx, y + ny))
+        right.append((x - nx, y - ny))
+    count = len(points)
+    verts = [(x, y, z) for z in (bottom, top) for x, y in left + right]
+    faces = []
+    for i in range(count - 1):
+        a, b, c, d = i, i + 1, count + i + 1, count + i   # left, left, right, right
+        up = 2 * count
+        faces += [(up + d, up + c, up + b, up + a), (a, b, b + up, a + up), (c, d, d + up, c + up)]
+    mesh = bpy.data.meshes.new("Line")
+    mesh.from_pydata(verts, [], faces)
+    mesh.update()
+    obj = bpy.data.objects.new("Line", mesh)
+    bpy.context.collection.objects.link(obj)
+    obj.data.materials.append(mat)
+    return obj
+
+
+def flowing_line(start, stop, aside=0.0, steps=48):
+    # An S from one place down to another, upright at both ends, or beside it by `aside`.
+    points = []
+    for k in range(steps + 1):
+        t = k / steps
+        ease = t * t * t * (t * (6 * t - 15) + 10)
+        points.append((start[0] + (stop[0] - start[0]) * ease, start[1] + (stop[1] - start[1]) * t))
+    if not aside:
+        return points
+    moved = []
+    for k, (x, y) in enumerate(points):
+        (ax, ay), (bx, by) = points[max(0, k - 1)], points[min(steps, k + 1)]
+        length = math.hypot(bx - ax, by - ay)
+        moved.append((x - (by - ay) / length * aside, y + (bx - ax) / length * aside))
+    return moved
+
+
+def build_front(front, plan, theme):
+    # Everything in a window that never moves, one unit to 100 window pixels, and the shadows of what does.
+    w, h = front["width"] / 100, front["height"] / 100
+    at = lambda x, y: (x / 100 - w / 2, h / 2 - y / 100)
+    middle = lambda left, top, width, height: at(left + width / 2, top + height / 2) + (width / 100, height / 100)
+    case, coat = anodised(theme, "graphite"), powder(theme, "panel_black")
+    ink, trace, faint = lib.plain(theme["print"], 0.5, glow=0.55), lib.plain(theme["ice"], 0.4, glow=0.75), lib.plain(theme["ice"], 0.5, glow=0.16)
+    desk, face = 0.50, 0.66   # how high the case and the module stand
+
+    body = lib.slab(0, 0, w + 0.6, h + 0.6, 0.0, desk, case)
+    x, y, mw, mh = middle(*front["module"])
+    lib.cut(body, x, y, mw + 0.05, mh + 0.05, 0.20, 1.0, corner=0.05)   # it sits in the case, with a dark gap round it
+    lib.slab(x, y, mw + 0.2, mh + 0.2, 0.10, 0.22, lib.plain("#030304", 0.9))
+    plate = lib.slab(x, y, mw, mh, 0.22, face, coat, 0.035, 0.020)
+    metal = lib.metal(theme["silver"], 0.30)
+    for k, (sx, sy) in enumerate(front["screws"]):
+        px, py = at(sx, sy)
+        lib.cut(plate, px, py, 0.27, 0.14, 0.0, 1.0, corner=0.069)
+        lib.disc(0.115, 0.40, face + 0.03, metal, 0.025, sides=64, at=(px, py))
+        six = [(px + 0.052 * math.cos(math.radians(a + 17 * k)), py + 0.052 * math.sin(math.radians(a + 17 * k))) for a in range(0, 360, 60)]
+        lib.prism(six, face + 0.02, face + 0.033, lib.plain("#050506", 0.8))
+
+    # The screens: a hole with a lit floor, so that the frame round it catches their light. The window draws over the floor.
+    for screen in front["screens"]:
+        px, py, sw, sh = middle(*screen["box"])
+        rim, base = screen["rim"] / 100, face if screen["on"] == "module" else desk
+        lib.cut(plate if screen["on"] == "module" else body, px, py, sw + rim, sh + rim, 0.12, 1.0, corner=0.04)
+        frame = lib.slab(px, py, sw + 2 * rim, sh + 2 * rim, base - 0.22, base + 0.07, lib.plain("#07080a", 0.30, coat=0.5), 0.05, 0.022)
+        lib.cut(frame, px, py, sw + 0.02, sh + 0.02, -1.0, 2.0, corner=0.012)
+        lib.slab(px, py, sw + 0.1, sh + 0.1, base - 0.24, base - 0.12, lib.plain(theme["ice"], 0.5, glow=screen["glow"]))
+    # Shallow trays in the case, for the window's own boxes and words.
+    for tray in front["trays"]:
+        px, py, tw, th = middle(*tray)
+        lib.cut(body, px, py, tw, th, desk - 0.07, 1.0, corner=0.08)
+        lib.slab(px, py, tw + 0.1, th + 0.1, 0.05, desk - 0.065, powder(theme, "tray"))
+
+    for bent in front["lines"]:
+        start, stop = at(*bent["from"]), at(*bent["to"])
+        for aside, wide, mat in ((0.0, 0.024, trace), (0.062, 0.008, faint), (-0.062, 0.008, faint)):
+            inlay(flowing_line(start, stop, aside), wide, face - 0.02, face + 0.003, mat)
+    for words in front["words"]:
+        written = lib.engraved(words["text"], words["size"] / 100, face - 0.02, face + 0.004, ink)
+        written.data.space_character = words.get("spacing", 1.0)
+        written.location.x, written.location.y = at(*words["at"])
+
+    # What moves: here only for its shadow, which stays put when it turns.
+    kinds = {p["id"]: p for p in plan["parts"]}
+    for thing in front["controls"]:
+        comp = kinds[thing["part"]]
+        made = PARTS[comp["type"]](theme, 0.0, comp)
+        bpy.context.view_layer.update()
+        size = thing["size"] / 200
+        place = Matrix.Translation(at(*thing["at"]) + (face,)) @ Matrix.Diagonal((size, size, size, 1.0))
+        for part in made:
+            part.matrix_world = place @ part.matrix_world
+            part.visible_camera = False
+
+
+def render_front(scene, path, plan, theme, force):
+    front = json.load(open(path))
+    folder = os.path.dirname(os.path.abspath(path))
+    picture, scale = os.path.join(folder, "front.jpg"), front["scale"]
+    used = sorted({c["part"] for c in front["controls"]})
+    kinds = {p["id"]: p for p in plan["parts"]}
+    parts = [recipe(PARTS[kinds[k]["type"]], kinds[k], theme) for k in used]
+    same, done = lib.up_to_date("front_" + os.path.basename(os.path.dirname(folder)), [front, parts], recipe(build_front, front, theme), picture, force)
+    if same:
+        print("[kept]", picture)
+    else:
+        w, h = front["width"] / 100, front["height"] / 100
+        lib.new_scene(scene, max(w, h), sun=2.6, sky=0.6, fill=False)
+        build_front(front, plan, theme["palette"])
+        scene.render.resolution_x, scene.render.resolution_y = front["width"] * scale, front["height"] * scale
+        image = scene.render.image_settings
+        image.file_format, image.color_mode, image.quality = "JPEG", "RGB", 94
+        scene.render.filepath = picture
+        bpy.ops.render.render(write_still=True)
+        image.file_format, image.color_mode = "PNG", "RGBA"
+        done()
+        print("[built]", picture)
+    for k in used:
+        strip = os.path.join(OUT, k + "_strip.png")
+        if os.path.exists(strip):
+            shutil.copy(strip, folder)
+            print("[copied]", os.path.basename(strip))
+        else:
+            print("[missing]", strip, "render it with --new first")
+
+
 PARTS = {"vintage_screw": screw, "vintage_knob": knob, "vintage_dial": dial, "vintage_button": button, "vintage_rocker": rocker,
          "vintage_slide": slide,
          "vintage_knob_spun": knob_spun, "vintage_knob_scallop": knob_scallop, "vintage_knob_split": knob_split,
          "vintage_knob_bar": knob_bar, "vintage_dial_black": dial_black, "vintage_knob_amp": knob_amp,
          "vintage_knob_mini": knob_mini, "vintage_socket": socket, "vintage_toggle": toggle,
-         "vintage_meter": meter, "vintage_neon_bar": neon_bar, "vintage_eye": eye, "vintage_pin": pin, "vintage_valve": clear_valve}
-TURNS = tuple(kind for kind in PARTS if kind.startswith("vintage_knob"))
-ROUND = TURNS + ("vintage_screw", "vintage_dial", "vintage_dial_black", "vintage_socket", "vintage_eye", "vintage_pin")
+         "vintage_meter": meter, "vintage_neon_bar": neon_bar, "vintage_eye": eye, "vintage_pin": pin, "vintage_valve": clear_valve,
+         "module_knob": module_knob, "module_pot": module_pot, "module_push": module_push, "module_jack": module_jack, "module_light": module_light}
+TURNS = tuple(kind for kind in PARTS if kind.startswith("vintage_knob")) + ("module_pot",)   # module_knob turns itself, all the way round
+ROUND = TURNS + ("vintage_screw", "vintage_dial", "vintage_dial_black", "vintage_socket", "vintage_eye", "vintage_pin", "module_knob", "module_push", "module_jack", "module_light")
 # Cropped to one unit each way, not to what the first frame fills.
 WHOLE = ROUND + ("vintage_toggle", "vintage_meter")
 
@@ -828,13 +1056,15 @@ def main():
     p.add_argument("--all", action="store_true")
     p.add_argument("--new", action="store_true")
     p.add_argument("--only", default="")
+    p.add_argument("--front", default="")
+    p.add_argument("--set", default="")
     p.add_argument("--force", action="store_true")
     p.add_argument("--samples", type=int, default=0)
     args = p.parse_args(argv)
     theme, plan = (json.load(open(os.path.join(HERE, name))) for name in ("theme.json", "vintage.json"))
     known = [piece["id"] for piece in plan["parts"] + plan["surfaces"]]
-    if not (args.all or args.new) and args.only not in known:
-        p.error("say what to render: --all, --new, or --only with one of " + ", ".join(known))
+    if not (args.all or args.new or args.front or args.set) and args.only not in known:
+        p.error("say what to render: --all, --new, --front with a front.json, or --only with one of " + ", ".join(known))
     theme["palette"].update(plan["palette"])
     if args.samples:
         theme["render"]["samples"] = args.samples
@@ -842,7 +1072,7 @@ def main():
     os.makedirs(OUT, exist_ok=True)
     scene = bpy.context.scene
     lib.configure(scene, theme["render"])
-    asked = lambda piece, ending: args.all or args.only == piece["id"] or (args.new and not os.path.exists(os.path.join(OUT, piece["id"] + ending)))
+    asked = lambda piece, ending: args.all or args.only == piece["id"] or (args.set and piece["id"].startswith(args.set + "_")) or (args.new and not os.path.exists(os.path.join(OUT, piece["id"] + ending)))
     for comp in plan["parts"]:
         if asked(comp, "_strip.png"):
             render_part(scene, comp, theme, args.force)
@@ -850,6 +1080,8 @@ def main():
         if asked(piece, ".jpg"):
             render_surface(scene, piece, theme, args.force)
     write_crops(plan["parts"])
+    if args.front:
+        render_front(scene, args.front, plan, theme, args.force)
 
 
 if __name__ == "__main__":

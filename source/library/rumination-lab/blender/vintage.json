@@ -17,7 +17,18 @@
     "meter_face": "#e0d8a4",
     "pin_amber": "#e89a1c",
     "plate_grey": "#73767a",
-    "plate_dull": "#3d3f42"
+    "plate_dull": "#3d3f42",
+    "silver": "#dcdfe3",
+    "ivory": "#efe8d8",
+    "push_red": "#d41f10",
+    "push_white": "#ebe9e3",
+    "plug": "#f28a1a",
+    "lamp_amber": "#ffb21e",
+    "panel_black": "#0c0d0f",
+    "graphite": "#2a2f36",
+    "tray": "#14171b",
+    "print": "#f4f7fa",
+    "ice": "#bfe4ff"
   },
   "parts": [
     { "id": "vintage_screw", "type": "vintage_screw", "frames": 4, "tile": 256 },
@@ -41,7 +52,13 @@
     { "id": "vintage_neon_bar", "type": "vintage_neon_bar", "frames": 63, "tile": 256 },
     { "id": "vintage_eye", "type": "vintage_eye", "frames": 63, "tile": 256 },
     { "id": "vintage_pin", "type": "vintage_pin", "frames": 4, "tile": 192 },
-    { "id": "vintage_valve", "type": "vintage_valve", "frames": 16, "tile": 384 }
+    { "id": "vintage_valve", "type": "vintage_valve", "frames": 16, "tile": 384 },
+    { "id": "module_knob", "type": "module_knob", "frames": 60, "tile": 256 },
+    { "id": "module_pot", "type": "module_pot", "frames": 60, "tile": 264 },
+    { "id": "module_push_red", "type": "module_push", "colour": "push_red", "frames": 3, "tile": 256 },
+    { "id": "module_push_white", "type": "module_push", "colour": "push_white", "frames": 3, "tile": 256 },
+    { "id": "module_jack", "type": "module_jack", "colour": "plug", "frames": 2, "tile": 192 },
+    { "id": "module_light", "type": "module_light", "colour": "lamp_amber", "frames": 2, "tile": 96 }
   ],
   "surfaces": [
     { "id": "enamel_cream", "colour": "enamel_cream", "width": 1400, "height": 1400, "at": [0, 0], "chips": 0.62, "grime": 0.5 },
