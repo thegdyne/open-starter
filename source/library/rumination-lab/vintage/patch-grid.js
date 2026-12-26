@@ -1,0 +1,247 @@
+// The patchable modulation grid's page, from Sine of Our Times: any column follows any source, any row moves any control.
+// Press a row's name, then click the control it should move. Press a column's name, then click the display it should
+// follow. The same button, Escape or a click elsewhere backs out. From a controller: push the row's encoder, then move the
+// control (the move that picks it doesn't also move it); a column's encoder steps through the sources.
+// Load after vintage.js, with patch-grid.css. The sound is sound/PatchGrid.h.
+//
+//   const spec = {
+//     // Both lists in the order of the sound's Source and Target.
+//     sources: [{ id: "drift", section: "Drift", what: "wander", help: "Slow chaos: it never repeats" },
+//               { id: "loud", section: "Input", what: "level", help: "How loud the input is", input: true }],
+//     targets: [{ id: "pitch", section: "Tones" }, { id: "strike", section: "Tube", hits: true }],
+//     columns: ["drift", "loud"], rows: ["pitch", "strike"],                        // what each starts on
+//     example: [[0.5, 0], [0, 0.4]],                                                // a row of knobs for each column
+//     coupling: "coupling"                                                          // its control's id, or leave it out
+//   };
+//   const c = Lab.controls([...own, ...Vintage.patchGrid.controls(spec)]);
+//   const grid = Vintage.patchGrid(c, document.getElementById("web"), { ...spec, surface: { Tones: "#d0ae6c" }, pick, say });
+//   grid.target("pitch", dial.el, dial.moved);      // once for every target: a Vintage.dial made with moves: true, a
+//                                                   // Lab.fader (its ghost), or your own: v => ..., and what is to glow
+//   document.getElementById("webHead").append(grid.resets.el);
+//   grid.ready();                                   // when every target has been given
+//   grid.show({ turned, places, silent });          // about 30 times a second: from the sound's sending() and place()
+//
+// A source with input: true needs something coming in: its column dims while silent. loop: true is a pattern, read from a
+// different place by each column on it. A target with hits: true is hit, not turned.
+//
+// surface: a colour for each section, the one its pane has. pick (event): the id of the source whose display was clicked,
+// or null. display: the element the displays are on, so a click there while patching doesn't also work it. say (text): puts
+// a line on the screen. changed(): called when the patching changes, for a screen drawn only when needed.
+// grid.asking() is what it is waiting for, to show on the screen, and grid.idle is for Lab.working's idle.
+//
+// In a plugin, give { sound: true }: the capsule then steps the columns' sources (params/PatchButtons.h), as well as doing
+// Reset and Example, so all three work with the window closed. The page does Reset and Example too, so a click works while
+// the host isn't playing. A row's patch button needs the window: it waits for a control to be moved.
+(() => {
+  const Vintage = window.Vintage;
+  const send = (col, row) => `col${col + 1}_row${row + 1}`, sourceOf = col => `col${col + 1}_source`, targetOf = row => `row${row + 1}_target`;
+  const nextOf = col => `col${col + 1}_patch`, patchOf = row => `row${row + 1}_patch`;
+  const indexIn = (list, id) => {
+    const at = list.findIndex(one => one.id === id);
+    if (at < 0) throw new Error(`patchGrid: ${id} isn't in its list`);
+    return at;
+  };
+
+  // Its controls: the knobs, what each column follows and each row moves, the buttons that patch them, Reset and Example.
+  // The CCs are the fixed set's: encoder pushes 91 on for the rows and 111 on for the columns, and green 104 and 105.
+  // { cc: { id: number } } moves any of them.
+  const controls = ({ sources, targets, columns, rows, example, cc = {} }) => [
+    ...columns.flatMap((_, col) => rows.map((_, row) => ({ id: send(col, row), name: `Column ${col + 1} to row ${row + 1}`, min: 0, max: 1, def: 0, unit: "%" }))),
+    ...columns.map((id, col) => ({ id: sourceOf(col), name: `Column ${col + 1}`, labels: sources.map(s => s.id), def: indexIn(sources, id) })),
+    ...columns.map((_, col) => ({ id: nextOf(col), name: `Column ${col + 1}`, kind: "trigger", cc: 111 + col })),
+    ...rows.map((id, row) => ({ id: targetOf(row), name: `Row ${row + 1}`, labels: targets.map(t => t.id), def: indexIn(targets, id) })),
+    ...rows.map((_, row) => ({ id: patchOf(row), name: `Row ${row + 1}`, kind: "trigger", cc: 91 + row })),
+    { id: "web_reset", name: "Reset", kind: "trigger", cc: 104, help: "Takes every knob in the grid to 0, and puts its rows and columns back where they start" },
+    ...(example ? [{ id: "web_example", name: "Example", kind: "trigger", cc: 105, help: "Sets the grid, its rows and its columns to a pattern to start from, replacing what is there. Reset takes it all back" }] : [])
+  ].map(one => one.id in cc ? { ...one, cc: cc[one.id] } : one);
+
+  function patchGrid(c, el, { sources, targets, columns, rows, example, coupling, surface = {}, pick = () => null, display = null, say = () => {}, changed = () => {}, sound = false, cell = 54, size = 42, neon = 100 }) {
+    const sends = columns.map((_, col) => rows.map((_, row) => c[send(col, row)]));
+    // The sources are neon bars at the foot of their columns: half lit is 0, where they move nothing.
+    const bars = columns.map(() => Vintage.neon({ height: neon, help: "What this column's source is sending now. Half lit it moves nothing, falling it pulls down, climbing it pushes up" }));
+    const matrix = Vintage.matrix(sends, { ins: columns, outs: rows, cell, size, sources: bars.map(bar => bar.el) });
+    el.classList.add("v-grid");
+    el.prepend(matrix.el);
+    const all = selector => [...matrix.el.querySelectorAll(selector)];
+    all(".v-cross").forEach((cross, k) => { cross.dataset.param = send(Math.floor(k / rows.length), k % rows.length); });
+    const rowNames = all(".v-out .v-name"), columnNames = all(".v-in .v-name"), feet = all(".v-foot");
+    const choices = [...rows.map((_, row) => targetOf(row)), ...columns.map((_, col) => sourceOf(col))];
+
+    const moving = {};      // each target's element, and what shows where it has been moved to
+    const settled = {};     // each target as it was, so the move that picks it doesn't also move it
+    const held = {};        // one just picked by moving it: kept still until the hand stops
+    let patching = -1, choosing = -1;   // the row waiting for a target, the column waiting for a source
+    let silent = true;      // nothing is coming in
+
+    const patchedTo = row => targets[c[targetOf(row)].getScaledValue()];
+    const follows = col => sources[c[sourceOf(col)].getScaledValue()];
+    const deaf = col => silent && !!follows(col).input;
+    // Columns on the same source share out the circle, from the left. Alone, a column has no angle. The sound does the same.
+    const angle = col => {
+      const same = columns.map((_, k) => k).filter(k => follows(k) === follows(col));
+      return same.length > 1 ? Math.round(360 * same.indexOf(col) / same.length) : null;
+    };
+
+    // A name: a mark in its section's colour, the section, then which control or what of it.
+    function call(name, section, what) {
+      const mark = document.createElement("i"), small = document.createElement("small");
+      mark.style.background = surface[section] ?? "transparent";
+      small.textContent = what;
+      name.replaceChildren(mark, section, small);
+      name.removeAttribute("title");
+    }
+
+    // Everything's name and help say what it is patched to now.
+    function patched() {
+      rowNames.forEach((name, row) => {
+        const target = patchedTo(row), what = c[target.id].name, state = c[patchOf(row)];
+        call(name, target.section, what);
+        name.dataset.param = state.id;
+        state.name = `Row ${row + 1} > ${target.section} ${what}`;
+        state.help = `This row moves ${what} in ${target.section}. To patch it to something else, press here, then click the control you want`;
+        columns.forEach((_, col) => {
+          const source = follows(col), from = `${source.section} ${source.what}`, knob = sends[col][row];
+          knob.name = `${from} > ${target.section} ${what}`;
+          knob.help = `${target.hits ? `How hard ${from.toLowerCase()} hits ${what}, each time it rises` : `How far ${from.toLowerCase()} moves ${what} in ${target.section}`}. It moves the control, no sound goes through here. ${source.help}`;
+        });
+      });
+      columnNames.forEach((name, col) => {
+        const source = follows(col), state = c[nextOf(col)], turned = angle(col);
+        call(name, source.section, deaf(col) ? "no input" : turned === null ? source.what : turned + "°");
+        name.dataset.param = state.id;
+        feet[col].classList.toggle("deaf", deaf(col));
+        const spread = turned === null ? "" : ` Another column follows this too, so they are spread round the circle: ${source.loop ? "each reads the pattern from a different place, like a canon" : "at 180° one goes up as the other goes down, and in between they take turns"}.`;
+        state.name = `Column ${col + 1} > ${source.section} ${source.what}${turned === null ? "" : ` at ${turned}°`}`;
+        state.help = `${source.help}.${spread} To follow something else, press here, then click one of the displays on the screen`;
+      });
+      const used = new Set(rows.map((_, row) => patchedTo(row).id));
+      for (const [id, part] of Object.entries(moving)) {
+        part.el.classList.toggle("patched", used.has(id));
+        if (!used.has(id)) part.moved(c[id].getNormalisedValue());
+      }
+    }
+
+    function choose(col) {
+      if (patching >= 0) patch(-1);
+      choosing = col;
+      columnNames.forEach((name, i) => name.classList.toggle("on", i === col));
+      changed();
+    }
+    function patch(row) {
+      if (row >= 0 && choosing >= 0) choose(-1);
+      patching = row;
+      document.body.classList.toggle("v-patching", row >= 0);
+      rowNames.forEach((name, i) => name.classList.toggle("on", i === row));
+      for (const { id } of targets) settled[id] = c[id].getNormalisedValue();
+      changed();
+    }
+    function connect(id) {
+      const row = patching;
+      patch(-1);
+      c[targetOf(row)].setScaledValue(indexIn(targets, id));
+      say(`Row ${row + 1} now moves ${c[id].name}`);
+    }
+    function follow(col, source) {
+      choose(-1);
+      c[sourceOf(col)].setScaledValue(source);
+      say(`Column ${col + 1} now follows ${sources[source].section} ${sources[source].what}`);
+    }
+
+    rows.forEach((_, row) => {
+      const state = c[patchOf(row)];
+      state.valueChangedEvent.addListener(() => { if (state.isOn()) patch(patching === row ? -1 : row); });
+      rowNames[row].addEventListener("click", () => { state.setNormalisedValue(1); state.setNormalisedValue(0); });
+    });
+    columns.forEach((_, col) => {
+      const state = c[nextOf(col)];
+      state.valueChangedEvent.addListener(() => { if (state.isOn() && !sound) follow(col, (c[sourceOf(col)].getScaledValue() + 1) % sources.length); });
+      columnNames[col].addEventListener("click", () => choose(choosing === col ? -1 : col));
+    });
+
+    // Picking a target by moving it. It is put back after the change being heard has been dealt with: while the plugin moves
+    // a control, the page's own move of the same one isn't sent back to it.
+    const putBack = (id, value) => queueMicrotask(() => c[id].setNormalisedValue(value));
+    for (const { id } of targets) c[id].valueChangedEvent.addListener(value => {
+      const still = held[id];
+      if (still && performance.now() < still.until) {
+        if (value === still.value) return;
+        still.until = performance.now() + 500;
+        putBack(id, still.value);
+      } else if (patching >= 0) {
+        held[id] = { value: settled[id], until: performance.now() + 500 };
+        connect(id);
+        putBack(id, settled[id]);
+      }
+    });
+
+    const onDisplay = e => !!display && display.contains(e.target);
+    const stop = e => { e.preventDefault(); e.stopImmediatePropagation(); };
+    document.addEventListener("pointerdown", e => {
+      if (choosing >= 0) {
+        if (columnNames.some(name => name.contains(e.target))) return;
+        const id = pick(e);
+        if (id) follow(choosing, indexIn(sources, id));
+        else if (!rowNames.some(name => name.contains(e.target))) choose(-1);
+        if (id || onDisplay(e)) stop(e);
+      } else if (patching >= 0) {
+        if (rowNames.some(name => name.contains(e.target))) return;
+        const on = e.target.closest?.("[data-target]");
+        if (on) {
+          connect(on.dataset.target);
+          // The rest of that click would work the control as well.
+          document.addEventListener("click", stop, true);
+          window.addEventListener("pointerup", () => setTimeout(() => document.removeEventListener("click", stop, true), 50), { once: true });
+        } else patch(-1);
+        if (on || onDisplay(e)) stop(e);
+      }
+    }, true);
+    document.addEventListener("keydown", e => {
+      if (e.key !== "Escape") return;
+      if (patching >= 0) patch(-1);
+      if (choosing >= 0) choose(-1);
+    });
+
+    // Reset and Example.
+    const knobs = [...sends.flat().map(state => state.id), ...choices, ...(coupling ? [coupling] : [])];
+    const resets = Lab.resets(c, [{ id: "web_reset", knobs }, ...(example ? [{ id: "web_example", knobs: [] }] : [])]);
+    if (example) c.web_example.valueChangedEvent.addListener(() => {
+      if (!c.web_example.isOn()) return;
+      choices.forEach(id => c[id].reset());
+      sends.forEach((column, col) => column.forEach((state, row) => state.setScaledValue(example[col][row])));
+      if (coupling && c[coupling].getScaledValue() < 0.05) c[coupling].reset();
+    });
+
+    // Why a knob changes nothing just now, for Lab.working.
+    const why = col => coupling && c[coupling].getScaledValue() < 0.005 ? `${c[coupling].name} is at 0, so the grid moves nothing yet. Turn it up`
+      : deaf(col) ? "Nothing is coming in, so this column moves nothing" : "";
+    const idle = Object.fromEntries(sends.flatMap((column, col) => column.map(state => [state.id, () => why(col)])));
+
+    return {
+      el: matrix.el, resets, idle, choices, why,
+      target(id, part, moved, glows = null) {
+        indexIn(targets, id);
+        part.dataset.target = id;
+        glows?.classList.add("glows");
+        moving[id] = { el: part, moved };
+      },
+      ready() {
+        const missing = targets.filter(({ id }) => !moving[id]).map(({ id }) => id);
+        if (missing.length) throw new Error(`patchGrid: no target() for ${missing.join(", ")}`);
+        choices.forEach(id => c[id].valueChangedEvent.addListener(patched));
+        patched();
+      },
+      // True when silent has changed, so the page can call its own Lab.working's show.
+      show({ turned, places, silent: quiet = silent }) {
+        bars.forEach((bar, col) => bar.show(turned[col]));
+        const turnedQuiet = quiet !== silent;
+        if (turnedQuiet) { silent = quiet; patched(); }
+        rows.forEach((_, row) => { const { id } = patchedTo(row); moving[id].moved(places[indexIn(targets, id)]); });
+        return turnedQuiet;
+      },
+      asking: () => patching >= 0 ? `Row ${patching + 1}: now click what it should move` : choosing >= 0 ? `Column ${choosing + 1}: now click the display it should follow` : ""
+    };
+  }
+
+  patchGrid.controls = controls;
+  Vintage.patchGrid = patchGrid;
+})();

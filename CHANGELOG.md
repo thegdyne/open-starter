@@ -8,6 +8,8 @@ The starter's releases: each heading is a tag, `starter-<version>`, on the merge
 - Library: every effect in Noise Engine, made again as parts of their own: `Heat.h`, `Fold.h`, `TapeEcho.h`, `Crush.h`, `Filter.h`,
   `DualFilter.h`, `Isolator.h`, `Compressor.h`, `Limiter.h` and `Chorus.h`, with a new `Flanger.h`. Its reverb and plain echo were left:
   the library's are better. Each is tested in `tests/Library.cpp`, which also prints what each takes of a processor core.
+- Library: the patchable modulation grid from Sine of Our Times, for any instrument: `PatchGrid.h`, `source/params/PatchButtons.h` and
+  `vintage/patch-grid.js`.
 - Library: `Clock.h` can keep a tempo of its own when the song stops (`alone`). `Division.h` is its tap for note lengths, and `Wheel.h`
   turns a sweep by it. `FourTimes.h`, `Biquad.h` and `FineLine.h` are shared by the effects.
 - Sketches load the library from two small branches, `sketch-parts` and `sketch-vintage` (`sketch/publish.sh`): the site that serves
