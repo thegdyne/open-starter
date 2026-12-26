@@ -1,6 +1,6 @@
-==> open-starter 1937312, 26 Dec 16:47
-Previous HEAD position was 81d394b Dynamics page: the library at the Auto release commit
-HEAD is now at 1937312 Library: every compressor and limiter knob measured in dB
+==> open-starter e784c4b, 26 Dec 16:54
+Previous HEAD position was 1937312 Library: every compressor and limiter knob measured in dB
+HEAD is now at e784c4b Library: Chorus, from Noise Engine, and a Flanger to go with it
 ==> Building the library's unit tests
 -- Version: 0.2.0
 -- CMake version: 4.5.1
@@ -23,20 +23,51 @@ HEAD is now at 1937312 Library: every compressor and limiter knob measured in dB
 -- Setting "Always split block" to OFF
 -- Setting "Use JUCE parameter ranges" to OFF
 -- Copy After Build
--- Configuring done (1.6s)
+-- Configuring done (1.7s)
 -- Generating done (0.2s)
 -- Build files have been written to: ~/src/open-starter-next-auto/Builds/local
 [0/2] Re-checking globbed directories...
 [1/4] Building CXX object CMakeFiles/Tests.dir/source/PluginEditor.cpp.o
 [2/4] Building CXX object CMakeFiles/Tests.dir/tests/Library.cpp.o
-~/src/open-starter-next-auto/tests/Library.cpp:1101:59: warning: comparing floating point with == or != is unsafe [-Wfloat-equal]
- 1101 |         same = same && dry.tick ({ beat (i), 0.0f }).left == beat (i);
+~/src/open-starter-next-auto/tests/Library.cpp:1104:59: warning: comparing floating point with == or != is unsafe [-Wfloat-equal]
+ 1104 |         same = same && dry.tick ({ beat (i), 0.0f }).left == beat (i);
       |                        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ ^  ~~~~~~~~
-1 warning generated.
+~/src/open-starter-next-auto/tests/Library.cpp:1401:62: warning: comparing floating point with == or != is unsafe [-Wfloat-equal]
+ 1401 |         same = same && dry.tick ({ burstAt (i), 0.0f }).left == burstAt (i);
+      |                        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ ^  ~~~~~~~~~~~
+~/src/open-starter-next-auto/tests/Library.cpp:1421:62: warning: comparing floating point with == or != is unsafe [-Wfloat-equal]
+ 1421 |         same = same && dry.tick ({ burstAt (i), 0.0f }).left == (i < Flanger::latencySamples ? 0.0f : burstAt (i - Flanger::latencySamples));
+      |                        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ ^  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+3 warnings generated.
 [3/4] Linking CXX executable Tests
 ==> Unit tests
-Randomness seeded to: 2276408887
-===============================================================================
-All tests passed (609100 assertions in 200 test cases)
+Randomness seeded to: 992868563
 
-==> ALL PASSED: 1937312 Library: every compressor and limiter knob measured in dB
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+Tests is a Catch2 v3.8.1 host application.
+Run with -? for options
+
+-------------------------------------------------------------------------------
+Library: the jet flanger rings, stays as loud, and neither flanger nor chorus
+         ever breaks
+-------------------------------------------------------------------------------
+~/src/open-starter-next-auto/tests/Library.cpp:1475
+...............................................................................
+
+~/src/open-starter-next-auto/tests/Library.cpp:1496: FAILED:
+  CHECK( ringing > 20.0 )
+with expansion:
+  17.50690113711613805 > 20.0
+with messages:
+  mild := 38.10986497862267441
+  mildAt := 420.0
+  ringing := 17.50690113711613805
+  ringsAt := 840.0
+  flipped := 17.63319965410553181
+  flippedAt := 1050.0
+
+===============================================================================
+test cases:    204 |    203 passed | 1 failed
+assertions: 609162 | 609161 passed | 1 failed
+
+==> FAILED: unit tests
