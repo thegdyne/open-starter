@@ -20,9 +20,9 @@
   .halves { display: grid; grid-template-columns: 1fr 466px; gap: 16px; }
   .stack { display: flex; flex-direction: column; gap: 16px; }
   .pairs { display: grid; gap: 16px; }
-  .pane { padding: 12px 32px 14px; gap: 10px; }
+  .pane { padding: 12px 30px 14px; gap: 10px; }
   .pane .tops { display: flex; align-items: center; justify-content: space-between; min-height: 26px; }
-  .pane-row { gap: 12px; justify-content: space-evenly; }
+  .pane-row { gap: 10px; justify-content: space-evenly; }
   .legend { display: flex; justify-content: center; gap: 26px; font: 600 16px/20px "Barlow Semi Condensed", sans-serif; }
   .legend i { display: inline-block; width: 26px; height: 5px; margin-right: 8px; vertical-align: middle; border-radius: 2px; }
 </style>
@@ -30,7 +30,7 @@
 <body>
 
 <!-- ===== PANEL ===== -->
-<div class="panel" id="panel" style="width: 1580px;">
+<div class="panel" id="panel" style="width: 1620px;">
   <div class="panel-header">
     <div id="input" data-source="from_input"></div>
     <div class="nameplate">Sound and Movement</div>
@@ -38,27 +38,26 @@
   </div>
   <div class="halves">
     <div class="stack">
-      <div class="display" style="flex: 1; min-height: 250px;"><canvas id="lanes" width="1840" height="560"></canvas></div>
-      <div class="pairs" style="grid-template-columns: 446px 1fr;">
+      <div class="display" style="flex: 1; min-height: 250px;"><canvas id="lanes" width="1840" height="640"></canvas></div>
+      <div class="pairs" style="grid-template-columns: 384px 1fr 140px;">
         <section class="pane cream" data-source="from_echo"><div class="tops"><h2>Echo</h2></div><div class="pane-row" id="echo"></div></section>
         <section class="pane metal" data-source="from_filter"><div class="tops"><h2>Filter</h2></div><div class="pane-row" id="filter"></div></section>
-      </div>
-      <div class="pairs" style="grid-template-columns: 1fr 370px;">
-        <section class="pane dark" data-source="from_lfo"><div class="tops"><h2>LFO</h2></div><div class="pane-row" id="lfo"></div></section>
-        <section class="pane dark" data-source="from_drift"><div class="tops"><h2>Drift</h2></div><div class="pane-row" id="drift"></div></section>
-      </div>
-      <div class="pairs" style="grid-template-columns: 1fr 190px;">
-        <section class="pane dark" data-source="from_envelope"><div class="tops"><h2>Envelope</h2></div><div class="pane-row" id="envelope"></div></section>
         <section class="pane white"><div class="tops"><h2>Output</h2></div><div class="pane-row" id="outs"></div></section>
       </div>
     </div>
-    <div class="stack">
-      <section class="pane white" style="flex: 1;"><div class="tops" id="gridTops"><h2>Patch</h2></div>
-        <div class="pane-row" id="grid"></div>
-        <div class="legend"><span><i style="background:#e8761c"></i>Sound</span><span><i style="background:#3d93a6"></i>Movement</span></div>
-      </section>
-      <section class="pane brown" data-source="from_freeze"><div class="tops"><h2>Freeze</h2></div><div class="pane-row" id="freeze"></div></section>
-    </div>
+    <section class="pane white"><div class="tops" id="gridTops"><h2>Patch</h2></div>
+      <div class="pane-row" id="grid"></div>
+      <div class="legend"><span><i style="background:#e8761c"></i>Sound</span><span><i style="background:#3d93a6"></i>Movement</span></div>
+    </section>
+  </div>
+  <div class="pairs" style="grid-template-columns: 1fr 1fr;">
+    <section class="pane dark" data-source="from_lfo1"><div class="tops"><h2>LFO 1</h2></div><div class="pane-row" id="lfo1"></div></section>
+    <section class="pane dark" data-source="from_lfo2"><div class="tops"><h2>LFO 2</h2></div><div class="pane-row" id="lfo2"></div></section>
+  </div>
+  <div class="pairs" style="grid-template-columns: 1fr 350px 452px;">
+    <section class="pane dark" data-source="from_envelope"><div class="tops"><h2>Envelope</h2></div><div class="pane-row" id="envelope"></div></section>
+    <section class="pane dark" data-source="from_drift"><div class="tops"><h2>Drift</h2></div><div class="pane-row" id="drift"></div></section>
+    <section class="pane brown" data-source="from_freeze"><div class="tops"><h2>Freeze</h2></div><div class="pane-row" id="freeze"></div></section>
   </div>
 </div>
 
@@ -71,11 +70,13 @@ const sources = [
   { id: "from_filter", section: "Filter", what: "sound", carries: "sound", help: "What comes out of the filter" },
   { id: "from_freeze", section: "Freeze", what: "sound", carries: "sound", help: "The held loop. Silent until Hold is on" },
   { id: "from_drift", section: "Drift", what: "wander", help: "Slow chaos: it wanders for ever and never repeats" },
-  { id: "from_lfo", section: "LFO", what: "wave", loop: true, help: "A wave going round, as fast as Rate or in time" },
+  { id: "from_lfo1", section: "LFO 1", what: "wave", loop: true, help: "A wave going round, as fast as Rate or in time" },
+  { id: "from_lfo2", section: "LFO 2", what: "wave", loop: true, help: "The other wave. On Step, each LFO is clocked by the other" },
   { id: "from_envelope", section: "Env", what: "level", help: "Follows how loud a sound is, or fires on its hits" }];
 const targets = [["out_in", "Output"], ["echo_in", "Echo"], ["filter_in", "Filter"], ["freeze_in", "Freeze"], ["echo_time", "Echo"], ["echo_repeats", "Echo"], ["echo_spring", "Echo"],
   ["cutoff", "Filter"], ["resonance", "Filter"], ["drive", "Filter"], ["size", "Freeze"], ["pitch", "Freeze"], ["speed", "Drift"], ["drift_amount", "Drift"], ["drift_offset", "Drift"],
-  ["lfo_rate", "LFO"], ["lfo_amount", "LFO"], ["lfo_offset", "LFO"], ["env_rise", "Env"], ["env_fall", "Env"], ["env_amount", "Env"], ["env_offset", "Env"]].map(([id, section], k) => k < 4 ? { id, section, carries: "sound" } : { id, section });
+  ...[1, 2].flatMap(n => ["rate", "skew", "amount", "offset"].map(what => [`lfo${n}_${what}`, "LFO " + n])),
+  ["env_rise", "Env"], ["env_fall", "Env"], ["env_amount", "Env"], ["env_offset", "Env"]].map(([id, section], k) => k < 4 ? { id, section, carries: "sound" } : { id, section });
 const spec = { sources, targets, columns: ["from_input", "from_echo", "from_filter", "from_drift"], rows: ["out_in", "echo_in", "filter_in", "cutoff"],
   // It loads with only the input into the output, at 50%: every other knob in the grid is at 0. Example has a row of these for each column.
   starts: { col1_row1: 0.5 },
@@ -100,12 +101,14 @@ const c = Lab.controls([
   { id: "size", name: "Size", min: 0.04, max: 4, def: 0.5, unit: "s", cc: 72, skew: 0.4, help: "How long the loop is" },
   { id: "pitch", name: "Pitch", min: -24, max: 24, def: 0, unit: "st", cc: 73, help: "The loop played higher or lower, in semitones" },
   { id: "speed", name: "Speed", min: 0.05, max: 5, def: 1, unit: "x", cc: 74, skew: 0.4, help: "How fast Drift wanders" },
-  ...["drift", "lfo", "env"].flatMap(id => [
+  ...["drift", "lfo1", "lfo2", "env"].flatMap(id => [
     { id: id + "_amount", name: "Amount", min: -1, max: 1, def: 1, unit: "%", help: "How much of it is sent. Below 0 it is upside down: what went up goes down" },
     { id: id + "_offset", name: "Offset", min: -1, max: 1, def: 0, unit: "%", help: "Moves the whole swing up or down. With Amount at 0 it is a steady push" }]),
-  { id: "lfo_rate", name: "Rate", min: 0.02, max: 20, def: 1, unit: "Hz", skew: 0.35, help: "How often it goes round, when Every is on Free" },
-  { id: "lfo_every", name: "Every", labels: ["Free", "4 bars", "1 bar", "1/4", "1/8"], def: 0, help: "Free, at Rate, or once in this long. The time here is the test drums' 90 BPM" },
-  { id: "lfo_shape", name: "Shape", labels: ["Sine", "Triangle", "Ramp", "Square", "Random"], def: 0, help: "The wave. Ramp climbs: turn Amount below 0 and it falls. Random holds a new level each time round" },
+  ...[1, 2].flatMap(n => [
+    { id: `lfo${n}_rate`, name: "Rate", min: 0.002, max: 20, def: n === 1 ? 1 : 0.7, unit: "Hz", skew: 0.25, help: "How often it goes round, when Every is on Free. At the bottom, once in eight minutes" },
+    { id: `lfo${n}_skew`, name: "Skew", min: -1, max: 1, def: 0, unit: "%", help: "Pushes the middle of the wave to one side: a triangle becomes a ramp, a square a thin pulse, a sine leans. Random takes no notice" },
+    { id: `lfo${n}_every`, name: "Every", labels: ["Free", "4 bars", "1 bar", "1/4", "1/8"], def: 0, help: "Free, at Rate, or once in this long. The time here is the test drums' 90 BPM" },
+    { id: `lfo${n}_shape`, name: "Wave", labels: ["Sine", "Triangle", "Square", "Random", "Step"], def: 0, help: `Triangle with Skew makes both ramps. Random holds a new level each time round. Step is this one's own sine, caught and held each time LFO ${3 - n} comes round` }]),
   { id: "env_rise", name: "Rise", min: 0.001, max: 2, def: 0.005, unit: "s", skew: 0.3, help: "How long it takes to go up" },
   { id: "env_fall", name: "Fall", min: 0.02, max: 5, def: 0.4, unit: "s", skew: 0.4, help: "How long it takes to come down" },
   { id: "env_mode", name: "Mode", labels: ["Follow", "Hits"], def: 0, help: "Follow goes by how loud the sound is. Hits fires the whole shape each time it hears a hit" },
@@ -136,22 +139,24 @@ const laneAt = e => {
 };
 let said = "", saidAt = -1e9, begun = false;
 const say = text => { said = text; saidAt = performance.now(); };
-const surface = { Input: "#8a5a34", Echo: "#d0ae6c", Filter: "#b4b6b8", Freeze: "#7d4030", Drift: "#3d93a6", LFO: "#7fc4a8", Env: "#8f7fc4", Output: "#d9d1bf" };
+const surface = { Input: "#8a5a34", Echo: "#d0ae6c", Filter: "#b4b6b8", Freeze: "#7d4030", Drift: "#3d93a6", "LFO 1": "#7fc4a8", "LFO 2": "#a9c46a", Env: "#8f7fc4", Output: "#d9d1bf" };
 const grid = Vintage.patchGrid(c, at("grid"), { ...spec, surface, cell: 74, size: 56, neon: 130, pick: laneAt, display: glass, say });
 const dial = (row, id, size, kind = "") => { const part = put(row, Vintage.dial(c[id], { size, kind, moves: true })); part.el.dataset.param = id; grid.target(id, part.el, part.moved); };
-for (const id of ["echo_in", "echo_time", "echo_repeats", "echo_spring"]) dial("echo", id, 84);
-for (const id of ["filter_in", "cutoff", "resonance", "drive"]) dial("filter", id, 80, "bar");
+for (const id of ["echo_in", "echo_time", "echo_repeats", "echo_spring"]) dial("echo", id, 72);
+for (const id of ["filter_in", "cutoff", "resonance", "drive"]) dial("filter", id, 72, "bar");
 put("filter", Vintage.slide(c.filter_type)).el.dataset.param = "filter_type";
 dial("freeze", "freeze_in", 78);
 put("freeze", Vintage.toggle(c.hold, { width: 54 })).el.dataset.param = "hold";
 for (const id of ["size", "pitch"]) dial("freeze", id, 78);
-for (const id of ["speed", "drift_amount", "drift_offset"]) dial("drift", id, 84, "bar");
-for (const id of ["lfo_rate", "lfo_amount", "lfo_offset"]) dial("lfo", id, 82, "bar");
-for (const id of ["lfo_every", "lfo_shape"]) put("lfo", Vintage.slide(c[id])).el.dataset.param = id;
-for (const id of ["env_rise", "env_fall", "env_amount", "env_offset"]) dial("envelope", id, 82, "bar");
+for (const id of ["speed", "drift_amount", "drift_offset"]) dial("drift", id, 78, "bar");
+for (const lfo of ["lfo1", "lfo2"]) {
+  for (const what of ["rate", "skew", "amount", "offset"]) dial(lfo, `${lfo}_${what}`, 74, "bar");
+  for (const what of ["every", "shape"]) put(lfo, Vintage.slide(c[`${lfo}_${what}`])).el.dataset.param = `${lfo}_${what}`;
+}
+for (const id of ["env_rise", "env_fall", "env_amount", "env_offset"]) dial("envelope", id, 74, "bar");
 put("envelope", Vintage.toggle(c.env_mode, { width: 54 })).el.dataset.param = "env_mode";
 put("envelope", Vintage.slide(c.env_from)).el.dataset.param = "env_from";
-dial("outs", "out_in", 96);
+dial("outs", "out_in", 78);
 put("gridTops", grid.resets);
 document.querySelectorAll(".pane").forEach(pane => Vintage.screws(pane, { size: 15 }));
 
@@ -174,19 +179,25 @@ for (const id of ["freeze_in", "hold"]) idle[id] = hungry("freeze_in", "Freeze")
 for (const id of ["size", "pitch"]) idle[id] = () => hungry("freeze_in", "Freeze")() || (c.hold.getScaledValue() ? "" : "Hold is off, so there is no loop yet");
 const used = (id, name) => () => leaves(id) ? "" : followed(id) ? `Nothing is turned up in the ${name} column yet` : `No column follows ${name} yet. Press a column's name in the grid, then this panel`;
 for (const id of ["speed", "drift_amount", "drift_offset"]) idle[id] = used("from_drift", "Drift");
-for (const id of ["lfo_amount", "lfo_offset", "lfo_every", "lfo_shape"]) idle[id] = used("from_lfo", "the LFO");
-idle.lfo_rate = () => used("from_lfo", "the LFO")() || (c.lfo_every.getScaledValue() ? "Every is on " + c.lfo_every.text() + ", so Rate does nothing now" : "");
+// An LFO works too when the other is on Step and patched: it is what clocks it.
+const turning = n => used("from_lfo" + n, "LFO " + n)() && (c[`lfo${3 - n}_shape`].getScaledValue() < 4 || used("from_lfo" + (3 - n), "")()) ? used("from_lfo" + n, "LFO " + n)() : "";
+for (const n of [1, 2]) {
+  for (const what of ["amount", "offset", "shape"]) idle[`lfo${n}_${what}`] = used("from_lfo" + n, "LFO " + n);
+  idle[`lfo${n}_every`] = () => turning(n);
+  idle[`lfo${n}_rate`] = () => turning(n) || (c[`lfo${n}_every`].getScaledValue() ? `Every is on ${c[`lfo${n}_every`].text()}, so Rate does nothing now` : "");
+  idle[`lfo${n}_skew`] = () => used("from_lfo" + n, "LFO " + n)() || (c[`lfo${n}_shape`].getScaledValue() === 3 ? "Random takes no notice of Skew" : "");
+}
 for (const id of ["env_rise", "env_fall", "env_amount", "env_offset", "env_mode", "env_from"]) idle[id] = used("from_envelope", "the envelope");
 const works = Lab.working(c, { idle: { ...idle, ...grid.idle }, say });
-for (const s of Object.values(c)) if (/^(col|row)\d|^hold$|^lfo_every$/.test(s.id)) s.valueChangedEvent.addListener(works.show);
-for (const s of Object.values(c)) if (s.kind === "continuous") s.valueChangedEvent.addListener(() => { if (performance.now() - saidAt > 60) say(`${s.name.replace(">", "\u2192")}  ${s.text()}`); });
+for (const s of Object.values(c)) if (/^(col|row)\d|^hold$|^lfo._(every|shape)$/.test(s.id)) s.valueChangedEvent.addListener(works.show);
+for (const s of Object.values(c)) if (s.kind === "continuous") s.valueChangedEvent.addListener(() => { if (performance.now() - saidAt > 60) say(`${s.name.replace(">", "\u2192")}  ${/^lfo._rate$/.test(s.id) && s.getScaledValue() < 1 ? `once in ${(1 / s.getScaledValue()).toFixed(s.getScaledValue() < 0.1 ? 0 : 1)} s` : s.text()}`); });
 grid.ready();
 works.show();
 
 // Each source's last few seconds.
-const g = glass.getContext("2d"), past = sources.map(() => new Array(230).fill(0)), hues = ["#d9a066", "#f0cf8a", "#cfd3d6", "#e07a55", "#5fc4dc", "#8fdcbc", "#b3a3ea"];
+const g = glass.getContext("2d"), past = sources.map(() => new Array(230).fill(0)), hues = ["#d9a066", "#f0cf8a", "#cfd3d6", "#e07a55", "#5fc4dc", "#8fdcbc", "#c5de8a", "#b3a3ea"];
 function draw() {
-  g.fillStyle = "#11120e"; g.fillRect(0, 0, 1840, 560);
+  g.fillStyle = "#11120e"; g.fillRect(0, 0, 1840, 640);
   sources.forEach((source, k) => {
     const top = k * LANE, middle = top + LANE / 2 + 4;
     g.fillStyle = "rgba(242,235,217,0.14)"; g.fillRect(0, top + LANE - 1, 1840, 2);
@@ -226,8 +237,8 @@ window.addEventListener("pointerdown", e => {
 <!-- ===== SOUND ===== -->
 <script type="text/sound" id="sound">
 const CONTROLS = ["out_in", "echo_in", "filter_in", "freeze_in", "echo_time", "echo_repeats", "echo_spring", "cutoff", "resonance", "drive", "size", "pitch", "speed", "drift_amount", "drift_offset",
-  "lfo_rate", "lfo_amount", "lfo_offset", "env_rise", "env_fall", "env_amount", "env_offset"];
-const EVERY = [-1, 1, 3, 6, 9];   // into Division
+  "lfo1_rate", "lfo1_skew", "lfo1_amount", "lfo1_offset", "lfo2_rate", "lfo2_skew", "lfo2_amount", "lfo2_offset", "env_rise", "env_fall", "env_amount", "env_offset"];
+const EVERY = [-1, 1, 3, 6, 9], WAVE = [0, 1, 3, 5, 6];   // into Division, and Lfo::Shape
 
 function setup(lab, rate) { return { lab, all: lab.matrixMixer() }; }
 
@@ -237,7 +248,7 @@ function process(s, c, input, output, n) {
   for (let col = 1; col <= 4; col++) settings.push(c[`col${col}_source`]);
   for (let row = 1; row <= 4; row++) settings.push(c[`row${row}_target`]);
   for (const id of CONTROLS) settings.push(c[id]);
-  settings.push(c.filter_type, c.hold, EVERY[c.lfo_every], c.lfo_shape, c.env_from, c.env_mode);
+  settings.push(c.filter_type, c.hold, EVERY[c.lfo1_every], WAVE[c.lfo1_shape], EVERY[c.lfo2_every], WAVE[c.lfo2_shape], c.env_from, c.env_mode);
   const { left, right, loud, turned, places, moving } = s.all.run(input, settings);
   output.left.set(left); output.right.set(right);
   s.lab.show("now", { loud, turned, places });

@@ -10,15 +10,16 @@
 #include "../sound/Onset.h"
 #include "../sound/TapeEcho.h"
 
-// matrix-mixer.html's sound: an echo, a filter and a freeze, with slow chaos, an LFO and an envelope to move them, on the matrix mixer. The example of using it.
+// matrix-mixer.html's sound: an echo, a filter and a freeze, with slow chaos, a pair of LFOs and an envelope to move them, on the matrix mixer. The example of using it.
 namespace rumination
 {
 class MixerSketch
 {
 public:
-    enum Source : std::size_t { input, echo, filter, freeze, soundCount, drift = soundCount, wave, envelope, sourceCount };
+    enum Source : std::size_t { input, echo, filter, freeze, soundCount, drift = soundCount, wave1, wave2, envelope, sourceCount };
     enum Target : std::size_t { output, echoIn, filterIn, freezeIn, echoTime, echoRepeats, echoSpring, cutoff, resonance, drive, size, pitch, speed, driftAmount, driftOffset,
-                              waveRate, waveAmount, waveOffset, rise, fall, envelopeAmount, envelopeOffset, targetCount };
+                              waveRate1, waveSkew1, waveAmount1, waveOffset1,
+                              waveRate2, waveSkew2, waveAmount2, waveOffset2, rise, fall, envelopeAmount, envelopeOffset, targetCount };
     using Mixer = MatrixMixer<sourceCount, targetCount, soundCount>;
     static constexpr std::size_t columns = 4;
 
@@ -27,7 +28,7 @@ public:
         Mixer::Settings grid;
         int filterType = 0;
         bool frozen = false;
-        int waveEvery = Lfo::isFree, waveShape = Lfo::sine;
+        std::array<int, 2> waveEvery { Lfo::isFree, Lfo::isFree }, waveShape { Lfo::sine, Lfo::sine };
         int envelopeFrom = input;      // which sound it listens to
         bool envelopeHits = false;     // fired by its hits, or following how loud it is
     };
@@ -39,7 +40,7 @@ public:
         tape.prepare (rate);
         low.prepare (rate);
         loop.prepare (rate, 4.0, 2);
-        lfo.prepare (rate);
+        lfos.prepare (rate);
         clock.prepare (rate);
         clock.alone (90.0);   // the test drums'. A plugin gives it the host's time
         clock.block ({}, true);
@@ -83,17 +84,19 @@ private:
         // Where the grid has a control, or, before it has moved anything, where it is set.
         const auto where = [this] (std::size_t k) { return started ? mixer.value (k) : settings.grid.set[k]; };
         chaos.advance (tickSamples / rate, where (speed));
-        lfo.set (where (waveRate), settings.waveEvery, settings.waveShape);
-        lfo.time (clock.tick (tickSamples));
+        lfos.one.set ({ where (waveRate1), settings.waveEvery[0], settings.waveShape[0], where (waveSkew1) });
+        lfos.two.set ({ where (waveRate2), settings.waveEvery[1], settings.waveShape[1], where (waveSkew2) });
+        lfos.time (clock.tick (tickSamples));
         fired.set (where (rise), where (fall));
         followed.set (where (rise), where (fall));
         const auto turned = chaos.sources();
         signals[drift] = { static_cast<double> (turned[0]), static_cast<double> (turned[1]), Signal::Shape::circle, where (driftAmount), where (driftOffset) };
-        signals[wave] = { lfo.at (0.0), 0.0, Signal::Shape::loop, where (waveAmount), where (waveOffset) };
+        signals[wave1] = { lfos.one.at (0.0), 0.0, Signal::Shape::loop, where (waveAmount1), where (waveOffset1) };
+        signals[wave2] = { lfos.two.at (0.0), 0.0, Signal::Shape::loop, where (waveAmount2), where (waveOffset2) };
         signals[envelope] = { settings.envelopeHits ? fired.level() : followed.level(), 0.0, Signal::Shape::plain, where (envelopeAmount), where (envelopeOffset) };
         std::array<double, columns> looped {};
         for (std::size_t c = 0; c < columns; ++c)
-            looped[c] = lfo.at (Mixer::partOf (settings.grid, c));
+            looped[c] = (settings.grid.sources[c] == wave1 ? lfos.one : lfos.two).at (Mixer::partOf (settings.grid, c));
         mixer.control (settings.grid, signals, looped);
         started = true;
 
@@ -123,7 +126,8 @@ private:
         { 10, 3000, 0.4, 2, 0, 10, 3000 }, { 0, 1.1, 1, 0, 0.5, 0, 1.1 }, { 0, 1, 1, 0, 0.7, 0, 1 },
         { 20, 20000, 0.3, 3, 0, 20, 20000 }, { 0, 1, 1, 0, 0.6, 0, 1 }, { 0, 1, 1, 0, 0.7, 0, 1 },
         { 0.04, 4, 0.4, 3, 0, 0.04, 4 }, { -24, 24, 1, 0, 0.25, -24, 24 }, { 0.05, 5, 0.4, 3, 0, 0.02, 8 }, { -1, 1, 1, 0, 0.5, -1, 1 }, { -1, 1, 1, 0, 0.5, -1, 1 },
-        { 0.02, 20, 0.35, 3, 0, 0.01, 60 }, { -1, 1, 1, 0, 0.5, -1, 1 }, { -1, 1, 1, 0, 0.5, -1, 1 },
+        { 0.002, 20, 0.25, 3, 0, 0.0008, 60 }, { -1, 1, 1, 0, 0.5, -1, 1 }, { -1, 1, 1, 0, 0.5, -1, 1 }, { -1, 1, 1, 0, 0.5, -1, 1 },
+        { 0.002, 20, 0.25, 3, 0, 0.0008, 60 }, { -1, 1, 1, 0, 0.5, -1, 1 }, { -1, 1, 1, 0, 0.5, -1, 1 }, { -1, 1, 1, 0, 0.5, -1, 1 },
         { 0.001, 2, 0.3, 3, 0, 0.001, 2 }, { 0.02, 5, 0.4, 3, 0, 0.02, 5 }, { -1, 1, 1, 0, 0.5, -1, 1 }, { -1, 1, 1, 0, 0.5, -1, 1 } } };
 
     Settings settings;
@@ -132,7 +136,7 @@ private:
     Filter low;
     Freeze loop;
     Lorenz chaos;
-    Lfo lfo;
+    LfoPair lfos;
     Clock clock;
     Envelope fired;
     EnvelopeFollower followed;

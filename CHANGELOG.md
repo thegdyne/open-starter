@@ -12,7 +12,7 @@ The starter's releases: each heading is a tag, `starter-<version>`, on the merge
   `vintage/patch-grid.js`.
 - Library: a matrix mixer whose ins and outs can be changed, for sound and movement at once: `MatrixMixer.h`, on the grid above, with
   the same panel. Any effect can feed any other or itself, one sample apart. `sketch/matrix-mixer.html` is it to play.
-- Library: plain modulation: `Lfo.h` and `Envelope.h` (fired, or following how loud a sound is). In a grid or a matrix mixer, every
+- Library: plain modulation: `Lfo.h` (every wave can be skewed, and a pair step each other) and `Envelope.h` (fired, or following how loud a sound is). In a grid or a matrix mixer, every
   source has an amount, which can turn it upside down, and an offset.
 - Library: `Clock.h` can keep a tempo of its own when the song stops (`alone`). `Division.h` is its tap for note lengths, and `Wheel.h`
   turns a sweep by it. `FourTimes.h`, `Biquad.h` and `FineLine.h` are shared by the effects.

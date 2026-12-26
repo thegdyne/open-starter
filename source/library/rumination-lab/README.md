@@ -72,7 +72,7 @@ Header-only C++, namespace `rumination`. Each has `prepare (sampleRate)` and can
 | `Breakup.h` | A PT2399 pushed too far: clean up to 1200 ms of delay, then a 1-bit coder whose clock falls away |
 | `Onset.h` | Hears hits (a drum, a plucked note, a syllable): a fast envelope jumping clear above a slow one |
 | `Rossler.h` | A smooth chaotic modulation source: one loop, no jumps between wings |
-| `Lfo.h` | A plain LFO: sine, triangle, ramp, square and random, free or once every `Division` of the song. Any column can read it from its own place in the turn |
+| `Lfo.h` | An LFO: sine, triangle, ramp, square, hump and random, free (down to once in twenty minutes) or once every `Division` of the song. Skew pushes the middle of any wave to one side. `LfoPair` is two, each with Step: its own sine, caught as the other comes round. Any column can read one from its own place in the turn |
 | `Envelope.h` | `Envelope`, fired by a hit or a note, and `EnvelopeFollower`, which goes by how loud a sound is. Rise and Fall in seconds. Turned upside down, either one ducks |
 | `Modulation.h` | The standard modulation: one source (Lorenz by default) as a plane, each modulated control at its own phase of it, through its attenuverter, in its own travel. `Targets<N>` does a capsule's list |
 | `PatchGrid.h` | The patchable modulation grid: any column follows any source, any row moves any target. `Rises` and `Steps` are for a target that is hit or switched. See The patchable grid below |

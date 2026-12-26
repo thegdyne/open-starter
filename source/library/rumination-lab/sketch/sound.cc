@@ -447,7 +447,7 @@ EXPORT ("breakup_run") void breakupRun (Breakups* b, int n)
 }
 
 // matrix-mixer.h: 16 sends a column at a time, 4 sources, 4 targets, the controls in Target's order, the filter's type, Freeze,
-// the LFO's length and shape, and what the envelope listens to and whether it goes by hits.
+// each LFO's length and shape, and what the envelope listens to and whether it goes by hits.
 EXPORT ("mixer_new") MixerSketch* mixerNew (double rate) { auto* b = new MixerSketch; b->prepare (rate); return b; }
 EXPORT ("mixer_run") void mixerRun (MixerSketch* b, int n)
 {
@@ -464,8 +464,11 @@ EXPORT ("mixer_run") void mixerRun (MixerSketch* b, int n)
         one = static_cast<double> (*v++);
     s.filterType = static_cast<int> (*v++);
     s.frozen = *v++ >= 0.5f;
-    s.waveEvery = static_cast<int> (std::lround (*v++));
-    s.waveShape = static_cast<int> (*v++);
+    for (std::size_t k = 0; k < 2; ++k)
+    {
+        s.waveEvery[k] = static_cast<int> (std::lround (*v++));
+        s.waveShape[k] = static_cast<int> (*v++);
+    }
     s.envelopeFrom = static_cast<int> (*v++);
     s.envelopeHits = *v >= 0.5f;
     b->set (s);
