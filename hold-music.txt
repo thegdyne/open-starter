@@ -1,0 +1,209 @@
+==> hold-music 8c56cf2, 26 Dec 16:04
+HEAD is now at 8c56cf2 0.1.1: its version everywhere a release has it, and the Mac zip's script [package]
+==> Building the test host
+HEAD is now at dcc5c59 Library: Tape Echo and Crush, from Noise Engine [skip ci]
+-- Configuring juceaide
+-- Building juceaide
+-- Exporting juceaide
+-- Testing juceaide
+-- Finished setting up juceaide
+-- Configuring done (0.5s)
+-- Generating done (0.0s)
+-- Build files have been written to: ~/src/open-starter-auto/Builds/play-test
+[0/2] Re-checking globbed directories...
+ninja: no work to do.
+HEAD is now at 8c56cf2 0.1.1: its version everywhere a release has it, and the Mac zip's script [package]
+==> Building the unit tests
+-- Version: 0.1.1
+-- CMake version: 4.5.1
+-- CMAKE_BUILD_TYPE: Release
+-- Compiler: AppleClang 21.0.0.21000401
+-- System: Darwin arm64
+-- Generator: Ninja
+-- CPM: Adding package Catch2@3.8.1 (v3.8.1)
+-- Configuring juceaide
+-- Building juceaide
+-- Exporting juceaide
+-- Testing juceaide
+-- Finished setting up juceaide
+-- Building CLAP with CLAP_CXX_STANDARD=17
+-- CLAP version: 1.2.7
+-- Creating CLAP Pamplejuce_CLAP from Pamplejuce
+-- Setting Misbehaviour handler level to 'Ignore'
+-- Setting Checking handler level to 'Minimal'
+-- Setting event resolution to 0 samples (no sample-accurate automation)
+-- Setting "Always split block" to OFF
+-- Setting "Use JUCE parameter ranges" to OFF
+-- Copy After Build
+-- Configuring done (2.0s)
+-- Generating done (0.2s)
+-- Build files have been written to: ~/src/hold-music-auto/Builds/local
+[0/2] Re-checking globbed directories...
+ninja: no work to do.
+==> Unit tests
+Randomness seeded to: 2023677532
+===============================================================================
+All tests passed (234203 assertions in 189 test cases)
+
+Filters: [.write-controls-doc] [.write-controls-doc]
+Randomness seeded to: 1799923741
+===============================================================================
+All tests passed (2 assertions in 1 test case)
+
+==> docs/CONTROLS.md is up to date
+==> Building and installing the plugin
+==> Building 8c56cf2 0.1.1: its version everywhere a release has it, and the Mac zip's script [package]
+-- Version: 0.1.1
+-- CMake version: 4.5.1
+-- CMAKE_BUILD_TYPE: Release
+-- Compiler: AppleClang 21.0.0.21000401
+-- System: Darwin arm64
+-- Generator: Ninja
+-- CPM: Adding package Catch2@3.8.1 (v3.8.1)
+-- Configuring juceaide
+-- Building juceaide
+-- Exporting juceaide
+-- Testing juceaide
+-- Finished setting up juceaide
+-- Building CLAP with CLAP_CXX_STANDARD=17
+-- CLAP version: 1.2.7
+-- Creating CLAP Pamplejuce_CLAP from Pamplejuce
+-- Setting Misbehaviour handler level to 'Ignore'
+-- Setting Checking handler level to 'Minimal'
+-- Setting event resolution to 0 samples (no sample-accurate automation)
+-- Setting "Always split block" to OFF
+-- Setting "Use JUCE parameter ranges" to OFF
+-- Copy After Build
+-- Configuring done (1.8s)
+-- Generating done (0.2s)
+-- Build files have been written to: ~/src/hold-music-auto/Builds/local
+[0/2] Re-checking globbed directories...
+[1/2] Building VST3 manifest helper for Pamplejuce
+-- Configuring done (0.0s)
+-- Generating done (0.0s)
+-- Build files have been written to: ~/src/hold-music-auto/Builds/local/vst3_helpers/Pamplejuce
+ninja: no work to do.
+==> Installed ~/Library/Audio/Plug-Ins/Components/Hold Music.component
+==> Installed ~/Library/Audio/Plug-Ins/VST3/Hold Music.vst3
+==> Running auval aumf HoMu Rmlb (try 1)
+==> PASS. Quit and reopen your DAW to load the new build.
+==> Play tests
+==> Building the test host
+[0/2] Re-checking globbed directories...
+ninja: no work to do.
+==> Playing Hold Music, installed 24 Dec 18:32, 4 script(s) of its own
+Hold Music 0.1.1, AudioUnit, 26 Dec 2026 4:05:54pm
+      Every plugin: opens, and drums come through
+PASS  Every plugin: opens, and drums come through
+      Every plugin: any sample rate and block size
+PASS  Every plugin: any sample rate and block size
+      Every plugin: play, stop, cycle, jump, tempo, meter
+PASS  Every plugin: play, stop, cycle, jump, tempo, meter
+      Every plugin: each control, end to end
+PASS  Every plugin: each control, end to end
+      Every plugin: controls thrown about at once
+PASS  Every plugin: controls thrown about at once
+      Every plugin: a project saved and opened again
+PASS  Every plugin: a project saved and opened again
+        note: switches not saved, fine if they are only presses: RTZ, Fine, Stop, Eject, Space Reset, Slice Invert, Mix Reset, Cut into 4, Cut into 8, Grain Tight, Hold End, Cut into 16, Space Reset Mod
+      Every plugin: a project loaded while it is playing
+PASS  Every plugin: a project loaded while it is playing
+        note: turned off: Rec, Sync; the project is 494 KB
+      Clicks: a tone, the loop coming round
+PASS  Clicks: a tone, the loop coming round
+      Clicks: a tone, slices on and off
+PASS  Clicks: a tone, slices on and off
+      Clicks: a tone, Position moved
+PASS  Clicks: a tone, Position moved
+      Clicks: a tone, the tempo changed
+PASS  Clicks: a tone, the tempo changed
+      Clicks: a tone, Stop and Play
+PASS  Clicks: a tone, Stop and Play
+      Clicks: beats, the loop coming round
+PASS  Clicks: beats, the loop coming round
+      Clicks: beats, the tempo changed
+PASS  Clicks: beats, the tempo changed
+      Loaded while it records another take: the saved loop is there, whole, and in time
+PASS  Loaded while it records another take: the saved loop is there, whole, and in time
+      Loaded while it plays another loop: the saved loop is there, whole, and in time
+PASS  Loaded while it plays another loop: the saved loop is there, whole, and in time
+      Rec, then Play, let go near the end of bar 4: 4 bars, in time
+PASS  Rec, then Play, let go near the end of bar 4: 4 bars, in time
+      Logic gives its old place first: the loop is still on the bar
+PASS  Logic gives its old place first: the loop is still on the bar
+      Let go at 4.7 bars, Logic cycling 4: 4 bars, never jumping
+PASS  Let go at 4.7 bars, Logic cycling 4: 4 bars, never jumping
+      Let go at 7 bars: records on to 8
+PASS  Let go at 7 bars: records on to 8
+      SYNC turned on two bars later: the loop goes where it was recorded
+PASS  SYNC turned on two bars later: the loop goes where it was recorded
+      Logic stopped, then played from another bar: the loop starts on the bar
+PASS  Logic stopped, then played from another bar: the loop starts on the bar
+      Tempo down to 100, up to 140, back to 120: the loop stays on the beat
+PASS  Tempo down to 100, up to 140, back to 120: the loop stays on the beat
+      Position from end to end keeps the loop's length and its beats
+PASS  Position from end to end keeps the loop's length and its beats
+      Speed to 0.5 and back to 1: in time again from the next bar
+PASS  Speed to 0.5 and back to 1: in time again from the next bar
+      Saved, closed and opened again: the same loop, in time
+PASS  Saved, closed and opened again: the same loop, in time
+      Sixteen slices, nothing changed on them: the loop still in time
+PASS  Sixteen slices, nothing changed on them: the loop still in time
+      Logic's Stop stops it, and its Play plays the loop from its first beat, three times
+PASS  Logic's Stop stops it, and its Play plays the loop from its first beat, three times
+      Logic starts a hair before the bar line: the loop is on that bar, not the one before
+PASS  Logic starts a hair before the bar line: the loop is on that bar, not the one before
+      Logic stopped during a take: two whole bars, held until Play is pressed
+PASS  Logic stopped during a take: two whole bars, held until Play is pressed
+      Stopped by hand, it stays stopped when Logic plays; Play brings it back in time
+PASS  Stopped by hand, it stays stopped when Logic plays; Play brings it back in time
+      SYNC off: Logic's Stop does nothing to it
+PASS  SYNC off: Logic's Stop does nothing to it
+      Size down to 2 bars, 1 bar, 2 beats and 1 beat, and back to 4 bars: always in time
+PASS  Size down to 2 bars, 1 bar, 2 beats and 1 beat, and back to 4 bars: always in time
+      Recorded at 90, played at 80 and 110, and back at 90: in time
+PASS  Recorded at 90, played at 80 and 110, and back at 90: in time
+      RTZ: from the next bar the loop starts from its first beat, still in time
+PASS  RTZ: from the next bar the loop starts from its first beat, still in time
+      Speed 0.5: every beat heard is on a beat
+PASS  Speed 0.5: every beat heard is on a beat
+
+36 passed, 0 failed
+==> ALL PASSED
+==> Making the release zip
+-- Version: 0.1.1
+-- CMake version: 4.5.1
+-- CMAKE_BUILD_TYPE: Release
+-- Compiler: AppleClang 21.0.0.21000401
+-- System: Darwin arm64
+-- Generator: Ninja
+-- CPM: Adding package Catch2@3.8.1 (v3.8.1)
+-- Configuring juceaide
+-- Building juceaide
+-- Exporting juceaide
+-- Testing juceaide
+-- Finished setting up juceaide
+-- Building CLAP with CLAP_CXX_STANDARD=17
+-- CLAP version: 1.2.7
+-- Creating CLAP Pamplejuce_CLAP from Pamplejuce
+-- Setting Misbehaviour handler level to 'Ignore'
+-- Setting Checking handler level to 'Minimal'
+-- Setting event resolution to 0 samples (no sample-accurate automation)
+-- Setting "Always split block" to OFF
+-- Setting "Use JUCE parameter ranges" to OFF
+-- Copy After Build
+-- INTEL IPP FOUND at ~/src/hold-music-auto/Builds/package/_deps/ipp_include-src
+-- Configuring done (1.9s)
+-- Generating done (0.2s)
+-- Build files have been written to: ~/src/hold-music-auto/Builds/package
+[0/2] Re-checking globbed directories...
+[1/2] Building VST3 manifest helper for Pamplejuce
+-- Configuring done (0.0s)
+-- Generating done (0.0s)
+-- Build files have been written to: ~/src/hold-music-auto/Builds/package/vst3_helpers/Pamplejuce
+ninja: no work to do.
+Builds/package/zip/AU/Hold Music.component: replacing existing signature
+Builds/package/zip/VST3/Hold Music.vst3: replacing existing signature
+Builds/package/zip/Standalone/Hold Music.app: replacing existing signature
+PACKAGED: ~/Desktop/Hold Music-0.1.1-macOS.zip, 128M, cc5222fc7c7e9361f284c14fec0a5dd7e4cf448c885a5d76caef14f89640a046
+==> ALL PASSED: 8c56cf2 0.1.1: its version everywhere a release has it, and the Mac zip's script [package]
