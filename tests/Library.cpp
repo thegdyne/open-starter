@@ -4,7 +4,10 @@
 #include "../source/library/rumination-lab/sound/Breakup.h"
 #include "../source/library/rumination-lab/sound/Buffer.h"
 #include "../source/library/rumination-lab/sound/Capacitors.h"
+#include "../source/library/rumination-lab/sound/Compressor.h"
 #include "../source/library/rumination-lab/sound/Crush.h"
+#include "../source/library/rumination-lab/sound/Isolator.h"
+#include "../source/library/rumination-lab/sound/Limiter.h"
 #include "../source/library/rumination-lab/sound/Deck.h"
 #include "../source/library/rumination-lab/sound/Drive.h"
 #include "../source/library/rumination-lab/sound/DualFilter.h"
@@ -36,6 +39,7 @@
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
+#include <limits>
 #include <memory>
 #include <vector>
 
@@ -934,6 +938,269 @@ TEST_CASE ("Library: the dual filter's Grain, Shake and Ring each change the sou
     }
 }
 
+namespace
+{
+template <typename Block>
+Block with (const typename Block::Settings& s, double atRate = rate)
+{
+    Block block;
+    block.set (s);
+    block.prepare (atRate);
+    return block;
+}
+double inDb (double x) { return 20.0 * std::log10 (std::max (x, 1.0e-9)); }
+}
+
+TEST_CASE ("Library: the isolator adds up flat wherever its crossovers are, and its kills leave the rest alone", "[library][dynamics]")
+{
+    using rumination::Isolator;
+    const std::vector<double> across { 40.0, 100.0, 180.0, 250.0, 400.0, 700.0, 1000.0, 1800.0, 2500.0, 4000.0, 10000.0 };
+    for (const auto& [low, high] : { std::pair { 250.0f, 2500.0f }, std::pair { 1000.0f, 1000.0f }, std::pair { 60.0f, 10000.0f } })
+    {
+        Isolator::Settings s;
+        s.lowHz = low;
+        s.highHz = high;
+        auto isolator = with<Isolator> (s);
+        for (const auto level : answerOf (isolator, across))
+            CHECK (std::abs (level) < 0.1);
+    }
+    Isolator::Settings s;
+    s.killLow = true;
+    auto lowless = with<Isolator> (s);
+    const auto l = answerOf (lowless, { 40.0, 177.0, 1000.0, 10000.0 });
+    CHECK (l[0] < -55.0);
+    CHECK (l[1] < -6.0);   // Noise Engine's channel one turned this up
+    CHECK (std::abs (l[2]) < 0.3);
+    CHECK (std::abs (l[3]) < 0.1);
+    s.killLow = false;
+    s.killMid = true;
+    auto hollow = with<Isolator> (s);
+    CHECK (answerOf (hollow, { 790.0 })[0] < -30.0);
+    s.killMid = false;
+    s.killHigh = true;
+    s.low = 1.0f;
+    s.mid = -0.5f;
+    auto dull = with<Isolator> (s);
+    const auto d = answerOf (dull, { 40.0, 790.0, 12000.0 });
+    CHECK (std::abs (d[0] - 12.0) < 0.3);
+    CHECK (std::abs (d[1] + 12.0) < 2.0);
+    CHECK (d[2] < -45.0);
+    Isolator::Settings cut;
+    cut.cutHz = 100.0f;
+    auto thin = with<Isolator> (cut);
+    const auto t = answerOf (thin, { 50.0, 100.0, 300.0 });
+    CHECK (t[0] < -22.0);
+    CHECK (std::abs (t[1] + 3.0) < 0.4);
+    CHECK (std::abs (t[2]) < 0.2);
+}
+
+TEST_CASE ("Library: the compressor's curve and times are what they say", "[library][dynamics]")
+{
+    using rumination::Compressor;
+    Compressor::Settings s;
+    s.threshold = -20.0f;
+    s.knee = 0.0f;
+    s.autoRelease = false;
+    s.autoMakeup = false;
+    for (const auto ratio : { 2.0f, 4.0f, 20.0f })
+        for (const auto level : { -30.0, -10.0, 0.0 })
+        {
+            s.ratio = ratio;
+            auto compressor = with<Compressor> (s);
+            const auto out = toneThrough (compressor, 1000.0, static_cast<float> (std::pow (10.0, level / 20.0)));
+            const auto less = std::max (0.0, level + 20.0) * (1.0 - 1.0 / static_cast<double> (ratio));
+            CAPTURE (ratio, level);
+            CHECK (std::abs (inDb (partOf (out, 1000)) - (level - less)) < 0.4);
+        }
+
+    // How long to get 63% of the way down when it turns loud, and back when it turns quiet.
+    const auto times = [&] (float attackMs, float release, bool isAuto, double loudFor) {
+        s.ratio = 4.0f;
+        s.attackMs = attackMs;
+        s.release = release;
+        s.autoRelease = isAuto;
+        auto compressor = with<Compressor> (s);
+        const auto loud = static_cast<int> (loudFor * rate);
+        auto down = -1, back = -1;
+        auto most = 0.0;
+        for (int i = 0; i < loud + 5 * second; ++i)
+        {
+            const auto x = static_cast<float> ((i < loud ? 1.0 : 0.01) * std::sin (6.283185307179586 * 1000.0 * i / rate));
+            compressor.tick ({ x, x });
+            most = std::max (most, compressor.reduction());
+            if (down < 0 && compressor.reduction() > 15.0 * 0.632)
+                down = i;
+            if (i > loud && back < 0 && compressor.reduction() < most * 0.368)
+                back = i - loud;
+        }
+        return std::pair { 1000.0 * down / rate, 1000.0 * back / rate };
+    };
+    for (const auto attack : { 1.0f, 3.0f, 10.0f, 30.0f })
+    {
+        const auto took = times (attack, 0.3f, false, 1.0).first;
+        INFO ("attack " << attack << " took " << took);
+        CHECK (std::abs (took - static_cast<double> (attack)) < 0.15 * static_cast<double> (attack) + 0.3);
+    }
+    for (const auto release : { 0.1f, 0.3f, 1.2f })
+    {
+        const auto took = times (1.0f, release, false, 1.0).second;
+        INFO ("release " << release << " took " << took);
+        CHECK (std::abs (took - 1000.0 * static_cast<double> (release)) < 20.0);
+    }
+    // Auto: a hit is let go of quickly, a long loud stretch slowly.
+    const auto hit = times (1.0f, 0.3f, true, 0.05).second, stretch = times (1.0f, 0.3f, true, 4.0).second;
+    INFO ("auto: a hit " << hit << " ms, a stretch " << stretch);
+    CHECK (hit < 150.0);
+    CHECK (stretch > 600.0);
+
+    // Low notes don't buzz at the fastest settings.
+    s.attackMs = 0.1f;
+    s.release = 0.1f;
+    s.autoRelease = false;
+    auto quick = with<Compressor> (s);
+    const auto bass = toneThrough (quick, 50.0, 1.0f);
+    CHECK (inDb (partOf (bass, 150) / partOf (bass, 50)) < -50.0);
+}
+
+TEST_CASE ("Library: the compressor squashes a lot, stays as loud, mixes without combing, and ducks", "[library][dynamics]")
+{
+    using rumination::Compressor;
+    // Hits, twice a second, over a quiet bed. The bed's level against the hits' is what a compressor changes.
+    const auto beat = [] (int i) {
+        const auto t = std::fmod (i / rate, 0.5);
+        return static_cast<float> (0.8 * std::exp (-18.0 * t) * std::sin (6.283185307179586 * 90.0 * t) + 0.03 * std::sin (6.283185307179586 * 700.0 * i / rate));
+    };
+    const auto play = [&] (const Compressor::Settings& s) {
+        auto compressor = with<Compressor> (s);
+        std::vector<float> out;
+        for (int i = 0; i < 8 * second; ++i)
+        {
+            const auto x = beat (i), y = compressor.tick ({ x, x }).left;
+            if (i >= 6 * second)
+                out.push_back (y);
+        }
+        return out;
+    };
+    Compressor::Settings none, all;
+    none.ratio = 1.0f;
+    all.threshold = -40.0f;
+    all.ratio = 20.0f;
+    all.attackMs = 0.5f;
+    all.autoRelease = false;
+    all.release = 0.08f;
+    const auto as = play (none), flat = play (all);
+    const auto bed = [] (const std::vector<float>& out) { return inDb (partOf (out, 1400)); };
+    INFO ("loud: " << loudness (as) << " then " << loudness (flat) << ", bed " << bed (as) << " then " << bed (flat));
+    CHECK (std::abs (loudness (as) - loudness (flat)) < 3.0);
+    CHECK (bed (flat) - bed (as) > 6.0);
+
+    all.mix = 0.0f;
+    auto dry = with<Compressor> (all);
+    auto same = true;
+    for (int i = 0; i < second; ++i)
+        same = same && dry.tick ({ beat (i), 0.0f }).left == beat (i);
+    CHECK (same);
+
+    // It listens to a kick, and a steady tone goes down with it.
+    Compressor::Settings duck;
+    duck.threshold = -30.0f;
+    duck.ratio = 10.0f;
+    duck.autoMakeup = false;
+    auto ducked = with<Compressor> (duck);
+    for (int i = 0; i < second; ++i)
+        ducked.tick ({ 0.1f, 0.1f }, { 0.0f, 0.0f });
+    CHECK (ducked.reduction() < 0.1);
+    for (int i = 0; i < second / 10; ++i)
+        ducked.tick ({ 0.1f, 0.1f }, { 0.9f, 0.9f });
+    CHECK (ducked.reduction() > 20.0);
+}
+
+TEST_CASE ("Library: nothing passes the limiter's ceiling, between the samples either", "[library][dynamics]")
+{
+    using rumination::Limiter;
+    // The loudest between samples too: eight places from one to the next, by a long windowed sinc.
+    const auto truly = [] (const std::vector<float>& out) {
+        auto most = 0.0;
+        for (std::size_t i = out.size() / 2; i < out.size() / 2 + 4800; ++i)
+            for (int k = 0; k < 8; ++k)
+            {
+                auto sum = 0.0;
+                for (int n = -31; n <= 32; ++n)
+                {
+                    const auto x = n - k / 8.0;
+                    const auto w = std::abs (x) < 1.0e-9 ? 1.0 : std::sin (3.141592653589793 * x) / (3.141592653589793 * x) * (0.5 + 0.5 * std::cos (3.141592653589793 * x / 33.0));
+                    sum += w * static_cast<double> (out[i + static_cast<std::size_t> (n + 40) - 40]);
+                }
+                most = std::max (most, std::abs (sum));
+            }
+        return most;
+    };
+    for (const auto atRate : { 44100.0, 48000.0, 96000.0 })
+        for (const auto hz : { 50.0, 997.0, 7000.0, 12001.0 })
+        {
+            auto limiter = with<Limiter> ({ 18.0f, -1.0f, 0.05f }, atRate);
+            const auto out = toneThrough (limiter, hz, 0.7f, atRate);
+            CAPTURE (atRate, hz, inDb (truly (out)));
+            CHECK (inDb (truly (out)) < -0.95);
+            CHECK (inDb (truly (out)) > -2.0);
+        }
+    // Bursts, from nothing to four times too loud.
+    auto limiter = with<Limiter> ({ 12.0f, -3.0f, 0.02f });
+    auto most = 0.0f;
+    for (int i = 0; i < 4 * second; ++i)
+    {
+        const auto x = i % 7000 < 3000 ? 0.99f * static_cast<float> (std::sin (0.7 * i) * std::cos (0.011 * i)) : 0.0f;
+        const auto out = limiter.tick ({ x, -0.5f * x });
+        most = std::max ({ most, std::abs (out.left), std::abs (out.right) });
+    }
+    CHECK (inDb (static_cast<double> (most)) < -2.99);
+
+    // Under the ceiling it is the sound as it came, 72 samples late; and a NaN going in doesn't stay.
+    auto alone = with<Limiter> ({ 0.0f, 0.0f, 0.1f });
+    alone.tick ({ std::numeric_limits<float>::quiet_NaN(), 0.0f });
+    auto furthest = 0.0f;
+    for (int i = 0; i < second; ++i)
+    {
+        const auto out = alone.tick ({ 0.5f * burstAt (i), 0.0f }).left;
+        if (i >= Limiter::latencySamples)
+            furthest = std::max (furthest, std::abs (out - 0.5f * burstAt (i - Limiter::latencySamples)));
+    }
+    CHECK (furthest < 1.0e-5f);
+
+    // Bass at the fastest release stays bass.
+    auto low = with<Limiter> ({ 12.0f, -1.0f, 0.02f });
+    const auto bass = toneThrough (low, 50.0, 0.9f);
+    INFO ("bass " << inDb (partOf (bass, 150) / partOf (bass, 50)));
+    CHECK (inDb (partOf (bass, 150) / partOf (bass, 50)) < -30.0);
+}
+
+TEST_CASE ("Library: the isolator, compressor and limiter never break, whatever is thrown at them", "[library][dynamics]")
+{
+    for (const auto atRate : { 44100.0, 96000.0 })
+    {
+        auto isolator = with<rumination::Isolator> ({}, atRate);
+        auto compressor = with<rumination::Compressor> ({}, atRate);
+        auto limiter = with<rumination::Limiter> ({}, atRate);
+        Heard heard;
+        for (int i = 0; i < static_cast<int> (atRate) * 4; ++i)
+        {
+            if (i % 3000 == 0)
+            {
+                const auto n = i / 3000;
+                const auto k = [n] (int m) { return static_cast<float> (n % m) / static_cast<float> (m - 1); };
+                isolator.set ({ 2.0f * k (3) - 1.0f, 2.0f * k (4) - 1.0f, 2.0f * k (5) - 1.0f, n % 7 == 0, n % 5 == 0, n % 6 == 0, 60.0f + 940.0f * k (2), 1000.0f + 9000.0f * k (3), 20.0f + 180.0f * k (2) });
+                compressor.set ({ -40.0f * k (3), 1.0f + 19.0f * k (4), 0.1f + 29.9f * k (2), 0.05f + k (3), n % 2 == 0, 24.0f * k (3), 300.0f * k (4), 24.0f * k (5), n % 3 != 0, k (3) });
+                limiter.set ({ 24.0f * k (3), -12.0f * k (4), 0.02f + k (2) });
+            }
+            const auto in = 0.9f * static_cast<float> (std::sin (6.283185307179586 * 110.0 * i / atRate)) * (i % 20000 < 12000 ? 1.0f : 0.0f);
+            heard.add (limiter.tick (compressor.tick (isolator.tick ({ in, -in }))));
+        }
+        INFO ("rate " << atRate << " peak " << heard.peak);
+        CHECK (heard.sensible);
+        CHECK (heard.peak <= 1.0001f);
+    }
+}
+
 // Not run with the rest: Tests "[.load]" prints how much of a core each part from Noise Engine takes on this machine.
 TEST_CASE ("Library: how heavy the parts are", "[.load]")
 {
@@ -982,6 +1249,12 @@ TEST_CASE ("Library: how heavy the parts are", "[.load]")
     dual->set (both);
     dual->prepare (rate);
     weigh ("Dual Filter", *dual);
+    auto isolator = with<rumination::Isolator> ({});
+    weigh ("Isolator", isolator);
+    auto compressor = with<rumination::Compressor> ({});
+    weigh ("Compressor", compressor);
+    auto limiter = with<rumination::Limiter> ({ 12.0f, -1.0f, 0.1f });
+    weigh ("Limiter", limiter);
 }
 
 TEST_CASE ("Library: a spectrum left alone gives the sound back, its size late", "[library]")

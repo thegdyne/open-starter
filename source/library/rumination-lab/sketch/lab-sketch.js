@@ -76,6 +76,18 @@ Lab.sketch = (() => {
         b.restart = () => wasm.dual_restart(b.self);   // the clock back to beat 0
         return b;
       },
+      isolator: () => new Block("isolator", { low: 0, mid: 0, high: 0, killLow: false, killMid: false, killHigh: false, lowHz: 250, highHz: 2500, cutHz: 20 }),
+      // reduction() is how many dB it is turning down just now.
+      compressor() {
+        const b = new Block("compressor", { threshold: -18, ratio: 4, attackMs: 10, release: 0.3, autoRelease: true, knee: 6, cutHz: 0, makeup: 0, autoMakeup: true, mix: 1 });
+        b.reduction = () => wasm.compressor_reduction(b.self);
+        return b;
+      },
+      limiter() {
+        const b = new Block("limiter", { push: 0, ceiling: -1, release: 0.1 });
+        b.reduction = () => wasm.limiter_reduction(b.self);
+        return b;
+      },
       fold: () => new Block("fold", { amount: 0.5, offset: 0, mix: 1 }),
       lorenz() {
         const self = wasm.lorenz_new(), out = { q: [0, 0, 0, 0], x: 0, y: 0, z: 0, self };
