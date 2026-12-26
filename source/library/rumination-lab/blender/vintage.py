@@ -744,14 +744,13 @@ def clear_valve(theme, at, comp):
 # ---- a Eurorack module's parts: clean and new, not aged ----
 
 def module_knob(theme, at, comp):
-    # An encoder's knob in bright aluminium: knurled for the fingers, a turned top that throws a fan of light, and a
-    # small dark dimple, so it can be seen to turn. It has no ends: the last frame leads back to the first.
+    # An encoder's knob in bright aluminium: knurled for the fingers, and a turned top that throws a fan of light.
+    # It turns for ever, so nothing on it points. The frames take it round by one of its 60 ridges, and then repeat.
     side, top = lib.metal(theme["silver"], 0.34), lib.metal(theme["silver"], 0.20, spun=True)
     cap = rounded([(0, 0.93), (0.30, 0.93), (0.315, 0.915), (0.33, 0.93), (0.82, 0.93), (0.90, 0.85), (0.90, 0.70), (0, 0.70)], 0.012)
     parts = [lathe(rounded([(0, 0.10), (0.96, 0.10), (1.0, 0.04), (1.0, 0.0), (0, 0.0)], 0.03), lib.plain("#0a0b0c", 0.5)),
-             lib.fluted(0.97, 0.06, 0.80, 0.955, 60, 0.045, side), lathe(cap, top),
-             lib.disc(0.070, 0.80, 0.934, lib.plain("#08090a", 0.35, coat=0.5), at=(0, 0.655))]
-    turn = turned(-360 * at * (comp["frames"] - 1) / comp["frames"])
+             lib.fluted(0.97, 0.06, 0.80, 0.955, 60, 0.045, side), lathe(cap, top)]
+    turn = turned(-6 * at * (comp["frames"] - 1) / comp["frames"])
     for part in parts:
         part.matrix_world = turn
     return parts

@@ -53,7 +53,7 @@
     { "id": "vintage_eye", "type": "vintage_eye", "frames": 63, "tile": 256 },
     { "id": "vintage_pin", "type": "vintage_pin", "frames": 4, "tile": 192 },
     { "id": "vintage_valve", "type": "vintage_valve", "frames": 16, "tile": 384 },
-    { "id": "module_knob", "type": "module_knob", "frames": 60, "tile": 256 },
+    { "id": "module_knob", "type": "module_knob", "frames": 12, "tile": 256 },
     { "id": "module_pot", "type": "module_pot", "frames": 60, "tile": 264 },
     { "id": "module_push_red", "type": "module_push", "colour": "push_red", "frames": 3, "tile": 256 },
     { "id": "module_push_white", "type": "module_push", "colour": "push_white", "frames": 3, "tile": 256 },
