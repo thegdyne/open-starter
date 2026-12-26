@@ -14,6 +14,8 @@ The starter's releases: each heading is a tag, `starter-<version>`, on the merge
   the same panel. Any effect can feed any other or itself, one sample apart. `sketch/matrix-mixer.html` is it to play.
 - Library: plain modulation: `Lfo.h` (every wave can be skewed, and a pair step each other) and `Envelope.h` (fired, or following how loud a sound is). In a grid or a matrix mixer, every
   source has an amount, which can turn it upside down, and an offset.
+- Panels: grey now means only that something can't be used. A control that changes nothing just now stays bright and says why, and
+  nothing a grid can pick is blocked while it is being patched. A plugin gets this when it next takes the library.
 - Library: `Clock.h` can keep a tempo of its own when the song stops (`alone`). `Division.h` is its tap for note lengths, and `Wheel.h`
   turns a sweep by it. `FourTimes.h`, `Biquad.h` and `FineLine.h` are shared by the effects.
 - Sketches load the library from two small branches, `sketch-parts` and `sketch-vintage` (`sketch/publish.sh`): the site that serves

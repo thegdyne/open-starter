@@ -218,9 +218,12 @@ anything under 0.9 alone and never reaches 1. With `Settings::inputUntilPlaying`
 plays: recording, or stopped, the input is heard in full, so it can start fully up (the loop alone) without silencing what is recorded.
 
 **What works just now.** A control always shows whether it is working, waiting or doing nothing, and why. `Lab.working (c, { idle, waits,
-notes, say })` does it for any page: it dims what changes nothing just now and says why in its tooltip and when it is moved; it blinks what
+notes, say })` does it for any page: it says why something changes nothing just now, in its tooltip and when it is moved; it blinks what
 waits for the bar. `Reading::restarting` (RTZ), `joining` (Speed back at 1) and `stretching` (else Grain does nothing) are what the sound knows.
 Every new control needs the question asked: when does moving this change nothing?
+**Grey means it can't be used**, and nothing else: a slice's controls before there are any slices (`dim-key`). What can be set ready for later
+stays bright, and says in words what it is waiting for. And whatever a grid can pick is never blocked while it is being patched, grey or not;
+`?check` fails a panel where it is.
 
 **MIDI.** The fixed set (UC4 setup 15, the plugin's two groups) in panel order. First group: encoders 21 to 28 the
 window (Position, Size, Speed, Pitch, Grain, Pan, FX Send, then Input), faders 51 to 57 Level, the Space's Size, Decay,
@@ -265,7 +268,7 @@ The rules, all from Gareth playing it:
 - Each source has an amount, -1 to 1, and an offset (`Signal::amount`, `offset`): turn it down, upside down, or move its whole swing.
   They belong to the source, on its own pane, so the grid stays one knob to a crossing.
 - A control shows where it has been moved to only while a row is patched to it. Each source has its own display on the screen.
-- A column whose source has nothing coming in dims and says so.
+- A column whose source has nothing coming in says so.
 
 A pushed target stops at the end of its `Travel`; it doesn't turn back, as the standard modulation does.
 
@@ -290,8 +293,7 @@ The rules, from Gareth playing it:
 - A column is patched by pressing its name, then anywhere on the source's own pane, which lights.
 - A knob that changes from sound to movement, or back, goes to 0.
 - Orange lines carry sound, blue ones movement.
-- Nothing is greyed out, unlike other panels: anything can be patched at any time, and grey says it can't. A control that does nothing
-  for want of a patch says what to turn up, in words, when it is turned.
+- Anything can be patched at any time, so nothing is greyed out. A control that does nothing for want of a patch says what to turn up.
 
 A sound can't yet move a control at audio speed.
 
