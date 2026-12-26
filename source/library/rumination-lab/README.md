@@ -74,7 +74,8 @@ Header-only C++, namespace `rumination`. Each has `prepare (sampleRate)` and can
 | `Rossler.h` | A smooth chaotic modulation source: one loop, no jumps between wings |
 | `Lfo.h` | An LFO: sine, triangle, ramp, square, hump and random, free (down to once in twenty minutes) or once every `Division` of the song. Skew pushes the middle of any wave to one side. `LfoPair` is two, each with Step: its own sine, caught as the other comes round. Any column can read one from its own place in the turn |
 | `Envelope.h` | `Envelope`, fired by a hit or a note, and `EnvelopeFollower`, which goes by how loud a sound is. Rise and Fall in seconds. Turned upside down, either one ducks |
-| `RiseFall.h` | `RiseFall`: one Rise, Fall and Curve that follows something, fires on hits, or goes round by itself. `Loudness` is a sound's level against its own recent loudest, for it to follow |
+| `RiseFall.h` | An envelope with a Rise, a Fall and a Curve that bends both. A trigger sends it up and down once, or on Cycle it goes round by itself. `Trigger` makes one from any movement that comes up through 0 |
+| `LevelFollower.h` | Follows how loud a sound is against its own recent loudest, with a Rise and a Fall, and gives a gate while it is loud enough |
 | `Modulation.h` | The standard modulation: one source (Lorenz by default) as a plane, each modulated control at its own phase of it, through its attenuverter, in its own travel. `Targets<N>` does a capsule's list |
 | `PatchGrid.h` | The patchable modulation grid: any column follows any source, any row moves any target. `Rises` and `Steps` are for a target that is hit or switched. See The patchable grid below |
 | `MatrixMixer.h` | A matrix mixer whose ins and outs can be changed, for sound and movement at once. Any effect can feed any other, or itself. See The matrix mixer below |
