@@ -141,6 +141,11 @@
                   the cutoff falls), shake 0-1 (the sound moves the cutoffs at its own pitch), ring 0-1 (filter 2 times
                   everything), bpm })  96 samples late. hz(0), hz(1). restart(): its
                   clock to beat 0. In a plugin the library's Clock.h keeps the time.
+    lab.isolator()  set({ low, mid, high -1 (gone) to 1 (12 dB up), killLow, killMid, killHigh, lowHz 60-1000, highHz 1000-10000,
+                  cutHz 20 (off) to 200 })  a DJ's three bands. No delay, but don't mix it with its dry.
+    lab.compressor()  set({ threshold -40 to 0 dB, ratio 1-20, attackMs 0.1-30, release 0.05-1.2 s, autoRelease, knee 0-24 dB, cutHz 0
+                  (off) or 30-300 (what it listens to loses its lows), makeup 0-24 dB, autoMakeup, mix 0-1 })  no delay. reduction() in dB.
+    lab.limiter()  set({ push 0-24 dB, ceiling -12 to 0 dB, release 0.02-1 s })  72 samples late. reduction() in dB.
     lab.slip()    set({ seconds 0.003-0.5, feedback 0-0.95, semitones, tone 0-1, harmony 0-1, hold,
                   direction 0 forward 1 both 2 reverse, interval 0 Oct Dn 1 Min 3rd 2 Maj 3rd 3 4th 4 5th 5 Oct Up 6 Detune })
                   Use them as: const wet = s.echo.set({ seconds: 0.3 }).run(input);

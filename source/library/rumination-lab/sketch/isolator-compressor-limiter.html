@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="en">
+<!-- The isolator, compressor and limiter, the library's, against Noise Engine's originals. For listening, not a pedal: no plugin comes of this page.
+     The library is loaded from open-starter's branch library-dynamics, at a fixed commit. -->
+<head>
+<meta charset="UTF-8">
+<title>Isolator, Compressor and Limiter: new against original</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@5b9075a33b3aea589f6b382e3c4f5341f9766d28/source/library/rumination-lab/page/lab.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@5b9075a33b3aea589f6b382e3c4f5341f9766d28/source/library/rumination-lab/sketch/sketch.css">
+<script src="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@5b9075a33b3aea589f6b382e3c4f5341f9766d28/source/library/rumination-lab/page/parts/strips.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@5b9075a33b3aea589f6b382e3c4f5341f9766d28/source/library/rumination-lab/page/lab.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@5b9075a33b3aea589f6b382e3c4f5341f9766d28/source/library/rumination-lab/sketch/sound.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@5b9075a33b3aea589f6b382e3c4f5341f9766d28/source/library/rumination-lab/sketch/lab-sketch.js"></script>
+<style>
+.resting { opacity: 0.4; }
+.says { font: 17px var(--mono); color: #f2e8cc; text-align: center; min-height: 24px; }
+</style>
+</head>
+<body>
+
+<!-- ===== PANEL ===== -->
+<div class="panel" id="panel" style="width: 1500px;">
+  <div class="panel-header">
+    <div id="input"></div>
+    <div class="nameplate">Isolator, Compressor, Limiter</div>
+    <div style="gap:28px;"><div id="ccs"></div><div id="fineButton"></div><div id="output"></div></div>
+  </div>
+
+  <div class="panel-row">
+    <div class="well">
+      <div class="section-label"><span>Hear</span></div>
+      <div id="hear"></div>
+      <div class="says" id="says"></div>
+    </div>
+    <div class="well" style="flex: 0 0 560px;">
+      <div class="section-label"><span>Which</span></div>
+      <div id="which"></div>
+    </div>
+  </div>
+
+  <div class="panel-row">
+    <div class="display" style="height: 150px;"><canvas id="levels" width="2780" height="272"></canvas></div>
+  </div>
+
+  <div class="panel-row">
+    <div class="plate" id="isoPlate">
+      <div class="section-label" id="isoLabel"><span>Isolator</span></div>
+      <div class="controls" id="isoRow"></div>
+      <div class="controls" id="killRow"></div>
+      <div class="controls" id="isoLow"></div>
+    </div>
+    <div class="plate" id="compPlate" style="flex: 1.35;">
+      <div class="section-label" id="compLabel"><span>Compressor</span></div>
+      <div class="controls" id="compRow"></div>
+      <div class="controls" id="compLow"></div>
+      <div class="controls" id="autoRow"></div>
+    </div>
+    <div class="plate" id="limPlate" style="flex: 0 0 250px;">
+      <div class="section-label" id="limLabel"><span>Limiter</span></div>
+      <div class="controls" id="limRow" style="flex-direction:column;"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== CONTROLS ===== -->
+<script>
+const c = Lab.controls([
+  { id: "input_level", name: "Input", min: -24, max: 12, def: 0, unit: "dB", cc: 26 },
+  { id: "input_mute", name: "Mute", kind: "toggle", cc: 84, help: "Silences what comes in" },
+  { id: "hear", name: "Hear", labels: ["Dry", "Original", "New"], def: 2, cc: 81, help: "The sound as it came, Noise Engine's own code, or the library's new part" },
+  { id: "which", name: "Which", labels: ["Isolator", "Compressor", "Limiter"], def: 0, cc: 82, help: "The part being played" },
+  { id: "low", name: "Low", min: -1, max: 1, def: 0, unit: "%", cc: 21, help: "The lows: middle as they came, half way down 12 dB less, bottom gone, top 12 dB more" },
+  { id: "mid", name: "Mid", min: -1, max: 1, def: 0, unit: "%", cc: 22, help: "The middle, the same way" },
+  { id: "high", name: "High", min: -1, max: 1, def: 0, unit: "%", cc: 23, help: "The highs, the same way" },
+  { id: "kill_low", name: "Kill Low", kind: "toggle", cc: 85, help: "No lows" },
+  { id: "kill_mid", name: "Kill Mid", kind: "toggle", cc: 86, help: "No middle" },
+  { id: "kill_high", name: "Kill High", kind: "toggle", cc: 87, help: "No highs" },
+  { id: "low_hz", name: "Low Split", min: 60, max: 1000, def: 250, unit: "Hz", cc: 24, skew: 0.4, help: "Where the lows end. Fixed at 250 in the original" },
+  { id: "high_hz", name: "High Split", min: 1000, max: 10000, def: 2500, unit: "Hz", cc: 25, skew: 0.4, help: "Where the highs begin. Fixed at 2500 in the original" },
+  { id: "cut_hz", name: "Lo Cut", min: 20, max: 200, def: 20, unit: "Hz", cc: 27, help: "Takes off everything under here. 20 is off. The original had 75 or nothing" },
+  { id: "threshold", name: "Threshold", min: -40, max: 0, def: -30, unit: "dB", cc: 41, help: "Anything louder is turned down. The original stopped at -20" },
+  { id: "ratio", name: "Ratio", min: 1, max: 20, def: 10, cc: 42, skew: 0.4, help: "How much it is turned down: 20 is flat. The original had 2, 4 and 10" },
+  { id: "attack", name: "Attack", min: 0.1, max: 30, def: 10, unit: "ms", cc: 43, skew: 0.3, help: "How soon. Slow lets the front of a hit through" },
+  { id: "release", name: "Release", min: 0.05, max: 1.2, def: 0.15, unit: "s", cc: 44, skew: 0.4, help: "How soon it lets go. Fast pumps. Auto takes it over" },
+  { id: "knee", name: "Knee", min: 0, max: 24, def: 6, unit: "dB", cc: 45, help: "How gradually it starts. Not in the original" },
+  { id: "listen_hz", name: "Listen Cut", min: 0, max: 300, def: 0, unit: "Hz", cc: 46, help: "It stops hearing the lows under here, so the kick doesn't pull everything down. 0 is off" },
+  { id: "makeup", name: "Makeup", min: 0, max: 24, def: 0, unit: "dB", cc: 47, help: "Louder again, after. With Match on, on top of it" },
+  { id: "comp_mix", name: "Mix", min: 0, max: 1, def: 1, unit: "%", cc: 48, help: "Squashed under the sound as it came. Not in the original" },
+  { id: "auto_release", name: "Auto", kind: "toggle", def: 0, cc: 88, help: "Release looks after itself: lets go of a hit at once and of a long loud part slowly" },
+  { id: "match", name: "Match", kind: "toggle", def: 1, cc: 89, help: "Keeps it as loud as it came in. Not in the original" },
+  { id: "push", name: "Push", min: 0, max: 24, def: 12, unit: "dB", cc: 61, help: "Drives the sound up into the ceiling. The original gets the same push here, but had no knob for it" },
+  { id: "ceiling", name: "Ceiling", min: -12, max: 0, def: -1, unit: "dB", cc: 62, help: "Nothing gets past here, not between the samples either. The original went over by up to 3 dB" },
+  { id: "lim_release", name: "Release", min: 0.02, max: 1, def: 0.08, unit: "s", cc: 63, skew: 0.4, help: "How soon it lets go. Fixed in the original" },
+  { id: "iso_reset", name: "Reset", kind: "trigger", cc: 101, help: "The isolator's knobs back to where they start" },
+  { id: "comp_reset", name: "Reset", kind: "trigger", cc: 102, help: "The compressor's knobs back to where they start" },
+  { id: "lim_reset", name: "Reset", kind: "trigger", cc: 103, help: "The limiter's knobs back to where they start" },
+  { id: "fine", name: "Fine", kind: "toggle", cc: 99, help: "While it is on, or Shift is held, knobs move in small steps" }
+]);
+</script>
+
+<!-- ===== WIRING ===== -->
+<script>
+Lab.look({ readable: "large", headers: "inline" });
+const at = id => document.getElementById(id), put = (id, part) => { at(id).appendChild(part.el); return part; };
+put("input", Lab.input(c));
+put("hear", Lab.choice(c.hear)); put("which", Lab.choice(c.which));
+const rows = { isoRow: ["low", "mid", "high"], isoLow: ["low_hz", "high_hz", "cut_hz"], compRow: ["threshold", "ratio", "attack", "release"], compLow: ["knee", "listen_hz", "makeup", "comp_mix"], limRow: ["push", "ceiling", "lim_release"] };
+const colours = { low: "var(--coral)", mid: "var(--coral)", high: "var(--coral)", threshold: "var(--coral)", ratio: "var(--coral)", push: "var(--coral)", attack: "var(--cyan)", release: "var(--cyan)", comp_mix: "var(--cream)" };
+for (const [row, ids] of Object.entries(rows)) for (const id of ids) put(row, Lab.knob(c[id], colours[id] ? { colour: colours[id] } : {}));
+for (const id of ["kill_low", "kill_mid", "kill_high"]) put("killRow", Lab.button(c[id]));
+for (const id of ["auto_release", "match"]) put("autoRow", Lab.button(c[id]));
+put("isoLabel", Lab.resets(c, [{ id: "iso_reset", knobs: [...rows.isoRow, ...rows.isoLow] }]));
+put("compLabel", Lab.resets(c, [{ id: "comp_reset", knobs: [...rows.compRow, ...rows.compLow] }]));
+put("limLabel", Lab.resets(c, [{ id: "lim_reset", knobs: rows.limRow }]));
+const out = put("output", Lab.output());
+put("fineButton", Lab.fineButton(c.fine));
+put("ccs", Lab.ccSwitch());
+
+// Says what is being heard, and what isn't doing anything just now.
+function tell() {
+  const hear = c.hear.getScaledValue(), which = c.which.getScaledValue();
+  ["isoPlate", "compPlate", "limPlate"].forEach((id, k) => at(id).classList.toggle("resting", which !== k || hear === 0));
+  at("says").textContent = hear === 0 ? "The sound as it came. The knobs do nothing"
+    : hear === 2 ? ["The new Isolator", "The new Compressor", "The new Limiter"][which]
+    : ["The original. Its splits don't move, and a little way down is already gone", "The original. No Match, so it gets quieter", "The original. 20 ms late"][which];
+}
+for (const id of ["hear", "which"]) c[id].valueChangedEvent.addListener(tell);
+tell();
+
+// The last few seconds: how loud it came in, dim, how loud it went out, bright, and how far it was turned down, from the top.
+const g = at("levels").getContext("2d"), W = 2780, H = 272, MOST = 400, past = [];
+function drawLevels(more) {
+  past.push(...more); past.splice(0, Math.max(0, past.length - MOST));
+  g.fillStyle = "#12120e"; g.fillRect(0, 0, W, H);
+  const wide = W / MOST, from = MOST - past.length, high = v => Math.max(0, 1 + 20 * Math.log10(v + 1e-6) / 48) * H;
+  past.forEach(([came, went, less], i) => {
+    const x = (from + i) * wide;
+    g.fillStyle = "rgba(242,232,204,0.22)"; g.fillRect(x, H - high(came), wide, high(came));
+    g.fillStyle = "#fbb040"; g.fillRect(x, H - high(went), wide, 6);
+    g.fillStyle = "rgba(255,120,90,0.75)"; g.fillRect(x, 0, wide, Math.min(H, less * H / 48));
+  });
+}
+
+Lab.fit(at("panel"), 40, 100);
+Lab.sketch(c, (shown, peak) => {
+  out.hit(peak.out);
+  if (shown.levels) drawLevels(shown.levels);
+}, { test: ["drums", "riff", "voice"] });
+</script>
+
+<!-- ===== SOUND ===== -->
+<script type="text/sound" id="sound">
+// Noise Engine's own master EQ, bus compressor and limiter, line for line from its SuperCollider code.
+function makeOriginal(rate) {
+  const low = hz => { const C = 1 / Math.tan(Math.PI * hz / rate), a = 1 / (1 + Math.SQRT2 * C + C * C); return [a, 2 * a, a, -2 * (1 - C * C) * a, -(1 - Math.SQRT2 * C + C * C) * a]; };
+  const high = hz => { const C = Math.tan(Math.PI * hz / rate), a = 1 / (1 + Math.SQRT2 * C + C * C); return [a, -2 * a, a, 2 * (1 - C * C) * a, -(1 - Math.SQRT2 * C + C * C) * a]; };
+  const filter = () => { let y1 = 0, y2 = 0; return (k, x) => { const y0 = x + k[3] * y1 + k[4] * y2, y = k[0] * y0 + k[1] * y1 + k[2] * y2; y2 = y1; y1 = y0; return y; }; };
+  const two = () => [filter(), filter()], sides = f => [f(), f()];
+  const l1 = low(250), h1 = high(250), l2 = low(2500), h2 = high(2500), rumble = high(75);
+  const bank = sides(() => ({ a: two(), b: two(), c: two(), d: two(), cut: filter() })), gains = [1, 1, 1], glide = 1 - Math.pow(0.001, 1 / (0.02 * rate));
+  const gainOf = (db, kill) => kill ? 0 : Math.pow(10, (db > 0 ? db : db * 80 / 12) / 20);
+  // The compressor listens and decides once every 64 samples.
+  const RATIOS = [2, 4, 10], ATTACKS = [0.0001, 0.0003, 0.001, 0.003, 0.01, 0.03], RELEASES = [0.1, 0.3, 0.6, 1.2], CUTS = [30, 60, 90, 120, 185];
+  const listen = two(), level = [0, 0], quick = Math.exp(Math.log(0.1) / (0.0001 * (rate / 64))), relax = Math.exp(Math.log(0.1) / (0.05 * (rate / 64))), lag = [0, 0];
+  let gain = 1, slope = 0, count = 0, block = [[], []], cut = null, cutAt = -1;
+  const slow = seconds => Math.exp(Math.log(0.001) / (seconds * rate / 64));
+  // Every 64 samples, with those samples.
+  const decide = (s, left, right) => {
+    if (s.cut !== cutAt) { cutAt = s.cut; cut = s.cut > 0 ? high(CUTS[s.cut - 1]) : null; }
+    [left, right].forEach((line, side) => { for (const v of line) { const a = Math.abs(cut ? listen[side](cut, v) : v), was = level[side]; level[side] = a + (was - a) * (a < was ? relax : quick); } });
+    const over = Math.max(0, 20 * Math.log10(Math.max(1e-9, Math.max(level[0], level[1]) / Math.pow(10, s.threshold / 20)))), less = over * (1 - 1 / RATIOS[s.ratio]);
+    const up = slow(ATTACKS[s.attack]), down = slow(s.release >= 4 ? (less > 3 ? 1.2 : 0.1) : RELEASES[s.release]);
+    lag[0] = less + (lag[0] - less) * (less > lag[0] ? up : down);
+    lag[1] = lag[0] + (lag[1] - lag[0]) * (lag[0] > lag[1] ? up : down);
+    slope = (Math.pow(10, -lag[1] / 20) - gain) / 64;
+  };
+  const compress = (s, left, right) => {   // 64 samples of each, changed where they are
+    decide(s, left, right);
+    const makeup = Math.pow(10, s.makeup / 20);
+    for (let i = 0; i < left.length; i++) { left[i] *= gain * makeup; right[i] *= gain * makeup; gain += slope; }
+  };
+  const size = Math.ceil(0.01 * rate);
+  const limiter = () => {
+    let a = new Float64Array(size), b = new Float64Array(size), c = new Float64Array(size), at = 0, now = 1, step = 0, before = 0, most = 0;
+    return (x, ceiling) => {
+      a[at] = x; const y = now * c[at]; now += step; most = Math.max(most, Math.abs(x));
+      if (++at === size) { at = 0; const peak = Math.max(before, most); before = most; most = 0; const next = peak > ceiling ? ceiling / peak : 1; step = (next - now) / size; const old = c; c = b; b = a; a = old; }
+      return y;
+    };
+  };
+  const limit = [limiter(), limiter()];
+  const isolate = (s, left, right) => {
+    const to = [gainOf(s.lo, s.killLo), gainOf(s.mid, s.killMid), gainOf(s.hi, s.killHi)];
+    for (let i = 0; i < left.length; i++) {
+      for (let k = 0; k < 3; k++) gains[k] += (to[k] - gains[k]) * glide;
+      [left, right].forEach((line, side) => {
+        const f = bank[side], x = line[i], rest = f.b[1](h1, f.b[0](h1, x));
+        const y = f.a[1](l1, f.a[0](l1, x)) * gains[0] + f.c[1](l2, f.c[0](l2, rest)) * gains[1] + f.d[1](h2, f.d[0](h2, rest)) * gains[2], less = f.cut(rumble, y);
+        line[i] = s.locut ? less : y;
+      });
+    }
+  };
+  const hold = (s, left, right) => { const top = Math.pow(10, s.ceiling / 20); for (let i = 0; i < left.length; i++) { left[i] = limit[0](left[i], top); right[i] = limit[1](right[i], top); } };
+  return { isolate, compress, hold, reduction: () => lag[1] };
+}
+
+const nearest = (list, v) => list.reduce((best, x, k) => Math.abs(Math.log(x / v)) < Math.abs(Math.log(list[best] / v)) ? k : best, 0);
+
+function setup(lab, rate) {
+  return { lab, iso: lab.isolator(), comp: lab.compressor(), lim: lab.limiter(), old: makeOriginal(rate), now: [0, 0, 0, 0, 0, 0], step: 1 - Math.exp(-1 / (0.008 * rate)),
+    levels: [], came: 0, went: 0, blocks: 0 };
+}
+
+function process(s, c, input, output, n) {
+  const heard = c.hear === 0 ? -1 : c.which * 2 + (c.hear === 2 ? 1 : 0), needed = k => k === heard || s.now[k] > 1e-4, sounds = [];
+  if (needed(1)) sounds[1] = s.iso.set({ low: c.low, mid: c.mid, high: c.high, killLow: c.kill_low, killMid: c.kill_mid, killHigh: c.kill_high, lowHz: c.low_hz, highHz: c.high_hz, cutHz: c.cut_hz }).run(input);
+  if (needed(3)) sounds[3] = s.comp.set({ threshold: c.threshold, ratio: c.ratio, attackMs: c.attack, release: c.release, autoRelease: c.auto_release, knee: c.knee, cutHz: c.listen_hz,
+    makeup: c.makeup, autoMakeup: c.match, mix: c.comp_mix }).run(input);
+  if (needed(5)) sounds[5] = s.lim.set({ push: c.push, ceiling: c.ceiling, release: c.lim_release }).run(input);
+  // The originals work 64 samples at a time.
+  const old = k => {
+    const sound = { left: new Float32Array(n), right: new Float32Array(n) };
+    for (let from = 0; from < n; from += 64) {
+      const push = k === 4 ? Math.pow(10, c.push / 20) : 1, left = Float64Array.from(input.left.subarray(from, from + 64), x => x * push), right = Float64Array.from(input.right.subarray(from, from + 64), x => x * push);
+      if (k === 0) s.old.isolate({ lo: 12 * c.low, mid: 12 * c.mid, hi: 12 * c.high, killLo: c.kill_low, killMid: c.kill_mid, killHi: c.kill_high, locut: c.cut_hz > 20.5 }, left, right);
+      if (k === 2) s.old.compress({ threshold: Math.max(-20, c.threshold), ratio: nearest([2, 4, 10], c.ratio), attack: nearest([0.1, 0.3, 1, 3, 10, 30], c.attack), release: c.auto_release ? 4 : nearest([0.1, 0.3, 0.6, 1.2], c.release),
+        cut: c.listen_hz < 15 ? 0 : 1 + nearest([30, 60, 90, 120, 185], c.listen_hz), makeup: Math.min(20, c.makeup) }, left, right);
+      if (k === 4) s.old.hold({ ceiling: Math.max(-6, c.ceiling) }, left, right);
+      sound.left.set(left, from); sound.right.set(right, from);
+    }
+    return sound;
+  };
+  for (const k of [0, 2, 4]) if (needed(k)) sounds[k] = old(k);
+  for (let i = 0; i < n; i++) {
+    let any = 0;
+    for (let k = 0; k < 6; k++) { s.now[k] += ((k === heard ? 1 : 0) - s.now[k]) * s.step; any += s.now[k]; }
+    const limited = s.now[4] + s.now[5];
+    for (const name of ["left", "right"]) {
+      const x = input[name][i];
+      let y = x * (1 - any);
+      for (let k = 0; k < 6; k++) if (sounds[k]) y += s.now[k] * sounds[k][name][i];
+      // A soft end for what can get too loud. The limiters are left to do it themselves.
+      const a = Math.abs(y), soft = a <= 0.7 ? y : Math.sign(y) * (0.7 + 0.28 * Math.tanh((a - 0.7) / 0.28));
+      output[name][i] = soft + (y - soft) * limited;
+      s.came = Math.max(s.came, Math.abs(x)); s.went = Math.max(s.went, Math.abs(output[name][i]));
+    }
+  }
+  if (++s.blocks % 4 === 0) {
+    s.levels.push([s.came, s.went, heard === 3 ? s.comp.reduction() : heard === 5 ? s.lim.reduction() : heard === 2 ? s.old.reduction() : 0]);
+    s.came = s.went = 0;
+    if (s.levels.length >= 3) { s.lab.show("levels", s.levels); s.levels = []; }
+  }
+}
+</script>
+</body>
+</html>

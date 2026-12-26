@@ -20,6 +20,7 @@ scoped_lock (mutex&) -> scoped_lock<mutex>;
 #include "../sound/Breakup.h"
 #include "../sound/Buffer.h"
 #include "../sound/Capacitors.h"
+#include "../sound/Compressor.h"
 #include "../sound/Crush.h"
 #include "../sound/Deck.h"
 #include "../sound/Clock.h"
@@ -30,6 +31,8 @@ scoped_lock (mutex&) -> scoped_lock<mutex>;
 #include "../sound/Freeze.h"
 #include "../sound/Heat.h"
 #include "../sound/Input.h"
+#include "../sound/Isolator.h"
+#include "../sound/Limiter.h"
 #include "../sound/Looper.h"
 #include "../sound/Lorenz.h"
 #include "../sound/Modulation.h"
@@ -148,6 +151,23 @@ EXPORT ("dual_run") void dualRun (DualSketch* b, int n)
 }
 EXPORT ("dual_hz") double dualHz (DualSketch* b, int which) { return b->filter.hz (which == 0 ? 0 : 1); }
 EXPORT ("dual_restart") void dualRestart (DualSketch* b) { b->clock.prepare (b->rate); }
+
+EXPORT ("isolator_new") Isolator* isolatorNew (double rate) { auto* b = new Isolator; b->prepare (rate); return b; }
+EXPORT ("isolator_set") void isolatorSet (Isolator* b) { b->set ({ value (0), value (1), value (2), isOn (3), isOn (4), isOn (5), value (6), value (7), value (8) }); }
+EXPORT ("isolator_run") void isolatorRun (Isolator* b, int n) { run (*b, n); }
+
+EXPORT ("compressor_new") Compressor* compressorNew (double rate) { auto* b = new Compressor; b->prepare (rate); return b; }
+EXPORT ("compressor_set") void compressorSet (Compressor* b)
+{
+    b->set ({ value (0), value (1), value (2), value (3), isOn (4), value (5), value (6), value (7), isOn (8), value (9) });
+}
+EXPORT ("compressor_run") void compressorRun (Compressor* b, int n) { run (*b, n); }
+EXPORT ("compressor_reduction") double compressorReduction (Compressor* b) { return b->reduction(); }
+
+EXPORT ("limiter_new") Limiter* limiterNew (double rate) { auto* b = new Limiter; b->prepare (rate); return b; }
+EXPORT ("limiter_set") void limiterSet (Limiter* b) { b->set ({ value (0), value (1), value (2) }); }
+EXPORT ("limiter_run") void limiterRun (Limiter* b, int n) { run (*b, n); }
+EXPORT ("limiter_reduction") double limiterReduction (Limiter* b) { return b->reduction(); }
 
 EXPORT ("slip_new") Slip* slipNew (double rate) { auto* b = new Slip; b->prepare (rate); return b; }
 EXPORT ("slip_set") void slipSet (Slip* b) { b->set ({ value (0), value (1), value (2), value (3), value (4), whole (5), whole (6), isOn (7) }); }
