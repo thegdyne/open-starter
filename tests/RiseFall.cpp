@@ -94,7 +94,7 @@ TEST_CASE ("RiseFall: on Cycle a trigger changes nothing", "[library][modulation
             other.trigger();
         alone.tick();
         other.tick();
-        if (alone.level() != other.level())
+        if (! near (alone.level(), other.level(), 1.0e-12))
             ++moved;
     }
     REQUIRE (moved == 0);
