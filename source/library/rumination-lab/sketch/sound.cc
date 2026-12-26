@@ -44,6 +44,7 @@ scoped_lock (mutex&) -> scoped_lock<mutex>;
 #include "../sound/Sloths.h"
 #include "../sound/TapeEcho.h"
 #include "../sound/Window.h"
+#include "patched.h"
 
 #define EXPORT(name) __attribute__ ((export_name (name)))
 
@@ -443,6 +444,36 @@ EXPORT ("breakup_run") void breakupRun (Breakups* b, int n)
         outL[i] = static_cast<float> (b->left.tick (inL[i]));
         outR[i] = static_cast<float> (b->right.tick (inR[i]));
     }
+}
+
+// patched.h: 30 sends a column at a time, 5 sources, 6 targets, 13 controls in Target's order, the filter's type, Freeze.
+EXPORT ("patched_new") Patched* patchedNew (double rate) { auto* b = new Patched; b->prepare (rate); return b; }
+EXPORT ("patched_run") void patchedRun (Patched* b, int n)
+{
+    Patched::Settings s;
+    auto* v = values;
+    for (auto& column : s.grid.sends)
+        for (auto& send : column)
+            send = static_cast<double> (*v++);
+    for (auto& source : s.grid.sources)
+        source = static_cast<std::size_t> (*v++);
+    for (auto& target : s.grid.targets)
+        target = static_cast<std::size_t> (*v++);
+    for (auto& one : s.grid.set)
+        one = static_cast<double> (*v++);
+    s.filterType = static_cast<int> (*v++);
+    s.frozen = *v >= 0.5f;
+    b->set (s);
+    run (*b, n);
+    // Back: how loud the four sounds are, what the columns send, where the controls are.
+    v = values;
+    for (std::size_t k = 0; k < Patched::sounds; ++k)
+        *v++ = static_cast<float> (b->loudness (k));
+    for (std::size_t k = 0; k < Patched::columns; ++k)
+        *v++ = static_cast<float> (b->sending (k));
+    for (std::size_t k = 0; k < Patched::targetCount; ++k)
+        *v++ = static_cast<float> (b->where().place (k));
+    *v = static_cast<float> (b->wander());
 }
 
 EXPORT ("input_new") Input* inputNew (double rate) { auto* b = new Input; b->prepare (rate); return b; }

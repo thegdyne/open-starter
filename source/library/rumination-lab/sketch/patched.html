@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<!-- One patchable grid for sound and movement: Sine of Our Times' grid, with sound able to go through it as well.
+     A sketch to play, not a plugin. The sound is patched.h. -->
+<head>
+<meta charset="UTF-8">
+<title>Sound and movement in one grid</title>
+<link rel="stylesheet" href="../page/lab.css">
+<link rel="stylesheet" href="sketch.css">
+<link rel="stylesheet" href="../vintage/vintage.css">
+<link rel="stylesheet" href="../vintage/patch-grid.css">
+<script src="../page/parts/strips.js"></script>
+<script src="../page/lab.js"></script>
+<script src="../vintage/strips.js"></script>
+<script src="../vintage/vintage.js"></script>
+<script src="../vintage/patch-grid.js"></script>
+<script src="sound.js"></script>
+<script src="lab-sketch.js"></script>
+<style>
+  .halves { display: grid; grid-template-columns: 1fr 466px; gap: 16px; }
+  .stack { display: flex; flex-direction: column; gap: 16px; }
+  .pairs { display: grid; gap: 16px; }
+  .pane { padding: 12px 32px 14px; gap: 10px; }
+  .pane .tops { display: flex; align-items: center; justify-content: space-between; min-height: 26px; }
+  .pane-row { gap: 12px; justify-content: space-evenly; }
+  .legend { display: flex; justify-content: center; gap: 26px; font: 600 16px/20px "Barlow Semi Condensed", sans-serif; }
+  .legend i { display: inline-block; width: 26px; height: 5px; margin-right: 8px; vertical-align: middle; border-radius: 2px; }
+</style>
+</head>
+<body>
+
+<!-- ===== PANEL ===== -->
+<div class="panel" id="panel" style="width: 1580px;">
+  <div class="panel-header">
+    <div id="input"></div>
+    <div class="nameplate">Sound and Movement</div>
+    <div style="gap:28px;"><div id="ccs"></div><div id="fineButton"></div><div id="output"></div></div>
+  </div>
+  <div class="halves">
+    <div class="stack">
+      <div class="display" style="flex: 1; min-height: 250px;"><canvas id="lanes" width="1840" height="560"></canvas></div>
+      <div class="pairs" style="grid-template-columns: 446px 1fr;">
+        <section class="pane cream"><div class="tops"><h2>Echo</h2></div><div class="pane-row" id="echo"></div></section>
+        <section class="pane metal"><div class="tops"><h2>Filter</h2></div><div class="pane-row" id="filter"></div></section>
+      </div>
+      <div class="pairs" style="grid-template-columns: 1fr 190px 190px;">
+        <section class="pane brown"><div class="tops"><h2>Freeze</h2></div><div class="pane-row" id="freeze"></div></section>
+        <section class="pane dark"><div class="tops"><h2>Drift</h2></div><div class="pane-row" id="drift"></div></section>
+        <section class="pane white"><div class="tops"><h2>Output</h2></div><div class="pane-row" id="outs"></div></section>
+      </div>
+    </div>
+    <section class="pane white"><div class="tops" id="gridTops"><h2>Patch</h2></div>
+      <div class="pane-row" id="grid"></div>
+      <div class="legend"><span><i style="background:#e8761c"></i>Sound</span><span><i style="background:#3d93a6"></i>Movement</span></div>
+    </section>
+  </div>
+</div>
+
+<!-- ===== CONTROLS ===== -->
+<script>
+// In patched.h's order, both lists: the first four of each carry sound.
+const sources = [
+  { id: "from_input", section: "Input", what: "sound", input: true, carries: "sound", help: "The sound coming in" },
+  { id: "from_echo", section: "Echo", what: "sound", carries: "sound", help: "What comes out of the echo: only its repeats" },
+  { id: "from_filter", section: "Filter", what: "sound", carries: "sound", help: "What comes out of the filter" },
+  { id: "from_freeze", section: "Freeze", what: "sound", carries: "sound", help: "The held loop. Silent until Hold is on" },
+  { id: "from_drift", section: "Drift", what: "wander", help: "Slow chaos: it wanders for ever and never repeats" }];
+const targets = [["out_in", "Output"], ["echo_in", "Echo"], ["filter_in", "Filter"], ["freeze_in", "Freeze"], ["echo_time", "Echo"], ["echo_repeats", "Echo"], ["echo_spring", "Echo"],
+  ["cutoff", "Filter"], ["resonance", "Filter"], ["drive", "Filter"], ["size", "Freeze"], ["pitch", "Freeze"], ["speed", "Drift"]].map(([id, section], k) => k < 4 ? { id, section, carries: "sound" } : { id, section });
+const spec = { sources, targets, columns: sources.map(s => s.id), rows: ["out_in", "echo_in", "filter_in", "freeze_in", "cutoff", "echo_time"],
+  // A row of these for each column. The input is heard, and so is any effect as soon as something goes into it.
+  starts: [[1, 0, 0, 0, 0, 0], [0.7, 0, 0, 0, 0, 0], [0.7, 0, 0, 0, 0, 0], [0.7, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0]],
+  example: [[0.7, 0.55, 0, 0.6, 0, 0], [0.45, 0, 0.8, 0, 0, 0], [0.6, 0.5, 0, 0, 0, 0], [0.5, 0, 0, 0, 0, 0], [0, 0.35, 0, 0, 0.6, 0]] };
+
+const c = Lab.controls([
+  { id: "input_level", name: "Input", min: -24, max: 12, def: 0, unit: "dB", cc: 26 },
+  { id: "input_mute", name: "Mute", kind: "toggle", cc: 86, help: "Silences what comes in. The loops carry on" },
+  { id: "echo_in", name: "In", def: 1, unit: "%", cc: 21, help: "How far open the way into the echo is, for all that is patched into it" },
+  { id: "echo_time", name: "Time", min: 10, max: 3000, def: 375, unit: "ms", cc: 22, skew: 0.4, help: "How long between repeats. Turning it bends them, like a tape changing speed" },
+  { id: "echo_repeats", name: "Repeats", min: 0, max: 1.1, def: 0.4, unit: "%", cc: 23, help: "How much goes round again inside the echo. The grid can send it round a longer way" },
+  { id: "echo_spring", name: "Spring", def: 0, unit: "%", cc: 24, help: "A spring tank behind the repeats" },
+  { id: "filter_in", name: "In", def: 1, unit: "%", cc: 25, help: "How far open the way into the filter is, for all that is patched into it" },
+  { id: "cutoff", name: "Cutoff", min: 20, max: 20000, def: 900, unit: "Hz", cc: 27, skew: 0.3, help: "Where the filter cuts" },
+  { id: "resonance", name: "Resonance", def: 0.45, unit: "%", cc: 28, help: "How much it rings at the cutoff" },
+  { id: "drive", name: "Drive", def: 0.2, unit: "%", cc: 41, help: "How hard the filter is hit" },
+  { id: "filter_type", name: "Type", labels: ["Low", "Band", "High"], def: 0, cc: 81, help: "Which part of the sound is kept: the lows, a band, or the highs" },
+  { id: "freeze_in", name: "In", def: 1, unit: "%", cc: 42, help: "How far open the way into Freeze is. It always remembers its last 4 seconds" },
+  { id: "hold", name: "Hold", labels: ["Off", "On"], def: 0, cc: 82, help: "On catches what has just gone into Freeze and loops it" },
+  { id: "size", name: "Size", min: 0.04, max: 4, def: 0.5, unit: "s", cc: 43, skew: 0.4, help: "How long the loop is" },
+  { id: "pitch", name: "Pitch", min: -24, max: 24, def: 0, unit: "st", cc: 44, help: "The loop played higher or lower, in semitones" },
+  { id: "speed", name: "Speed", min: 0.05, max: 5, def: 0.6, unit: "x", cc: 45, skew: 0.4, help: "How fast Drift wanders" },
+  { id: "out_in", name: "Level", def: 0.8, unit: "%", cc: 46, help: "How loud it all is" },
+  { id: "fine", name: "Fine", kind: "toggle", cc: 99, help: "While it is on, or Shift is held, knobs move in small steps" },
+  ...Vintage.patchGrid.controls(spec)
+]);
+</script>
+
+<!-- ===== WIRING ===== -->
+<script>
+Lab.look({ readable: "large", headers: "inline" });
+const at = id => document.getElementById(id), put = (id, part) => { at(id).append(part.el); return part; };
+put("input", Lab.input(c));
+put("fineButton", Lab.fineButton(c.fine));
+put("ccs", Lab.ccSwitch());
+const out = put("output", Lab.output());
+
+// The displays on the glass, one for each source. Clicking one is how a column is given something else to follow.
+const glass = at("lanes"), LANE = 112;
+const laneAt = e => {
+  if (e.target !== glass) return null;
+  const box = glass.getBoundingClientRect();
+  return sources[Math.min(4, Math.max(0, Math.floor((e.clientY - box.top) / box.height * 5)))].id;
+};
+let said = "", saidAt = -1e9;
+const say = text => { said = text; saidAt = performance.now(); };
+const surface = { Input: "#8a5a34", Echo: "#d0ae6c", Filter: "#b4b6b8", Freeze: "#7d4030", Drift: "#2c271f", Output: "#d9d1bf" };
+const grid = Vintage.patchGrid(c, at("grid"), { ...spec, surface, cell: 60, size: 46, pick: laneAt, display: glass, say });
+const dial = (row, id, size, kind = "") => { const part = put(row, Vintage.dial(c[id], { size, kind, moves: true })); part.el.dataset.param = id; grid.target(id, part.el, part.moved); };
+for (const id of ["echo_in", "echo_time", "echo_repeats", "echo_spring"]) dial("echo", id, 84);
+for (const id of ["filter_in", "cutoff", "resonance", "drive"]) dial("filter", id, 80, "bar");
+put("filter", Vintage.slide(c.filter_type)).el.dataset.param = "filter_type";
+dial("freeze", "freeze_in", 92);
+put("freeze", Vintage.toggle(c.hold, { width: 54 })).el.dataset.param = "hold";
+for (const id of ["size", "pitch"]) dial("freeze", id, 92);
+dial("drift", "speed", 96, "bar");
+dial("outs", "out_in", 96);
+put("gridTops", grid.resets);
+document.querySelectorAll(".pane").forEach(pane => Vintage.screws(pane, { size: 15 }));
+
+// What a dial does nothing for, and why.
+const list = (kind, id) => (kind === "row" ? targets : sources)[c[id].getScaledValue()];
+const fed = place => spec.rows.some((_, row) => list("row", `row${row + 1}_target`).id === place && spec.columns.some((_, col) =>
+  list("col", `col${col + 1}_source`).carries === "sound" && c[`col${col + 1}_row${row + 1}`].getNormalisedValue() > 0.005));
+const hungry = (place, name) => () => fed(place) ? "" : `No sound goes into ${name} yet. Turn up an orange knob on its row`;
+const idle = {};
+for (const id of ["echo_in", "echo_time", "echo_repeats", "echo_spring"]) idle[id] = hungry("echo_in", "Echo");
+for (const id of ["filter_in", "cutoff", "resonance", "drive", "filter_type"]) idle[id] = hungry("filter_in", "Filter");
+for (const id of ["freeze_in", "hold"]) idle[id] = hungry("freeze_in", "Freeze");
+for (const id of ["size", "pitch"]) idle[id] = () => hungry("freeze_in", "Freeze")() || (c.hold.getScaledValue() ? "" : "Hold is off, so there is no loop yet");
+const works = Lab.working(c, { idle: { ...idle, ...grid.idle }, say });
+for (const s of Object.values(c)) if (/^(col|row)\d|^hold$/.test(s.id)) s.valueChangedEvent.addListener(works.show);
+for (const s of Object.values(c)) if (s.kind === "continuous") s.valueChangedEvent.addListener(() => { if (performance.now() - saidAt > 60) say(`${s.name.replace(">", "\u2192")}  ${s.text()}`); });
+grid.ready();
+works.show();
+
+// Each source's last few seconds.
+const g = glass.getContext("2d"), past = sources.map(() => new Array(230).fill(0)), hues = ["#d9a066", "#f0cf8a", "#cfd3d6", "#e07a55", "#5fc4dc"];
+function draw() {
+  g.fillStyle = "#11120e"; g.fillRect(0, 0, 1840, 560);
+  sources.forEach((source, k) => {
+    const top = k * LANE, middle = top + LANE / 2 + 4;
+    g.fillStyle = "rgba(242,235,217,0.14)"; g.fillRect(0, top + LANE - 1, 1840, 2);
+    g.fillStyle = g.strokeStyle = hues[k];
+    if (source.carries) past[k].forEach((v, i) => { const tall = Math.max(1, v * LANE * 0.42); g.fillRect(210 + i * 7, middle - tall, 5, 2 * tall); });
+    else { g.lineWidth = 5; g.beginPath(); past[k].forEach((v, i) => g.lineTo(210 + i * 7, middle - v * LANE * 0.42)); g.stroke(); }
+    g.font = '600 32px "Barlow Semi Condensed", sans-serif'; g.textAlign = "left"; g.fillText(source.section, 24, middle + 10);
+  });
+  const asking = grid.asking(), text = asking || (performance.now() - saidAt < 2200 ? said : "");
+  if (!text) return;
+  g.font = '600 34px "Barlow Semi Condensed", sans-serif'; g.textAlign = "right";
+  const wide = g.measureText(text).width;
+  g.fillStyle = "rgba(17,18,14,0.88)"; g.fillRect(1840 - wide - 48, 8, wide + 40, 50);
+  g.fillStyle = asking ? "#ffb53a" : "#f2ebd9"; g.fillText(text, 1812, 45);
+}
+Lab.eachFrame(draw);
+
+Lab.fit(at("panel"), 40, 100);
+let heardAt = -1e9;
+Lab.sketch(c, (shown, peak) => {
+  out.hit(peak.out);
+  if (Math.max(...peak.in) > 0.001) heardAt = performance.now();
+  if (!shown.now) return;
+  const { loud, turned, places } = shown.now;
+  [...loud, shown.drift].forEach((v, k) => { past[k].push(v); past[k].shift(); });
+  if (grid.show({ turned, places, silent: performance.now() - heardAt > 1500 })) works.show();
+}, { test: ["voice", "drums", "riff"] });
+</script>
+
+<!-- ===== SOUND ===== -->
+<script type="text/sound" id="sound">
+const CONTROLS = ["out_in", "echo_in", "filter_in", "freeze_in", "echo_time", "echo_repeats", "echo_spring", "cutoff", "resonance", "drive", "size", "pitch", "speed"];
+
+function setup(lab, rate) { return { lab, all: lab.patched() }; }
+
+function process(s, c, input, output, n) {
+  const settings = [];
+  for (let col = 1; col <= 5; col++) for (let row = 1; row <= 6; row++) settings.push(c[`col${col}_row${row}`]);
+  for (let col = 1; col <= 5; col++) settings.push(c[`col${col}_source`]);
+  for (let row = 1; row <= 6; row++) settings.push(c[`row${row}_target`]);
+  for (const id of CONTROLS) settings.push(c[id]);
+  settings.push(c.filter_type, c.hold);
+  const { left, right, loud, turned, places, wander } = s.all.run(input, settings);
+  output.left.set(left); output.right.set(right);
+  s.lab.show("now", { loud, turned, places });
+  s.lab.show("drift", wander);
+}
+</script>
+</body>
+</html>

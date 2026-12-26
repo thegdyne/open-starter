@@ -45,8 +45,9 @@
   // Its controls: the knobs, what each column follows and each row moves, the buttons that patch them, Reset and Example.
   // The CCs are the fixed set's: encoder pushes 91 on for the rows and 111 on for the columns, and green 104 and 105.
   // { cc: { id: number } } moves any of them.
-  const controls = ({ sources, targets, columns, rows, example, cc = {} }) => [
-    ...columns.flatMap((_, col) => rows.map((_, row) => ({ id: send(col, row), name: `Column ${col + 1} to row ${row + 1}`, min: 0, max: 1, def: 0, unit: "%" }))),
+  // starts is where the knobs stand before anyone turns them, a row of it for each column: all at 0 without it.
+  const controls = ({ sources, targets, columns, rows, example, starts, cc = {} }) => [
+    ...columns.flatMap((_, col) => rows.map((_, row) => ({ id: send(col, row), name: `Column ${col + 1} to row ${row + 1}`, min: 0, max: 1, def: starts?.[col][row] ?? 0, unit: "%" }))),
     ...columns.map((id, col) => ({ id: sourceOf(col), name: `Column ${col + 1}`, labels: sources.map(s => s.id), def: indexIn(sources, id) })),
     ...columns.map((_, col) => ({ id: nextOf(col), name: `Column ${col + 1}`, kind: "trigger", cc: 111 + col })),
     ...rows.map((id, row) => ({ id: targetOf(row), name: `Row ${row + 1}`, labels: targets.map(t => t.id), def: indexIn(targets, id) })),
@@ -58,7 +59,7 @@
   function patchGrid(c, el, { sources, targets, columns, rows, example, coupling, surface = {}, pick = () => null, display = null, say = () => {}, changed = () => {}, sound = false, cell = 54, size = 42, neon = 100 }) {
     const sends = columns.map((_, col) => rows.map((_, row) => c[send(col, row)]));
     // The sources are neon bars at the foot of their columns: half lit is 0, where they move nothing.
-    const bars = columns.map(() => Vintage.neon({ height: neon, help: "What this column's source is sending now. Half lit it moves nothing, falling it pulls down, climbing it pushes up" }));
+    const bars = columns.map(() => Vintage.neon({ height: neon, help: "What this column's source is sending now. For a movement, half lit moves nothing, falling it pulls down, climbing it pushes up. For a sound, it is how loud it is" }));
     const matrix = Vintage.matrix(sends, { ins: columns, outs: rows, cell, size, sources: bars.map(bar => bar.el) });
     el.classList.add("v-grid");
     el.prepend(matrix.el);
@@ -75,9 +76,13 @@
 
     const patchedTo = row => targets[c[targetOf(row)].getScaledValue()];
     const follows = col => sources[c[sourceOf(col)].getScaledValue()];
+    // A source and a target marked carries: "sound" pass sound where they cross. Everything else is movement.
+    const carries = [...sources, ...targets].some(one => one.carries === "sound");
+    const passes = (source, target) => source.carries === "sound" && target.carries === "sound";
     const deaf = col => silent && !!follows(col).input;
     // Columns on the same source share out the circle, from the left. Alone, a column has no angle. The sound does the same.
     const angle = col => {
+      if (follows(col).carries === "sound") return null;
       const same = columns.map((_, k) => k).filter(k => follows(k) === follows(col));
       return same.length > 1 ? Math.round(360 * same.indexOf(col) / same.length) : null;
     };
@@ -98,11 +103,20 @@
         call(name, target.section, what);
         name.dataset.param = state.id;
         state.name = `Row ${row + 1} > ${target.section} ${what}`;
-        state.help = `This row moves ${what} in ${target.section}. To patch it to something else, press here, then click the control you want`;
+        state.help = `${target.carries === "sound" ? `This row goes into ${target.section}: sound goes in, and movement works its ${what} dial` : `This row moves ${what} in ${target.section}`}. To patch it to something else, press here, then click the control you want`;
         columns.forEach((_, col) => {
           const source = follows(col), from = `${source.section} ${source.what}`, knob = sends[col][row];
+          if (carries) {
+            const cross = all(".v-cross")[col * rows.length + row];
+            cross.classList.toggle("v-sound", passes(source, target));
+            cross.classList.toggle("v-move", !passes(source, target));
+          }
           knob.name = `${from} > ${target.section} ${what}`;
-          knob.help = `${target.hits ? `How hard ${from.toLowerCase()} hits ${what}, each time it rises` : `How far ${from.toLowerCase()} moves ${what} in ${target.section}`}. It moves the control, no sound goes through here. ${source.help}`;
+          if (passes(source, target)) {
+            knob.help = `How much of ${source.section}'s sound goes into ${target.section}${source.section === target.section ? ". This is a loop: it feeds itself, and near the top it howls" : ""}. ${source.help}`;
+            return;
+          }
+          knob.help = `${target.hits ? `How hard ${from.toLowerCase()} hits ${what}, each time it rises` : `How far ${from.toLowerCase()} moves ${what} in ${target.section}`}. It moves the control, no sound goes through here${source.carries === "sound" ? ": it goes by how loud it is" : ""}. ${source.help}`;
         });
       });
       columnNames.forEach((name, col) => {
@@ -232,7 +246,7 @@
       },
       // True when silent has changed, so the page can call its own Lab.working's show.
       show({ turned, places, silent: quiet = silent }) {
-        bars.forEach((bar, col) => bar.show(turned[col]));
+        bars.forEach((bar, col) => bar.show(follows(col).carries === "sound" ? 2 * turned[col] - 1 : turned[col]));
         const turnedQuiet = quiet !== silent;
         if (turnedQuiet) { silent = quiet; patched(); }
         rows.forEach((_, row) => { const { id } = patchedTo(row); moving[id].moved(places[indexIn(targets, id)]); });
