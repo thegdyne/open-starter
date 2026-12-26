@@ -132,6 +132,12 @@
                   takes off the bottom), drive 0-1, wow 0-1, flutter 0-1, wear 0-1, spring 0-1, heads 1-7: which of three heads
                   play, added up: 1 at a third of the time, 2 at two thirds, 4 at the time })  only the repeats, never the input.
     lab.crush()   set({ hz 500-44100, bits 2-12, hiss 0-1, tone 0-1 (1 open), mix 0-1 })  an early sampler.
+    lab.filter()  set({ type 0 low 1 band 2 high 3 notch, hz 20-20000, resonance 0-1 (sings from about 0.9), drive 0-1, follow -1 to 1
+                  (opened by how loud it is), steep (24 dB, or 12), mix 0-1 })  48 samples late, its dry too. hz() is where it is now.
+    lab.dualFilter()  Heat into two filters: set({ circuit (Heat's), drive, type1, type2, hz1, resonance1, hz2, resonance2, track 0-13
+                  (0 free, then filter 2 at 1, 1/2, 1/3, 1/4, 1/5, 1/8, 1/16, 2, 3, 4, 5, 8, 16 times filter 1), routing 0 in a row to 1
+                  side by side, rate1, rate2 0-12 (sweeps a beat: 1/32, 1/16, 1/12, 1/8, 1/4, 1/2, 1, 2, 4, 8, 12, 16, 32), sweep1,
+                  sweep2 -1 to 1, shape 0 swing 1 fall 2 rise 3 steps, follow, mix, bpm })  96 samples late. hz(0), hz(1).
     lab.slip()    set({ seconds 0.003-0.5, feedback 0-0.95, semitones, tone 0-1, harmony 0-1, hold,
                   direction 0 forward 1 both 2 reverse, interval 0 Oct Dn 1 Min 3rd 2 Maj 3rd 3 4th 4 5th 5 Oct Up 6 Detune })
                   Use them as: const wet = s.echo.set({ seconds: 0.3 }).run(input);

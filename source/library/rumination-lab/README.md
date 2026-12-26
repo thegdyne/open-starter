@@ -42,6 +42,8 @@ Header-only C++, namespace `rumination`. Each has `prepare (sampleRate)` and can
 | `Fold.h` | A wavefolder: Amount, Offset for even overtones, Mix. From Noise Engine |
 | `TapeEcho.h` | A worn tape echo: three heads, wow, flutter, worn patches, tape drive and a real spring. Every repeat is worse than the last, and Feedback runs away safely. From Noise Engine. `Echo.h` is the clean one, with ping-pong and hold |
 | `Crush.h` | An early sampler: Rate, Bits, Hiss, Tone, Mix. At 4 bits it is the Gloop firmware's, sample for sample. From Noise Engine |
+| `Filter.h` | A filter that growls and sings: low, band, high or notch, 12 or 24 dB, Drive inside it, and Follow, which opens it with how loud the sound is. `FilterCore` and `FilterKnobs` are its insides, for building others. From Noise Engine |
+| `DualFilter.h` | Heat into two of them, in a row or side by side, with sweeps in time and filter 2 locked to filter 1. For tearing a loop apart. From Noise Engine |
 | `FourTimes.h` | Runs any curve at 4 times the rate, 48 samples late, and `Smoothed`, which keeps a curve's corners from folding back. `Drive`, `Heat` and `Fold` use it: a new distortion does too |
 | `Biquad.h` | One filter for one channel: low-pass, high-pass, shelves, a bell |
 | `Echo.h` | Stereo delay: ping-pong, tone, flutter, hold, tape-like time changes |

@@ -22,7 +22,9 @@ scoped_lock (mutex&) -> scoped_lock<mutex>;
 #include "../sound/Capacitors.h"
 #include "../sound/Crush.h"
 #include "../sound/Deck.h"
+#include "../sound/DualFilter.h"
 #include "../sound/Echo.h"
+#include "../sound/Filter.h"
 #include "../sound/Fold.h"
 #include "../sound/Freeze.h"
 #include "../sound/Heat.h"
@@ -103,6 +105,22 @@ EXPORT ("tape_run") void tapeRun (TapeEcho* b, int n) { run (*b, n); }
 EXPORT ("crush_new") Crush* crushNew (double rate) { auto* b = new Crush; b->prepare (rate); return b; }
 EXPORT ("crush_set") void crushSet (Crush* b) { b->set ({ value (0), value (1), value (2), value (3), value (4) }); }
 EXPORT ("crush_run") void crushRun (Crush* b, int n) { run (*b, n); }
+
+EXPORT ("filter_new") Filter* filterNew (double rate) { auto* b = new Filter; b->prepare (rate); return b; }
+EXPORT ("filter_set") void filterSet (Filter* b) { b->set ({ whole (0), value (1), value (2), value (3), value (4), isOn (5), value (6) }); }
+EXPORT ("filter_run") void filterRun (Filter* b, int n) { run (*b, n); }
+EXPORT ("filter_hz") double filterHz (Filter* b) { return b->hz(); }
+
+EXPORT ("dual_new") DualFilter* dualNew (double rate) { auto* b = new DualFilter; b->prepare (rate); return b; }
+// The settings in DualFilter's order, then the tempo. A sketch has no host, so the sweeps run on by themselves.
+EXPORT ("dual_set") void dualSet (DualFilter* b)
+{
+    b->set ({ whole (0), value (1), whole (2), whole (3), value (4), value (5), value (6), value (7), whole (8), value (9), whole (10), whole (11),
+              value (12), value (13), whole (14), value (15), value (16) });
+    b->song (static_cast<double> (value (17)));
+}
+EXPORT ("dual_run") void dualRun (DualFilter* b, int n) { run (*b, n); }
+EXPORT ("dual_hz") double dualHz (DualFilter* b, int which) { return b->hz (which == 0 ? 0 : 1); }
 
 EXPORT ("slip_new") Slip* slipNew (double rate) { auto* b = new Slip; b->prepare (rate); return b; }
 EXPORT ("slip_set") void slipSet (Slip* b) { b->set ({ value (0), value (1), value (2), value (3), value (4), whole (5), whole (6), isOn (7) }); }
