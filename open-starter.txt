@@ -1,6 +1,6 @@
-==> open-starter da086b3, 26 Dec 17:10
-Previous HEAD position was 23d11ae Chorus and Flanger page: the library at the bounce commit
-HEAD is now at da086b3 Flanger: a repeated name
+==> open-starter 2196a87, 26 Dec 17:12
+Previous HEAD position was da086b3 Flanger: a repeated name
+HEAD is now at 2196a87 Library tests: the compiler's three warnings
 ==> Building the library's unit tests
 -- Version: 0.2.0
 -- CMake version: 4.5.1
@@ -29,20 +29,10 @@ HEAD is now at da086b3 Flanger: a repeated name
 [0/2] Re-checking globbed directories...
 [1/4] Building CXX object CMakeFiles/Tests.dir/source/PluginEditor.cpp.o
 [2/4] Building CXX object CMakeFiles/Tests.dir/tests/Library.cpp.o
-~/src/open-starter-next-auto/tests/Library.cpp:1104:59: warning: comparing floating point with == or != is unsafe [-Wfloat-equal]
- 1104 |         same = same && dry.tick ({ beat (i), 0.0f }).left == beat (i);
-      |                        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ ^  ~~~~~~~~
-~/src/open-starter-next-auto/tests/Library.cpp:1401:62: warning: comparing floating point with == or != is unsafe [-Wfloat-equal]
- 1401 |         same = same && dry.tick ({ burstAt (i), 0.0f }).left == burstAt (i);
-      |                        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ ^  ~~~~~~~~~~~
-~/src/open-starter-next-auto/tests/Library.cpp:1421:62: warning: comparing floating point with == or != is unsafe [-Wfloat-equal]
- 1421 |         same = same && dry.tick ({ burstAt (i), 0.0f }).left == (i < Flanger::latencySamples ? 0.0f : burstAt (i - Flanger::latencySamples));
-      |                        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ ^  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-3 warnings generated.
 [3/4] Linking CXX executable Tests
 ==> Unit tests
-Randomness seeded to: 860939648
+Randomness seeded to: 2556289463
 ===============================================================================
 All tests passed (609174 assertions in 204 test cases)
 
-==> ALL PASSED: da086b3 Flanger: a repeated name
+==> ALL PASSED: 2196a87 Library tests: the compiler's three warnings
