@@ -21,7 +21,7 @@
 //   grid.ready();                                   // when every target has been given
 //   grid.show({ turned, places, silent });          // about 30 times a second: from the sound's sending() and place()
 //
-// A source with input: true needs something coming in: its column dims while silent. loop: true is a pattern, read from a
+// A source with input: true needs something coming in: its column says so while silent. loop: true is a pattern, read from a
 // different place by each column on it. A target with hits: true is hit, not turned.
 //
 // To send sound through it as well (sound/MatrixMixer.h), put carries: "sound" on the sources that are sounds and on the
@@ -70,7 +70,7 @@
     el.prepend(matrix.el);
     const all = selector => [...matrix.el.querySelectorAll(selector)];
     all(".v-cross").forEach((cross, k) => { cross.dataset.param = send(Math.floor(k / rows.length), k % rows.length); });
-    const rowNames = all(".v-out .v-name"), columnNames = all(".v-in .v-name"), feet = all(".v-foot");
+    const rowNames = all(".v-out .v-name"), columnNames = all(".v-in .v-name");
     const choices = [...rows.map((_, row) => targetOf(row)), ...columns.map((_, col) => sourceOf(col))];
 
     const moving = {};      // each target's element, and what shows where it has been moved to
@@ -83,7 +83,6 @@
     const follows = col => sources[c[sourceOf(col)].getScaledValue()];
     // A source and a target marked carries: "sound" pass sound where they cross. Everything else is movement.
     const carries = [...sources, ...targets].some(one => one.carries === "sound");
-    document.body.classList.toggle("v-mixing", carries);
     const passes = (source, target) => source.carries === "sound" && target.carries === "sound";
     const deaf = col => silent && !!follows(col).input;
     // Columns on the same source share out the circle, from the left. Alone, a column has no angle. The sound does the same.
@@ -129,7 +128,6 @@
         const source = follows(col), state = c[nextOf(col)], turned = angle(col);
         call(name, source.section, deaf(col) ? "no input" : turned === null ? source.what : turned + "°");
         name.dataset.param = state.id;
-        feet[col].classList.toggle("deaf", deaf(col));
         const spread = turned === null ? "" : ` Another column follows this too, so they are spread round the circle: ${source.loop ? "each reads the pattern from a different place, like a canon" : "at 180° one goes up as the other goes down, and in between they take turns"}.`;
         state.name = `Column ${col + 1} > ${source.section} ${source.what}${turned === null ? "" : ` at ${turned}°`}`;
         state.help = `${source.help}.${spread} To follow something else, press here, then click ${carries ? "its panel, or its line on the screen" : "one of the displays on the screen"}`;
