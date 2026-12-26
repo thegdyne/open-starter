@@ -290,7 +290,8 @@ The rules, from Gareth playing it:
 - A column is patched by pressing its name, then anywhere on the source's own pane, which lights.
 - A knob that changes from sound to movement, or back, goes to 0.
 - Orange lines carry sound, blue ones movement.
-- A control that does nothing for want of a patch says what to turn up.
+- Nothing is greyed out, unlike other panels: anything can be patched at any time, and grey says it can't. A control that does nothing
+  for want of a patch says what to turn up, in words, when it is turned.
 
 A sound can't yet move a control at audio speed.
 

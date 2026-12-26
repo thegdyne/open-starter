@@ -83,6 +83,7 @@
     const follows = col => sources[c[sourceOf(col)].getScaledValue()];
     // A source and a target marked carries: "sound" pass sound where they cross. Everything else is movement.
     const carries = [...sources, ...targets].some(one => one.carries === "sound");
+    document.body.classList.toggle("v-mixing", carries);
     const passes = (source, target) => source.carries === "sound" && target.carries === "sound";
     const deaf = col => silent && !!follows(col).input;
     // Columns on the same source share out the circle, from the left. Alone, a column has no angle. The sound does the same.
