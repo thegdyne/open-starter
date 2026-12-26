@@ -31,3 +31,7 @@
 /* While a column waits for its source, everything it could follow is lit. */
 .v-choosing [data-source], .v-choosing [data-source] * { cursor: crosshair !important; }
 .v-choosing [data-source] { outline: 4px solid #ffb53a; outline-offset: 1px; box-shadow: 0 0 18px 6px rgba(255,150,40,0.9); border-radius: 6px; }
+/* In a matrix mixer nothing is dimmed: anything can be patched at any time, and grey says it can't. A control that does nothing yet
+   says so in words when it is turned. */
+.v-mixing .idle-ctrl, .v-mixing .idle-ctrl:hover { opacity: 1; }
+.v-mixing .v-grid .v-foot.deaf > * { opacity: 1; }
