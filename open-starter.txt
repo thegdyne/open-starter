@@ -1,6 +1,6 @@
-==> open-starter 5f32f0e, 26 Dec 20:21
-Previous HEAD position was caed82d Library: the LFO is a pair, with Skew on every wave and Step from each other
-HEAD is now at 5f32f0e Panels: grey means it can't be used, and a grid can always pick what it needs
+==> open-starter 508f2e9, 26 Dec 20:46
+Previous HEAD position was 5f32f0e Panels: grey means it can't be used, and a grid can always pick what it needs
+HEAD is now at 508f2e9 Matrix mixer: paths that meet are kept in step, so a late effect no longer hollows out the dry sound
 ==> Building the library's unit tests
 -- Version: 0.2.0
 -- CMake version: 4.5.1
@@ -24,31 +24,32 @@ HEAD is now at 5f32f0e Panels: grey means it can't be used, and a grid can alway
 -- Setting "Use JUCE parameter ranges" to OFF
 -- Copy After Build
 -- Configuring done (1.7s)
--- Generating done (0.1s)
+-- Generating done (0.2s)
 -- Build files have been written to: ~/src/open-starter-next-auto/Builds/local
 [0/2] Re-checking globbed directories...
-[1/3] Building CXX object CMakeFiles/Tests.dir/source/PluginEditor.cpp.o
-[2/3] Linking CXX executable Tests
+[1/4] Building CXX object CMakeFiles/Tests.dir/tests/MatrixMixer.cpp.o
+[2/4] Building CXX object CMakeFiles/Tests.dir/source/PluginEditor.cpp.o
+[3/4] Linking CXX executable Tests
 ==> Unit tests
-Randomness seeded to: 724772129
-LOAD Heat, Tape            1.36% of a core
-LOAD Heat, Tube            2.20% of a core
-LOAD Heat, Crunch          1.12% of a core
-LOAD Heat, Fuzz            1.11% of a core
-LOAD Fold                  1.19% of a core
-LOAD Crush                 0.09% of a core
-LOAD Tape Echo             1.41% of a core
-LOAD Tape Echo, Spring     5.51% of a core
-LOAD Filter                1.80% of a core
-LOAD Dual Filter           5.00% of a core
+Randomness seeded to: 1536640565
+LOAD Heat, Tape            1.44% of a core
+LOAD Heat, Tube            2.16% of a core
+LOAD Heat, Crunch          1.09% of a core
+LOAD Heat, Fuzz            1.12% of a core
+LOAD Fold                  1.24% of a core
+LOAD Crush                 0.08% of a core
+LOAD Tape Echo             1.47% of a core
+LOAD Tape Echo, Spring     5.49% of a core
+LOAD Filter                1.90% of a core
+LOAD Dual Filter           5.18% of a core
 LOAD Isolator              0.12% of a core
-LOAD Compressor            0.10% of a core
+LOAD Compressor            0.09% of a core
 LOAD Limiter               0.10% of a core
-LOAD Chorus, 4 voices      0.93% of a core
+LOAD Chorus, 4 voices      0.91% of a core
 LOAD Flanger, Tape         0.48% of a core
-LOAD Flanger, Jet          0.71% of a core
-LOAD Matrix Mixer          0.08% of a core
+LOAD Flanger, Jet          0.69% of a core
+LOAD Matrix Mixer          0.09% of a core
 ===============================================================================
-All tests passed (881914 assertions in 231 test cases)
+All tests passed (881943 assertions in 233 test cases)
 
-==> ALL PASSED: 5f32f0e Panels: grey means it can't be used, and a grid can always pick what it needs
+==> ALL PASSED: 508f2e9 Matrix mixer: paths that meet are kept in step, so a late effect no longer hollows out the dry sound
