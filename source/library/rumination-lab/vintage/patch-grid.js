@@ -56,7 +56,7 @@
     ...(example ? [{ id: "web_example", name: "Example", kind: "trigger", cc: 105, help: "Sets the grid, its rows and its columns to a pattern to start from, replacing what is there. Reset takes it all back" }] : [])
   ].map(one => one.id in cc ? { ...one, cc: cc[one.id] } : one);
 
-  function patchGrid(c, el, { sources, targets, columns, rows, example, coupling, surface = {}, pick = () => null, display = null, say = () => {}, changed = () => {}, sound = false, cell = 54, size = 42, neon = 100 }) {
+  function patchGrid(c, el, { sources, targets, columns, rows, example, coupling, surface = {}, pick = () => null, display = null, say = () => {}, changed = () => {}, sound = false, heard = {}, cell = 54, size = 42, neon = 100 }) {
     const sends = columns.map((_, col) => rows.map((_, row) => c[send(col, row)]));
     // The sources are neon bars at the foot of their columns: half lit is 0, where they move nothing.
     const bars = columns.map(() => Vintage.neon({ height: neon, help: "What this column's source is sending now. For a movement, half lit moves nothing, falling it pulls down, climbing it pushes up. For a sound, it is how loud it is" }));
@@ -126,7 +126,7 @@
         feet[col].classList.toggle("deaf", deaf(col));
         const spread = turned === null ? "" : ` Another column follows this too, so they are spread round the circle: ${source.loop ? "each reads the pattern from a different place, like a canon" : "at 180° one goes up as the other goes down, and in between they take turns"}.`;
         state.name = `Column ${col + 1} > ${source.section} ${source.what}${turned === null ? "" : ` at ${turned}°`}`;
-        state.help = `${source.help}.${spread} To follow something else, press here, then click one of the displays on the screen`;
+        state.help = `${source.help}.${spread} To follow something else, press here, then click ${carries ? "its panel, or its line on the screen" : "one of the displays on the screen"}`;
       });
       const used = new Set(rows.map((_, row) => patchedTo(row).id));
       for (const [id, part] of Object.entries(moving)) {
@@ -135,9 +135,22 @@
       }
     }
 
+    // A knob that now does another job, passing sound where it moved a control or the other way round, starts again from 0:
+    // left where it was, an echo's level would become a push on the volume. heard says where sound into a target starts instead.
+    const jobs = () => sends.map((column, col) => column.map((_, row) => passes(follows(col), patchedTo(row))));
+    function startAgain(was) {
+      if (carries) jobs().forEach((column, col) => column.forEach((now, row) => { if (now !== was[col][row]) sends[col][row].setScaledValue(now ? heard[patchedTo(row).id] ?? 0 : 0); }));
+    }
+    // The rest of a click that patched something would work the control under it as well.
+    const swallow = () => {
+      document.addEventListener("click", stop, true);
+      window.addEventListener("pointerup", () => setTimeout(() => document.removeEventListener("click", stop, true), 50), { once: true });
+    };
+
     function choose(col) {
       if (patching >= 0) patch(-1);
       choosing = col;
+      document.body.classList.toggle("v-choosing", col >= 0);
       columnNames.forEach((name, i) => name.classList.toggle("on", i === col));
       changed();
     }
@@ -152,12 +165,16 @@
     function connect(id) {
       const row = patching;
       patch(-1);
+      const was = jobs();
       c[targetOf(row)].setScaledValue(indexIn(targets, id));
+      startAgain(was);
       say(`Row ${row + 1} now moves ${c[id].name}`);
     }
     function follow(col, source) {
       choose(-1);
+      const was = jobs();
       c[sourceOf(col)].setScaledValue(source);
+      startAgain(was);
       say(`Column ${col + 1} now follows ${sources[source].section} ${sources[source].what}`);
     }
 
@@ -194,18 +211,16 @@
       if (choosing >= 0) {
         if (columnNames.some(name => name.contains(e.target))) return;
         const id = pick(e);
-        if (id) follow(choosing, indexIn(sources, id));
-        else if (!rowNames.some(name => name.contains(e.target))) choose(-1);
+        if (id) { follow(choosing, indexIn(sources, id)); swallow(); }
+        else if (!rowNames.some(name => name.contains(e.target))) { choose(-1); say("Nothing was picked, so that column is as it was"); }
         if (id || onDisplay(e)) stop(e);
       } else if (patching >= 0) {
         if (rowNames.some(name => name.contains(e.target))) return;
         const on = e.target.closest?.("[data-target]");
         if (on) {
           connect(on.dataset.target);
-          // The rest of that click would work the control as well.
-          document.addEventListener("click", stop, true);
-          window.addEventListener("pointerup", () => setTimeout(() => document.removeEventListener("click", stop, true), 50), { once: true });
-        } else patch(-1);
+          swallow();
+        } else { patch(-1); say("That isn't a control a row can move, so the row is as it was"); }
         if (on || onDisplay(e)) stop(e);
       }
     }, true);
@@ -252,7 +267,7 @@
         rows.forEach((_, row) => { const { id } = patchedTo(row); moving[id].moved(places[indexIn(targets, id)]); });
         return turnedQuiet;
       },
-      asking: () => patching >= 0 ? `Row ${patching + 1}: now click what it should move` : choosing >= 0 ? `Column ${choosing + 1}: now click the display it should follow` : ""
+      asking: () => patching >= 0 ? `Row ${patching + 1}: now click what it should move` : choosing >= 0 ? `Column ${choosing + 1}: now click ${carries ? "the panel" : "the display"} it should follow` : ""
     };
   }
 

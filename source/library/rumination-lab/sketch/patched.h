@@ -37,7 +37,7 @@ public:
         step = glideOver (0.01, rate);
         centre = glideOver (0.03, rate);
         fall = glideOver (0.15, rate);
-        for (int i = 0; i < 20000; ++i)
+        for (int i = 0; i < 60000; ++i)   // swinging already: near its start it hardly moves
             chaos.advance (0.001, 1.0);
     }
     void set (const Settings& s) noexcept { settings = s; }

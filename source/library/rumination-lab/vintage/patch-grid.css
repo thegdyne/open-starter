@@ -28,3 +28,6 @@
 /* In a grid that carries sound as well: orange where sound goes through, blue where it is movement. */
 .v-grid .v-sound { --line: linear-gradient(#e8761c, #e8761c); }
 .v-grid .v-move { --line: linear-gradient(#3d93a6, #3d93a6); }
+/* While a column waits for its source, everything it could follow is lit. */
+.v-choosing [data-source], .v-choosing [data-source] * { cursor: crosshair !important; }
+.v-choosing [data-source] { outline: 4px solid #ffb53a; outline-offset: 1px; box-shadow: 0 0 18px 6px rgba(255,150,40,0.9); border-radius: 6px; }
