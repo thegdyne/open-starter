@@ -1,0 +1,46 @@
+bc480cd Tests: how heavy the parts from Noise Engine are, only when asked for
+Randomness seeded to: 4102807792
+===============================================================================
+All tests passed (608791 assertions in 185 test cases)
+
+Filters: [.load] [.load]
+Randomness seeded to: 3459162843
+LOAD Heat, Tape            1.45% of a core
+LOAD Heat, Tube            2.24% of a core
+LOAD Heat, Crunch          1.13% of a core
+LOAD Heat, Fuzz            1.15% of a core
+LOAD Fold                  1.18% of a core
+LOAD Crush                 0.08% of a core
+LOAD Tape Echo             1.41% of a core
+LOAD Tape Echo, Spring     5.68% of a core
+===============================================================================
+All tests passed (8 assertions in 1 test case)
+
+-- Version: 0.2.0
+-- CMake version: 4.5.1
+-- CMAKE_BUILD_TYPE: Release
+-- Compiler: AppleClang 21.0.0.21000401
+-- System: Darwin arm64
+-- Generator: Ninja
+-- CPM: Adding package Catch2@3.8.1 (v3.8.1)
+-- Configuring juceaide
+-- Building juceaide
+-- Exporting juceaide
+-- Testing juceaide
+-- Finished setting up juceaide
+-- Building CLAP with CLAP_CXX_STANDARD=17
+-- CLAP version: 1.2.7
+-- Creating CLAP Pamplejuce_CLAP from Pamplejuce
+-- Setting Misbehaviour handler level to 'Ignore'
+-- Setting Checking handler level to 'Minimal'
+-- Setting event resolution to 0 samples (no sample-accurate automation)
+-- Setting "Always split block" to OFF
+-- Setting "Use JUCE parameter ranges" to OFF
+-- Copy After Build
+-- Configuring done (1.7s)
+-- Generating done (0.2s)
+-- Build files have been written to: /Users/garethmillar/src/open-starter-heat/Builds/local
+[0/2] Re-checking globbed directories...
+[1/4] Building CXX object CMakeFiles/Tests.dir/source/PluginEditor.cpp.o
+[2/4] Building CXX object CMakeFiles/Tests.dir/tests/Library.cpp.o
+[3/4] Linking CXX executable Tests
