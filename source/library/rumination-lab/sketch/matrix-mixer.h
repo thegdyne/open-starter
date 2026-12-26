@@ -131,7 +131,7 @@ private:
         { 0.001, 2, 0.3, 3, 0, 0.001, 2 }, { 0.02, 5, 0.4, 3, 0, 0.02, 5 }, { -1, 1, 1, 0, 0.5, -1, 1 }, { -1, 1, 1, 0, 0.5, -1, 1 } } };
 
     Settings settings;
-    Mixer mixer { travels };
+    Mixer mixer { travels, { 0, Mixer::ownTime, Filter::latencySamples, Mixer::ownTime } };
     TapeEcho tape;
     Filter low;
     Freeze loop;
