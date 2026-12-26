@@ -329,7 +329,7 @@ Lab.sketch = (() => {
         out.kick = () => wasm.sloths_kick(self);
         return out;
       },
-      // matrix-mixer.html's sound (matrix-mixer.h). settings: its sends a column at a time, sources, targets, controls, type and freeze.
+      // matrix-mixer.html's sound (matrix-mixer.h). settings: in sound.cc's order, at mixer_run.
       matrixMixer() {
         const self = wasm.mixer_new(sampleRate), out = pair();
         out.run = (input, settings) => {
@@ -338,7 +338,7 @@ Lab.sketch = (() => {
           wasm.mixer_run(self, 128);
           out.left.set(at(2)); out.right.set(at(3));
           const v = at(5);
-          [out.loud, out.turned, out.places, out.wander] = [[...v.subarray(0, 4)], [...v.subarray(4, 8)], [...v.subarray(8, 21)], v[21]];
+          [out.loud, out.turned, out.places, out.moving] = [[...v.subarray(0, 4)], [...v.subarray(4, 8)], [...v.subarray(8, 35)], [...v.subarray(35, 39)]];
           return out;
         };
         return out;
