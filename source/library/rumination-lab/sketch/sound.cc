@@ -446,7 +446,8 @@ EXPORT ("breakup_run") void breakupRun (Breakups* b, int n)
     }
 }
 
-// matrix-mixer.h: 16 sends a column at a time, 4 sources, 4 targets, 13 controls in Target's order, the filter's type, Freeze.
+// matrix-mixer.h: 16 sends a column at a time, 4 sources, 4 targets, the controls in Target's order, the filter's type, Freeze,
+// each LFO's length and shape, and what the envelope listens to and whether it goes by hits.
 EXPORT ("mixer_new") MixerSketch* mixerNew (double rate) { auto* b = new MixerSketch; b->prepare (rate); return b; }
 EXPORT ("mixer_run") void mixerRun (MixerSketch* b, int n)
 {
@@ -462,7 +463,14 @@ EXPORT ("mixer_run") void mixerRun (MixerSketch* b, int n)
     for (auto& one : s.grid.set)
         one = static_cast<double> (*v++);
     s.filterType = static_cast<int> (*v++);
-    s.frozen = *v >= 0.5f;
+    s.frozen = *v++ >= 0.5f;
+    for (std::size_t k = 0; k < 2; ++k)
+    {
+        s.waveEvery[k] = static_cast<int> (std::lround (*v++));
+        s.waveShape[k] = static_cast<int> (*v++);
+    }
+    s.envelopeFrom = static_cast<int> (*v++);
+    s.envelopeHits = *v >= 0.5f;
     b->set (s);
     run (*b, n);
     // Back: how loud the four sounds are, what the columns send, where the controls are.
@@ -473,7 +481,8 @@ EXPORT ("mixer_run") void mixerRun (MixerSketch* b, int n)
         *v++ = static_cast<float> (b->where().sending()[k]);
     for (std::size_t k = 0; k < MixerSketch::targetCount; ++k)
         *v++ = static_cast<float> (b->where().place (k));
-    *v = static_cast<float> (b->wander());
+    for (std::size_t k = MixerSketch::drift; k < MixerSketch::sourceCount; ++k)
+        *v++ = static_cast<float> (b->moving (k));
 }
 
 EXPORT ("input_new") Input* inputNew (double rate) { auto* b = new Input; b->prepare (rate); return b; }
