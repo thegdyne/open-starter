@@ -1,6 +1,6 @@
-==> open-starter a5e9889, 26 Dec 16:18
-Previous HEAD position was 017f713 Filter page: the library at the clock commit
-HEAD is now at a5e9889 Filter page: the library at the centred commit
+==> open-starter 92b3d2e, 26 Dec 16:37
+Previous HEAD position was a5e9889 Filter page: the library at the centred commit
+HEAD is now at 92b3d2e Library: Isolator, Compressor and Limiter, from Noise Engine
 ==> Building the library's unit tests
 -- Version: 0.2.0
 -- CMake version: 4.5.1
@@ -29,10 +29,33 @@ HEAD is now at a5e9889 Filter page: the library at the centred commit
 [0/2] Re-checking globbed directories...
 [1/4] Building CXX object CMakeFiles/Tests.dir/source/PluginEditor.cpp.o
 [2/4] Building CXX object CMakeFiles/Tests.dir/tests/Library.cpp.o
+~/src/open-starter-next-auto/tests/Library.cpp:1101:59: warning: comparing floating point with == or != is unsafe [-Wfloat-equal]
+ 1101 |         same = same && dry.tick ({ beat (i), 0.0f }).left == beat (i);
+      |                        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ ^  ~~~~~~~~
+1 warning generated.
 [3/4] Linking CXX executable Tests
 ==> Unit tests
-Randomness seeded to: 3437948753
-===============================================================================
-All tests passed (608949 assertions in 193 test cases)
+Randomness seeded to: 299521324
 
-==> ALL PASSED: a5e9889 Filter page: the library at the centred commit
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+Tests is a Catch2 v3.8.1 host application.
+Run with -? for options
+
+-------------------------------------------------------------------------------
+Library: the compressor's curve and times are what they say
+-------------------------------------------------------------------------------
+~/src/open-starter-next-auto/tests/Library.cpp:997
+...............................................................................
+
+~/src/open-starter-next-auto/tests/Library.cpp:1054: FAILED:
+  CHECK( stretch > 600.0 )
+with expansion:
+  -0.02083333333333333 > 600.0
+with message:
+  auto: a hit 110.104 ms, a stretch -0.0208333
+
+===============================================================================
+test cases:    198 |    197 passed | 1 failed
+assertions: 609048 | 609047 passed | 1 failed
+
+==> FAILED: unit tests
