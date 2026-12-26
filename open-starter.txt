@@ -1,6 +1,6 @@
-==> open-starter 8468fd4, 26 Dec 18:46
-Previous HEAD position was 65f539e Library: the matrix mixer, sound and movement through one patchable grid
-HEAD is now at 8468fd4 Library: an LFO, an envelope, an envelope follower, and amount, invert and offset for every source in a grid
+==> open-starter caed82d, 26 Dec 19:13
+Previous HEAD position was 8468fd4 Library: an LFO, an envelope, an envelope follower, and amount, invert and offset for every source in a grid
+HEAD is now at caed82d Library: the LFO is a pair, with Skew on every wave and Step from each other
 ==> Building the library's unit tests
 -- Version: 0.2.0
 -- CMake version: 4.5.1
@@ -23,35 +23,33 @@ HEAD is now at 8468fd4 Library: an LFO, an envelope, an envelope follower, and a
 -- Setting "Always split block" to OFF
 -- Setting "Use JUCE parameter ranges" to OFF
 -- Copy After Build
--- Configuring done (1.6s)
+-- Configuring done (1.7s)
 -- Generating done (0.2s)
 -- Build files have been written to: ~/src/open-starter-next-auto/Builds/local
 [0/2] Re-checking globbed directories...
-[1/6] Building CXX object CMakeFiles/Tests.dir/tests/PlainModulation.cpp.o
-[2/6] Building CXX object CMakeFiles/Tests.dir/tests/MatrixMixer.cpp.o
-[3/6] Building CXX object CMakeFiles/Tests.dir/tests/PatchGrid.cpp.o
-[4/6] Building CXX object CMakeFiles/Tests.dir/source/PluginEditor.cpp.o
-[5/6] Linking CXX executable Tests
+[1/4] Building CXX object CMakeFiles/Tests.dir/tests/PlainModulation.cpp.o
+[2/4] Building CXX object CMakeFiles/Tests.dir/source/PluginEditor.cpp.o
+[3/4] Linking CXX executable Tests
 ==> Unit tests
-Randomness seeded to: 1390087622
-LOAD Heat, Tape            1.32% of a core
-LOAD Heat, Tube            2.10% of a core
-LOAD Heat, Crunch          1.06% of a core
-LOAD Heat, Fuzz            1.09% of a core
-LOAD Fold                  1.11% of a core
-LOAD Crush                 0.07% of a core
-LOAD Tape Echo             1.30% of a core
-LOAD Tape Echo, Spring     5.27% of a core
-LOAD Filter                1.74% of a core
-LOAD Dual Filter           4.77% of a core
-LOAD Isolator              0.11% of a core
+Randomness seeded to: 1855304189
+LOAD Heat, Tape            1.36% of a core
+LOAD Heat, Tube            2.15% of a core
+LOAD Heat, Crunch          1.11% of a core
+LOAD Heat, Fuzz            1.16% of a core
+LOAD Fold                  1.19% of a core
+LOAD Crush                 0.08% of a core
+LOAD Tape Echo             1.41% of a core
+LOAD Tape Echo, Spring     5.57% of a core
+LOAD Filter                1.83% of a core
+LOAD Dual Filter           5.02% of a core
+LOAD Isolator              0.12% of a core
 LOAD Compressor            0.10% of a core
-LOAD Limiter               0.09% of a core
-LOAD Chorus, 4 voices      0.89% of a core
-LOAD Flanger, Tape         0.48% of a core
-LOAD Flanger, Jet          0.69% of a core
+LOAD Limiter               0.10% of a core
+LOAD Chorus, 4 voices      0.92% of a core
+LOAD Flanger, Tape         0.50% of a core
+LOAD Flanger, Jet          0.71% of a core
 LOAD Matrix Mixer          0.07% of a core
 ===============================================================================
-All tests passed (866880 assertions in 228 test cases)
+All tests passed (881914 assertions in 231 test cases)
 
-==> ALL PASSED: 8468fd4 Library: an LFO, an envelope, an envelope follower, and amount, invert and offset for every source in a grid
+==> ALL PASSED: caed82d Library: the LFO is a pair, with Skew on every wave and Step from each other
