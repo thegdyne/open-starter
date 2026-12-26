@@ -68,7 +68,7 @@ const sources = [
 const targets = [["out_in", "Output"], ["echo_in", "Echo"], ["filter_in", "Filter"], ["freeze_in", "Freeze"], ["echo_time", "Echo"], ["echo_repeats", "Echo"], ["echo_spring", "Echo"],
   ["cutoff", "Filter"], ["resonance", "Filter"], ["drive", "Filter"], ["size", "Freeze"], ["pitch", "Freeze"], ["speed", "Drift"]].map(([id, section], k) => k < 4 ? { id, section, carries: "sound" } : { id, section });
 const spec = { sources, targets, columns: ["from_input", "from_echo", "from_filter", "from_drift"], rows: ["out_in", "echo_in", "filter_in", "cutoff"],
-  // It loads with nothing patched through: every knob in the grid at 0. Example has a row of these for each column.
+  // It loads with only the input into the output, at 50%: every other knob in the grid is at 0. Example has a row of these for each column.
   example: [[0.7, 0.55, 0, 0], [0.45, 0, 0.8, 0], [0.6, 0.5, 0, 0], [0, 0.35, 0, 0.6]],
   // The UC4's encoders are two rows of four, as the grid is: its first group is the top two rows, its second the bottom two.
   cc: Object.fromEntries([0, 1, 2, 3].flatMap(col => [0, 1, 2, 3].map(row => [`col${col + 1}_row${row + 1}`, [21, 25, 41, 45][row] + col]))) };
@@ -92,7 +92,8 @@ const c = Lab.controls([
   { id: "speed", name: "Speed", min: 0.05, max: 5, def: 1, unit: "x", cc: 74, skew: 0.4, help: "How fast Drift wanders" },
   { id: "out_in", name: "Level", def: 0.8, unit: "%", cc: 78, help: "How loud it all is" },
   { id: "fine", name: "Fine", kind: "toggle", cc: 99, help: "While it is on, or Shift is held, knobs move in small steps" },
-  ...Vintage.patchGrid.controls(spec)
+  ...Vintage.patchGrid.controls(spec).map(one => one.id === "col1_row1" ? { ...one, def: 0.5 }
+    : one.id === "web_reset" ? { ...one, help: "Takes the grid back to how it loads: the input into the output at 50%, every other knob at 0, and its rows and columns where they start" } : one)
 ]);
 </script>
 
