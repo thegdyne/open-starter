@@ -769,7 +769,7 @@ window.Lab = (() => {
 
   // The standard every panel is held to, checked on the page as it is shown (Lab.check(panel)): on screen, no
   // writing smaller than minText pixels (at the size the panel is shown, after Lab.fit), no writing cut off or
-  // touching other writing, nothing moving when a control shows its value, nothing spilling out of its section, 
+  // touching other writing, nothing moving when a control shows its value, nothing spilling out of its section, nothing greyed out that a grid could pick,
   // no filter over a big part of the panel (it slows all of it), and every button, key and knob with a tooltip. With ?check in the address it runs by itself, outlines
   // what fails in red and says how many; Lab.check() returns the list either way.
   function check(panel = document.querySelector(".panel"), { minText = 10, show = /[?&]check\b/.test(location.search) } = {}) {
@@ -841,6 +841,17 @@ window.Lab = (() => {
         const e = el.getBoundingClientRect();
         if (e.left < r.left - 1 || e.right > r.right + 1 || e.top < r.top - 1 || e.bottom > r.bottom + 1) note(el, "spills out of its section");
       }
+    }
+    // Everything a patchable grid can pick is bright and takes a click while it is being patched, whatever state it is in.
+    for (const [picking, what] of [["v-patching", "[data-target]"], ["v-choosing", "[data-source]"]]) {
+      const already = document.body.classList.contains(picking);
+      document.body.classList.add(picking);
+      for (const el of panel.querySelectorAll(what)) {
+        let bright = 1;
+        for (let up = el; up && up !== panel; up = up.parentElement) bright *= parseFloat(getComputedStyle(up).opacity);
+        if (bright < 0.95 || getComputedStyle(el).pointerEvents === "none") note(el, "can't be picked while patching: it is greyed out, or takes no click");
+      }
+      document.body.classList.toggle(picking, already);
     }
     for (const el of panel.querySelectorAll("button, .key-face, .knob-wrap, .att-dial")) {
       if (!seen(el)) continue;
@@ -995,7 +1006,8 @@ window.Lab = (() => {
   // ---- What works just now ----
   // The rule for every panel: a control always shows whether it is working, waiting or doing nothing, and why. Give, by
   // control id, functions that say it in words, or "" when there is nothing to say:
-  //   idle: it changes nothing just now. It is dimmed (it can still be set), and its tooltip starts with the reason.
+  //   idle: it changes nothing just now. It stays bright, as it can be set ready, and its tooltip starts with the reason.
+  //         Grey is only for what can't be used: dim-key.
   //   waits: it has been told, and does it later. It blinks until then.
   //   notes: it works, but not as a turn of it would suggest. Nothing shows until it is moved.
   // say(text) shows a control's words when it is moved, on the page or from a controller. Parts dimmed with dim-key take no
