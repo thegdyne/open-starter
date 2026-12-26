@@ -30,8 +30,10 @@
 #include <array>
 #include <bit>
 #include <catch2/catch_test_macros.hpp>
+#include <chrono>
 #include <cmath>
 #include <cstdint>
+#include <cstdio>
 #include <memory>
 #include <vector>
 
@@ -680,6 +682,46 @@ TEST_CASE ("Library: tape echo's wow, wear and spring are each heard, and nothin
     INFO ("biggest step " << step);
     CHECK (heard.sensible);
     CHECK (step < 0.1f);
+}
+
+// Not run with the rest: Tests "[.load]" prints how much of a core each part from Noise Engine takes on this machine.
+TEST_CASE ("Library: how heavy the parts are", "[.load]")
+{
+    const auto weigh = [] (const char* name, auto& block) {
+        constexpr int seconds = 20;
+        auto sum = 0.0f;
+        const auto from = std::chrono::steady_clock::now();
+        for (int i = 0; i < seconds * second; ++i)
+        {
+            const auto in = 0.2f * std::sin (0.03f * static_cast<float> (i % 20944));
+            const auto out = block.tick ({ in, -in });
+            sum += out.left * out.left;
+        }
+        const auto took = std::chrono::duration<double> (std::chrono::steady_clock::now() - from).count();
+        std::printf ("LOAD %-20s %5.2f%% of a core\n", name, 100.0 * took / seconds);
+        CHECK (sum >= 0.0f);
+    };
+    const char* const circuits[] { "Heat, Tape", "Heat, Tube", "Heat, Crunch", "Heat, Fuzz" };
+    for (int k = 0; k < rumination::Heat::count; ++k)
+    {
+        auto heat = heatAt (k, 0.6f);
+        weigh (circuits[k], heat);
+    }
+    rumination::Fold fold;
+    fold.prepare (rate);
+    weigh ("Fold", fold);
+    rumination::Crush crush;
+    crush.prepare (rate);
+    weigh ("Crush", crush);
+    auto echo = std::make_unique<rumination::TapeEcho>();
+    echo->prepare (rate);
+    weigh ("Tape Echo", *echo);
+    rumination::TapeEcho::Settings all;
+    all.heads = 7;
+    all.spring = 1.0f;
+    echo->set (all);
+    echo->prepare (rate);
+    weigh ("Tape Echo, Spring", *echo);
 }
 
 TEST_CASE ("Library: a spectrum left alone gives the sound back, its size late", "[library]")
