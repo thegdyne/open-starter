@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="en">
+<!-- Tape Echo and Crush, the library's, against Noise Engine's originals. For listening, not a pedal: no plugin comes of this page.
+     The library is loaded from open-starter's branch library-tape-echo, at a fixed commit. -->
+<head>
+<meta charset="UTF-8">
+<title>Tape Echo and Crush: new against original</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@18ddf414f55e473ae92ae270fac1e76bf93010bb/source/library/rumination-lab/page/lab.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@18ddf414f55e473ae92ae270fac1e76bf93010bb/source/library/rumination-lab/sketch/sketch.css">
+<script src="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@18ddf414f55e473ae92ae270fac1e76bf93010bb/source/library/rumination-lab/page/parts/strips.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@18ddf414f55e473ae92ae270fac1e76bf93010bb/source/library/rumination-lab/page/lab.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@18ddf414f55e473ae92ae270fac1e76bf93010bb/source/library/rumination-lab/sketch/sound.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@18ddf414f55e473ae92ae270fac1e76bf93010bb/source/library/rumination-lab/sketch/lab-sketch.js"></script>
+<style>
+.resting { opacity: 0.4; }
+.says { font: 17px var(--mono); color: #f2e8cc; text-align: center; min-height: 24px; }
+</style>
+</head>
+<body>
+
+<!-- ===== PANEL ===== -->
+<div class="panel" id="panel" style="width: 1400px;">
+  <div class="panel-header">
+    <div id="input"></div>
+    <div class="nameplate">Tape Echo and Crush</div>
+    <div style="gap:28px;"><div id="ccs"></div><div id="fineButton"></div><div id="output"></div></div>
+  </div>
+
+  <div class="panel-row">
+    <div class="well">
+      <div class="section-label"><span>Hear</span></div>
+      <div id="hear"></div>
+      <div class="says" id="says"></div>
+    </div>
+    <div class="well" style="flex: 0 0 380px;">
+      <div class="section-label"><span>Which</span></div>
+      <div id="which"></div>
+    </div>
+  </div>
+
+  <div class="panel-row">
+    <div class="display" style="height: 150px;"><canvas id="wave" width="2580" height="272"></canvas></div>
+  </div>
+
+  <div class="panel-row">
+    <div class="plate" id="echoPlate" style="flex: 1.62;">
+      <div class="section-label" id="echoLabel"><span>Tape Echo</span></div>
+      <div id="heads"></div>
+      <div class="controls" id="echoTop"></div>
+      <div class="controls" id="echoLow"></div>
+    </div>
+    <div class="plate" id="crushPlate">
+      <div class="section-label" id="crushLabel"><span>Crush</span></div>
+      <div class="controls" id="crushTop" style="flex:1;"></div>
+      <div class="controls" id="crushLow" style="flex:1;"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== CONTROLS ===== -->
+<script>
+const c = Lab.controls(Lab.withMods([
+  { id: "input_level", name: "Input", min: -24, max: 12, def: 0, unit: "dB", cc: 26 },
+  { id: "input_mute", name: "Mute", kind: "toggle", cc: 84, help: "Silences what comes in" },
+  { id: "hear", name: "Hear", labels: ["Dry", "Original", "New"], def: 2, cc: 81, help: "The sound as it came, Noise Engine's own code, or the library's new part" },
+  { id: "which", name: "Which", labels: ["Tape Echo", "Crush"], def: 0, cc: 82, help: "The part being played" },
+  { id: "heads", name: "Heads", labels: ["1", "2", "3", "1 + 2", "1 + 3", "2 + 3", "All"], def: 2, cc: 83, help: "Which of the three playback heads play. 3 is the one at Time; 1 and 2 are a third and two thirds of the way there" },
+  { id: "time", name: "Time", min: 10, max: 3000, def: 375, unit: "ms", cc: 21, help: "How long between repeats. Turning it bends them, as a tape changing speed. The original stopped at 500 ms", skew: 0.4 },
+  { id: "feedback", name: "Feedback", min: 0, max: 1.1, def: 0.55, unit: "%", cc: 22, help: "How much goes round again. It all but holds at 95% and builds past it" },
+  { id: "tone", name: "Tone", min: 0, max: 1, def: 0.8, unit: "%", cc: 23, help: "What each trip keeps of the highs" },
+  { id: "lows", name: "Lows", min: 0, max: 1, def: 0.45, unit: "%", cc: 24, help: "How much each trip thins the bottom out. Not in the original" },
+  { id: "drive", name: "Drive", min: 0, max: 1, def: 0.35, unit: "%", cc: 25, help: "How hard the tape is hit. Not in the original" },
+  { id: "wow", name: "Wow", min: 0, max: 1, def: 0.5, unit: "%", cc: 27, help: "Slow drifting of the speed" },
+  { id: "flutter", name: "Flutter", min: 0, max: 1, def: 0.4, unit: "%", cc: 28, help: "A quick shake in the speed. Not in the original" },
+  { id: "wear", name: "Wear", min: 0, max: 1, def: 0.5, unit: "%", cc: 41, help: "Worn patches, where the sound drops and dulls. Not in the original" },
+  { id: "spring", name: "Spring", min: 0, max: 1, def: 0.2, unit: "%", cc: 42, help: "A spring tank behind the repeats. New has the real one from the library" },
+  { id: "echo_mix", name: "Mix", min: 0, max: 1, def: 0.45, unit: "%", cc: 43, help: "From only the sound as it came to only the repeats" },
+  { id: "hz", name: "Rate", min: 500, max: 44100, def: 8000, unit: "Hz", cc: 44, help: "How many times a second it measures the sound. The original was silent at the top", skew: 0.3 },
+  { id: "bits", name: "Bits", min: 2, max: 12, def: 4, unit: "", cc: 45, help: "How finely it measures. 4 is the one from the Gloop" },
+  { id: "hiss", name: "Hiss", min: 0, max: 1, def: 0, unit: "%", cc: 46, help: "Noise going into the converter" },
+  { id: "crush_tone", name: "Tone", min: 0, max: 1, def: 1, unit: "%", cc: 47, help: "Dark to fully open" },
+  { id: "crush_mix", name: "Mix", min: 0, max: 1, def: 1, unit: "%", cc: 48, help: "From the sound as it came to only the crushed one" },
+  { id: "echo_reset", name: "Reset", kind: "trigger", cc: 101, help: "The echo's knobs back to where they start" },
+  { id: "echo_mod_reset", name: "Reset Mod", kind: "trigger", cc: 102, help: "The echo's modulation amounts back to 0" },
+  { id: "crush_reset", name: "Reset", kind: "trigger", cc: 103, help: "Crush's knobs back to where they start" },
+  { id: "crush_mod_reset", name: "Reset Mod", kind: "trigger", cc: 104, help: "Crush's modulation amounts back to 0" },
+  { id: "fine", name: "Fine", kind: "toggle", cc: 99, help: "While it is on, or Shift is held, knobs move in small steps" }
+], { except: ["echo_mix", "crush_mix"] }));
+</script>
+
+<!-- ===== WIRING ===== -->
+<script>
+Lab.look({ readable: "large", headers: "inline" });
+const at = id => document.getElementById(id), put = (id, part) => { at(id).appendChild(part.el); return part; };
+put("input", Lab.input(c));
+put("hear", Lab.choice(c.hear));
+put("which", Lab.choice(c.which));
+put("heads", Lab.choice(c.heads));
+const upper = ["time", "feedback", "tone", "lows", "drive"], lower = ["wow", "flutter", "wear", "spring", "echo_mix"], crushed = ["hz", "bits", "hiss", "crush_tone", "crush_mix"];
+const colours = { time: "var(--coral)", feedback: "var(--coral)", hz: "var(--coral)", bits: "var(--coral)", tone: "var(--cyan)", lows: "var(--cyan)", crush_tone: "var(--cyan)", echo_mix: "var(--cream)", crush_mix: "var(--cream)" };
+const knobs = (row, ids) => { for (const id of ids) put(row, Lab.knob(c[id], colours[id] ? { colour: colours[id] } : {})); };
+knobs("echoTop", upper);
+knobs("echoLow", lower);
+knobs("crushTop", crushed.slice(0, 3));
+knobs("crushLow", crushed.slice(3));
+const mods = ids => ids.filter(id => !id.endsWith("_mix")).map(id => id + "_mod");
+put("echoLabel", Lab.resets(c, [{ id: "echo_reset", knobs: [...upper, ...lower] }, { id: "echo_mod_reset", knobs: mods([...upper, ...lower]), toZero: true }]));
+put("crushLabel", Lab.resets(c, [{ id: "crush_reset", knobs: crushed }, { id: "crush_mod_reset", knobs: mods(crushed), toZero: true }]));
+const out = put("output", Lab.output());
+put("fineButton", Lab.fineButton(c.fine));
+put("ccs", Lab.ccSwitch());
+
+// Says what is being heard, and what isn't doing anything just now.
+function tell() {
+  const hear = c.hear.getScaledValue(), crush = c.which.getScaledValue() === 1;
+  at("echoPlate").classList.toggle("resting", crush || hear === 0);
+  at("crushPlate").classList.toggle("resting", !crush || hear === 0);
+  at("says").textContent = hear === 0 ? "The sound as it came. The knobs do nothing"
+    : hear === 2 ? (crush ? "The new Crush" : "The new Tape Echo")
+    : crush ? (c.hz.getScaledValue() > 43500 ? "The original goes silent at the top of Rate: its own fault" : "The original LoFi")
+    : c.time.getScaledValue() > 500 ? "The original stops at 500 ms. No Heads, Lows, Drive, Flutter or Wear"
+    : "The original. It had no Heads, Lows, Drive, Flutter or Wear";
+}
+for (const id of ["hear", "which", "hz", "time"]) c[id].valueChangedEvent.addListener(tell);
+tell();
+
+const g = at("wave").getContext("2d"), W = 2580, H = 272;
+// Crush: the sound as it came, dim, and what is heard, bright, held still on a rising edge.
+function drawWave([dry, wet]) {
+  const most = Math.max(0.08, ...dry.map(Math.abs), ...wet.map(Math.abs));
+  g.fillStyle = "#12120e"; g.fillRect(0, 0, W, H);
+  for (const [line, colour, wide] of [[dry, "rgba(242,232,204,0.35)", 3], [wet, "#fbb040", 5]]) {
+    g.strokeStyle = colour; g.lineWidth = wide; g.beginPath();
+    line.forEach((v, i) => g.lineTo(i / (line.length - 1) * W, H / 2 - v / most * H * 0.44));
+    g.stroke();
+  }
+}
+// Tape Echo: the last seconds of what came in, dim and above the line, and of the repeats, bright and below it.
+function drawPast(past) {
+  g.fillStyle = "#12120e"; g.fillRect(0, 0, W, H);
+  const tall = v => Math.min(1, Math.max(0, 1 + 20 * Math.log10(Math.max(v, 1e-5)) / 48)) * H * 0.47;
+  past.forEach(([dry, wet], i) => {
+    const a = tall(dry), b = tall(wet);
+    g.fillStyle = "rgba(242,232,204,0.4)"; g.fillRect(i * 6, H / 2 - a, 4, a);
+    g.fillStyle = "#fbb040"; g.fillRect(i * 6, H / 2 + 2, 4, b);
+  });
+}
+
+Lab.fit(at("panel"), 40, 100);
+Lab.sketch(c, (shown, peak) => {
+  out.hit(peak.out);
+  if (shown.wave) drawWave(shown.wave);
+  if (shown.past) drawPast(shown.past);
+}, { test: ["voice", "drums", "riff"] });
+</script>
+
+<!-- ===== SOUND ===== -->
+<script type="text/sound" id="sound">
+// Noise Engine's own Tape Echo and LoFi, line for line from its SuperCollider code.
+function makeOriginal(rate) {
+  const lowPass = hz => { const C = 1 / Math.tan(Math.PI * Math.min(hz, rate * 0.49) / rate), a = 1 / (1 + Math.SQRT2 * C + C * C); return [a, 2 * a, a, -2 * (1 - C * C) * a, -(1 - Math.SQRT2 * C + C * C) * a]; };
+  const highShelf = (hz, db) => {
+    const A = Math.pow(10, db / 40), w = 2 * Math.PI * hz / rate, cs = Math.cos(w), al = Math.sin(w) * 0.5 * Math.SQRT2, q = 2 * Math.sqrt(A) * al, a0 = 1 / ((A + 1) - (A - 1) * cs + q);
+    return [A * ((A + 1) + (A - 1) * cs + q) * a0, -2 * A * ((A - 1) + (A + 1) * cs) * a0, A * ((A + 1) + (A - 1) * cs - q) * a0, -2 * ((A - 1) - (A + 1) * cs) * a0, -((A + 1) - (A - 1) * cs - q) * a0];
+  };
+  const filter = () => { let y1 = 0, y2 = 0; return (k, x) => { const y0 = x + k[3] * y1 + k[4] * y2, y = k[0] * y0 + k[1] * y1 + k[2] * y2; y2 = y1; y1 = y0; return y; }; };
+  // A delay line, and SuperCollider's cubic reading of it.
+  const line = seconds => {
+    const size = Math.ceil(seconds * rate) + 8, data = new Float64Array(size); let at = 0;
+    const get = d => data[(at - d + 2 * size) % size];
+    return { put: x => { at = (at + 1) % size; data[at] = x; }, get, read: d => {
+      const k = Math.floor(d), f = d - k, a = get(k - 1), b = get(k), c = get(k + 1), e = get(k + 2);
+      return ((0.5 * (e - a) + 1.5 * (b - c)) * f + a - 2.5 * b + 2 * c - 0.5 * e) * f * f + 0.5 * (c - a) * f + b; } };
+  };
+  const fade = (seconds, decay) => Math.exp(Math.log(0.001) * seconds / decay);
+  const before = highShelf(2000, 2), after = highShelf(2000, -2), dark = lowPass(4000);
+  const side = () => ({ tape: line(0.7), back: line(0.01), pre: filter(), tone: filter(), post: filter(), one: line(0.05), two: line(0.05), three: line(0.1), end: filter() });
+  const sides = [side(), side()];
+  let toneAt = -1, tone = null, turn = 0, speed = 1.25, next = 1.25, left = 0, was = 1.25, wowNow = 0;
+  const allpass = (l, x, seconds, decay) => { const d = Math.round(seconds * rate), k = fade(seconds, decay), old = l.get(d - 1), s = x + k * old; l.put(s); return old - k * s; };
+  // Once a sample, before the two sides: the wow.
+  const echoTick = wow => {
+    if (left-- <= 0) { left = Math.round(rate / 0.2); was = next; next = 0.5 + 1.5 * Math.random(); }
+    speed = next + (was - next) * left / (rate / 0.2);
+    turn += 2 * Math.PI * speed / rate;
+    wowNow = (0.5 + 0.5 * Math.sin(turn)) * wow * 0.002;
+  };
+  const echo = (k, x, { seconds, feedback, toneKnob, spring }) => {
+    const s = sides[k];
+    if (toneKnob !== toneAt) { toneAt = toneKnob; tone = lowPass(500 * Math.pow(16, toneKnob)); }
+    s.tape.put(s.pre(before, x) + s.back.get(63) * Math.min(0.95, feedback));   // its feedback came round a block of 64 late
+    const y = s.tone(tone, Math.tanh(1.2 * s.tape.read((seconds + wowNow) * rate)) * 0.9);
+    s.back.put(y);
+    const out = s.post(after, y);
+    let z = allpass(s.two, allpass(s.one, out, 0.03, 0.1), 0.022, 0.15);
+    const d = Math.round(0.047 * rate), rung = s.three.get(d - 1);
+    s.three.put(z + fade(0.047, 0.2) * rung);
+    return out + s.end(dark, rung) * spring;
+  };
+  // LoFi. Its sampler waits for the trigger to fall before it takes another, so at the full rate it takes one and stops.
+  const held = [0, 0], last = [filter(), filter()], pink = [0, 0, 0];
+  let phase = 1, fired = false, due = false, hissed = 0, topAt = -1, top = null;
+  const lofiTick = (hz, noise, close) => {
+    const fire = phase >= 1;
+    if (fire) phase -= 1;
+    phase += hz / rate;
+    due = fire && !fired;
+    fired = fire;
+    const w = 2 * Math.random() - 1;
+    pink[0] = 0.99765 * pink[0] + w * 0.099046; pink[1] = 0.963 * pink[1] + w * 0.2965164; pink[2] = 0.57 * pink[2] + w * 1.0526913;
+    hissed = (pink[0] + pink[1] + pink[2] + w * 0.1848) * 0.0028 * noise;
+    if (close !== topAt) { topAt = close; top = lowPass(18000 * Math.pow(1 / 18, close)); }
+  };
+  const lofi = (k, x, bits) => {
+    if (due) held[k] = x;
+    const steps = Math.pow(2, bits);
+    return last[k](top, Math.round(held[k] * steps) / steps + hissed);
+  };
+  return { echoTick, echo, lofiTick, lofi };
+}
+
+const HEADS = [1, 2, 4, 3, 5, 6, 7];
+
+function setup(lab, rate) {
+  const keep = 960;
+  return { lab, rate, tape: lab.tapeEcho(), crush: lab.crush(), mod: lab.modulation(), old: makeOriginal(rate), now: [0, 0, 0, 0], step: 1 - Math.exp(-1 / (0.008 * rate)),
+    seconds: 0.375, dry: new Float32Array(keep), wet: new Float32Array(keep), place: 0, blocks: 0, levels: Array.from({ length: 430 }, () => [0, 0]), peak: [0, 0], silence: { left: new Float32Array(128), right: new Float32Array(128) } };
+}
+
+function process(s, c, input, output, n) {
+  const v = s.mod.run(c, 0.5).value, crushing = c.which === 1;
+  // The four effects: the original and the new echo, the original and the new Crush. An echo that isn't picked hears nothing, so it rings out.
+  const heard = c.hear === 0 ? -1 : (crushing ? 2 : 0) + (c.hear === 2 ? 1 : 0);
+  const tape = s.tape.set({ seconds: v.time / 1000, feedback: v.feedback, tone: v.tone, lows: v.lows, drive: v.drive, wow: v.wow, flutter: v.flutter, wear: v.wear, spring: v.spring, heads: HEADS[c.heads] })
+    .run(heard === 1 ? input : s.silence);
+  const crush = s.crush.set({ hz: v.hz, bits: v.bits, hiss: v.hiss, tone: v.crush_tone, mix: 1 }).run(input);
+  const old = { seconds: 0, feedback: v.feedback, toneKnob: v.tone, spring: v.spring };
+  const hz = v.hz > 43500 ? s.rate : v.hz, angle = c.echo_mix * Math.PI / 2, dryPart = crushing ? 1 - c.crush_mix : Math.cos(angle), wetPart = crushing ? c.crush_mix : Math.sin(angle);
+  for (let i = 0; i < n; i++) {
+    let any = 0;
+    for (let k = 0; k < 4; k++) { s.now[k] += ((k === heard ? 1 : 0) - s.now[k]) * s.step; any += s.now[k]; }
+    s.seconds += (Math.min(0.5, Math.max(0.05, v.time / 1000)) - s.seconds) * (1 - Math.pow(0.001, 1 / (0.05 * s.rate)));
+    old.seconds = s.seconds;
+    s.old.echoTick(v.wow);
+    s.old.lofiTick(hz, v.hiss, 1 - v.crush_tone);
+    for (const [side, name] of [[0, "left"], [1, "right"]]) {
+      const x = input[name][i], first = s.old.echo(side, heard === 0 ? x : 0, old), rough = s.old.lofi(side, x, v.bits);
+      const effect = s.now[0] * first + s.now[1] * tape[name][i] + s.now[2] * rough + s.now[3] * crush[name][i];
+      const y = x * (1 - any * (1 - dryPart)) + effect * wetPart, a = Math.abs(y);
+      output[name][i] = a <= 0.7 ? y : Math.sign(y) * (0.7 + 0.28 * Math.tanh((a - 0.7) / 0.28));
+      if (side === 0) {
+        s.dry[s.place] = x; s.wet[s.place] = output.left[i];
+        s.peak[0] = Math.max(s.peak[0], Math.abs(x)); s.peak[1] = Math.max(s.peak[1], Math.abs(effect));
+      }
+    }
+    s.place = (s.place + 1) % s.dry.length;
+  }
+  s.blocks++;
+  if (s.blocks % 7 === 0) { s.levels.push(s.peak); if (s.levels.length > 430) s.levels.shift(); s.peak = [0, 0]; }
+  if (s.blocks % 12 !== 0) return;
+  if (!crushing) { s.lab.show("past", s.levels.slice()); return; }
+  const size = s.dry.length, long = 440, read = (a, i) => a[(s.place + i) % size];
+  let from = size - long - 1;
+  while (from > 1 && !(read(s.dry, from - 1) <= 0 && read(s.dry, from) > 0)) from--;
+  const take = a => { const r = []; for (let i = 0; i < long; i++) r.push(read(a, from + i)); return r; };
+  s.lab.show("wave", [take(s.dry), take(s.wet)]);
+}
+</script>
+</body>
+</html>

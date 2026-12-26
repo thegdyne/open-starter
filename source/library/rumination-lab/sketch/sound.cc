@@ -20,6 +20,7 @@ scoped_lock (mutex&) -> scoped_lock<mutex>;
 #include "../sound/Breakup.h"
 #include "../sound/Buffer.h"
 #include "../sound/Capacitors.h"
+#include "../sound/Crush.h"
 #include "../sound/Deck.h"
 #include "../sound/Echo.h"
 #include "../sound/Fold.h"
@@ -33,6 +34,7 @@ scoped_lock (mutex&) -> scoped_lock<mutex>;
 #include "../sound/Rossler.h"
 #include "../sound/Slip.h"
 #include "../sound/Sloths.h"
+#include "../sound/TapeEcho.h"
 #include "../sound/Window.h"
 
 #define EXPORT(name) __attribute__ ((export_name (name)))
@@ -90,6 +92,17 @@ EXPORT ("heat_run") void heatRun (Heat* b, int n) { run (*b, n); }
 EXPORT ("fold_new") Fold* foldNew (double rate) { auto* b = new Fold; b->prepare (rate); return b; }
 EXPORT ("fold_set") void foldSet (Fold* b) { b->set ({ value (0), value (1), value (2) }); }
 EXPORT ("fold_run") void foldRun (Fold* b, int n) { run (*b, n); }
+
+EXPORT ("tape_new") TapeEcho* tapeNew (double rate) { auto* b = new TapeEcho; b->prepare (rate); return b; }
+EXPORT ("tape_set") void tapeSet (TapeEcho* b)
+{
+    b->set ({ value (0), value (1), value (2), value (3), value (4), value (5), value (6), value (7), value (8), whole (9) });
+}
+EXPORT ("tape_run") void tapeRun (TapeEcho* b, int n) { run (*b, n); }
+
+EXPORT ("crush_new") Crush* crushNew (double rate) { auto* b = new Crush; b->prepare (rate); return b; }
+EXPORT ("crush_set") void crushSet (Crush* b) { b->set ({ value (0), value (1), value (2), value (3), value (4) }); }
+EXPORT ("crush_run") void crushRun (Crush* b, int n) { run (*b, n); }
 
 EXPORT ("slip_new") Slip* slipNew (double rate) { auto* b = new Slip; b->prepare (rate); return b; }
 EXPORT ("slip_set") void slipSet (Slip* b) { b->set ({ value (0), value (1), value (2), value (3), value (4), whole (5), whole (6), isOn (7) }); }

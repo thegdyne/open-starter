@@ -128,6 +128,10 @@
     lab.heat()    set({ circuit 0 Tape 1 Tube 2 Crunch 3 Fuzz, drive 0-1, low and high -12 to 12 dB, mix 0-1 })  distortion, as loud
                   at any drive. 48 samples late, its dry too: give anything mixed with it the same.
     lab.fold()    set({ amount 0-1, offset -1 to 1, mix 0-1 })  a wavefolder, 48 samples late.
+    lab.tapeEcho()  set({ seconds 0.01-3, feedback 0-1.1 (all but holds at 0.95, builds past it), tone 0-1, lows 0-1 (what each trip
+                  takes off the bottom), drive 0-1, wow 0-1, flutter 0-1, wear 0-1, spring 0-1, heads 1-7: which of three heads
+                  play, added up: 1 at a third of the time, 2 at two thirds, 4 at the time })  only the repeats, never the input.
+    lab.crush()   set({ hz 500-44100, bits 2-12, hiss 0-1, tone 0-1 (1 open), mix 0-1 })  an early sampler.
     lab.slip()    set({ seconds 0.003-0.5, feedback 0-0.95, semitones, tone 0-1, harmony 0-1, hold,
                   direction 0 forward 1 both 2 reverse, interval 0 Oct Dn 1 Min 3rd 2 Maj 3rd 3 4th 4 5th 5 Oct Up 6 Detune })
                   Use them as: const wet = s.echo.set({ seconds: 0.3 }).run(input);

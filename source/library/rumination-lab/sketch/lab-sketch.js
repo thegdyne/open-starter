@@ -61,6 +61,8 @@ Lab.sketch = (() => {
       echo: () => new Block("echo", { seconds: 0.34, feedback: 0.5, pingPong: 0.5, tone: 0.8, flutter: 0.1, hold: false }),
       slip: () => new Block("slip", { seconds: 0.08, feedback: 0.3, semitones: 0, tone: 0.8, harmony: 0.6, direction: 0, interval: 4, hold: false }),
       heat: () => new Block("heat", { circuit: 0, drive: 0.5, low: 0, high: 0, mix: 1 }),
+      tapeEcho: () => new Block("tape", { seconds: 0.3, feedback: 0.5, tone: 0.8, lows: 0.55, drive: 0.15, wow: 0.35, flutter: 0.4, wear: 0.35, spring: 0, heads: 4 }),
+      crush: () => new Block("crush", { hz: 8000, bits: 4, hiss: 0, tone: 1, mix: 1 }),
       fold: () => new Block("fold", { amount: 0.5, offset: 0, mix: 1 }),
       lorenz() {
         const self = wasm.lorenz_new(), out = { q: [0, 0, 0, 0], x: 0, y: 0, z: 0, self };
