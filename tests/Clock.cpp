@@ -2,6 +2,7 @@
 // a block, jumps, changes tempo and meter, and leaves things out.
 
 #include "../source/library/rumination-lab/sound/Clock.h"
+#include "../source/library/rumination-lab/sound/Division.h"
 #include "../source/library/rumination-lab/sound/Phase.h"
 #include "../source/library/rumination-lab/sound/Timeline.h"
 #include "helpers/SongHost.h"
@@ -11,6 +12,7 @@
 #include <cmath>
 #include <cstdint>
 #include <optional>
+#include <string_view>
 
 namespace
 {
@@ -136,6 +138,97 @@ TEST_CASE ("Clock: starts and stops are told once, a moved playhead is a jump, a
     CHECK (starts == 2);
     rig.clock.block (rig.host.time(), false);
     CHECK_FALSE (rig.clock.tick (32).following);
+}
+
+TEST_CASE ("Clock: with a tempo of its own it carries on when the song stops, and the song has it back when it starts", "[library][clock]")
+{
+    Rig rig;
+    rig.clock.alone (90.0);
+    auto starts = 0, stops = 0, jumps = 0;
+    auto always = true;
+    Clock::Now last;
+    const auto listen = [&] (const Clock::Now& now, int) {
+        starts += now.started ? 1 : 0;
+        stops += now.stopped ? 1 : 0;
+        jumps += now.jumped ? 1 : 0;
+        always = always && now.following;
+        last = now;
+    };
+    // The host is stopped, at its 120.
+    rig.host.playing = false;
+    rig.run (1.0, listen);
+    CHECK (last.own);
+    CHECK (std::abs (last.beat - 2.0) < 0.01);
+    CHECK (starts == 1);
+
+    // It plays from beat 9 in 7/8, then stops: on from there, in 4/4, with no jump.
+    rig.host.playing = true;
+    rig.host.beat = 9.0;
+    rig.host.top = 7;
+    rig.host.bottom = 8;
+    rig.run (1.0, listen);
+    CHECK_FALSE (last.own);
+    CHECK (starts == 2);
+    CHECK (std::abs (last.beat - 11.0) < 0.01);
+    CHECK (last.barBeats == 3.5);
+    rig.host.playing = false;
+    rig.run (1.0, listen);
+    CHECK (last.own);
+    CHECK (std::abs (last.beat - 13.0) < 0.01);
+    CHECK (last.barStart == 12.0);
+    CHECK (last.barBeats == 4.0);
+    CHECK (stops + jumps == 0);
+    CHECK (always);
+
+    // SYNC off, or no host at all: its own 90.
+    rig.clock.block (rig.host.time(), false);
+    CHECK (rig.clock.tick (32).bpm == 90.0);
+    rig.clock.block ({}, true);
+    CHECK (rig.clock.tick (32).bpm == 90.0);
+    rig.clock.alone (0.0);
+    rig.clock.block ({}, true);
+    CHECK_FALSE (rig.clock.tick (32).following);
+}
+
+TEST_CASE ("Division: lengths start on the bar line in any meter, dotted ones run on, and it is the same at every block size", "[library][clock]")
+{
+    using rumination::Division;
+    const auto called = [] (const char* name) {
+        for (int k = 0; k < Division::count; ++k)
+            if (std::string_view { Division::of (k).name } == name)
+                return k;
+        return -1;
+    };
+    Clock::Now now;
+    now.following = true;
+    now.beat = 9.5;   // 4/4: bar 3, a beat and a half in
+    now.barStart = 8.0;
+    CHECK (std::abs (Division::turn (now, called ("1 bar")) - 1.5 / 4.0) < 1e-9);
+    CHECK (std::abs (Division::turn (now, called ("4 bars")) - (2.0 + 1.5 / 4.0) / 4.0) < 1e-9);
+    CHECK (std::abs (Division::turn (now, called ("1/2")) - 0.75) < 1e-9);
+    CHECK (std::abs (Division::turn (now, called ("1/4 dot")) - (9.5 / 1.5 - 6.0)) < 1e-9);
+    CHECK (std::abs (Division::samples (now, called ("1/8")) - 12000.0) < 1e-6);
+    now.barBeats = 3.5;   // 7/8, bar 3
+    now.barStart = 7.0;
+    now.beat = 7.25;
+    CHECK (std::abs (Division::turn (now, called ("1 bar")) - 0.25 / 3.5) < 1e-9);
+    CHECK (std::abs (Division::turn (now, called ("1/8")) - 0.5) < 1e-9);
+    CHECK (std::abs (Division::beats (now, called ("2 bars")) - 7.0) < 1e-9);
+
+    // Through a cycle, at odd block sizes: always where the song is.
+    for (const auto block : { 32, 441, 2048 })
+    {
+        CAPTURE (block);
+        Rig rig { 48000.0, block };
+        rig.host.beat = 3.3;
+        rig.host.cycle = engine::HostTime::Cycle { 2.0, 6.0 };
+        auto worst = 0.0;
+        rig.run (6.0, [&] (const Clock::Now& n, int) {
+            const auto off = std::abs (Division::turn (n, Division::quarter) - (rig.host.beat - std::floor (rig.host.beat)));
+            worst = std::max (worst, std::min (off, 1.0 - off));
+        });
+        CHECK (worst < 0.002);
+    }
 }
 
 TEST_CASE ("Clock: what the host leaves out is never taken for beat 0", "[library][clock]")

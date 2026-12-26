@@ -819,14 +819,21 @@ TEST_CASE ("Library: the dual filter tracks, sweeps with the beat, and never bre
     s.hz1 = 1000.0f;
     s.track = 9;   // three times as high
     s.sweep1 = -0.5f;
-    s.rate1 = 6;   // once a beat
+    s.rate1 = rumination::Division::quarter;
     s.shape = Dual::steps;
     dual->set (s);
     dual->prepare (rate);
-    dual->song (120.0, 0.0);
+    rumination::Clock clock;   // 120, with no song
+    clock.prepare (rate);
+    clock.alone (120.0);
     std::vector<double> places;
     for (int i = 0; i < 2 * second; ++i)
     {
+        if (i % rumination::tickSamples == 0)
+        {
+            clock.block ({}, true);
+            dual->time (clock.tick (rumination::tickSamples));
+        }
         dual->tick ({});
         if (i % 6000 == 5999)
             places.push_back (dual->hz (0));
@@ -851,7 +858,7 @@ TEST_CASE ("Library: the dual filter tracks, sweeps with the beat, and never bre
                 const auto n = i / 4000;
                 const auto k = [n] (int m) { return static_cast<float> (n % m) / static_cast<float> (m - 1); };
                 wild->set ({ n % 4, k (3), n % 4, (n / 2) % 4, n % 2 == 0 ? 20.0f : 20000.0f, k (2), n % 3 == 0 ? 20.0f : 20000.0f, k (3), n % 14, k (4),
-                             n % 13, (n + 5) % 13, 2.0f * k (3) - 1.0f, 2.0f * k (4) - 1.0f, n % 4, 2.0f * k (5) - 1.0f, k (3) });
+                             n % 16, (n + 5) % 16, 2.0f * k (3) - 1.0f, 2.0f * k (4) - 1.0f, n % 4, 2.0f * k (5) - 1.0f, k (3), k (5), k (3), k (4) });
                 filter.set ({ n % 4, n % 2 == 0 ? 20.0f : 20000.0f, k (3), k (4), 2.0f * k (5) - 1.0f, n % 3 == 0, 1.0f });
             }
             const auto in = 0.9f * static_cast<float> (std::sin (6.283185307179586 * 110.0 * i / atRate));
@@ -861,6 +868,68 @@ TEST_CASE ("Library: the dual filter tracks, sweeps with the beat, and never bre
         INFO ("rate " << atRate << " peak " << heard.peak);
         CHECK (heard.sensible);
         CHECK (heard.peak < 4.0f);
+    }
+}
+
+TEST_CASE ("Library: the dual filter's Grain, Shake and Ring each change the sound a lot, not how loud it is", "[library][filter]")
+{
+    using Dual = rumination::DualFilter;
+    // A 110 Hz saw, made of its harmonics, through both filters. What is heard at some pitches, and how loud it all is.
+    const auto play = [] (auto change) {
+        Dual::Settings s;
+        s.hz1 = 300.0f;
+        s.track = 1;
+        s.resonance1 = s.resonance2 = 0.5f;
+        change (s);
+        auto dual = std::make_unique<Dual>();
+        dual->set (s);
+        dual->prepare (rate);
+        std::vector<float> out;
+        for (int i = 0; i < 2 * second; ++i)
+        {
+            auto in = 0.0;
+            for (int k = 1; k <= 40; ++k)
+                in += std::sin (6.283185307179586 * 110.0 * k * i / rate) / k;
+            const auto heard = dual->tick ({ static_cast<float> (0.2 * in), 0.0f }).left;
+            if (i >= second)
+                out.push_back (heard);
+        }
+        return out;
+    };
+    // The share of the sound that lies above `hz`, in dB.
+    const auto above = [] (const std::vector<float>& out, double hz) {
+        const auto a = 1.0 - std::exp (-6.283185307179586 * hz / rate);
+        std::vector<float> top;
+        auto one = 0.0, two = 0.0;
+        for (const auto x : out)
+        {
+            one += a * (static_cast<double> (x) - one);
+            const auto high = static_cast<double> (x) - one;
+            two += a * (high - two);
+            top.push_back (static_cast<float> (high - two));
+        }
+        return loudness (top) - loudness (out);
+    };
+    const auto middle = [] (const std::vector<float>& out) {
+        auto sum = 0.0;
+        for (const auto x : out)
+            sum += static_cast<double> (x);
+        return std::abs (sum / static_cast<double> (out.size()));
+    };
+    const auto plain = play ([] (Dual::Settings&) {});
+    const auto grain = play ([] (Dual::Settings& s) { s.grain = 0.7f; });
+    const auto shake = play ([] (Dual::Settings& s) { s.shake = 0.7f; });
+    const auto ring = play ([] (Dual::Settings& s) { s.ring = 1.0f; });
+    INFO ("above 2 kHz: plain " << above (plain, 2000.0) << " grain " << above (grain, 2000.0) << " shake " << above (shake, 2000.0));
+    INFO ("loud: plain " << loudness (plain) << " grain " << loudness (grain) << " shake " << loudness (shake) << " ring " << loudness (ring));
+    INFO ("220 Hz against 330: plain " << partOf (plain, 220) / partOf (plain, 330) << " ring " << partOf (ring, 220) / partOf (ring, 330));
+    CHECK (above (grain, 2000.0) - above (plain, 2000.0) > 10.0);
+    CHECK (above (shake, 2000.0) - above (plain, 2000.0) > 10.0);
+    CHECK (partOf (ring, 110) / partOf (ring, 330) < 0.5 * partOf (plain, 110) / partOf (plain, 330));
+    for (const auto* out : { &grain, &shake, &ring })
+    {
+        CHECK (std::abs (loudness (*out) - loudness (plain)) < 6.0);
+        CHECK (middle (*out) < 0.01);
     }
 }
 
@@ -908,6 +977,7 @@ TEST_CASE ("Library: how heavy the parts are", "[.load]")
     rumination::DualFilter::Settings both;
     both.drive = 0.5f;
     both.sweep1 = both.sweep2 = 0.5f;
+    both.grain = both.shake = both.ring = 0.5f;
     dual->set (both);
     dual->prepare (rate);
     weigh ("Dual Filter", *dual);

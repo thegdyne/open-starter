@@ -77,7 +77,7 @@ public:
         quick = glideOver (0.0015, rate);
         for (auto* g : { &octave, &resonance, &steep, &lows, &bands, &highs })
             g->jump();
-        moved = 0.0;
+        moved = shaken = 0.0;
         place();
     }
 
@@ -91,12 +91,14 @@ public:
         highs.to = type == FilterCore::high || type == FilterCore::notch ? 1.0 : 0.0;
     }
 
-    // Every sample: `octaves` is how far something else moves the cutoff, `push` how hard the integrators are worked.
-    const FilterCore::Place& tick (double octaves, double push) noexcept
+    // Every sample: `octaves` is how far something else moves the cutoff, `push` how hard the integrators are worked, and `shake`
+    // moves the cutoff as `octaves` does but with nothing smoothed, for moving it with a sound.
+    const FilterCore::Place& tick (double octaves, double push, double shake = 0.0) noexcept
     {
         for (auto* g : { &octave, &resonance, &steep, &lows, &bands, &highs })
             g->tick (step);
         moved += (octaves - moved) * quick;
+        shaken = shake;
         now.push = push;
         place();
         return now;
@@ -111,7 +113,7 @@ public:
 private:
     void place() noexcept
     {
-        heardHz = std::clamp (std::exp2 (octave.now + moved), 15.0, std::min (21000.0, 0.45 * rate));
+        heardHz = std::clamp (std::exp2 (octave.now + moved + shaken), 15.0, std::min (21000.0, 0.45 * rate));
         // tan, by its first terms: at 4 times the rate this is never past a third.
         const auto w = std::numbers::pi * heardHz / (4.0 * rate), w2 = w * w;
         now.g = w * (1.0 + w2 * (1.0 / 3.0 + w2 * (2.0 / 15.0 + w2 * 17.0 / 315.0)));
@@ -133,7 +135,7 @@ private:
         levelNow = 1.0 / (1.0 + 0.17 * (std::sqrt (1.0 / std::max (0.05, damped)) - 0.85) * r);
     }
 
-    double rate = 48000.0, step = 0.002, quick = 0.01, moved = 0.0, heardHz = 1000.0, levelNow = 1.0;
+    double rate = 48000.0, step = 0.002, quick = 0.01, moved = 0.0, shaken = 0.0, heardHz = 1000.0, levelNow = 1.0;
     Glide octave { 10.0, 10.0 }, resonance, steep { 1.0, 1.0 }, lows { 1.0, 1.0 }, bands, highs;
     FilterCore::Place now;
 };

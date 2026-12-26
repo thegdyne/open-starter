@@ -1035,7 +1035,10 @@ window.Lab = (() => {
     return { show };
   }
 
-  return { eachFrame, write, working, look: parts => {
+  // What Division.h can count in, in its order: a control's labels, whose number goes to the sound as it is.
+  const DIVISIONS = ["8 bars", "4 bars", "2 bars", "1 bar", "1/2", "1/4 dot", "1/4", "1/8 dot", "1/4 trip", "1/8", "1/8 trip", "1/16", "1/16 trip", "1/32", "1/64", "1/128"];
+
+  return { DIVISIONS, eachFrame, write, working, look: parts => {
     Object.assign(look, parts);
     const root = document.documentElement.classList;
     root.toggle("lab-readable", !!look.readable);

@@ -71,8 +71,9 @@ Lab.sketch = (() => {
       },
       dualFilter() {
         const b = new Block("dual", { circuit: 1, drive: 0, type1: 0, type2: 0, hz1: 1000, resonance1: 0.3, hz2: 1000, resonance2: 0.3, track: 0, routing: 0,
-          rate1: 6, rate2: 6, sweep1: 0, sweep2: 0, shape: 0, follow: 0, mix: 1, bpm: 120 });
+          rate1: 6, rate2: 6, sweep1: 0, sweep2: 0, shape: 0, follow: 0, mix: 1, grain: 0, shake: 0, ring: 0, bpm: 120 });
         b.hz = which => wasm.dual_hz(b.self, which);
+        b.restart = () => wasm.dual_restart(b.self);   // the clock back to beat 0
         return b;
       },
       fold: () => new Block("fold", { amount: 0.5, offset: 0, mix: 1 }),
