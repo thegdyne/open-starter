@@ -196,7 +196,7 @@ function shownAs(state) {
   const v = state.getScaledValue(), size = Math.abs(v), sign = v > 0 ? "+" : v < 0 ? "\u2212" : "";
   if (/^lfo._rate$/.test(state.id)) return size < 1 ? `${(1 / size).toFixed(size < 0.1 ? 0 : 1)} s` : `${size.toFixed(1)} Hz`;
   if (/^env_(rise|fall)$/.test(state.id)) return size < 0.1 ? `${(size * 1000).toFixed(size < 0.01 ? 1 : 0)} ms` : `${size.toFixed(size < 10 ? 2 : 0)} s`;
-  if (/skew|curve|amount|offset/.test(state.id)) return sign + Math.round(size * 100) + "%";
+  if (/skew|curve|amount|offset/.test(state.id)) return (Math.round(size * 100) ? sign : "") + Math.round(size * 100) + "%";
   return state.text();
 }
 function ringed(row, id) {

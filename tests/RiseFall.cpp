@@ -82,6 +82,22 @@ TEST_CASE ("RiseFall: on Cycle it goes round once in Rise and Fall together, fro
     REQUIRE ((low == 0.0 && high == 1.0));
 }
 
+TEST_CASE ("RiseFall: on Cycle a hit changes nothing", "[library][modulation]")
+{
+    auto moved = 0;
+    auto alone = slopes (0.33, 0.41, 0.0, RiseFall::cycle), hit = alone;
+    for (int i = 0; i < static_cast<int> (5.0 * rate); ++i)
+    {
+        if (i % 7001 == 0)
+            hit.fire();
+        alone.tick (0.0);
+        hit.tick (0.0);
+        if (alone.level() != hit.level())
+            ++moved;
+    }
+    REQUIRE (moved == 0);
+}
+
 TEST_CASE ("RiseFall: on Follow a step is slowed to Rise and Fall, and it ends exactly there", "[library][modulation]")
 {
     for (const auto curve : { -0.8, 0.0, 0.8 })

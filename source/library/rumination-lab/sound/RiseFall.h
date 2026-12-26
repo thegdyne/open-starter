@@ -40,8 +40,13 @@ public:
         straight = std::abs (bend) < 0.01;
         whole = std::expm1 (bend);
     }
-    // On Hits: up to the top, then down. Fired again on its way down, it climbs from where it is, so it never jumps.
-    void fire() noexcept { climbing = true; }
+    // On Hits: up to the top, then down. Fired again on its way down, it climbs from where it is, so it never jumps. Follow and
+    // Cycle take no notice.
+    void fire() noexcept
+    {
+        if (settings.mode == hits)
+            climbing = true;
+    }
 
     // to: what it follows, 0 to 1. Hits and Cycle take no notice of it.
     void tick (double to) noexcept
