@@ -1,0 +1,180 @@
+==> test-host dcc5c59, 26 Dec 16:10
+==> Building the test host
+HEAD is now at dcc5c59 Library: Tape Echo and Crush, from Noise Engine [skip ci]
+-- Configuring juceaide
+-- Building juceaide
+-- Exporting juceaide
+-- Testing juceaide
+-- Finished setting up juceaide
+-- Configuring done (0.4s)
+-- Generating done (0.0s)
+-- Build files have been written to: ~/src/open-starter-auto/Builds/play-test
+[0/2] Re-checking globbed directories...
+ninja: no work to do.
+==> Proving its tests
+Proving the tests on Plugin Starter 0.2.0
+PROVED  Every plugin: opens, and drums come through
+          drums go in and nothing comes out, with every control as it opens
+PROVED  Every plugin: any sample rate and block size
+          at 96.0 kHz, blocks of 32: silence
+PROVED  Every plugin: play, stop, cycle, jump, tempo, meter
+          going round a one bar cycle: the sound broke (not a number)
+PROVED  Every plugin: each control, end to end
+          Output Gain, end to end: the sound blew up (over +24 dB)
+PROVED  Every plugin: controls thrown about at once
+          10.0 s in: the sound broke (not a number)
+PROVED  Every plugin: a project saved and opened again
+          not as saved: Output Gain (-59.9838753 came back as -6.0000014)
+PROVED  Every plugin: a project loaded while it is playing
+          not the same loaded while it plays as opened: Output Gain (-44.9892502 opened, -6.0000014 loaded)
+PROVED  expect no clicks: quiet when there is nothing
+PROVED  expect no clicks: hears one 28 dB under the tone
+          14 jump(s) in the tone: -28 dB at bar 2 beat 3 (2.960 s), -28 dB at bar 1 beat 3 (1.110 s), -28 dB at bar 2 beat 1 (2.220 s), -28 dB at bar 3 beat 1 (4.070 s), -28 dB at bar 4 beat 1 (5.920 s), -28 dB at bar 3 beat 3 (4.810 s)
+PROVED  expect nothing between beats: quiet when there is nothing
+PROVED  expect nothing between beats: hears one 28 dB under the tone
+          sound between beats, up to -34 dB of them, at bar 1 beat 4 (1.480 s)
+ALL PROVED
+==> Playing Bad Channel as installed
+Bad Channel 0.1.1, AudioUnit, 26 Dec 2026 4:10:43pm
+      Every plugin: opens, and drums come through
+PASS  Every plugin: opens, and drums come through
+      Every plugin: any sample rate and block size
+PASS  Every plugin: any sample rate and block size
+      Every plugin: play, stop, cycle, jump, tempo, meter
+PASS  Every plugin: play, stop, cycle, jump, tempo, meter
+      Every plugin: each control, end to end
+PASS  Every plugin: each control, end to end
+      Every plugin: controls thrown about at once
+PASS  Every plugin: controls thrown about at once
+      Every plugin: a project saved and opened again
+FAIL  Every plugin: a project saved and opened again
+        not as saved: Degrade Preset (Old Tape came back as Minimal)
+        note: switches not saved, fine if they are only presses: 4-Track Reset, 8-Bus Reset
+      Every plugin: a project loaded while it is playing
+PASS  Every plugin: a project loaded while it is playing
+        note: turned off: Tape, 8-Bus EQ In; the project is 1 KB
+
+6 passed, 1 failed
+==> Playing ForeHead Looper as installed
+ForeHead Looper 1.2.1, AudioUnit, 26 Dec 2026 4:10:50pm
+      Every plugin: opens, and drums come through
+PASS  Every plugin: opens, and drums come through
+      Every plugin: any sample rate and block size
+PASS  Every plugin: any sample rate and block size
+      Every plugin: play, stop, cycle, jump, tempo, meter
+PASS  Every plugin: play, stop, cycle, jump, tempo, meter
+      Every plugin: each control, end to end
+PASS  Every plugin: each control, end to end
+      Every plugin: controls thrown about at once
+PASS  Every plugin: controls thrown about at once
+      Every plugin: a project saved and opened again
+PASS  Every plugin: a project saved and opened again
+        note: switches not saved, fine if they are only presses: C1 Trig, C3 Trig, C4 Trig, H3 Reset Knobs, Trig 1, Trig 3, Clear, H1 Reset Mods, H3 Reset Mods, Rec, Fine
+      Every plugin: a project loaded while it is playing
+PASS  Every plugin: a project loaded while it is playing
+        note: turned off: Dly Wet On, Rev Wet On, H1 Loop, Slip Wet On; the project is 5 KB
+
+7 passed, 0 failed
+==> Playing Hold Music as installed
+Hold Music 0.1.1, AudioUnit, 26 Dec 2026 4:10:59pm
+      Every plugin: opens, and drums come through
+PASS  Every plugin: opens, and drums come through
+      Every plugin: any sample rate and block size
+PASS  Every plugin: any sample rate and block size
+      Every plugin: play, stop, cycle, jump, tempo, meter
+PASS  Every plugin: play, stop, cycle, jump, tempo, meter
+      Every plugin: each control, end to end
+PASS  Every plugin: each control, end to end
+      Every plugin: controls thrown about at once
+PASS  Every plugin: controls thrown about at once
+      Every plugin: a project saved and opened again
+FAIL  Every plugin: a project saved and opened again
+        not as saved: Edge (Start came back as Window)
+        note: switches not saved, fine if they are only presses: RTZ, Fine, Stop, Eject, Space Reset, Slice Invert, Mix Reset, Cut into 4, Cut into 8, Grain Tight, Hold End, Cut into 16, Space Reset Mod
+      Every plugin: a project loaded while it is playing
+PASS  Every plugin: a project loaded while it is playing
+        note: turned off: Rec, Sync; the project is 494 KB
+
+6 passed, 1 failed
+==> Playing MelodyMKR as installed
+MelodyMKR 0.1.0, AudioUnit, 26 Dec 2026 4:11:12pm
+      Every plugin: opens, and drums come through
+PASS  Every plugin: opens, and drums come through
+      Every plugin: any sample rate and block size
+PASS  Every plugin: any sample rate and block size
+      Every plugin: play, stop, cycle, jump, tempo, meter
+PASS  Every plugin: play, stop, cycle, jump, tempo, meter
+      Every plugin: each control, end to end
+PASS  Every plugin: each control, end to end
+      Every plugin: controls thrown about at once
+PASS  Every plugin: controls thrown about at once
+      Every plugin: a project saved and opened again
+PASS  Every plugin: a project saved and opened again
+        note: switches not saved, fine if they are only presses: Dice, Gut, Wind, String, Mixolydian, Dorian, Minor, Answer
+      Every plugin: a project loaded while it is playing
+PASS  Every plugin: a project loaded while it is playing
+        note: turned off: nothing; the project is 1 KB
+
+7 passed, 0 failed
+==> Playing Sine of Our Times as installed
+Sine of Our Times 0.2.0, AudioUnit, 26 Dec 2026 4:11:20pm
+      Every plugin: opens, and drums come through
+PASS  Every plugin: opens, and drums come through
+      Every plugin: any sample rate and block size
+PASS  Every plugin: any sample rate and block size
+      Every plugin: play, stop, cycle, jump, tempo, meter
+PASS  Every plugin: play, stop, cycle, jump, tempo, meter
+      Every plugin: each control, end to end
+PASS  Every plugin: each control, end to end
+      Every plugin: controls thrown about at once
+PASS  Every plugin: controls thrown about at once
+      Every plugin: a project saved and opened again
+PASS  Every plugin: a project saved and opened again
+        note: switches not saved, fine if they are only presses: Fine, Row 3 Patch, Tube Reset, Row 4 Patch, Strike, Column 1 Next Source
+      Every plugin: a project loaded while it is playing
+PASS  Every plugin: a project loaded while it is playing
+        note: turned off: nothing; the project is 3 KB
+
+7 passed, 0 failed
+==> Playing Sloth No More as installed
+Sloth No More 0.1.1, AudioUnit, 26 Dec 2026 4:11:30pm
+      Every plugin: opens, and drums come through
+PASS  Every plugin: opens, and drums come through
+      Every plugin: any sample rate and block size
+PASS  Every plugin: any sample rate and block size
+      Every plugin: play, stop, cycle, jump, tempo, meter
+PASS  Every plugin: play, stop, cycle, jump, tempo, meter
+      Every plugin: each control, end to end
+PASS  Every plugin: each control, end to end
+      Every plugin: controls thrown about at once
+PASS  Every plugin: controls thrown about at once
+      Every plugin: a project saved and opened again
+PASS  Every plugin: a project saved and opened again
+        note: switches not saved, fine if they are only presses: Freeze Mod Reset, Output Mod Reset, Kick
+      Every plugin: a project loaded while it is playing
+PASS  Every plugin: a project loaded while it is playing
+        note: turned off: Sloths On; the project is 2 KB
+
+7 passed, 0 failed
+==> Playing Spectral Five as installed
+Spectral Five 0.2.1, AudioUnit, 26 Dec 2026 4:11:38pm
+      Every plugin: opens, and drums come through
+PASS  Every plugin: opens, and drums come through
+      Every plugin: any sample rate and block size
+PASS  Every plugin: any sample rate and block size
+      Every plugin: play, stop, cycle, jump, tempo, meter
+PASS  Every plugin: play, stop, cycle, jump, tempo, meter
+      Every plugin: each control, end to end
+PASS  Every plugin: each control, end to end
+      Every plugin: controls thrown about at once
+FAIL  Every plugin: controls thrown about at once
+        2.6 s in: the sound blew up (over +24 dB)
+      Every plugin: a project saved and opened again
+PASS  Every plugin: a project saved and opened again
+        note: switches not saved, fine if they are only presses: Freeze
+      Every plugin: a project loaded while it is playing
+PASS  Every plugin: a project loaded while it is playing
+        note: turned off: nothing; the project is 1 KB
+
+6 passed, 1 failed
+==> ALL PASSED: dcc5c59 Library: Tape Echo and Crush, from Noise Engine [skip ci]
