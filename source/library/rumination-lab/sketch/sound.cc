@@ -20,6 +20,7 @@ scoped_lock (mutex&) -> scoped_lock<mutex>;
 #include "../sound/Breakup.h"
 #include "../sound/Buffer.h"
 #include "../sound/Capacitors.h"
+#include "../sound/Chorus.h"
 #include "../sound/Compressor.h"
 #include "../sound/Crush.h"
 #include "../sound/Deck.h"
@@ -27,6 +28,7 @@ scoped_lock (mutex&) -> scoped_lock<mutex>;
 #include "../sound/DualFilter.h"
 #include "../sound/Echo.h"
 #include "../sound/Filter.h"
+#include "../sound/Flanger.h"
 #include "../sound/Fold.h"
 #include "../sound/Freeze.h"
 #include "../sound/Heat.h"
@@ -73,6 +75,40 @@ void run (Block& block, int n)
         outR[i] = out.right;
     }
 }
+
+// With a clock of its own, as a sketch has no host.
+template <typename Block>
+struct Clocked
+{
+    Block filter;
+    Clock clock;
+    double rate = 48000.0;
+};
+template <typename Block>
+Clocked<Block>* clocked (double rate)
+{
+    auto* b = new Clocked<Block>;
+    b->rate = rate;
+    b->filter.prepare (rate);
+    b->clock.prepare (rate);
+    return b;
+}
+template <typename Block>
+void runClocked (Clocked<Block>& b, int n)
+{
+    b.clock.block ({}, true);
+    for (int i = 0; i < n; ++i)
+    {
+        if (i % tickSamples == 0)
+            b.filter.time (b.clock.tick (std::min (tickSamples, n - i)));
+        const auto out = b.filter.tick ({ inL[i], inR[i] });
+        outL[i] = out.left;
+        outR[i] = out.right;
+    }
+}
+using DualSketch = Clocked<DualFilter>;
+using ChorusSketch = Clocked<Chorus>;
+using FlangerSketch = Clocked<Flanger>;
 }
 
 extern "C"
@@ -115,21 +151,7 @@ EXPORT ("filter_set") void filterSet (Filter* b) { b->set ({ whole (0), value (1
 EXPORT ("filter_run") void filterRun (Filter* b, int n) { run (*b, n); }
 EXPORT ("filter_hz") double filterHz (Filter* b) { return b->hz(); }
 
-// With a clock of its own, as a sketch has no host.
-struct DualSketch
-{
-    DualFilter filter;
-    Clock clock;
-    double rate = 48000.0;
-};
-EXPORT ("dual_new") DualSketch* dualNew (double rate)
-{
-    auto* b = new DualSketch;
-    b->rate = rate;
-    b->filter.prepare (rate);
-    b->clock.prepare (rate);
-    return b;
-}
+EXPORT ("dual_new") DualSketch* dualNew (double rate) { return clocked<DualFilter> (rate); }
 // The settings in DualFilter's order, then the tempo.
 EXPORT ("dual_set") void dualSet (DualSketch* b)
 {
@@ -137,20 +159,29 @@ EXPORT ("dual_set") void dualSet (DualSketch* b)
               value (12), value (13), whole (14), value (15), value (16), value (17), value (18), value (19) });
     b->clock.alone (static_cast<double> (value (20)));
 }
-EXPORT ("dual_run") void dualRun (DualSketch* b, int n)
-{
-    b->clock.block ({}, true);
-    for (int i = 0; i < n; ++i)
-    {
-        if (i % tickSamples == 0)
-            b->filter.time (b->clock.tick (std::min (tickSamples, n - i)));
-        const auto out = b->filter.tick ({ inL[i], inR[i] });
-        outL[i] = out.left;
-        outR[i] = out.right;
-    }
-}
+EXPORT ("dual_run") void dualRun (DualSketch* b, int n) { runClocked (*b, n); }
 EXPORT ("dual_hz") double dualHz (DualSketch* b, int which) { return b->filter.hz (which == 0 ? 0 : 1); }
 EXPORT ("dual_restart") void dualRestart (DualSketch* b) { b->clock.prepare (b->rate); }
+
+// Their settings in order, then the tempo.
+EXPORT ("chorus_new") ChorusSketch* chorusNew (double rate) { return clocked<Chorus> (rate); }
+EXPORT ("chorus_set") void chorusSet (ChorusSketch* b)
+{
+    b->filter.set ({ value (0), value (1), value (2), value (3), value (4), whole (5), value (6), value (7), value (8), whole (9) });
+    b->clock.alone (static_cast<double> (value (10)));
+}
+EXPORT ("chorus_run") void chorusRun (ChorusSketch* b, int n) { runClocked (*b, n); }
+EXPORT ("chorus_restart") void chorusRestart (ChorusSketch* b) { b->clock.prepare (b->rate); }
+
+EXPORT ("flanger_new") FlangerSketch* flangerNew (double rate) { return clocked<Flanger> (rate); }
+EXPORT ("flanger_set") void flangerSet (FlangerSketch* b)
+{
+    b->filter.set ({ whole (0), value (1), value (2), value (3), value (4), isOn (5), value (6), value (7), whole (8), whole (9), value (10), value (11), isOn (12), value (13) });
+    b->clock.alone (static_cast<double> (value (14)));
+}
+EXPORT ("flanger_run") void flangerRun (FlangerSketch* b, int n) { runClocked (*b, n); }
+EXPORT ("flanger_restart") void flangerRestart (FlangerSketch* b) { b->clock.prepare (b->rate); }
+EXPORT ("flanger_apart") double flangerApart (FlangerSketch* b) { return b->filter.apartMs(); }
 
 EXPORT ("isolator_new") Isolator* isolatorNew (double rate) { auto* b = new Isolator; b->prepare (rate); return b; }
 EXPORT ("isolator_set") void isolatorSet (Isolator* b) { b->set ({ value (0), value (1), value (2), isOn (3), isOn (4), isOn (5), value (6), value (7), value (8) }); }

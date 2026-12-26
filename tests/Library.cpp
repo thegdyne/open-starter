@@ -4,7 +4,10 @@
 #include "../source/library/rumination-lab/sound/Breakup.h"
 #include "../source/library/rumination-lab/sound/Buffer.h"
 #include "../source/library/rumination-lab/sound/Capacitors.h"
+#include "../source/library/rumination-lab/sound/Chorus.h"
 #include "../source/library/rumination-lab/sound/Compressor.h"
+#include "../source/library/rumination-lab/sound/FineLine.h"
+#include "../source/library/rumination-lab/sound/Flanger.h"
 #include "../source/library/rumination-lab/sound/Crush.h"
 #include "../source/library/rumination-lab/sound/Isolator.h"
 #include "../source/library/rumination-lab/sound/Limiter.h"
@@ -1098,7 +1101,7 @@ TEST_CASE ("Library: the compressor squashes a lot, stays as loud, mixes without
     auto dry = with<Compressor> (all);
     auto same = true;
     for (int i = 0; i < second; ++i)
-        same = same && dry.tick ({ beat (i), 0.0f }).left == beat (i);
+        same = same && std::abs (dry.tick ({ beat (i), 0.0f }).left - beat (i)) < 1.0e-9f;
     CHECK (same);
 
     // It listens to a kick, and a steady tone goes down with it.
@@ -1300,6 +1303,309 @@ TEST_CASE ("Library: the isolator, compressor and limiter never break, whatever 
     }
 }
 
+TEST_CASE ("Library: the fine line keeps the highs wherever it is read", "[library][chorus]")
+{
+    rumination::FineLine line;
+    line.prepare (64);
+    std::vector<float> between;
+    auto same = true;
+    for (int i = 0; i < 2 * second; ++i)
+    {
+        const auto at = [] (int k) { return static_cast<float> (std::sin (6.283185307179586 * 12000.5 * k / rate)); };
+        line.write (at (i));
+        same = same && (i < 100 || std::abs (line.read (20.0) - at (i - 20)) < 1.0e-6f);
+        if (i >= second)
+            between.push_back (line.read (20.5));
+    }
+    CHECK (same);
+    CHECK (std::abs (loudness (between) + 3.01) < 0.2);
+}
+
+TEST_CASE ("Library: the chorus is as wide as Spread says, and as out of tune as Depth says at any Rate", "[library][chorus]")
+{
+    using rumination::Chorus;
+    // How alike the two sides are, 1 for the same, from a rumble in the middle.
+    const auto alike = [] (int voices, float spread) {
+        Chorus::Settings s;
+        s.voices = voices;
+        s.spread = spread;
+        s.mix = 1.0f;
+        auto chorus = with<Chorus> (s);
+        auto seed = 5u;
+        auto low = 0.0, ll = 0.0, rr = 0.0, lr = 0.0;
+        for (int i = 0; i < 8 * second; ++i)
+        {
+            seed = seed * 1664525u + 1013904223u;
+            low += (static_cast<double> (seed >> 8) / 8388608.0 - 1.0 - low) * 0.04;
+            const auto out = chorus.tick ({ static_cast<float> (low), static_cast<float> (low) });
+            const auto l = static_cast<double> (out.left), r = static_cast<double> (out.right);
+            ll += l * l;
+            rr += r * r;
+            lr += l * r;
+        }
+        return lr / std::sqrt (ll * rr);
+    };
+    for (const auto voices : { 1, 2, 3, 4 })
+    {
+        const auto none = alike (voices, 0.0f), half = alike (voices, 0.5f), full = alike (voices, 1.0f);
+        CAPTURE (voices, none, half, full);
+        CHECK (none > 0.9999);
+        CHECK (half < none - 0.03);
+        CHECK (full < half);
+        CHECK (full < 0.6);
+    }
+
+    // The furthest a tone is bent, in cents, 10 ms at a time.
+    const auto bent = [] (float hz, float cents) {
+        Chorus::Settings s;
+        s.voices = 1;
+        s.mix = 1.0f;
+        s.hz = hz;
+        s.cents = cents;
+        auto chorus = with<Chorus> (s);
+        auto a = 0.0, b = 0.0, was = 0.0, most = 0.0;
+        for (int i = 0; i < 6 * second; ++i)
+        {
+            const auto turn = 6.283185307179586 * 1000.0 * i / rate;
+            const auto x = static_cast<double> (chorus.tick ({ static_cast<float> (std::sin (turn)), 0.0f }).left);
+            a += x * std::sin (turn);
+            b += x * std::cos (turn);
+            if (i % 480 == 479)
+            {
+                const auto phase = std::atan2 (b, a);
+                auto moved = phase - was;
+                moved -= 6.283185307179586 * std::round (moved / 6.283185307179586);
+                if (i > second)
+                    most = std::max (most, std::abs (1200.0 * std::log2 (1.0 + moved / (6.283185307179586 * 10.0))));
+                was = phase;
+                a = b = 0.0;
+            }
+        }
+        return most;
+    };
+    for (const auto hz : { 0.5f, 2.0f, 6.0f })
+        for (const auto cents : { 10.0f, 30.0f, 60.0f })
+        {
+            const auto heard = bent (hz, cents);
+            CAPTURE (hz, cents, heard);
+            CHECK (heard > 0.75 * static_cast<double> (cents));
+            CHECK (heard < 1.3 * static_cast<double> (cents));
+        }
+
+    Chorus::Settings off;
+    off.mix = 0.0f;
+    off.feedback = 0.9f;
+    auto dry = with<Chorus> (off);
+    auto same = true;
+    for (int i = 0; i < second; ++i)
+        same = same && std::abs (dry.tick ({ burstAt (i), 0.0f }).left - burstAt (i)) < 1.0e-9f;
+    CHECK (same);
+}
+
+TEST_CASE ("Library: the tape flanger goes through zero, and Bounce swings past it again and again", "[library][chorus]")
+{
+    using rumination::Flanger;
+    // Still, crossed over and turned upside down: the two are the same sound, and nothing is left.
+    Flanger::Settings s;
+    s.depth = 0.0f;
+    s.flip = true;
+    auto gone = with<Flanger> (s);
+    CHECK (loudness (toneThrough (gone, 997.0, 0.5f)) < -100.0);
+    s.flip = false;
+    auto both = with<Flanger> (s);
+    CHECK (std::abs (inDb (partOf (toneThrough (both, 997.0, 0.5f), 997)) - (-6.02 + 3.01)) < 0.1);
+    s.mix = 0.0f;
+    auto dry = with<Flanger> (s);
+    auto same = true;
+    for (int i = 0; i < second; ++i)
+        same = same && std::abs (dry.tick ({ burstAt (i), 0.0f }).left - (i < Flanger::latencySamples ? 0.0f : burstAt (i - Flanger::latencySamples))) < 1.0e-9f;
+    CHECK (same);
+
+    // Swinging, it gets a millisecond in front and more than two behind.
+    Flanger::Settings swings;
+    swings.hz = 0.5f;
+    auto swinging = with<Flanger> (swings);
+    auto front = 0.0, behind = 0.0;
+    for (int i = 0; i < 4 * second; ++i)
+    {
+        swinging.tick ({});
+        front = std::min (front, swinging.apartMs());
+        behind = std::max (behind, swinging.apartMs());
+    }
+    CAPTURE (front, behind);
+    CHECK (front < -0.9);
+    CHECK (behind > 2.0);
+
+    // Most of the time its first notch is where it can be heard, under 5 kHz: more than 0.1 ms apart.
+    const auto heardFor = [] (int shape, float bounce) {
+        Flanger::Settings s2;
+        s2.shape = shape;
+        s2.hz = 0.5f;
+        s2.bounce = bounce;
+        auto flanger = with<Flanger> (s2);
+        auto heard = 0;
+        for (int i = 0; i < 6 * second; ++i)
+        {
+            flanger.tick ({});
+            if (i >= 2 * second)
+                heard += std::abs (flanger.apartMs()) > 0.1 ? 1 : 0;
+        }
+        return 100.0 * heard / (4.0 * second);
+    };
+    CAPTURE (heardFor (Flanger::swing, 0.0f), heardFor (Flanger::letGo, 0.0f), heardFor (Flanger::letGo, 0.7f));
+    CHECK (heardFor (Flanger::swing, 0.0f) > 85.0);
+    CHECK (heardFor (Flanger::letGo, 0.0f) > 60.0);
+    CHECK (heardFor (Flanger::letGo, 0.7f) > 80.0);
+
+    // Wide: what comes out of one sound in the middle is quite different on each side, and as loud on both.
+    for (const auto kind : { Flanger::tape, Flanger::jet })
+        for (const auto wide : { false, true })
+        {
+            Flanger::Settings s2;
+            s2.kind = kind;
+            s2.wide = wide;
+            s2.hz = 0.5f;
+            s2.feedback = 0.6f;
+            auto flanger = with<Flanger> (s2);
+            auto seed = 5u;
+            auto ll = 0.0, rr = 0.0, lr = 0.0;
+            for (int i = 0; i < 6 * second; ++i)
+            {
+                seed = seed * 1664525u + 1013904223u;
+                const auto x = 0.3f * (static_cast<float> (seed >> 8) / 8388608.0f - 1.0f);
+                const auto out = flanger.tick ({ x, x });
+                const auto l = static_cast<double> (out.left), r = static_cast<double> (out.right);
+                ll += l * l;
+                rr += r * r;
+                lr += l * r;
+            }
+            CAPTURE (kind, wide, lr / std::sqrt (ll * rr), 10.0 * std::log10 (ll / rr));
+            CHECK ((wide ? lr / std::sqrt (ll * rr) < 0.6 : lr / std::sqrt (ll * rr) > 0.999));
+            CHECK (std::abs (10.0 * std::log10 (ll / rr)) < 1.5);
+        }
+
+    // Let Go, once a bar at 120: pulled right back just before the bar line, let go on it. How often does it then cross?
+    const auto crossings = [] (float bounce) {
+        Flanger::Settings s2;
+        s2.shape = Flanger::letGo;
+        s2.every = rumination::Division::bar;
+        s2.bounce = bounce;
+        s2.bounceHz = 2.0f;   // a beat, at 120
+        auto flanger = with<Flanger> (s2);
+        rumination::Clock clock;
+        clock.prepare (rate);
+        clock.alone (120.0);
+        auto count = 0;
+        auto was = 0.0, before = 0.0;
+        for (int i = 0; i < 5 * second; ++i)
+        {
+            if (i % rumination::tickSamples == 0)
+            {
+                clock.block ({}, true);
+                flanger.time (clock.tick (rumination::tickSamples));
+            }
+            flanger.tick ({});
+            if (i == 4 * second - 500)
+                before = flanger.apartMs();
+            if (i > 4 * second && was * flanger.apartMs() < 0.0)
+                ++count;
+            was = flanger.apartMs();
+        }
+        return std::pair { before, count };
+    };
+    const auto [pulled, plain] = crossings (0.0f);
+    const auto [pulledToo, bounced] = crossings (0.8f);
+    CAPTURE (pulled, plain, pulledToo, bounced);
+    CHECK (pulled > 1.5);
+    CHECK (plain == 0);
+    CHECK (bounced >= 3);
+}
+
+TEST_CASE ("Library: the jet flanger rings, stays as loud, and neither flanger nor chorus ever breaks", "[library][chorus]")
+{
+    using rumination::Flanger;
+    const auto swept = [] (float feedback, bool flip) {
+        Flanger::Settings s;
+        s.kind = Flanger::jet;
+        s.depth = 0.0f;
+        s.feedback = feedback;
+        s.flip = flip;
+        auto flanger = with<Flanger> (s);
+        std::vector<double> at;
+        for (auto hz = 400.0; hz < 1300.0; hz += 5.0)
+            at.push_back (hz);
+        const auto levels = answerOf (flanger, at);
+        const auto top = std::max_element (levels.begin(), levels.end());
+        return std::pair { *top - *std::min_element (levels.begin(), levels.end()), at[static_cast<std::size_t> (top - levels.begin())] };
+    };
+    const auto [mild, mildAt] = swept (0.0f, false);
+    const auto [ringing, ringsAt] = swept (0.9f, false);
+    const auto [flipped, flippedAt] = swept (0.9f, true);
+    CAPTURE (mild, mildAt, ringing, ringsAt, flipped, flippedAt);
+    // Ringing or not, the notches go all the way down: they were 11 dB when the copy was set against what came in.
+    CHECK (ringing > 30.0);
+    CHECK (flipped > 30.0);
+    CHECK (std::abs (std::fmod (ringsAt / 422.6 + 0.5, 1.0) - 0.5) < 0.08);     // on the comb's teeth
+    CHECK (std::abs (std::fmod (flippedAt / 422.6, 1.0) - 0.5) < 0.08);         // and, turned over, between them
+
+    const auto loud = [] (float feedback) {
+        Flanger::Settings s;
+        s.kind = Flanger::jet;
+        s.hz = 1.0f;
+        s.feedback = feedback;
+        auto flanger = with<Flanger> (s);
+        std::vector<float> out;
+        for (int i = 0; i < 3 * second; ++i)
+        {
+            auto in = 0.0;
+            for (int k = 1; k <= 30; ++k)
+                in += 0.2 * std::sin (6.283185307179586 * 110.0 * k * i / rate) / k;
+            const auto x = flanger.tick ({ static_cast<float> (in), 0.0f }).left;
+            if (i >= second)
+                out.push_back (x);
+        }
+        return loudness (out);
+    };
+    CAPTURE (loud (0.0f), loud (0.6f), loud (0.95f));
+    CHECK (std::abs (loud (0.6f) - loud (0.0f)) < 4.0);
+    CHECK (std::abs (loud (0.95f) - loud (0.0f)) < 6.0);
+
+    for (const auto atRate : { 44100.0, 48000.0, 96000.0 })
+    {
+        auto flanger = with<Flanger> ({}, atRate);
+        auto chorus = with<rumination::Chorus> ({}, atRate);
+        rumination::Clock clock;
+        clock.prepare (atRate);
+        Heard first, second2;
+        for (int i = 0; i < static_cast<int> (atRate) * 6; ++i)
+        {
+            if (i % 4000 == 0)
+            {
+                const auto n = i / 4000;
+                const auto k = [n] (int m) { return static_cast<float> (n % m) / static_cast<float> (m - 1); };
+                clock.alone (60.0 + 140.0 * static_cast<double> (k (3)));
+                flanger.set ({ (n / 3) % 2, 0.02f + 9.98f * k (2), k (3), k (4), 0.97f * k (3), n % 5 < 2, k (3), k (4), n % 17 - 1, n % 3, k (4), 2.0f * k (3) - 1.0f, n % 4 < 2, 0.4f + 5.6f * k (3) });
+                chorus.set ({ 0.05f + 7.95f * k (2), 60.0f * k (4), k (3), k (4), 1.0f + 29.0f * k (3), 1 + n % 4, 0.9f * k (3), k (5), k (3), n % 17 - 1 });
+            }
+            if (i % rumination::tickSamples == 0)
+            {
+                clock.block ({}, true);
+                const auto now = clock.tick (rumination::tickSamples);
+                flanger.time (now);
+                chorus.time (now);
+            }
+            const auto in = 0.9f * static_cast<float> (std::sin (6.283185307179586 * 110.0 * i / atRate));
+            first.add (flanger.tick ({ in, -in }));
+            second2.add (chorus.tick ({ in, -in }));
+        }
+        CAPTURE (atRate, first.peak, second2.peak);
+        CHECK (first.sensible);
+        CHECK (second2.sensible);
+        CHECK (first.peak < 4.0f);
+        CHECK (second2.peak < 4.0f);
+    }
+}
+
 // Not run with the rest: Tests "[.load]" prints how much of a core each part from Noise Engine takes on this machine.
 TEST_CASE ("Library: how heavy the parts are", "[.load]")
 {
@@ -1354,6 +1660,17 @@ TEST_CASE ("Library: how heavy the parts are", "[.load]")
     weigh ("Compressor", compressor);
     auto limiter = with<rumination::Limiter> ({ 12.0f, -1.0f, 0.1f });
     weigh ("Limiter", limiter);
+    rumination::Chorus::Settings four;
+    four.voices = 4;
+    auto chorus = with<rumination::Chorus> (four);
+    weigh ("Chorus, 4 voices", chorus);
+    auto flanger = with<rumination::Flanger> ({});
+    weigh ("Flanger, Tape", flanger);
+    rumination::Flanger::Settings jet;
+    jet.kind = rumination::Flanger::jet;
+    jet.feedback = 0.8f;
+    auto jets = with<rumination::Flanger> (jet);
+    weigh ("Flanger, Jet", jets);
 }
 
 TEST_CASE ("Library: a spectrum left alone gives the sound back, its size late", "[library]")
