@@ -1,13 +1,13 @@
-==> test-host 2bab20e, 26 Dec 17:16
+==> test-host b819e93, 26 Dec 17:29
 ==> Building the test host
-Previous HEAD position was 69076d7 Library: Isolator, Compressor and Limiter [skip ci]
-HEAD is now at 2bab20e Library: Chorus and Flanger [skip ci]
+Previous HEAD position was 2bab20e Library: Chorus and Flanger [skip ci]
+HEAD is now at b819e93 Library: sketches load from two small branches, and each effect's load is printed with the tests [skip ci]
 -- Configuring juceaide
 -- Building juceaide
 -- Exporting juceaide
 -- Testing juceaide
 -- Finished setting up juceaide
--- Configuring done (0.6s)
+-- Configuring done (0.4s)
 -- Generating done (0.0s)
 -- Build files have been written to: ~/src/open-starter-auto/Builds/play-test
 [0/2] Re-checking globbed directories...
@@ -36,7 +36,7 @@ PROVED  expect nothing between beats: hears one 28 dB under the tone
           sound between beats, up to -34 dB of them, at bar 1 beat 4 (1.480 s)
 ALL PROVED
 ==> Playing Bad Channel as installed
-Bad Channel 0.1.1, AudioUnit, 26 Dec 2026 5:16:47pm
+Bad Channel 0.1.1, AudioUnit, 26 Dec 2026 5:29:18pm
       Every plugin: opens, and drums come through
 PASS  Every plugin: opens, and drums come through
       Every plugin: any sample rate and block size
@@ -57,7 +57,7 @@ PASS  Every plugin: a project loaded while it is playing
 
 6 passed, 1 failed
 ==> Playing ForeHead Looper as installed
-ForeHead Looper 1.2.1, AudioUnit, 26 Dec 2026 5:16:54pm
+ForeHead Looper 1.2.1, AudioUnit, 26 Dec 2026 5:29:25pm
       Every plugin: opens, and drums come through
 PASS  Every plugin: opens, and drums come through
       Every plugin: any sample rate and block size
@@ -77,7 +77,7 @@ PASS  Every plugin: a project loaded while it is playing
 
 7 passed, 0 failed
 ==> Playing Hold Music as installed
-Hold Music 0.1.1, AudioUnit, 26 Dec 2026 5:17:03pm
+Hold Music 0.1.1, AudioUnit, 26 Dec 2026 5:29:34pm
       Every plugin: opens, and drums come through
 PASS  Every plugin: opens, and drums come through
       Every plugin: any sample rate and block size
@@ -98,7 +98,7 @@ PASS  Every plugin: a project loaded while it is playing
 
 6 passed, 1 failed
 ==> Playing MelodyMKR as installed
-MelodyMKR 0.1.0, AudioUnit, 26 Dec 2026 5:17:16pm
+MelodyMKR 0.1.0, AudioUnit, 26 Dec 2026 5:29:47pm
       Every plugin: opens, and drums come through
 PASS  Every plugin: opens, and drums come through
       Every plugin: any sample rate and block size
@@ -118,7 +118,7 @@ PASS  Every plugin: a project loaded while it is playing
 
 7 passed, 0 failed
 ==> Playing Sine of Our Times as installed
-Sine of Our Times 0.2.0, AudioUnit, 26 Dec 2026 5:17:23pm
+Sine of Our Times 0.2.0, AudioUnit, 26 Dec 2026 5:29:55pm
       Every plugin: opens, and drums come through
 PASS  Every plugin: opens, and drums come through
       Every plugin: any sample rate and block size
@@ -138,7 +138,7 @@ PASS  Every plugin: a project loaded while it is playing
 
 7 passed, 0 failed
 ==> Playing Sloth No More as installed
-Sloth No More 0.1.1, AudioUnit, 26 Dec 2026 5:17:33pm
+Sloth No More 0.1.1, AudioUnit, 26 Dec 2026 5:30:06pm
       Every plugin: opens, and drums come through
 PASS  Every plugin: opens, and drums come through
       Every plugin: any sample rate and block size
@@ -158,7 +158,7 @@ PASS  Every plugin: a project loaded while it is playing
 
 7 passed, 0 failed
 ==> Playing Spectral Five as installed
-Spectral Five 0.2.1, AudioUnit, 26 Dec 2026 5:17:41pm
+Spectral Five 0.2.1, AudioUnit, 26 Dec 2026 5:30:14pm
       Every plugin: opens, and drums come through
 PASS  Every plugin: opens, and drums come through
       Every plugin: any sample rate and block size
@@ -178,4 +178,4 @@ PASS  Every plugin: a project loaded while it is playing
         note: turned off: nothing; the project is 1 KB
 
 6 passed, 1 failed
-==> ALL PASSED: 2bab20e Library: Chorus and Flanger [skip ci]
+==> ALL PASSED: b819e93 Library: sketches load from two small branches, and each effect's load is printed with the tests [skip ci]
