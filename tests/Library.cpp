@@ -1174,6 +1174,105 @@ TEST_CASE ("Library: nothing passes the limiter's ceiling, between the samples e
     CHECK (inDb (partOf (bass, 150) / partOf (bass, 50)) < -30.0);
 }
 
+TEST_CASE ("Library: every compressor knob does what it says, in dB", "[library][dynamics]")
+{
+    using rumination::Compressor;
+    const auto amp = [] (double db) { return static_cast<float> (std::pow (10.0, db / 20.0)); };
+    Compressor::Settings plain;
+    plain.threshold = -20.0f;
+    plain.knee = 0.0f;
+    plain.autoRelease = false;
+    plain.autoMakeup = false;
+
+    // Knee: from half of it under the threshold to half of it over, a curve; past that, the straight line.
+    for (const auto knee : { 0.0, 6.0, 12.0, 24.0 })
+        for (const auto over : { -13.0, -6.0, -3.0, 0.0, 3.0, 6.0, 13.0 })
+        {
+            auto s = plain;
+            s.knee = static_cast<float> (knee);
+            auto compressor = with<Compressor> (s);
+            toneThrough (compressor, 1000.0, amp (-20.0 + over));
+            const auto into = over + 0.5 * knee;
+            const auto due = 0.75 * (over <= -0.5 * knee ? 0.0 : over >= 0.5 * knee ? over : into * into / (2.0 * knee));
+            CAPTURE (knee, over, due, compressor.reduction());
+            CHECK (std::abs (compressor.reduction() - due) < 0.1);
+        }
+
+    // 0 dB in, 15 dB down.
+    const auto levelWith = [&] (auto change) {
+        auto s = plain;
+        change (s);
+        auto compressor = with<Compressor> (s);
+        return inDb (partOf (toneThrough (compressor, 1000.0, 1.0f), 1000));
+    };
+    CHECK (std::abs (levelWith ([] (auto&) {}) + 15.0) < 0.2);
+    CHECK (std::abs (levelWith ([] (auto& s) { s.makeup = 6.0f; }) + 9.0) < 0.2);
+    CHECK (std::abs (levelWith ([] (auto& s) { s.mix = 0.5f; }) - inDb (0.5 + 0.5 * 0.17783)) < 0.2);
+
+    // Listen Cut: at 200 Hz a loud 50 Hz no longer sets it off, and 1 kHz still does.
+    auto deaf = plain;
+    deaf.cutHz = 200.0f;
+    auto low = with<Compressor> (deaf), mid = with<Compressor> (deaf), all = with<Compressor> (plain);
+    toneThrough (low, 50.0, 1.0f);
+    toneThrough (mid, 1000.0, 1.0f);
+    toneThrough (all, 50.0, 1.0f);
+    CAPTURE (low.reduction(), mid.reduction(), all.reduction());
+    CHECK (low.reduction() < 0.1);
+    CHECK (std::abs (mid.reduction() - 15.0) < 0.3);
+    CHECK (std::abs (all.reduction() - 15.0) < 0.3);
+
+    // Match: as loud as it came, once it has had time.
+    auto matched = plain;
+    matched.autoMakeup = true;
+    auto match = with<Compressor> (matched);
+    for (int k = 0; k < 4; ++k)
+        toneThrough (match, 1000.0, 0.5f);
+    CHECK (std::abs (inDb (partOf (toneThrough (match, 1000.0, 0.5f), 1000)) + 6.02) < 0.3);
+}
+
+TEST_CASE ("Library: every limiter knob does what it says, in dB", "[library][dynamics]")
+{
+    using rumination::Limiter;
+    // Push is plain gain until it meets the ceiling.
+    for (const auto push : { 0.0f, 6.0f, 12.0f, 24.0f })
+    {
+        auto limiter = with<Limiter> ({ push, -1.0f, 0.1f });
+        const auto out = inDb (partOf (toneThrough (limiter, 1000.0, 0.01f), 1000));
+        CAPTURE (push, out);
+        CHECK (std::abs (out - (-40.0 + static_cast<double> (push))) < 0.05);
+    }
+    // Pushed far over, it sits at the ceiling, wherever that is.
+    for (const auto ceiling : { -12.0f, -6.0f, -3.0f, -1.0f, 0.0f })
+    {
+        auto limiter = with<Limiter> ({ 24.0f, ceiling, 0.1f });
+        const auto out = toneThrough (limiter, 1000.0, 0.7f);
+        auto most = 0.0f;
+        for (const auto v : out)
+            most = std::max (most, std::abs (v));
+        const auto top = inDb (static_cast<double> (most));
+        CAPTURE (ceiling, top);
+        CHECK (top <= static_cast<double> (ceiling) + 0.001);
+        CHECK (top > static_cast<double> (ceiling) - 0.2);
+    }
+    // Release: how long until 63% of what was turned down is back.
+    for (const auto release : { 0.05f, 0.2f, 1.0f })
+    {
+        auto limiter = with<Limiter> ({ 0.0f, -12.0f, release });
+        toneThrough (limiter, 1000.0, 1.0f);
+        const auto gain = [&] { return std::pow (10.0, -limiter.reduction() / 20.0); };
+        const auto from = gain();
+        auto took = -1.0;
+        for (int i = 0; i < 4 * second && took < 0.0; ++i)
+        {
+            limiter.tick ({});
+            if (gain() > from + 0.632 * (1.0 - from))
+                took = i / rate;
+        }
+        CAPTURE (release, took);
+        CHECK (std::abs (took - static_cast<double> (release)) < 0.015 + 0.02 * static_cast<double> (release));
+    }
+}
+
 TEST_CASE ("Library: the isolator, compressor and limiter never break, whatever is thrown at them", "[library][dynamics]")
 {
     for (const auto atRate : { 44100.0, 96000.0 })
