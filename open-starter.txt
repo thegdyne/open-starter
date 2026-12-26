@@ -1,6 +1,6 @@
-==> open-starter 0563ba7, 26 Dec 23:41
-Previous HEAD position was 741256d Changelog: the envelope and the follower
-HEAD is now at 0563ba7 RiseFall's test: no exact comparison
+==> open-starter 984108e, 26 Dec 23:45
+Previous HEAD position was 0563ba7 RiseFall's test: no exact comparison
+HEAD is now at 984108e Envelope.h goes: RiseFall.h and LevelFollower.h do both its jobs
 ==> Building the library's unit tests
 -- Version: 0.2.0
 -- CMake version: 4.5.1
@@ -23,33 +23,33 @@ HEAD is now at 0563ba7 RiseFall's test: no exact comparison
 -- Setting "Always split block" to OFF
 -- Setting "Use JUCE parameter ranges" to OFF
 -- Copy After Build
--- Configuring done (1.9s)
+-- Configuring done (1.8s)
 -- Generating done (0.2s)
 -- Build files have been written to: ~/src/open-starter-next-auto/Builds/local
 [0/2] Re-checking globbed directories...
-[1/4] Building CXX object CMakeFiles/Tests.dir/tests/RiseFall.cpp.o
+[1/4] Building CXX object CMakeFiles/Tests.dir/tests/PlainModulation.cpp.o
 [2/4] Building CXX object CMakeFiles/Tests.dir/source/PluginEditor.cpp.o
 [3/4] Linking CXX executable Tests
 ==> Unit tests
-Randomness seeded to: 1799716023
-LOAD Heat, Tape            2.51% of a core
-LOAD Heat, Tube            6.03% of a core
-LOAD Heat, Crunch          1.99% of a core
-LOAD Heat, Fuzz            1.88% of a core
-LOAD Fold                  1.87% of a core
-LOAD Crush                 0.12% of a core
-LOAD Tape Echo             2.11% of a core
-LOAD Tape Echo, Spring     7.89% of a core
-LOAD Filter                2.56% of a core
-LOAD Dual Filter           6.90% of a core
-LOAD Isolator              0.15% of a core
-LOAD Compressor            0.12% of a core
-LOAD Limiter               0.12% of a core
-LOAD Chorus, 4 voices      1.19% of a core
-LOAD Flanger, Tape         0.68% of a core
-LOAD Flanger, Jet          0.95% of a core
+Randomness seeded to: 3083424057
+LOAD Heat, Tape            1.56% of a core
+LOAD Heat, Tube            2.44% of a core
+LOAD Heat, Crunch          1.26% of a core
+LOAD Heat, Fuzz            1.29% of a core
+LOAD Fold                  1.29% of a core
+LOAD Crush                 0.08% of a core
+LOAD Tape Echo             1.53% of a core
+LOAD Tape Echo, Spring     6.26% of a core
+LOAD Filter                2.04% of a core
+LOAD Dual Filter           5.48% of a core
+LOAD Isolator              0.13% of a core
+LOAD Compressor            0.11% of a core
+LOAD Limiter               0.10% of a core
+LOAD Chorus, 4 voices      0.99% of a core
+LOAD Flanger, Tape         0.55% of a core
+LOAD Flanger, Jet          0.77% of a core
 LOAD Matrix Mixer          0.11% of a core
 ===============================================================================
-All tests passed (881981 assertions in 240 test cases)
+All tests passed (881972 assertions in 238 test cases)
 
-==> ALL PASSED: 0563ba7 RiseFall's test: no exact comparison
+==> ALL PASSED: 984108e Envelope.h goes: RiseFall.h and LevelFollower.h do both its jobs
