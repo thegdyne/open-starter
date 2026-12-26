@@ -1,0 +1,228 @@
+// The matrix mixer (source/library/rumination-lab/sound/MatrixMixer.h) on its own, with parts so plain that every number is known.
+
+#include "../source/library/rumination-lab/sound/MatrixMixer.h"
+#include <algorithm>
+#include <array>
+#include <catch2/catch_test_macros.hpp>
+#include <chrono>
+#include <cmath>
+#include <cstddef>
+#include <cstdio>
+#include <limits>
+
+namespace
+{
+enum Source : std::size_t { fromInput, fromA, fromB, soundCount, fromDrift = soundCount, sourceCount };
+enum Target : std::size_t { toOutput, toA, toB, toDial, targetCount };
+constexpr std::array<rumination::Travel, targetCount> travels { {
+    { 0.0, 1.0, 1.0, 0.0, 1.0, 0.0, 1.0 },
+    { 0.0, 1.0, 1.0, 0.0, 1.0, 0.0, 1.0 },
+    { 0.0, 1.0, 1.0, 0.0, 1.0, 0.0, 1.0 },
+    { 0.0, 1.0, 1.0, 0.0, 0.5, 0.0, 1.0 } } };
+using Mixer = rumination::MatrixMixer<sourceCount, targetCount, soundCount>;
+using Signals = std::array<rumination::Signal, sourceCount>;
+constexpr double rate = 48000.0;
+
+Mixer::Settings opening()
+{
+    Mixer::Settings s;
+    s.set = { 1.0, 1.0, 1.0, 0.4 };
+    s.sources = { fromInput, fromA, fromB, fromDrift };
+    s.targets = { toOutput, toA, toB, toDial };
+    return s;
+}
+
+// The mixer with an effect at A and another at B: each gives back what goes in, times its gain.
+struct Rig
+{
+    Mixer mixer { travels };
+    Mixer::Settings settings = opening();
+    double drift = 0.0;
+    float gainA = 1.0f, gainB = 1.0f;
+    int at = 0;
+
+    Rig() { mixer.prepare (rate); }
+
+    float tick (float in)
+    {
+        if (at++ % rumination::tickSamples == 0)
+        {
+            Signals signals {};
+            signals[fromDrift].now = drift;
+            mixer.control (settings, signals);
+        }
+        mixer.arrives (fromInput, { in, in });
+        const auto& into = mixer.mix();
+        const auto a = into[toA], b = into[toB];
+        const auto out = Mixer::ceiling (into[toOutput]);
+        mixer.returns (fromA, { gainA * a.left, gainA * a.right });
+        mixer.returns (fromB, { gainB * b.left, gainB * b.right });
+        return out.left;
+    }
+
+    // The loudest it gets over this long, of a sine at this level.
+    float loudest (double seconds, float level)
+    {
+        auto most = 0.0f;
+        for (int i = 0; i < static_cast<int> (seconds * rate); ++i)
+            most = std::max (most, std::abs (tick (level * std::sin (0.1f * static_cast<float> (at % 62832)))));
+        return most;
+    }
+};
+
+bool close (double a, double b, double by) { return std::abs (a - b) < by; }
+}
+
+TEST_CASE ("MatrixMixer: silent with its knobs at 0, and a sound goes through as far as its knob is turned", "[library][mixer]")
+{
+    Rig rig;
+    CHECK (rig.loudest (0.5, 0.5f) <= 0.0f);
+
+    rig.settings.sends[0][0] = 0.5;
+    rig.loudest (0.3, 0.5f);
+    CHECK (close (static_cast<double> (rig.loudest (0.3, 0.5f)), 0.25, 0.002));
+
+    // The way in's own level is over all that goes there.
+    rig.settings.set[toOutput] = 0.5;
+    rig.loudest (0.3, 0.5f);
+    CHECK (close (static_cast<double> (rig.loudest (0.3, 0.5f)), 0.125, 0.002));
+    CHECK (close (rig.mixer.value (toDial), 0.4, 1.0e-9));
+}
+
+TEST_CASE ("MatrixMixer: any column can follow any sound and any row go to any way in", "[library][mixer]")
+{
+    Rig rig;
+    rig.gainB = 0.5f;
+    rig.settings.sources = { fromDrift, fromB, fromInput, fromA };
+    rig.settings.targets = { toDial, toB, toOutput, toA };
+    rig.settings.sends[2][1] = 1.0;   // the input into B
+    rig.settings.sends[1][2] = 1.0;   // B into the output
+    rig.loudest (0.5, 0.5f);
+    CHECK (close (static_cast<double> (rig.loudest (0.3, 0.5f)), 0.25, 0.003));
+
+    // The same sound into the same place twice adds up, to 1 at most.
+    rig.settings.sources = { fromInput, fromInput, fromInput, fromA };
+    rig.settings.targets = { toOutput, toOutput, toDial, toA };
+    rig.settings.sends = {};
+    rig.settings.sends[0][0] = rig.settings.sends[1][1] = 0.3;
+    rig.loudest (0.5, 0.5f);
+    CHECK (close (static_cast<double> (rig.loudest (0.3, 0.5f)), 0.3, 0.003));
+    rig.settings.sends[0][0] = rig.settings.sends[1][1] = 0.9;
+    rig.loudest (0.3, 0.5f);
+    CHECK (close (static_cast<double> (rig.loudest (0.3, 0.5f)), 0.5, 0.003));
+}
+
+TEST_CASE ("MatrixMixer: a movement into a way in moves its level, and into a control moves that", "[library][mixer]")
+{
+    Rig rig;
+    rig.settings.sends[0][0] = 1.0;
+    rig.settings.sends[3][0] = 0.5;
+    rig.settings.sends[3][3] = 1.0;
+    rig.drift = -1.0;
+    rig.loudest (0.3, 0.5f);
+    CHECK (close (static_cast<double> (rig.loudest (0.3, 0.5f)), 0.25, 0.003));
+    CHECK (close (rig.mixer.value (toDial), 0.0, 1.0e-9));
+    rig.drift = 1.0;
+    rig.loudest (0.3, 0.5f);
+    CHECK (close (static_cast<double> (rig.loudest (0.3, 0.5f)), 0.5, 0.003));
+    CHECK (close (rig.mixer.value (toDial), 0.9, 1.0e-9));
+}
+
+TEST_CASE ("MatrixMixer: a sound moves a control by how loud it is, the same from two columns", "[library][mixer]")
+{
+    Rig rig;
+    rig.settings.sources = { fromInput, fromInput, fromB, fromDrift };
+    rig.settings.sends[0][3] = 1.0;
+    rig.loudest (0.5, 0.0f);
+    CHECK (close (rig.mixer.value (toDial), 0.4, 1.0e-9));
+    rig.loudest (0.5, 0.5f);   // -6 dB is all the way up
+    CHECK (rig.mixer.value (toDial) > 0.88);
+    CHECK (close (rig.mixer.sending()[0], rig.mixer.sending()[1], 1.0e-12));
+    CHECK (rig.loudest (0.1, 0.5f) <= 0.0f);   // it moves it, and isn't heard
+}
+
+TEST_CASE ("MatrixMixer: effects hear each other one sample later, so a loop has no block of delay", "[library][mixer]")
+{
+    Rig rig;
+    rig.settings.sends[0][1] = 1.0;   // in > A > B > out
+    rig.settings.sends[1][2] = 1.0;
+    rig.settings.sends[2][0] = 1.0;
+    rig.loudest (0.5, 0.0f);
+    std::array<float, 8> heard {};
+    for (std::size_t i = 0; i < heard.size(); ++i)
+        heard[i] = rig.tick (i == 0 ? 0.5f : 0.0f);
+    CHECK (std::abs (heard[0]) + std::abs (heard[1]) < 1.0e-6f);
+    CHECK (close (static_cast<double> (heard[2]), 0.5, 0.003));
+}
+
+TEST_CASE ("MatrixMixer: with every knob up and effects that double, it stays under 1 and in the middle", "[library][mixer]")
+{
+    Rig rig;
+    rig.gainA = rig.gainB = 2.0f;
+    for (auto& column : rig.settings.sends)
+        column.fill (1.0);
+    auto most = 0.0f;
+    auto sum = 0.0;
+    constexpr int length = 5 * 48000;
+    for (int i = 0; i < length; ++i)
+    {
+        const auto out = rig.tick (0.9f * std::sin (0.05f * static_cast<float> (i % 125664)) + 0.1f);
+        REQUIRE (std::isfinite (out));
+        most = std::max (most, std::abs (out));
+        sum += static_cast<double> (out);
+    }
+    CHECK (most <= 1.0f);
+    CHECK (std::abs (sum / length) < 0.15);
+}
+
+TEST_CASE ("MatrixMixer: a bad number from an effect or outside doesn't stay", "[library][mixer]")
+{
+    Rig rig;
+    for (auto& column : rig.settings.sends)
+        column.fill (0.4);
+    rig.loudest (0.2, 0.3f);
+    const auto bad = std::numeric_limits<float>::quiet_NaN();
+    rig.gainA = bad;
+    rig.tick (bad);
+    rig.tick (std::numeric_limits<float>::infinity());
+    rig.gainA = 1.0f;
+    for (int i = 0; i < 4800; ++i)
+        REQUIRE (std::isfinite (rig.tick (0.1f)));
+    CHECK (rig.loudest (0.2, 0.3f) > 0.05f);
+}
+
+TEST_CASE ("MatrixMixer: patching it while it plays doesn't click", "[library][mixer]")
+{
+    Rig rig;
+    rig.settings.sends[0][0] = 1.0;
+    rig.loudest (0.3, 0.0f);
+    auto was = 0.0f, jump = 0.0f;
+    for (int i = 0; i < 48000; ++i)
+    {
+        if (i == 12000)
+            rig.settings.sources[0] = fromDrift;
+        if (i == 24000)
+            rig.settings.sources[0] = fromInput;
+        if (i == 36000)
+            rig.settings.targets[0] = toDial;
+        const auto out = rig.tick (0.5f);   // a steady level, so any step is the mixer's
+        if (i > 0)
+            jump = std::max (jump, std::abs (out - was));
+        was = out;
+    }
+    CHECK (jump < 0.003f);
+}
+
+TEST_CASE ("MatrixMixer: how heavy it is", "[library][load]")
+{
+    Rig rig;
+    for (auto& column : rig.settings.sends)
+        column.fill (0.3);
+    constexpr int seconds = 4;
+    const auto from = std::chrono::steady_clock::now();
+    const auto most = rig.loudest (seconds, 0.3f);
+    const auto took = std::chrono::duration<double> (std::chrono::steady_clock::now() - from).count();
+    std::printf ("LOAD %-20s %5.2f%% of a core\n", "Matrix Mixer", 100.0 * took / seconds);
+    CHECK (most > 0.0f);
+    CHECK (took < 0.25 * seconds);
+}

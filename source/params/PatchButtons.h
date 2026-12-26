@@ -11,7 +11,8 @@
 //
 //   - Reset puts every knob in the grid, what its columns and rows are patched to, and Coupling back where they start.
 //   - Example does the same, then sets the knobs to a pattern to start from. It leaves Coupling, unless it is nearly at 0.
-//   - A column's button steps it to the next source.
+//   - A column's button steps it to the next source. In a matrix mixer (sound/MatrixMixer.h), a knob that then passes sound where
+//     it moved a control, or the other way round, goes back to 0. Give its soundCount as .sounds.
 // A row's button needs the window open: it waits for the control the row should move, which is the page's to see.
 //
 // In the capsule, with 4 columns and 5 rows:
@@ -44,6 +45,7 @@ struct Patch
     const BoolParameter* example = nullptr;
     std::array<std::array<float, rows>, columns> pattern {};
     const FloatParameter* coupling = nullptr;
+    int sounds = 0;   // how many of the first sources and targets carry sound
 
     template <typename Get>
     static int indexOf (Get&& get, const SteppedParameter& choice) noexcept
@@ -80,6 +82,7 @@ public:
     {
         std::array<bool, columns> next {};
         std::array<int, columns> sources {};
+        std::array<int, rows> targets {};
         bool reset = false, example = false, couplingLow = false;
     };
 
@@ -94,6 +97,8 @@ public:
             down.next[column] = get (*list.nextSource[column]) >= 0.5f;
             down.sources[column] = Patch<columns, rows>::indexOf (get, *list.sources[column]);
         }
+        for (std::size_t row = 0; row < rows; ++row)
+            down.targets[row] = Patch<columns, rows>::indexOf (get, *list.targets[row]);
         down.reset = list.reset != nullptr && get (*list.reset) >= 0.5f;
         down.example = list.example != nullptr && get (*list.example) >= 0.5f;
         down.couplingLow = list.coupling != nullptr && get (*list.coupling) < Patch<columns, rows>::between (*list.coupling, 0.05f);
@@ -145,6 +150,10 @@ public:
             {
                 stepNext[column] = false;
                 out (*list.sources[column], static_cast<float> (stepTo[column]));
+                if ((stepTo[column] < list.sounds) != (held.sources[column] < list.sounds))
+                    for (std::size_t row = 0; row < rows; ++row)
+                        if (held.targets[row] < list.sounds)
+                            out (*list.knobs[column][row], list.knobs[column][row]->minimum);
             }
     }
 

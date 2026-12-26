@@ -329,6 +329,20 @@ Lab.sketch = (() => {
         out.kick = () => wasm.sloths_kick(self);
         return out;
       },
+      // matrix-mixer.html's sound (matrix-mixer.h). settings: its sends a column at a time, sources, targets, controls, type and freeze.
+      matrixMixer() {
+        const self = wasm.mixer_new(sampleRate), out = pair();
+        out.run = (input, settings) => {
+          settings.forEach((x, i) => { at(5)[i] = number(x); });
+          at(0).set(input.left); at(1).set(input.right);
+          wasm.mixer_run(self, 128);
+          out.left.set(at(2)); out.right.set(at(3));
+          const v = at(5);
+          [out.loud, out.turned, out.places, out.wander] = [[...v.subarray(0, 4)], [...v.subarray(4, 8)], [...v.subarray(8, 21)], v[21]];
+          return out;
+        };
+        return out;
+      },
       breakup: () => new Block("breakup", { ms: 500 }),
       // The standard modulation: every control with an attenuverter (Lab.withMods), moved by one Lorenz,
       // each a different phase of it. const m = s.mod.run(c, speed 0.001-4, on); then m.value.time is where

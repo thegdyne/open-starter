@@ -74,6 +74,7 @@ Header-only C++, namespace `rumination`. Each has `prepare (sampleRate)` and can
 | `Rossler.h` | A smooth chaotic modulation source: one loop, no jumps between wings |
 | `Modulation.h` | The standard modulation: one source (Lorenz by default) as a plane, each modulated control at its own phase of it, through its attenuverter, in its own travel. `Targets<N>` does a capsule's list |
 | `PatchGrid.h` | The patchable modulation grid: any column follows any source, any row moves any target. `Rises` and `Steps` are for a target that is hit or switched. See The patchable grid below |
+| `MatrixMixer.h` | A matrix mixer whose ins and outs can be changed, for sound and movement at once. Any effect can feed any other, or itself. See The matrix mixer below |
 | `Input.h` | The standard input stage: level in dB and Mute, smoothed, bad samples cleaned out, peaks for the meter |
 | `Breath.h` | Lungs and the pressure they make: they empty as they are blown, and breaths are taken between notes. For anything blown |
 | `Reed.h` | An exciter: a moving reed with the tongue, its bite as it catches, and a slipping lip. A duduk's, or with other numbers a clarinet's |
@@ -265,6 +266,29 @@ The rules, all from Gareth playing it:
 A pushed target stops at the end of its `Travel`; it doesn't turn back, as the standard modulation does.
 
 Sine of Our Times still has its own copy, from before this one.
+
+## The matrix mixer
+
+The patchable grid with sound able to go through it as well: `sound/MatrixMixer.h`, with the grid's own panel and buttons.
+`sketch/matrix-mixer.html` is it to play, and `sketch/matrix-mixer.h` the example of using it. What a knob does follows from
+what its column and row are patched to:
+
+| Column | Row | The knob is |
+|---|---|---|
+| A sound | A sound's way in, or the output | How much of it goes in |
+| A sound | Any other control | How far it moves it, by how loud it is |
+| A movement | A sound's way in | How far it moves that way in's level |
+| A movement | Any other control | How far it moves it |
+
+The rules, from Gareth playing it:
+- 4 x 4, and no bigger. More is too much to follow, and too much for a controller: 16 knobs are the UC4's two banks of eight.
+- It loads with the input into the output at 50% and every other knob at 0 (`starts`). You build the rest.
+- A column is patched by pressing its name, then anywhere on the source's own pane, which lights.
+- A knob that changes from sound to movement, or back, goes to 0.
+- Orange lines carry sound, blue ones movement.
+- A control that does nothing for want of a patch says what to turn up.
+
+A sound can't yet move a control at audio speed.
 
 ## Trying an idea (`sketch/`)
 
