@@ -4,6 +4,7 @@
 #include "../source/library/rumination-lab/sound/Breakup.h"
 #include "../source/library/rumination-lab/sound/Buffer.h"
 #include "../source/library/rumination-lab/sound/Capacitors.h"
+#include "../source/library/rumination-lab/sound/Crush.h"
 #include "../source/library/rumination-lab/sound/Deck.h"
 #include "../source/library/rumination-lab/sound/Drive.h"
 #include "../source/library/rumination-lab/sound/Echo.h"
@@ -22,6 +23,7 @@
 #include "../source/library/rumination-lab/sound/Spaces.h"
 #include "../source/library/rumination-lab/sound/Slip.h"
 #include "../source/library/rumination-lab/sound/SpectralNodes.h"
+#include "../source/library/rumination-lab/sound/TapeEcho.h"
 #include "../source/library/rumination-lab/sound/Window.h"
 #include "engine/DryDelay.h"
 #include <algorithm>
@@ -493,6 +495,191 @@ TEST_CASE ("Library: heat and fold stay in bounds and don't click, whatever is m
         INFO ("circuit " << k << " left " << left);
         CHECK (left < 0.0001f);
     }
+}
+
+TEST_CASE ("Library: crush at 4 bits is the Gloop's, sample for sample", "[library][crush]")
+{
+    // The Gloop firmware's core/Crush.h, as Gareth settled it on 26 Dec 2026. That sound stays.
+    const auto convert = [] (float x) {
+        const auto a = std::abs (x), top = a < 0.7f ? a : 0.7f + 0.3f * std::tanh ((a - 0.7f) / 0.3f);
+        const auto code = std::floor (std::log1p (8.0f * top) / std::log1p (8.0f) * 7.0f + 0.5f) / 7.0f;
+        return std::copysign ((std::pow (9.0f, code) - 1.0f) / 8.0f, x);
+    };
+    for (const auto hz : { 500.0f, 3000.0f, 11025.0f, 44100.0f })
+    {
+        rumination::Crush crush;
+        crush.set ({ hz });
+        crush.prepare (rate);
+        const auto step = std::min (1.0, static_cast<double> (hz) / rate);
+        auto phase = 0.0;
+        auto last = 0.0f, held = 0.0f, furthest = 0.0f;
+        for (int i = 0; i < second / 5; ++i)
+        {
+            const auto in = burstAt (i);
+            phase += step;
+            const auto due = phase >= 1.0;
+            if (due)
+                phase -= 1.0;
+            const auto since = due ? static_cast<float> (phase / step) : 0.0f;
+            auto out = held;
+            if (due)
+            {
+                const auto now = convert (2.8f * (in + (last - in) * since));
+                out = held + (now - held) * since;
+                held = now;
+            }
+            last = in;
+            furthest = std::max (furthest, std::abs (crush.tick ({ in, in }).left - out / 2.8f));
+        }
+        INFO ("rate " << hz);
+        CHECK (furthest < 0.000001f);
+    }
+}
+
+TEST_CASE ("Library: crush is heard at every setting, quiet or loud, and is the sound as it came at Mix 0", "[library][crush]")
+{
+    const auto play = [] (rumination::Crush::Settings s, float level) {
+        rumination::Crush crush;
+        crush.set (s);
+        crush.prepare (rate);
+        return loudness (toneThrough (crush, 220.0, level));
+    };
+    // Noise Engine's went silent at the full rate, and at 2 bits lost anything under -18 dB.
+    for (const auto hz : { 500.0f, 8000.0f, 44100.0f })
+        for (const auto bits : { 2.0f, 2.5f, 3.0f, 4.0f, 8.0f, 12.0f })
+        {
+            const auto loud = play ({ hz, bits }, 0.35f), quiet = play ({ hz, bits }, 0.035f);
+            INFO (hz << " Hz, " << bits << " bits: " << loud << " and " << quiet);
+            CHECK (std::abs (loud - 20.0 * std::log10 (0.35 / std::sqrt (2.0))) < 6.0);
+            CHECK (quiet > 20.0 * std::log10 (0.035 / std::sqrt (2.0)) - 6.0);
+        }
+    CHECK (play ({ 8000.0f, 4.0f, 1.0f }, 0.0f) > -45.0);   // Hiss is there with nothing coming in
+    CHECK (play ({ 8000.0f, 4.0f, 0.0f }, 0.0f) < -100.0);
+
+    rumination::Crush crush;
+    crush.set ({ 500.0f, 2.0f, 1.0f, 0.0f, 0.0f });
+    crush.prepare (rate);
+    auto furthest = 0.0f;
+    for (int i = 0; i < second / 5; ++i)
+        furthest = std::max (furthest, std::abs (crush.tick ({ burstAt (i), 0.0f }).left - burstAt (i)));
+    CHECK (furthest < 0.000001f);
+}
+
+TEST_CASE ("Library: tape echo repeats on time, from each head, and gives none of the input", "[library][tape]")
+{
+    for (const auto seconds : { 0.01f, 0.3f, 1.0f, 3.0f })
+        for (const auto heads : { 1, 2, 4 })
+        {
+            auto echo = std::make_unique<rumination::TapeEcho>();
+            echo->set ({ seconds, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, heads });
+            echo->prepare (rate);
+            const auto along = heads == 1 ? 1.0 / 3.0 : heads == 2 ? 2.0 / 3.0 : 1.0;
+            const auto want = static_cast<double> (seconds) * along * rate;
+            auto most = 0.0f, early = 0.0f;
+            auto where = 0;
+            for (int i = 0; i < static_cast<int> (want) + 2400; ++i)
+            {
+                const auto out = std::abs (echo->tick ({ i == 0 ? 0.1f : 0.0f, 0.0f }).left);
+                if (out > most)
+                {
+                    most = out;
+                    where = i;
+                }
+                if (i < static_cast<int> (want) - 60)
+                    early = std::max (early, out);
+            }
+            INFO (seconds << " s, heads " << heads << ": " << where << " for " << want);
+            CHECK (std::abs (where - want) < 5.0);
+            CHECK (early < 0.001f);
+        }
+}
+
+TEST_CASE ("Library: tape echo dies away under 90% and is held by the tape past it, whatever the heads and tone", "[library][tape]")
+{
+    for (const auto heads : { 1, 4, 5, 7 })
+        for (const auto tone : { 0.3f, 1.0f })
+        {
+            const auto after = [&] (float feedback) {
+                auto echo = std::make_unique<rumination::TapeEcho>();
+                echo->set ({ 0.25f, feedback, tone, 0.5f, 0.5f, 0.3f, 0.3f, 0.0f, 0.0f, heads });
+                echo->prepare (rate);
+                Heard late;
+                for (int i = 0; i < 20 * second; ++i)
+                {
+                    const auto out = echo->tick ({ burstAt (i), burstAt (i) });
+                    if (i > 19 * second)
+                        late.add (out);
+                }
+                CHECK (late.sensible);
+                return late.peak;
+            };
+            INFO ("heads " << heads << " tone " << tone);
+            CHECK (after (0.8f) < 0.002f);
+            const auto held = after (1.1f);
+            CHECK (held > 0.05f);
+            CHECK (held < 2.5f);
+        }
+}
+
+TEST_CASE ("Library: tape echo's wow, wear and spring are each heard, and nothing clicks as they move", "[library][tape]")
+{
+    const auto play = [] (rumination::TapeEcho::Settings s, double hz) {
+        auto echo = std::make_unique<rumination::TapeEcho>();
+        echo->set (s);
+        echo->prepare (rate);
+        std::vector<float> out;
+        for (int i = 0; i < 9 * second; ++i)
+        {
+            const auto in = 0.1f * static_cast<float> (std::sin (6.283185307179586 * hz * i / rate));
+            const auto heard = echo->tick ({ in, in }).left;
+            if (i >= second)
+                out.push_back (heard);
+        }
+        return out;
+    };
+    // How uneven it is, a hundredth of a second at a time.
+    const auto uneven = [] (const std::vector<float>& sound) {
+        auto least = 100.0, most = -100.0;
+        for (std::size_t i = 0; i + 480 <= sound.size(); i += 480)
+        {
+            const auto level = loudness ({ sound.begin() + static_cast<std::ptrdiff_t> (i), sound.begin() + static_cast<std::ptrdiff_t> (i + 480) });
+            least = std::min (least, level);
+            most = std::max (most, level);
+        }
+        return most - least;
+    };
+    const rumination::TapeEcho::Settings still { 0.3f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 4 };
+    CHECK (uneven (play (still, 1000.0)) < 0.2);
+    auto worn = still;
+    worn.wear = 1.0f;
+    CHECK (uneven (play (worn, 1000.0)) > 10.0);
+    // A note that wavers has less of itself at its own pitch.
+    auto wavy = still;
+    wavy.wow = 1.0f;
+    const auto part = [] (std::vector<float> sound) { return partOf ({ sound.begin(), sound.begin() + second }, 1000); };
+    CHECK (part (play (wavy, 1000.0)) < 0.5 * part (play (still, 1000.0)));
+
+    auto echo = std::make_unique<rumination::TapeEcho>();
+    echo->prepare (rate);
+    Heard heard;
+    auto last = 0.0f, step = 0.0f;
+    for (int i = 0; i < 12 * second; ++i)
+    {
+        if (i % (second / 4) == 0)
+        {
+            const auto n = i / (second / 4);
+            const auto k = [n] (int m) { return static_cast<float> (n % m) / static_cast<float> (m - 1); };
+            echo->set ({ 0.05f + 0.6f * k (4), 0.6f * k (3), 1.0f, k (2), k (3), k (4), k (5), k (3), k (2), 1 + n % 7 });
+        }
+        const auto in = 0.1f * static_cast<float> (std::sin (6.283185307179586 * 60.0 * i / rate));
+        const auto out = echo->tick ({ in, in });
+        heard.add (out);
+        step = std::max (step, std::abs (out.left - last));
+        last = out.left;
+    }
+    INFO ("biggest step " << step);
+    CHECK (heard.sensible);
+    CHECK (step < 0.1f);
 }
 
 TEST_CASE ("Library: a spectrum left alone gives the sound back, its size late", "[library]")

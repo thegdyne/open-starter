@@ -40,6 +40,8 @@ Header-only C++, namespace `rumination`. Each has `prepare (sampleRate)` and can
 | `Drive.h` | Level into a soft ceiling, 4 times oversampled; untouched at 0 dB |
 | `Heat.h` | Distortion, four circuits that each do something different: Tape, Tube, Crunch and Fuzz. Drive changes the sound, not the loudness; Low and High belong to the circuit. From Noise Engine |
 | `Fold.h` | A wavefolder: Amount, Offset for even overtones, Mix. From Noise Engine |
+| `TapeEcho.h` | A worn tape echo: three heads, wow, flutter, worn patches, tape drive and a real spring. Every repeat is worse than the last, and Feedback runs away safely. From Noise Engine. `Echo.h` is the clean one, with ping-pong and hold |
+| `Crush.h` | An early sampler: Rate, Bits, Hiss, Tone, Mix. At 4 bits it is the Gloop firmware's, sample for sample. From Noise Engine |
 | `FourTimes.h` | Runs any curve at 4 times the rate, 48 samples late, and `Smoothed`, which keeps a curve's corners from folding back. `Drive`, `Heat` and `Fold` use it: a new distortion does too |
 | `Biquad.h` | One filter for one channel: low-pass, high-pass, shelves, a bell |
 | `Echo.h` | Stereo delay: ping-pong, tone, flutter, hold, tape-like time changes |

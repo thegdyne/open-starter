@@ -8,7 +8,6 @@
 #include <array>
 #include <cmath>
 #include <cstddef>
-#include <numbers>
 
 namespace rumination
 {
@@ -95,24 +94,12 @@ public:
     }
 
 private:
-    // The area under tanh, from 0.
-    static double tanhArea (double u) noexcept
-    {
-        const auto a = std::abs (u);
-        return a + std::log1p (std::exp (-2.0 * a)) - std::numbers::ln2;
-    }
-
     // Soft on one side, softer still on the other.
     struct Lean
     {
         static constexpr double wide = 2.6;
         static double shape (double u) noexcept { return u > 0.0 ? std::tanh (u) : wide * std::tanh (u / wide); }
-        static double area (double u) noexcept { return u > 0.0 ? tanhArea (u) : wide * wide * tanhArea (u / wide); }
-    };
-    struct Soft
-    {
-        static double shape (double u) noexcept { return std::tanh (u); }
-        static double area (double u) noexcept { return tanhArea (u); }
+        static double area (double u) noexcept { return u > 0.0 ? SoftCeiling::area (u) : wide * wide * SoftCeiling::area (u / wide); }
     };
     // Straight, then stopped dead.
     struct Rail
@@ -158,7 +145,7 @@ private:
     {
         Biquad inA, inB, outA, outB, outC, lowEq, highEq;
         FourTimes::Side four;
-        Smoothed<Soft> soft;
+        Smoothed<SoftCeiling> soft;
         Smoothed<Lean> leanA, leanB;
         Smoothed<Rail> rail;
         Smoothed<Starved> starved;

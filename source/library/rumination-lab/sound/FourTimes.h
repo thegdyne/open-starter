@@ -116,6 +116,17 @@ private:
     std::array<float, fastTaps> down {};
 };
 
+// A soft ceiling at 1, for Smoothed.
+struct SoftCeiling
+{
+    static double shape (double u) noexcept { return std::tanh (u); }
+    static double area (double u) noexcept
+    {
+        const auto a = std::abs (u);
+        return a + std::log1p (std::exp (-2.0 * a)) - std::numbers::ln2;
+    }
+};
+
 // A curve that is smoothed as it is drawn: each step gives the curve's average between the last value and this one,
 // worked out from its area, so its corners fold back far less still. A Curve has shape (u) and area (u).
 template <typename Curve>
