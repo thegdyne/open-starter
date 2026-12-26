@@ -338,7 +338,10 @@ Lab.sketch = (() => {
           wasm.mixer_run(self, 128);
           out.left.set(at(2)); out.right.set(at(3));
           const v = at(5);
-          [out.loud, out.turned, out.places, out.moving] = [[...v.subarray(0, 4)], [...v.subarray(4, 8)], [...v.subarray(8, 35)], [...v.subarray(35, 39)]];
+          let from = 0;
+          const next = n => [...v.subarray(from, from += n)];
+          [out.loud, out.turned, out.places, out.moving] = [next(4), next(4), next(23), next(6)];
+          out.lfos = [0, 1].map(() => { const [place, hz] = next(2); return { place, hz, picture: next(128) }; });
           return out;
         };
         return out;

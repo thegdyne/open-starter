@@ -63,6 +63,8 @@ public:
         came = std::floor (turns) > before;
     }
 
+    // How far round it is, 0 to 1.
+    double place() const noexcept { return turns - std::floor (turns); }
     // Whether it came round to its start in the last tick.
     bool cameRound() const noexcept { return came; }
     // Back to its start now, for a note or a hit.

@@ -16,10 +16,9 @@ namespace rumination
 class MixerSketch
 {
 public:
-    enum Source : std::size_t { input, echo, filter, freeze, soundCount, drift = soundCount, wave1, wave2, envelope, sourceCount };
-    enum Target : std::size_t { output, echoIn, filterIn, freezeIn, echoTime, echoRepeats, echoSpring, cutoff, resonance, drive, size, pitch, speed, driftAmount, driftOffset,
-                              waveRate1, waveSkew1, waveAmount1, waveOffset1,
-                              waveRate2, waveSkew2, waveAmount2, waveOffset2, rise, fall, envelopeAmount, envelopeOffset, targetCount };
+    enum Source : std::size_t { input, echo, filter, freeze, soundCount, drift = soundCount, wave1, wave2, envelope, adjustA, adjustB, sourceCount };
+    enum Target : std::size_t { output, echoIn, filterIn, freezeIn, echoTime, echoRepeats, echoSpring, cutoff, resonance, drive, size, pitch, speed, waveRate1, waveSkew1, waveRate2, waveSkew2, rise, fall,
+                              amountA, offsetA, amountB, offsetB, targetCount };
     using Mixer = MatrixMixer<sourceCount, targetCount, soundCount>;
     static constexpr std::size_t columns = 4;
 
@@ -30,6 +29,7 @@ public:
         bool frozen = false;
         std::array<int, 2> waveEvery { Lfo::isFree, Lfo::isFree }, waveShape { Lfo::sine, Lfo::sine };
         int envelopeFrom = input;      // which sound it listens to
+        std::array<int, 2> adjustFrom { wave1, wave2 };   // what each Adjust takes in: any source but the two of them
         bool envelopeHits = false;     // fired by its hits, or following how loud it is
     };
 
@@ -75,7 +75,18 @@ public:
     }
 
     const Mixer& where() const noexcept { return mixer; }
-    // What a movement sends, after its amount and offset.
+    // One turn of an LFO, as it is set and moved just now.
+    static constexpr int pictureSize = 128;
+    void picture (std::size_t which, float* out) const noexcept
+    {
+        const auto& lfo = which == 0 ? lfos.one : lfos.two;
+        for (int i = 0; i < pictureSize; ++i)
+            out[i] = static_cast<float> (lfo.at (lfo.place() - (i + 0.5) / pictureSize));
+    }
+    double place (std::size_t which) const noexcept { return which == 0 ? lfos.one.place() : lfos.two.place(); }
+    double hz (std::size_t which) const noexcept { return mixer.value (which == 0 ? waveRate1 : waveRate2); }
+
+    // What a movement sends.
     double moving (std::size_t source) const noexcept { return std::clamp (signals[source].now * signals[source].amount + signals[source].offset, -1.0, 1.0); }
 
 private:
@@ -90,13 +101,25 @@ private:
         fired.set (where (rise), where (fall));
         followed.set (where (rise), where (fall));
         const auto turned = chaos.sources();
-        signals[drift] = { static_cast<double> (turned[0]), static_cast<double> (turned[1]), Signal::Shape::circle, where (driftAmount), where (driftOffset) };
-        signals[wave1] = { lfos.one.at (0.0), 0.0, Signal::Shape::loop, where (waveAmount1), where (waveOffset1) };
-        signals[wave2] = { lfos.two.at (0.0), 0.0, Signal::Shape::loop, where (waveAmount2), where (waveOffset2) };
-        signals[envelope] = { settings.envelopeHits ? fired.level() : followed.level(), 0.0, Signal::Shape::plain, where (envelopeAmount), where (envelopeOffset) };
+        signals[drift] = { static_cast<double> (turned[0]), static_cast<double> (turned[1]), Signal::Shape::circle };
+        signals[wave1] = { lfos.one.at (0.0), 0.0, Signal::Shape::loop };
+        signals[wave2] = { lfos.two.at (0.0), 0.0, Signal::Shape::loop };
+        signals[envelope] = { settings.envelopeHits ? fired.level() : followed.level() };
+        // An Adjust is its source again, with an amount and an offset.
+        const auto from = [this] (std::size_t k) { return static_cast<std::size_t> (std::clamp (settings.adjustFrom[k], 0, static_cast<int> (envelope))); };
+        for (std::size_t k = 0; k < 2; ++k)
+        {
+            auto& out = signals[adjustA + k];
+            out = from (k) < soundCount ? Signal { mixer.loudness (from (k)) } : signals[from (k)];
+            out.amount = where (k == 0 ? amountA : amountB);
+            out.offset = where (k == 0 ? offsetA : offsetB);
+        }
         std::array<double, columns> looped {};
         for (std::size_t c = 0; c < columns; ++c)
-            looped[c] = (settings.grid.sources[c] == wave1 ? lfos.one : lfos.two).at (Mixer::partOf (settings.grid, c));
+        {
+            const auto source = settings.grid.sources[c], wave = source < adjustA ? source : from (source - adjustA);
+            looped[c] = (wave == wave1 ? lfos.one : lfos.two).at (Mixer::partOf (settings.grid, c));
+        }
         mixer.control (settings.grid, signals, looped);
         started = true;
 
@@ -125,10 +148,9 @@ private:
         { 0, 1, 1, 0, 1, 0, 1 }, { 0, 1, 1, 0, 1, 0, 1 }, { 0, 1, 1, 0, 1, 0, 1 }, { 0, 1, 1, 0, 1, 0, 1 },
         { 10, 3000, 0.4, 2, 0, 10, 3000 }, { 0, 1.1, 1, 0, 0.5, 0, 1.1 }, { 0, 1, 1, 0, 0.7, 0, 1 },
         { 20, 20000, 0.3, 3, 0, 20, 20000 }, { 0, 1, 1, 0, 0.6, 0, 1 }, { 0, 1, 1, 0, 0.7, 0, 1 },
-        { 0.04, 4, 0.4, 3, 0, 0.04, 4 }, { -24, 24, 1, 0, 0.25, -24, 24 }, { 0.05, 5, 0.4, 3, 0, 0.02, 8 }, { -1, 1, 1, 0, 0.5, -1, 1 }, { -1, 1, 1, 0, 0.5, -1, 1 },
-        { 0.002, 20, 0.25, 3, 0, 0.0008, 60 }, { -1, 1, 1, 0, 0.5, -1, 1 }, { -1, 1, 1, 0, 0.5, -1, 1 }, { -1, 1, 1, 0, 0.5, -1, 1 },
-        { 0.002, 20, 0.25, 3, 0, 0.0008, 60 }, { -1, 1, 1, 0, 0.5, -1, 1 }, { -1, 1, 1, 0, 0.5, -1, 1 }, { -1, 1, 1, 0, 0.5, -1, 1 },
-        { 0.001, 2, 0.3, 3, 0, 0.001, 2 }, { 0.02, 5, 0.4, 3, 0, 0.02, 5 }, { -1, 1, 1, 0, 0.5, -1, 1 }, { -1, 1, 1, 0, 0.5, -1, 1 } } };
+        { 0.04, 4, 0.4, 3, 0, 0.04, 4 }, { -24, 24, 1, 0, 0.25, -24, 24 }, { 0.05, 5, 0.4, 3, 0, 0.02, 8 },
+        { 0.002, 20, 0.25, 3, 0, 0.0008, 60 }, { -1, 1, 1, 0, 0.5, -1, 1 }, { 0.002, 20, 0.25, 3, 0, 0.0008, 60 }, { -1, 1, 1, 0, 0.5, -1, 1 },
+        { 0.001, 2, 0.3, 3, 0, 0.001, 2 }, { 0.02, 5, 0.4, 3, 0, 0.02, 5 }, { -1, 1, 1, 0, 0.5, -1, 1 }, { -1, 1, 1, 0, 0.5, -1, 1 }, { -1, 1, 1, 0, 0.5, -1, 1 }, { -1, 1, 1, 0, 0.5, -1, 1 } } };
 
     Settings settings;
     Mixer mixer { travels, { 0, Mixer::ownTime, Filter::latencySamples, Mixer::ownTime } };
