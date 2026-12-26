@@ -1,0 +1,65 @@
+76482c4 Library: a page to hear Heat and Fold against Noise Engine's originals
+Randomness seeded to: 1014805159
+===============================================================================
+All tests passed (608679 assertions in 180 test cases)
+
+[128/188] Building CXX object _deps/catch2-build/src/CMakeFiles/Catch2.dir/catch2/matchers/catch_matchers_templated.cpp.o
+[129/188] Building CXX object _deps/catch2-build/src/CMakeFiles/Catch2.dir/catch2/matchers/internal/catch_matchers_impl.cpp.o
+[130/188] Building CXX object CMakeFiles/Tests.dir/tests/InstrumentParts.cpp.o
+[131/188] Building CXX object CMakeFiles/Tests.dir/tests/DebugEvents.cpp.o
+[132/188] Building CXX object _deps/catch2-build/src/CMakeFiles/Catch2.dir/catch2/matchers/catch_matchers_string.cpp.o
+[133/188] Building CXX object CMakeFiles/Tests.dir/tests/Clock.cpp.o
+[134/188] Building CXX object CMakeFiles/Tests.dir/tests/Catch2Main.cpp.o
+[135/188] Building CXX object CMakeFiles/Tests.dir/tests/Resets.cpp.o
+[136/188] Building CXX object CMakeFiles/Tests.dir/tests/DeckClock.cpp.o
+[137/188] Building CXX object CMakeFiles/Tests.dir/tests/ArchitectureDocs.cpp.o
+[138/188] Building CXX object CMakeFiles/Tests.dir/tests/EditorBurst.cpp.o
+[139/188] Building CXX object CMakeFiles/Tests.dir/tests/MidiThreads.cpp.o
+[140/188] Building CXX object CMakeFiles/Tests.dir/tests/MidiMap.cpp.o
+[141/188] Building CXX object CMakeFiles/Tests.dir/tests/MidiLearn.cpp.o
+[142/188] Building CXX object CMakeFiles/Tests.dir/tests/PageFiles.cpp.o
+[143/188] Building CXX object CMakeFiles/Tests.dir/source/engine/DebugLog.cpp.o
+[144/188] Building CXX object CMakeFiles/Tests.dir/tests/PluginBasics.cpp.o
+[145/188] Building CXX object CMakeFiles/Tests.dir/tests/PluginFoundation.cpp.o
+[146/188] Building CXX object CMakeFiles/Tests.dir/modules/melatonin_inspector/melatonin_inspector.cpp.o
+[147/188] Building CXX object CMakeFiles/Tests.dir/tests/StateAndLatency.cpp.o
+[148/188] Building CXX object CMakeFiles/Tests.dir/tests/StateData.cpp.o
+[149/188] Building CXX object CMakeFiles/Tests.dir/tests/Library.cpp.o
+[150/188] Building CXX object CMakeFiles/Tests.dir/source/capsules/example/tests/OutputGainTests.cpp.o
+[151/188] Building C object CMakeFiles/Tests.dir/JUCE/modules/juce_graphics/juce_graphics_Sheenbidi.c.o
+[152/188] Building CXX object CMakeFiles/Tests.dir/tests/TypedValues.cpp.o
+[153/188] Building CXX object CMakeFiles/Tests.dir/tests/WebParameterSync.cpp.o
+[154/188] Building C object CMakeFiles/Tests.dir/JUCE/modules/juce_graphics/juce_graphics_libjpg_2.c.o
+[155/188] Building C object CMakeFiles/Tests.dir/JUCE/modules/juce_graphics/juce_graphics_libjpg_3.c.o
+[156/188] Building CXX object CMakeFiles/Tests.dir/source/PluginEditor.cpp.o
+[157/188] Building CXX object CMakeFiles/Tests.dir/source/PluginProcessor.cpp.o
+[158/188] Building CXX object CMakeFiles/Tests.dir/JUCE/modules/juce_core/juce_core_CompilationTime.cpp.o
+[159/188] Building CXX object CMakeFiles/Tests.dir/JUCE/modules/juce_gui_basics/juce_gui_basics_2.cpp.o
+[160/188] Building C object CMakeFiles/Tests.dir/JUCE/modules/juce_graphics/juce_graphics_libjpg_1.c.o
+[161/188] Building C object CMakeFiles/Tests.dir/JUCE/modules/juce_core/juce_core_zlib.c.o
+[162/188] Building C object CMakeFiles/Tests.dir/JUCE/modules/juce_graphics/juce_graphics_libpng.c.o
+[163/188] Building CXX object CMakeFiles/Tests.dir/JUCE/modules/juce_data_structures/juce_data_structures.mm.o
+[164/188] Building CXX object CMakeFiles/Tests.dir/JUCE/modules/juce_gui_basics/juce_gui_basics_4.cpp.o
+[165/188] Building CXX object CMakeFiles/Tests.dir/JUCE/modules/juce_events/juce_events.mm.o
+[166/188] Building C object CMakeFiles/Tests.dir/JUCE/modules/juce_graphics/juce_graphics_lunasvg.c.o
+[167/188] Building CXX object CMakeFiles/Tests.dir/JUCE/modules/juce_gui_basics/juce_gui_basics_5.cpp.o
+[168/188] Building CXX object CMakeFiles/Tests.dir/JUCE/modules/juce_audio_processors_headless/juce_audio_processors_headless_ara.cpp.o
+[169/188] Building CXX object CMakeFiles/Tests.dir/JUCE/modules/juce_audio_processors_headless/juce_audio_processors_headless_lv2_libs.cpp.o
+[170/188] Building C object CMakeFiles/Tests.dir/JUCE/modules/juce_audio_formats/juce_audio_formats_flac_1.c.o
+[171/188] Building C object CMakeFiles/Tests.dir/JUCE/modules/juce_audio_formats/juce_audio_formats_flac_2.c.o
+[172/188] Building CXX object CMakeFiles/Tests.dir/JUCE/modules/juce_gui_basics/juce_gui_basics_3.cpp.o
+[173/188] Building CXX object CMakeFiles/Tests.dir/JUCE/modules/juce_audio_utils/juce_audio_utils.mm.o
+[174/188] Linking CXX static library libTestPage.a
+[175/188] Linking CXX static library _deps/catch2-build/src/libCatch2.a
+[176/188] Building CXX object CMakeFiles/Tests.dir/JUCE/modules/juce_audio_processors/juce_audio_processors.mm.o
+[177/188] Building CXX object CMakeFiles/Tests.dir/JUCE/modules/juce_gui_extra/juce_gui_extra.mm.o
+[178/188] Building CXX object CMakeFiles/Tests.dir/JUCE/modules/juce_audio_processors_headless/juce_audio_processors_headless.mm.o
+[179/188] Building CXX object CMakeFiles/Tests.dir/JUCE/modules/juce_gui_basics/juce_gui_basics.mm.o
+[180/188] Building CXX object CMakeFiles/Tests.dir/JUCE/modules/juce_audio_basics/juce_audio_basics.mm.o
+[181/188] Building CXX object CMakeFiles/Tests.dir/JUCE/modules/juce_core/juce_core.mm.o
+[182/188] Building CXX object CMakeFiles/Tests.dir/JUCE/modules/juce_audio_formats/juce_audio_formats.mm.o
+[183/188] Building CXX object CMakeFiles/Tests.dir/JUCE/modules/juce_dsp/juce_dsp.mm.o
+[184/188] Building CXX object CMakeFiles/Tests.dir/JUCE/modules/juce_audio_devices/juce_audio_devices.mm.o
+[185/188] Building CXX object CMakeFiles/Tests.dir/JUCE/modules/juce_graphics/juce_graphics_Harfbuzz.cpp.o
+[186/188] Building CXX object CMakeFiles/Tests.dir/JUCE/modules/juce_graphics/juce_graphics.mm.o
+[187/188] Linking CXX executable Tests
