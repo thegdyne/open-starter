@@ -1,0 +1,153 @@
+==> bad-channel 2d3f8dd, 26 Dec 16:02
+HEAD is now at 2d3f8dd 0.1.1: the screen and the capacitors take turns on Linux [package]
+==> Building the test host
+Previous HEAD position was ad93606 MIDI: one channel for the default CCs, or all of them [skip ci]
+HEAD is now at dcc5c59 Library: Tape Echo and Crush, from Noise Engine [skip ci]
+-- Configuring juceaide
+-- Building juceaide
+-- Exporting juceaide
+-- Testing juceaide
+-- Finished setting up juceaide
+-- Configuring done (0.5s)
+-- Generating done (0.0s)
+-- Build files have been written to: ~/src/open-starter-auto/Builds/play-test
+[0/2] Re-checking globbed directories...
+ninja: no work to do.
+HEAD is now at 2d3f8dd 0.1.1: the screen and the capacitors take turns on Linux [package]
+==> Building the unit tests
+-- Version: 0.1.1
+-- CMake version: 4.5.1
+-- CMAKE_BUILD_TYPE: Release
+-- Compiler: AppleClang 21.0.0.21000401
+-- System: Darwin arm64
+-- Generator: Ninja
+-- CPM: Adding package Catch2@3.8.1 (v3.8.1)
+-- Configuring juceaide
+-- Building juceaide
+-- Exporting juceaide
+-- Testing juceaide
+-- Finished setting up juceaide
+-- Building CLAP with CLAP_CXX_STANDARD=17
+-- CLAP version: 1.2.7
+-- Creating CLAP Pamplejuce_CLAP from Pamplejuce
+-- Setting Misbehaviour handler level to 'Ignore'
+-- Setting Checking handler level to 'Minimal'
+-- Setting event resolution to 0 samples (no sample-accurate automation)
+-- Setting "Always split block" to OFF
+-- Setting "Use JUCE parameter ranges" to OFF
+-- Copy After Build
+-- Configuring done (1.9s)
+-- Generating done (0.2s)
+-- Build files have been written to: ~/src/bad-channel-auto/Builds/local
+[0/2] Re-checking globbed directories...
+ninja: no work to do.
+==> Unit tests
+Randomness seeded to: 2628991085
+===============================================================================
+All tests passed (145039 assertions in 98 test cases)
+
+Filters: [.write-controls-doc] [.write-controls-doc]
+Randomness seeded to: 882176025
+===============================================================================
+All tests passed (2 assertions in 1 test case)
+
+==> docs/CONTROLS.md is up to date
+==> Logic is open: waiting for it to be quit before installing
+==> Building and installing the plugin
+==> Building 2d3f8dd 0.1.1: the screen and the capacitors take turns on Linux [package]
+-- Version: 0.1.1
+-- CMake version: 4.5.1
+-- CMAKE_BUILD_TYPE: Release
+-- Compiler: AppleClang 21.0.0.21000401
+-- System: Darwin arm64
+-- Generator: Ninja
+-- CPM: Adding package Catch2@3.8.1 (v3.8.1)
+-- Configuring juceaide
+-- Building juceaide
+-- Exporting juceaide
+-- Testing juceaide
+-- Finished setting up juceaide
+-- Building CLAP with CLAP_CXX_STANDARD=17
+-- CLAP version: 1.2.7
+-- Creating CLAP Pamplejuce_CLAP from Pamplejuce
+-- Setting Misbehaviour handler level to 'Ignore'
+-- Setting Checking handler level to 'Minimal'
+-- Setting event resolution to 0 samples (no sample-accurate automation)
+-- Setting "Always split block" to OFF
+-- Setting "Use JUCE parameter ranges" to OFF
+-- Copy After Build
+-- Configuring done (1.6s)
+-- Generating done (0.2s)
+-- Build files have been written to: ~/src/bad-channel-auto/Builds/local
+[0/2] Re-checking globbed directories...
+[1/2] Building VST3 manifest helper for Pamplejuce
+-- Configuring done (0.0s)
+-- Generating done (0.0s)
+-- Build files have been written to: ~/src/bad-channel-auto/Builds/local/vst3_helpers/Pamplejuce
+ninja: no work to do.
+==> Installed ~/Library/Audio/Plug-Ins/Components/Bad Channel.component
+==> Installed ~/Library/Audio/Plug-Ins/VST3/Bad Channel.vst3
+==> Running auval aumf BdCh Rmlb (try 1)
+==> PASS. Quit and reopen your DAW to load the new build.
+==> Play tests
+==> Building the test host
+[0/2] Re-checking globbed directories...
+ninja: no work to do.
+==> Playing Bad Channel, installed 24 Dec 20:34, 1 script(s) of its own
+Bad Channel 0.1.1, AudioUnit, 26 Dec 2026 4:04:13pm
+      Every plugin: opens, and drums come through
+PASS  Every plugin: opens, and drums come through
+      Every plugin: any sample rate and block size
+PASS  Every plugin: any sample rate and block size
+      Every plugin: play, stop, cycle, jump, tempo, meter
+PASS  Every plugin: play, stop, cycle, jump, tempo, meter
+      Every plugin: each control, end to end
+PASS  Every plugin: each control, end to end
+      Every plugin: controls thrown about at once
+PASS  Every plugin: controls thrown about at once
+      Every plugin: a project saved and opened again
+PASS  Every plugin: a project saved and opened again
+        note: switches not saved, fine if they are only presses: 4-Track Reset, 8-Bus Reset
+      Every plugin: a project loaded while it is playing
+PASS  Every plugin: a project loaded while it is playing
+        note: turned off: Tape, 8-Bus EQ In; the project is 1 KB
+
+7 passed, 0 failed
+==> ALL PASSED
+==> Making the release zip
+-- Version: 0.1.1
+-- CMake version: 4.5.1
+-- CMAKE_BUILD_TYPE: Release
+-- Compiler: AppleClang 21.0.0.21000401
+-- System: Darwin arm64
+-- Generator: Ninja
+-- CPM: Adding package Catch2@3.8.1 (v3.8.1)
+-- Configuring juceaide
+-- Building juceaide
+-- Exporting juceaide
+-- Testing juceaide
+-- Finished setting up juceaide
+-- Building CLAP with CLAP_CXX_STANDARD=17
+-- CLAP version: 1.2.7
+-- Creating CLAP Pamplejuce_CLAP from Pamplejuce
+-- Setting Misbehaviour handler level to 'Ignore'
+-- Setting Checking handler level to 'Minimal'
+-- Setting event resolution to 0 samples (no sample-accurate automation)
+-- Setting "Always split block" to OFF
+-- Setting "Use JUCE parameter ranges" to OFF
+-- Copy After Build
+-- INTEL IPP FOUND at ~/src/bad-channel-auto/Builds/package/_deps/ipp_include-src
+-- Configuring done (1.8s)
+-- Generating done (0.2s)
+-- Build files have been written to: ~/src/bad-channel-auto/Builds/package
+[0/2] Re-checking globbed directories...
+[1/2] Building VST3 manifest helper for Pamplejuce
+-- Configuring done (0.0s)
+-- Generating done (0.0s)
+-- Build files have been written to: ~/src/bad-channel-auto/Builds/package/vst3_helpers/Pamplejuce
+ninja: no work to do.
+Builds/package/zip/AU/Bad Channel.component: replacing existing signature
+Builds/package/zip/VST3/Bad Channel.vst3: replacing existing signature
+Builds/package/zip/Standalone/Bad Channel.app: replacing existing signature
+PACKAGED: ~/Desktop/Bad Channel-0.1.1-macOS.zip,  97M, f240cc0aba56e0400aa69c6c44d84e62b21ebf18feba29abdb46a63f0b2294c9
+==> ALL PASSED: 2d3f8dd 0.1.1: the screen and the capacitors take turns on Linux [package]
