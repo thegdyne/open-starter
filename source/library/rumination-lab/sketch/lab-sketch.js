@@ -57,6 +57,7 @@ Lab.sketch = (() => {
 
     const lab = {
       show: (name, value) => { shown[name] = value; },
+      add: (name, value) => { (shown[name] ??= []).push(value); },   // every one of them reaches the page, in a list
       reverb: () => new Block("reverb", { size: 1, decay: 1, preDelayMs: -1, brightness: 0.5, shimmer: 0.4, type: 3, freeze: false }),
       echo: () => new Block("echo", { seconds: 0.34, feedback: 0.5, pingPong: 0.5, tone: 0.8, flutter: 0.1, hold: false }),
       slip: () => new Block("slip", { seconds: 0.08, feedback: 0.3, semitones: 0, tone: 0.8, harmony: 0.6, direction: 0, interval: 4, hold: false }),
@@ -340,8 +341,10 @@ Lab.sketch = (() => {
           const v = at(5);
           let from = 0;
           const next = n => [...v.subarray(from, from += n)];
-          [out.loud, out.turned, out.places, out.moving] = [next(4), next(4), next(23), next(6)];
+          [out.loud, out.turned, out.places, out.moving] = [next(4), next(4), next(24), next(6)];
           out.lfos = [0, 1].map(() => { const [place, hz] = next(2); return { place, hz, picture: next(128) }; });
+          const [place, takes] = next(2);
+          out.envelope = { place, takes, picture: next(128) };
           return out;
         };
         return out;
