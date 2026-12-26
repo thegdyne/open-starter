@@ -38,6 +38,10 @@ Header-only C++, namespace `rumination`. Each has `prepare (sampleRate)` and can
 | `Reverb.h` | The reverb: Pedal (Time Looper's plate as it was) and Rumination Lab's six spaces |
 | `Spaces.h` | Room, Chamber, Hall, Plate, Spring, Shimmer and Space, each voiced to measure like its space: Dattorro's tank with a decay set per band, the walls' early reflections, a dispersive two-spring tank (Välimäki, Parker and Abel), a dispersing steel sheet for the plate, a blooming cloud and an octave shimmer. Its targets are in the file; `tests/Library.cpp` measures them |
 | `Drive.h` | Level into a soft ceiling, 4 times oversampled; untouched at 0 dB |
+| `Heat.h` | Distortion, four circuits that each do something different: Tape, Tube, Crunch and Fuzz. Drive changes the sound, not the loudness; Low and High belong to the circuit. From Noise Engine |
+| `Fold.h` | A wavefolder: Amount, Offset for even overtones, Mix. From Noise Engine |
+| `FourTimes.h` | Runs any curve at 4 times the rate, 48 samples late, and `Smoothed`, which keeps a curve's corners from folding back. `Drive`, `Heat` and `Fold` use it: a new distortion does too |
+| `Biquad.h` | One filter for one channel: low-pass, high-pass, shelves, a bell |
 | `Echo.h` | Stereo delay: ping-pong, tone, flutter, hold, tape-like time changes |
 | `Slip.h` | Pitch shifter with a harmony voice, forwards and backwards |
 | `Looper.h` | Record, overdub and four playback heads with position, size, pitch, level and pan. Position is where a head's window starts and Size grows it to the right, squeezed near the loop's end. 20 ms joins, equal power on a smaller window and straight on the whole loop; a head fades in over 15 ms |

@@ -60,6 +60,8 @@ Lab.sketch = (() => {
       reverb: () => new Block("reverb", { size: 1, decay: 1, preDelayMs: -1, brightness: 0.5, shimmer: 0.4, type: 3, freeze: false }),
       echo: () => new Block("echo", { seconds: 0.34, feedback: 0.5, pingPong: 0.5, tone: 0.8, flutter: 0.1, hold: false }),
       slip: () => new Block("slip", { seconds: 0.08, feedback: 0.3, semitones: 0, tone: 0.8, harmony: 0.6, direction: 0, interval: 4, hold: false }),
+      heat: () => new Block("heat", { circuit: 0, drive: 0.5, low: 0, high: 0, mix: 1 }),
+      fold: () => new Block("fold", { amount: 0.5, offset: 0, mix: 1 }),
       lorenz() {
         const self = wasm.lorenz_new(), out = { q: [0, 0, 0, 0], x: 0, y: 0, z: 0, self };
         // It starts close to a still point: let it swing out before anyone listens.
