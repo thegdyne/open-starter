@@ -1,6 +1,6 @@
-==> open-starter eab5343, 26 Dec 16:56
-Previous HEAD position was e784c4b Library: Chorus, from Noise Engine, and a Flanger to go with it
-HEAD is now at eab5343 Library: a page to hear the Chorus and Flanger, and the jet's ring checked against what it works out to
+==> open-starter 8172c68, 26 Dec 17:07
+Previous HEAD position was eab5343 Library: a page to hear the Chorus and Flanger, and the jet's ring checked against what it works out to
+HEAD is now at 8172c68 Chorus and Flanger page: the library at the Wide commit
 ==> Building the library's unit tests
 -- Version: 0.2.0
 -- CMake version: 4.5.1
@@ -23,8 +23,8 @@ HEAD is now at eab5343 Library: a page to hear the Chorus and Flanger, and the j
 -- Setting "Always split block" to OFF
 -- Setting "Use JUCE parameter ranges" to OFF
 -- Copy After Build
--- Configuring done (1.6s)
--- Generating done (0.2s)
+-- Configuring done (1.7s)
+-- Generating done (0.1s)
 -- Build files have been written to: ~/src/open-starter-next-auto/Builds/local
 [0/2] Re-checking globbed directories...
 [1/4] Building CXX object CMakeFiles/Tests.dir/source/PluginEditor.cpp.o
@@ -41,8 +41,8 @@ HEAD is now at eab5343 Library: a page to hear the Chorus and Flanger, and the j
 3 warnings generated.
 [3/4] Linking CXX executable Tests
 ==> Unit tests
-Randomness seeded to: 3221911362
+Randomness seeded to: 371801230
 ===============================================================================
-All tests passed (609162 assertions in 204 test cases)
+All tests passed (609174 assertions in 204 test cases)
 
-==> ALL PASSED: eab5343 Library: a page to hear the Chorus and Flanger, and the jet's ring checked against what it works out to
+==> ALL PASSED: 8172c68 Chorus and Flanger page: the library at the Wide commit
