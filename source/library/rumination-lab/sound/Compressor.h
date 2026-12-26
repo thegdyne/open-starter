@@ -86,8 +86,6 @@ public:
         }
         const auto wanted = less (20.0 * std::log10 (std::max (std::abs (left), std::abs (right)) + 1.0e-6));
 
-        // What is held down for long is let go of slowly, with Auto.
-        slow += (now - slow) * (now > slow ? charge : drain);
         if (wanted >= peak)
         {
             peak = wanted;
@@ -95,11 +93,11 @@ public:
         }
         else if (held > 0)
             --held;
-        else if (settings.autoRelease)
-            peak += (std::max (wanted, std::min (peak, 0.85 * slow)) - peak) * fast;
         else
-            peak += (wanted - peak) * release;
-        now += (peak - now) * attack;
+            peak += (wanted - peak) * (settings.autoRelease ? fast : release);
+        // What has been loud for long is let go of slowly, with Auto.
+        slow += (peak - slow) * (peak > slow ? charge : drain);
+        now += ((settings.autoRelease ? std::max (peak, 0.85 * slow) : peak) - now) * attack;
 
         const auto down = std::pow (10.0, -now / 20.0);
         const auto before = 0.5 * squares (in), after = before * down * down;
