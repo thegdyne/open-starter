@@ -1,6 +1,6 @@
-==> open-starter f57194f, 26 Dec 17:30
-Previous HEAD position was 04351d9 Library: sketches load from two small branches, the effects' load printed with the tests, and the docs
-HEAD is now at f57194f Library: the patchable modulation grid from Sine of Our Times, brought up to date with main
+==> open-starter 95319ae, 26 Dec 17:32
+Previous HEAD position was f57194f Library: the patchable modulation grid from Sine of Our Times, brought up to date with main
+HEAD is now at 95319ae PatchGrid tests: five dips are six rises
 ==> Building the library's unit tests
 -- Version: 0.2.0
 -- CMake version: 4.5.1
@@ -24,155 +24,31 @@ HEAD is now at f57194f Library: the patchable modulation grid from Sine of Our T
 -- Setting "Use JUCE parameter ranges" to OFF
 -- Copy After Build
 -- Configuring done (1.6s)
--- Generating done (0.1s)
+-- Generating done (0.2s)
 -- Build files have been written to: ~/src/open-starter-next-auto/Builds/local
 [0/2] Re-checking globbed directories...
 [1/4] Building CXX object CMakeFiles/Tests.dir/tests/PatchGrid.cpp.o
-~/src/open-starter-next-auto/tests/PatchGrid.cpp:49:33: warning: comparing floating point with == or != is unsafe [-Wfloat-equal]
-   49 |     CHECK (grid.value (toPitch) == s.set[toPitch]);
-      |            ~~~~~~~~~~~~~~~~~~~~ ^  ~~~~~~~~~~~~~~
-~/src/open-starter-next-auto/Builds/local/_deps/catch2-src/src/catch2/../catch2/catch_test_macros.hpp:134:99: note: expanded from macro 'CHECK'
-  134 |   #define CHECK( ... ) INTERNAL_CATCH_TEST( "CHECK", Catch::ResultDisposition::ContinueOnFailure, __VA_ARGS__ )
-      |                                                                                                   ^~~~~~~~~~~
-~/src/open-starter-next-auto/Builds/local/_deps/catch2-src/src/catch2/../catch2/internal/catch_test_macro_impl.hpp:45:40: note: expanded from macro 'INTERNAL_CATCH_TEST'
-   45 |         CATCH_INTERNAL_IGNORE_BUT_WARN(__VA_ARGS__); \
-      |                                        ^~~~~~~~~~~
-~/src/open-starter-next-auto/Builds/local/_deps/catch2-src/src/catch2/../catch2/internal/catch_compiler_capabilities.hpp:382:37: note: expanded from macro 'CATCH_INTERNAL_IGNORE_BUT_WARN'
-  382 |         (void)__builtin_constant_p( __VA_ARGS__ ) /* NOLINT(cppcoreguidelines-pro-type-vararg, \
-      |                                     ^~~~~~~~~~~
-~/src/open-starter-next-auto/tests/PatchGrid.cpp:49:33: warning: comparing floating point with == or != is unsafe [-Wfloat-equal]
-   49 |     CHECK (grid.value (toPitch) == s.set[toPitch]);
-      |            ~~~~~~~~~~~~~~~~~~~~ ^  ~~~~~~~~~~~~~~
-~/src/open-starter-next-auto/Builds/local/_deps/catch2-src/src/catch2/../catch2/catch_test_macros.hpp:134:99: note: expanded from macro 'CHECK'
-  134 |   #define CHECK( ... ) INTERNAL_CATCH_TEST( "CHECK", Catch::ResultDisposition::ContinueOnFailure, __VA_ARGS__ )
-      |                                                                                                   ^~~~~~~~~~~
-~/src/open-starter-next-auto/Builds/local/_deps/catch2-src/src/catch2/../catch2/internal/catch_test_macro_impl.hpp:54:63: note: expanded from macro 'INTERNAL_CATCH_TEST'
-   54 |     } while( (void)0, (false) && static_cast<const bool&>( !!(__VA_ARGS__) ) ) // the expression here is never evaluated at runtime but it forces the compiler to give it a look
-      |                                                               ^~~~~~~~~~~
-~/src/open-starter-next-auto/tests/PatchGrid.cpp:50:32: warning: comparing floating point with == or != is unsafe [-Wfloat-equal]
-   50 |     CHECK (grid.value (toFold) == s.set[toFold]);
-      |            ~~~~~~~~~~~~~~~~~~~ ^  ~~~~~~~~~~~~~
-~/src/open-starter-next-auto/Builds/local/_deps/catch2-src/src/catch2/../catch2/catch_test_macros.hpp:134:99: note: expanded from macro 'CHECK'
-  134 |   #define CHECK( ... ) INTERNAL_CATCH_TEST( "CHECK", Catch::ResultDisposition::ContinueOnFailure, __VA_ARGS__ )
-      |                                                                                                   ^~~~~~~~~~~
-~/src/open-starter-next-auto/Builds/local/_deps/catch2-src/src/catch2/../catch2/internal/catch_test_macro_impl.hpp:45:40: note: expanded from macro 'INTERNAL_CATCH_TEST'
-   45 |         CATCH_INTERNAL_IGNORE_BUT_WARN(__VA_ARGS__); \
-      |                                        ^~~~~~~~~~~
-~/src/open-starter-next-auto/Builds/local/_deps/catch2-src/src/catch2/../catch2/internal/catch_compiler_capabilities.hpp:382:37: note: expanded from macro 'CATCH_INTERNAL_IGNORE_BUT_WARN'
-  382 |         (void)__builtin_constant_p( __VA_ARGS__ ) /* NOLINT(cppcoreguidelines-pro-type-vararg, \
-      |                                     ^~~~~~~~~~~
-~/src/open-starter-next-auto/tests/PatchGrid.cpp:50:32: warning: comparing floating point with == or != is unsafe [-Wfloat-equal]
-   50 |     CHECK (grid.value (toFold) == s.set[toFold]);
-      |            ~~~~~~~~~~~~~~~~~~~ ^  ~~~~~~~~~~~~~
-~/src/open-starter-next-auto/Builds/local/_deps/catch2-src/src/catch2/../catch2/catch_test_macros.hpp:134:99: note: expanded from macro 'CHECK'
-  134 |   #define CHECK( ... ) INTERNAL_CATCH_TEST( "CHECK", Catch::ResultDisposition::ContinueOnFailure, __VA_ARGS__ )
-      |                                                                                                   ^~~~~~~~~~~
-~/src/open-starter-next-auto/Builds/local/_deps/catch2-src/src/catch2/../catch2/internal/catch_test_macro_impl.hpp:54:63: note: expanded from macro 'INTERNAL_CATCH_TEST'
-   54 |     } while( (void)0, (false) && static_cast<const bool&>( !!(__VA_ARGS__) ) ) // the expression here is never evaluated at runtime but it forces the compiler to give it a look
-      |                                                               ^~~~~~~~~~~
-~/src/open-starter-next-auto/tests/PatchGrid.cpp:58:33: warning: comparing floating point with == or != is unsafe [-Wfloat-equal]
-   58 |     CHECK (grid.value (toPitch) == s.set[toPitch]);
-      |            ~~~~~~~~~~~~~~~~~~~~ ^  ~~~~~~~~~~~~~~
-~/src/open-starter-next-auto/Builds/local/_deps/catch2-src/src/catch2/../catch2/catch_test_macros.hpp:134:99: note: expanded from macro 'CHECK'
-  134 |   #define CHECK( ... ) INTERNAL_CATCH_TEST( "CHECK", Catch::ResultDisposition::ContinueOnFailure, __VA_ARGS__ )
-      |                                                                                                   ^~~~~~~~~~~
-~/src/open-starter-next-auto/Builds/local/_deps/catch2-src/src/catch2/../catch2/internal/catch_test_macro_impl.hpp:45:40: note: expanded from macro 'INTERNAL_CATCH_TEST'
-   45 |         CATCH_INTERNAL_IGNORE_BUT_WARN(__VA_ARGS__); \
-      |                                        ^~~~~~~~~~~
-~/src/open-starter-next-auto/Builds/local/_deps/catch2-src/src/catch2/../catch2/internal/catch_compiler_capabilities.hpp:382:37: note: expanded from macro 'CATCH_INTERNAL_IGNORE_BUT_WARN'
-  382 |         (void)__builtin_constant_p( __VA_ARGS__ ) /* NOLINT(cppcoreguidelines-pro-type-vararg, \
-      |                                     ^~~~~~~~~~~
-~/src/open-starter-next-auto/tests/PatchGrid.cpp:58:33: warning: comparing floating point with == or != is unsafe [-Wfloat-equal]
-   58 |     CHECK (grid.value (toPitch) == s.set[toPitch]);
-      |            ~~~~~~~~~~~~~~~~~~~~ ^  ~~~~~~~~~~~~~~
-~/src/open-starter-next-auto/Builds/local/_deps/catch2-src/src/catch2/../catch2/catch_test_macros.hpp:134:99: note: expanded from macro 'CHECK'
-  134 |   #define CHECK( ... ) INTERNAL_CATCH_TEST( "CHECK", Catch::ResultDisposition::ContinueOnFailure, __VA_ARGS__ )
-      |                                                                                                   ^~~~~~~~~~~
-~/src/open-starter-next-auto/Builds/local/_deps/catch2-src/src/catch2/../catch2/internal/catch_test_macro_impl.hpp:54:63: note: expanded from macro 'INTERNAL_CATCH_TEST'
-   54 |     } while( (void)0, (false) && static_cast<const bool&>( !!(__VA_ARGS__) ) ) // the expression here is never evaluated at runtime but it forces the compiler to give it a look
-      |                                                               ^~~~~~~~~~~
-~/src/open-starter-next-auto/tests/PatchGrid.cpp:59:32: warning: comparing floating point with == or != is unsafe [-Wfloat-equal]
-   59 |     CHECK (grid.value (toFold) == s.set[toFold]);
-      |            ~~~~~~~~~~~~~~~~~~~ ^  ~~~~~~~~~~~~~
-~/src/open-starter-next-auto/Builds/local/_deps/catch2-src/src/catch2/../catch2/catch_test_macros.hpp:134:99: note: expanded from macro 'CHECK'
-  134 |   #define CHECK( ... ) INTERNAL_CATCH_TEST( "CHECK", Catch::ResultDisposition::ContinueOnFailure, __VA_ARGS__ )
-      |                                                                                                   ^~~~~~~~~~~
-~/src/open-starter-next-auto/Builds/local/_deps/catch2-src/src/catch2/../catch2/internal/catch_test_macro_impl.hpp:45:40: note: expanded from macro 'INTERNAL_CATCH_TEST'
-   45 |         CATCH_INTERNAL_IGNORE_BUT_WARN(__VA_ARGS__); \
-      |                                        ^~~~~~~~~~~
-~/src/open-starter-next-auto/Builds/local/_deps/catch2-src/src/catch2/../catch2/internal/catch_compiler_capabilities.hpp:382:37: note: expanded from macro 'CATCH_INTERNAL_IGNORE_BUT_WARN'
-  382 |         (void)__builtin_constant_p( __VA_ARGS__ ) /* NOLINT(cppcoreguidelines-pro-type-vararg, \
-      |                                     ^~~~~~~~~~~
-~/src/open-starter-next-auto/tests/PatchGrid.cpp:59:32: warning: comparing floating point with == or != is unsafe [-Wfloat-equal]
-   59 |     CHECK (grid.value (toFold) == s.set[toFold]);
-      |            ~~~~~~~~~~~~~~~~~~~ ^  ~~~~~~~~~~~~~
-~/src/open-starter-next-auto/Builds/local/_deps/catch2-src/src/catch2/../catch2/catch_test_macros.hpp:134:99: note: expanded from macro 'CHECK'
-  134 |   #define CHECK( ... ) INTERNAL_CATCH_TEST( "CHECK", Catch::ResultDisposition::ContinueOnFailure, __VA_ARGS__ )
-      |                                                                                                   ^~~~~~~~~~~
-~/src/open-starter-next-auto/Builds/local/_deps/catch2-src/src/catch2/../catch2/internal/catch_test_macro_impl.hpp:54:63: note: expanded from macro 'INTERNAL_CATCH_TEST'
-   54 |     } while( (void)0, (false) && static_cast<const bool&>( !!(__VA_ARGS__) ) ) // the expression here is never evaluated at runtime but it forces the compiler to give it a look
-      |                                                               ^~~~~~~~~~~
-~/src/open-starter-next-auto/tests/PatchGrid.cpp:86:33: warning: comparing floating point with == or != is unsafe [-Wfloat-equal]
-   86 |     CHECK (grid.value (toPitch) == s.set[toPitch]);
-      |            ~~~~~~~~~~~~~~~~~~~~ ^  ~~~~~~~~~~~~~~
-~/src/open-starter-next-auto/Builds/local/_deps/catch2-src/src/catch2/../catch2/catch_test_macros.hpp:134:99: note: expanded from macro 'CHECK'
-  134 |   #define CHECK( ... ) INTERNAL_CATCH_TEST( "CHECK", Catch::ResultDisposition::ContinueOnFailure, __VA_ARGS__ )
-      |                                                                                                   ^~~~~~~~~~~
-~/src/open-starter-next-auto/Builds/local/_deps/catch2-src/src/catch2/../catch2/internal/catch_test_macro_impl.hpp:45:40: note: expanded from macro 'INTERNAL_CATCH_TEST'
-   45 |         CATCH_INTERNAL_IGNORE_BUT_WARN(__VA_ARGS__); \
-      |                                        ^~~~~~~~~~~
-~/src/open-starter-next-auto/Builds/local/_deps/catch2-src/src/catch2/../catch2/internal/catch_compiler_capabilities.hpp:382:37: note: expanded from macro 'CATCH_INTERNAL_IGNORE_BUT_WARN'
-  382 |         (void)__builtin_constant_p( __VA_ARGS__ ) /* NOLINT(cppcoreguidelines-pro-type-vararg, \
-      |                                     ^~~~~~~~~~~
-~/src/open-starter-next-auto/tests/PatchGrid.cpp:86:33: warning: comparing floating point with == or != is unsafe [-Wfloat-equal]
-   86 |     CHECK (grid.value (toPitch) == s.set[toPitch]);
-      |            ~~~~~~~~~~~~~~~~~~~~ ^  ~~~~~~~~~~~~~~
-~/src/open-starter-next-auto/Builds/local/_deps/catch2-src/src/catch2/../catch2/catch_test_macros.hpp:134:99: note: expanded from macro 'CHECK'
-  134 |   #define CHECK( ... ) INTERNAL_CATCH_TEST( "CHECK", Catch::ResultDisposition::ContinueOnFailure, __VA_ARGS__ )
-      |                                                                                                   ^~~~~~~~~~~
-~/src/open-starter-next-auto/Builds/local/_deps/catch2-src/src/catch2/../catch2/internal/catch_test_macro_impl.hpp:54:63: note: expanded from macro 'INTERNAL_CATCH_TEST'
-   54 |     } while( (void)0, (false) && static_cast<const bool&>( !!(__VA_ARGS__) ) ) // the expression here is never evaluated at runtime but it forces the compiler to give it a look
-      |                                                               ^~~~~~~~~~~
-10 warnings generated.
 [2/4] Building CXX object CMakeFiles/Tests.dir/source/PluginEditor.cpp.o
 [3/4] Linking CXX executable Tests
 ==> Unit tests
-Randomness seeded to: 2770024007
-LOAD Heat, Tape            1.33% of a core
-LOAD Heat, Tube            2.09% of a core
-LOAD Heat, Crunch          1.07% of a core
-LOAD Heat, Fuzz            1.09% of a core
-LOAD Fold                  1.12% of a core
+Randomness seeded to: 1232560375
+LOAD Heat, Tape            1.53% of a core
+LOAD Heat, Tube            2.36% of a core
+LOAD Heat, Crunch          1.21% of a core
+LOAD Heat, Fuzz            1.29% of a core
+LOAD Fold                  1.26% of a core
 LOAD Crush                 0.08% of a core
-LOAD Tape Echo             1.36% of a core
-LOAD Tape Echo, Spring     5.41% of a core
-LOAD Filter                1.80% of a core
-LOAD Dual Filter           4.95% of a core
-LOAD Isolator              0.11% of a core
-LOAD Compressor            0.09% of a core
+LOAD Tape Echo             1.56% of a core
+LOAD Tape Echo, Spring     5.95% of a core
+LOAD Filter                1.92% of a core
+LOAD Dual Filter           5.23% of a core
+LOAD Isolator              0.12% of a core
+LOAD Compressor            0.10% of a core
 LOAD Limiter               0.10% of a core
-LOAD Chorus, 4 voices      0.91% of a core
-LOAD Flanger, Tape         0.49% of a core
-LOAD Flanger, Jet          0.70% of a core
-
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-Tests is a Catch2 v3.8.1 host application.
-Run with -? for options
-
--------------------------------------------------------------------------------
-PatchGrid: Rises hits once for each rise, as hard as its knobs, and Steps
-           doesn't flicker
--------------------------------------------------------------------------------
-~/src/open-starter-next-auto/tests/PatchGrid.cpp:146
-...............................................................................
-
-~/src/open-starter-next-auto/tests/PatchGrid.cpp:157: FAILED:
-  CHECK( hits == 5 )
-with expansion:
-  6 == 5
-
+LOAD Chorus, 4 voices      0.93% of a core
+LOAD Flanger, Tape         0.51% of a core
+LOAD Flanger, Jet          0.73% of a core
 ===============================================================================
-test cases:    212 |    211 passed | 1 failed
-assertions: 609259 | 609258 passed | 1 failed
+All tests passed (609259 assertions in 212 test cases)
 
-==> FAILED: unit tests
+==> ALL PASSED: 95319ae PatchGrid tests: five dips are six rises
