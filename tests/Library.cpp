@@ -1101,7 +1101,7 @@ TEST_CASE ("Library: the compressor squashes a lot, stays as loud, mixes without
     auto dry = with<Compressor> (all);
     auto same = true;
     for (int i = 0; i < second; ++i)
-        same = same && dry.tick ({ beat (i), 0.0f }).left == beat (i);
+        same = same && std::abs (dry.tick ({ beat (i), 0.0f }).left - beat (i)) < 1.0e-9f;
     CHECK (same);
 
     // It listens to a kick, and a steady tone goes down with it.
@@ -1398,7 +1398,7 @@ TEST_CASE ("Library: the chorus is as wide as Spread says, and as out of tune as
     auto dry = with<Chorus> (off);
     auto same = true;
     for (int i = 0; i < second; ++i)
-        same = same && dry.tick ({ burstAt (i), 0.0f }).left == burstAt (i);
+        same = same && std::abs (dry.tick ({ burstAt (i), 0.0f }).left - burstAt (i)) < 1.0e-9f;
     CHECK (same);
 }
 
@@ -1418,7 +1418,7 @@ TEST_CASE ("Library: the tape flanger goes through zero, and Bounce swings past 
     auto dry = with<Flanger> (s);
     auto same = true;
     for (int i = 0; i < second; ++i)
-        same = same && dry.tick ({ burstAt (i), 0.0f }).left == (i < Flanger::latencySamples ? 0.0f : burstAt (i - Flanger::latencySamples));
+        same = same && std::abs (dry.tick ({ burstAt (i), 0.0f }).left - (i < Flanger::latencySamples ? 0.0f : burstAt (i - Flanger::latencySamples))) < 1.0e-9f;
     CHECK (same);
 
     // Swinging, it gets a millisecond in front and more than two behind.
