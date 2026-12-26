@@ -51,6 +51,8 @@ struct Signal
     };
     double now = 0.0, aside = 0.0;
     Shape shape = Shape::plain;
+    // Then how much of it is sent, -1 to 1, below 0 upside down, and what is added: the whole swing moved up or down.
+    double amount = 1.0, offset = 0.0;
 };
 
 template <std::size_t sourceCount, std::size_t targetCount, std::size_t columnCount, std::size_t rowCount>
@@ -120,6 +122,7 @@ public:
                     sent = signal.now * std::cos (turn * part) + aside * std::sin (turn * part);
                 }
             }
+            sent = sent * signal.amount + signal.offset;
             columns[column] = isSane (sent) ? std::clamp (sent, -1.0, 1.0) : 0.0;
         }
         if (remembers)

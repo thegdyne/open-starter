@@ -87,6 +87,9 @@ public:
         grid.move (moves);
     }
 
+    // How far round a column is among those on the same source: where in a loop to read for it.
+    static double partOf (const Settings& settings, std::size_t column) noexcept { return Grid::partOf (settings, column); }
+
     // A sound from outside, as it is.
     void arrives (std::size_t source, Frame x) noexcept { hear (source, { isSane (x.left) ? x.left : 0.0f, isSane (x.right) ? x.right : 0.0f }); }
 
@@ -120,6 +123,9 @@ public:
         };
         hear (source, { held (x.left, lean[0]), held (x.right, lean[1]) });
     }
+
+    // A sound as it last was, for whatever listens to it.
+    const Frame& last (std::size_t source) const noexcept { return back[source]; }
 
     // Untouched up to 0.7, and never over 1.
     static float ceiling (float x) noexcept

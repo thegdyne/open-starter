@@ -72,6 +72,8 @@ Header-only C++, namespace `rumination`. Each has `prepare (sampleRate)` and can
 | `Breakup.h` | A PT2399 pushed too far: clean up to 1200 ms of delay, then a 1-bit coder whose clock falls away |
 | `Onset.h` | Hears hits (a drum, a plucked note, a syllable): a fast envelope jumping clear above a slow one |
 | `Rossler.h` | A smooth chaotic modulation source: one loop, no jumps between wings |
+| `Lfo.h` | A plain LFO: sine, triangle, ramp, square and random, free or once every `Division` of the song. Any column can read it from its own place in the turn |
+| `Envelope.h` | `Envelope`, fired by a hit or a note, and `EnvelopeFollower`, which goes by how loud a sound is. Rise and Fall in seconds. Turned upside down, either one ducks |
 | `Modulation.h` | The standard modulation: one source (Lorenz by default) as a plane, each modulated control at its own phase of it, through its attenuverter, in its own travel. `Targets<N>` does a capsule's list |
 | `PatchGrid.h` | The patchable modulation grid: any column follows any source, any row moves any target. `Rises` and `Steps` are for a target that is hit or switched. See The patchable grid below |
 | `MatrixMixer.h` | A matrix mixer whose ins and outs can be changed, for sound and movement at once. Any effect can feed any other, or itself. See The matrix mixer below |
@@ -260,6 +262,8 @@ The rules, all from Gareth playing it:
 - Every knob starts at 0, and Example holds a pattern to start from. A column shouldn't start on a source that needs an input.
 - The same source in two or more columns gives each its own phase of it, spread evenly from 0 degrees.
 - Coupling is how much of it is at work. At 0 nothing moves. It can be moved by the grid, but never up from 0.
+- Each source has an amount, -1 to 1, and an offset (`Signal::amount`, `offset`): turn it down, upside down, or move its whole swing.
+  They belong to the source, on its own pane, so the grid stays one knob to a crossing.
 - A control shows where it has been moved to only while a row is patched to it. Each source has its own display on the screen.
 - A column whose source has nothing coming in dims and says so.
 
