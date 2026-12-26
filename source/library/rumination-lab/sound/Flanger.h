@@ -76,8 +76,8 @@ public:
         wheel.prepare (rate);
         follower.prepare (rate);
         calm = glideOver (0.008, rate);
-        const auto g = std::tan (std::numbers::pi * turnHz / rate);
-        turn = (1.0 - g) / (1.0 + g);
+        const auto steep = std::tan (std::numbers::pi * turnHz / rate);
+        turn = (1.0 - steep) / (1.0 + steep);
         set (settings);
         for (auto* g : { &depth, &place, &feedback, &sign, &spread, &mix, &jetness, &bounce, &follow, &wide })
             g->jump();
