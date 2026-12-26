@@ -1,6 +1,6 @@
-==> open-starter 92b3d2e, 26 Dec 16:37
-Previous HEAD position was a5e9889 Filter page: the library at the centred commit
-HEAD is now at 92b3d2e Library: Isolator, Compressor and Limiter, from Noise Engine
+==> open-starter 81d394b, 26 Dec 16:39
+Previous HEAD position was 92b3d2e Library: Isolator, Compressor and Limiter, from Noise Engine
+HEAD is now at 81d394b Dynamics page: the library at the Auto release commit
 ==> Building the library's unit tests
 -- Version: 0.2.0
 -- CMake version: 4.5.1
@@ -35,27 +35,8 @@ HEAD is now at 92b3d2e Library: Isolator, Compressor and Limiter, from Noise Eng
 1 warning generated.
 [3/4] Linking CXX executable Tests
 ==> Unit tests
-Randomness seeded to: 299521324
-
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-Tests is a Catch2 v3.8.1 host application.
-Run with -? for options
-
--------------------------------------------------------------------------------
-Library: the compressor's curve and times are what they say
--------------------------------------------------------------------------------
-~/src/open-starter-next-auto/tests/Library.cpp:997
-...............................................................................
-
-~/src/open-starter-next-auto/tests/Library.cpp:1054: FAILED:
-  CHECK( stretch > 600.0 )
-with expansion:
-  -0.02083333333333333 > 600.0
-with message:
-  auto: a hit 110.104 ms, a stretch -0.0208333
-
+Randomness seeded to: 3703075179
 ===============================================================================
-test cases:    198 |    197 passed | 1 failed
-assertions: 609048 | 609047 passed | 1 failed
+All tests passed (609048 assertions in 198 test cases)
 
-==> FAILED: unit tests
+==> ALL PASSED: 81d394b Dynamics page: the library at the Auto release commit
