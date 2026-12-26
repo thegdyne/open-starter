@@ -1,0 +1,35 @@
+==> open-starter ad93606, 26 Dec 16:02
+HEAD is now at ad93606 MIDI: one channel for the default CCs, or all of them [skip ci]
+==> Building the library's unit tests
+-- Version: 0.2.0
+-- CMake version: 4.5.1
+-- CMAKE_BUILD_TYPE: Release
+-- Compiler: AppleClang 21.0.0.21000401
+-- System: Darwin arm64
+-- Generator: Ninja
+-- CPM: Adding package Catch2@3.8.1 (v3.8.1)
+-- Configuring juceaide
+-- Building juceaide
+-- Exporting juceaide
+-- Testing juceaide
+-- Finished setting up juceaide
+-- Building CLAP with CLAP_CXX_STANDARD=17
+-- CLAP version: 1.2.7
+-- Creating CLAP Pamplejuce_CLAP from Pamplejuce
+-- Setting Misbehaviour handler level to 'Ignore'
+-- Setting Checking handler level to 'Minimal'
+-- Setting event resolution to 0 samples (no sample-accurate automation)
+-- Setting "Always split block" to OFF
+-- Setting "Use JUCE parameter ranges" to OFF
+-- Copy After Build
+-- Configuring done (1.7s)
+-- Generating done (0.2s)
+-- Build files have been written to: ~/src/open-starter-next-auto/Builds/local
+[0/2] Re-checking globbed directories...
+ninja: no work to do.
+==> Unit tests
+Randomness seeded to: 1451638286
+===============================================================================
+All tests passed (608628 assertions in 174 test cases)
+
+==> ALL PASSED: ad93606 MIDI: one channel for the default CCs, or all of them [skip ci]
