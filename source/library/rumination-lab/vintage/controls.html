@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Rumination Lab: knobs, switches and a matrix</title>
+<!-- Every vintage knob, the toggle switch and a send matrix, working, on the white and aluminium panes as well. -->
+<link rel="stylesheet" href="../page/lab.css">
+<link rel="stylesheet" href="../sketch/sketch.css">
+<link rel="stylesheet" href="vintage.css">
+<script src="../page/parts/strips.js"></script>
+<script src="strips.js"></script>
+<script src="../page/lab.js"></script>
+<script src="vintage.js"></script>
+<style>
+  html, body { display: block; height: auto; overflow: auto; }
+  main.panel { width: 1240px; margin: 24px auto; gap: 18px; }
+  .across { display: grid; gap: 18px; }
+  .half { grid-template-columns: 1fr 1fr; } .last { grid-template-columns: 7fr 5fr; }
+</style>
+</head>
+<body>
+<main class="panel">
+  <header class="panel-header"><div class="subbrand">Rumination Lab</div><div class="nameplate">Controls</div><div></div></header>
+  <section class="pane metal"><h2>Knobs on aluminium</h2><div class="pane-row" data-knobs></div></section>
+  <div class="across half">
+    <section class="pane cream"><h2>On cream</h2><div class="pane-row" data-knobs="scallop bar amp"></div></section>
+    <section class="pane dark"><h2>On the dark plate</h2><div class="pane-row" data-knobs="spun bar amp"></div></section>
+  </div>
+  <div class="across last">
+    <section class="pane white"><h2>Matrix</h2><div class="pane-row" id="matrix"></div></section>
+    <section class="pane metal" style="--cut: -500px -600px"><h2>Switches</h2><div class="pane-row" id="switches"></div></section>
+  </div>
+</main>
+<script>
+  const names = { spun: "Spun cap", scallop: "Scalloped", split: "Split top", mini: "Mini", amp: "Amplifier", bar: "Bar on a dial", "": "Burgundy" };
+  const sizes = { mini: 44, amp: 122, split: 78 };
+  for (const row of document.querySelectorAll("[data-knobs]")) {
+    const kinds = row.dataset.knobs ? row.dataset.knobs.split(" ") : ["spun", "scallop", "split", "bar", "amp", "mini", ""];
+    for (const kind of kinds) {
+      const state = Lab.control({ id: kind, name: names[kind], def: 0.6, help: "Drag up or down to turn it" });
+      row.append((kind === "bar" ? Vintage.dial(state, { kind, size: 132 }) : Vintage.knob(state, { kind, size: sizes[kind] ?? 92 })).el);
+    }
+  }
+  const ins = ["Voice", "Lines", "Delay", "Reverb"], outs = ["Out", "Delay", "Reverb", "Drone"];
+  const start = [[0.7, 0, 0.3, 0], [0.6, 0.5, 0, 0], [0.4, 0, 0, 0], [0, 0, 0, 0]];
+  const sends = ins.map((from, i) => outs.map((to, o) => Lab.control({ id: from + to, name: from + " to " + to, def: start[i][o], help: "How much " + from + " goes to " + to })));
+  document.getElementById("matrix").append(Vintage.matrix(sends, { ins, outs }).el);
+  document.getElementById("switches").append(
+    Vintage.toggle(Lab.control({ id: "signal", name: "Signal", labels: ["Normal", "Off", "Invert"], help: "The input as it is, off, or upside down" })).el,
+    Vintage.toggle(Lab.control({ id: "power", name: "Power", labels: ["On", "Off"], help: "On and off" })).el,
+    Vintage.slide(Lab.control({ id: "range", name: "Range", labels: ["High", "Mid", "Low"], def: 1, help: "Which range it works on" })).el);
+  document.querySelectorAll(".pane").forEach(pane => Vintage.screws(pane));
+</script>
+</body>
+</html>
