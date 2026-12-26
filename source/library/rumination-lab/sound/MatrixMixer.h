@@ -7,6 +7,7 @@
 #include <array>
 #include <cmath>
 #include <cstddef>
+#include <vector>
 
 // A matrix mixer whose ins and outs can be changed, for sound and movement at once: PatchGrid.h, with sound able to go
 // through it. What a knob does follows from what its column and row are patched to:
@@ -20,11 +21,17 @@
 // and never passes 1, so a loop can sing but not run away. Keep it to 4 columns and 4 rows: more is too much to follow, and
 // 16 knobs are two banks of a controller's eight.
 //
-//   // The first soundCount of each carry sound. A target that does is the level of a way in, 0 to 1; the first is the output.
+// Many effects are a little late (their latencySamples), and two copies of a sound a millisecond apart cancel: mixed with a
+// filter as late as that, the dry sound lost 30 dB at 500 Hz. So give it each effect's lateness, and wherever paths meet it
+// holds back the early ones, whichever order the effects are patched in. An echo or a frozen loop is in a time of its own
+// (ownTime). A loop can't be lined up with itself, and is left as it is. All that comes out is latencySamples() late, always.
+//
+//   // The first soundCount of each carry sound. A target that does is the level of a way in, 0 to 1. The first
+//   // source is the sound from outside and the first target the output; after that an effect has the same place in both.
 //   enum Source : std::size_t { input, echo, filter, soundCount, drift = soundCount, sourceCount };
 //   enum Target : std::size_t { output, echoIn, filterIn, cutoff, targetCount };
 //   using Mixer = rumination::MatrixMixer<sourceCount, targetCount, soundCount>;
-//   Mixer mixer { travels };                          // as PatchGrid's
+//   Mixer mixer { travels, { 0, Mixer::ownTime, Filter::latencySamples } };      // PatchGrid's, and how late each sound is
 //
 //   mixer.prepare (rate);
 //   every tickSamples:  mixer.control (settings, signals);        // signals: the movements'; the sounds' it works out
@@ -47,7 +54,22 @@ public:
     using Grid = PatchGrid<sourceCount, targetCount, columnCount, rowCount>;
     using Settings = typename Grid::Settings;
 
-    constexpr explicit MatrixMixer (const std::array<Travel, targetCount>& travels) noexcept : grid (travels) {}
+    static constexpr int ownTime = -1;
+
+    // lateness: each sound's own, in samples, in Source's order.
+    constexpr explicit MatrixMixer (const std::array<Travel, targetCount>& travels, const std::array<int, soundCount>& lateness = {}) noexcept
+        : grid (travels), late (lateness)
+    {
+    }
+
+    // How late the output is, whatever is patched. An effect is heard one sample after it is given its sound.
+    constexpr int latencySamples() const noexcept
+    {
+        auto all = 0;
+        for (std::size_t k = 1; k < soundCount; ++k)
+            all += late[k] == ownTime ? 0 : late[k] + 1;
+        return all;
+    }
 
     void prepare (double rate)
     {
@@ -56,6 +78,10 @@ public:
         centre = glideOver (0.03, rate);
         fall = glideOver (0.15, rate);
         back = into = {};
+        past.assign (static_cast<std::size_t> (latencySamples() + 1), {});
+        pastAt = 0;
+        taps = {};
+        blend = 1.0 / std::max (1.0, 0.01 * rate);
         routes = sent = {};
         opened = loud = {};
         leans = {};
@@ -85,6 +111,7 @@ public:
         }
         grid.follow (moves, signals, looped);
         grid.move (moves);
+        lineUp();
     }
 
     // How far round a column is among those on the same source: where in a loop to read for it.
@@ -93,10 +120,12 @@ public:
     // A sound from outside, as it is.
     void arrives (std::size_t source, Frame x) noexcept { hear (source, { isSane (x.left) ? x.left : 0.0f, isSane (x.right) ? x.right : 0.0f }); }
 
-    // What each sound target gets this sample, from what every sound was last.
+    // What each sound target gets this sample, from what every sound was last. After arrives, once a sample.
     const std::array<Frame, soundCount>& mix() noexcept
     {
         into = {};
+        pastAt = (pastAt + 1) % past.size();
+        past[pastAt] = back;
         for (std::size_t to = 0; to < soundCount; ++to)
         {
             opened[to] += (grid.value (to) - opened[to]) * step;
@@ -105,8 +134,9 @@ public:
                 auto& send = sent[from][to];
                 send += (routes[from][to] - send) * step;
                 const auto amount = static_cast<float> (send * opened[to]);
-                into[to].left += back[from].left * amount;
-                into[to].right += back[from].right * amount;
+                const auto x = read (from, taps[from][to]);
+                into[to].left += x.left * amount;
+                into[to].right += x.right * amount;
             }
         }
         return into;
@@ -143,6 +173,58 @@ public:
     double loudness (std::size_t source) const noexcept { return std::clamp ((20.0 * std::log10 (loud[source] + 1.0e-6) + 48.0) / 42.0, 0.0, 1.0); }
 
 private:
+    // How far behind a route reads. Patched anew, it blends from the old place to the new one.
+    struct Tap
+    {
+        std::size_t now = 0, was = 0;
+        double blended = 1.0;
+    };
+    Frame read (std::size_t from, Tap& tap) noexcept
+    {
+        const auto behind = [&] (std::size_t by) -> const Frame& { return past[(pastAt + past.size() - by) % past.size()][from]; };
+        const auto& x = behind (tap.now);
+        if (tap.blended >= 1.0)
+            return x;
+        tap.blended = std::min (1.0, tap.blended + blend);
+        const auto& old = behind (tap.was);
+        const auto part = static_cast<float> (tap.blended);
+        return { old.left + (x.left - old.left) * part, old.right + (x.right - old.right) * part };
+    }
+
+    // How late a sound is as it leaves its effect, and as everything meets at a way in, along the longest way there. visiting is
+    // the effects already on the way, so a loop is gone round once.
+    int leaves (std::size_t source, unsigned visiting) const noexcept
+    {
+        return source == 0 || late[source] == ownTime ? 0 : meets (source, visiting) + late[source] + 1;
+    }
+    int meets (std::size_t target, unsigned visiting) const noexcept
+    {
+        if (target == 0)
+            return latencySamples();
+        auto latest = 0;
+        visiting |= 1u << target;
+        for (std::size_t from = 0; from < soundCount; ++from)
+            if (routes[from][target] > 0.0 && (visiting & (1u << from)) == 0)
+                latest = std::max (latest, leaves (from, visiting));
+        return latest;
+    }
+    void lineUp() noexcept
+    {
+        for (std::size_t from = 0; from < soundCount; ++from)
+            for (std::size_t to = 0; to < soundCount; ++to)
+            {
+                if (routes[from][to] <= 0.0)
+                    continue;
+                auto& tap = taps[from][to];
+                const auto wanted = static_cast<std::size_t> (std::clamp (meets (to, 0) - leaves (from, 0), 0, latencySamples()));
+                if (wanted == tap.now || tap.blended < 1.0)
+                    continue;
+                tap.was = tap.now;
+                tap.now = wanted;
+                tap.blended = sent[from][to] < 1.0e-4 ? 1.0 : 0.0;
+            }
+    }
+
     void hear (std::size_t source, Frame x) noexcept
     {
         back[source] = x;
@@ -151,6 +233,11 @@ private:
     }
 
     Grid grid;
+    std::array<int, soundCount> late {};
+    std::vector<std::array<Frame, soundCount>> past { 1 };   // every sound, for as long as anything is held back
+    std::array<std::array<Tap, soundCount>, soundCount> taps {};
+    std::size_t pastAt = 0;
+    double blend = 1.0;
     std::array<Frame, soundCount> back {}, into {};
     std::array<std::array<double, soundCount>, soundCount> routes {}, sent {};
     std::array<double, soundCount> opened {}, loud {};

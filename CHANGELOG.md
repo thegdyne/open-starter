@@ -11,7 +11,7 @@ The starter's releases: each heading is a tag, `starter-<version>`, on the merge
 - Library: the patchable modulation grid from Sine of Our Times, for any instrument: `PatchGrid.h`, `source/params/PatchButtons.h` and
   `vintage/patch-grid.js`.
 - Library: a matrix mixer whose ins and outs can be changed, for sound and movement at once: `MatrixMixer.h`, on the grid above, with
-  the same panel. Any effect can feed any other or itself, one sample apart. `sketch/matrix-mixer.html` is it to play.
+  the same panel. Any effect can feed any other or itself, one sample apart, and paths that meet are kept in step. `sketch/matrix-mixer.html` is it to play.
 - Library: plain modulation: `Lfo.h` (every wave can be skewed, and a pair step each other) and `Envelope.h` (fired, or following how loud a sound is). In a grid or a matrix mixer, every
   source has an amount, which can turn it upside down, and an offset.
 - Panels: grey now means only that something can't be used. A control that changes nothing just now stays bright and says why, and

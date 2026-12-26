@@ -293,6 +293,8 @@ The rules, from Gareth playing it:
 - A column is patched by pressing its name, then anywhere on the source's own pane, which lights.
 - A knob that changes from sound to movement, or back, goes to 0.
 - Orange lines carry sound, blue ones movement.
+- Paths that meet are kept in step: give the mixer how late each effect is, or a late one mixed with the dry sound hollows it out.
+  A plugin reports the mixer's `latencySamples()`.
 - Anything can be patched at any time, so nothing is greyed out. A control that does nothing for want of a patch says what to turn up.
 
 A sound can't yet move a control at audio speed.

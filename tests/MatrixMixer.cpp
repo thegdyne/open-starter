@@ -8,7 +8,9 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdio>
+#include <initializer_list>
 #include <limits>
+#include <utility>
 
 namespace
 {
@@ -206,11 +208,98 @@ TEST_CASE ("MatrixMixer: patching it while it plays doesn't click", "[library][m
         if (i == 36000)
             rig.settings.targets[0] = toDial;
         const auto out = rig.tick (0.5f);   // a steady level, so any step is the mixer's
-        if (i > 0)
+        if (i > rig.mixer.latencySamples())
             jump = std::max (jump, std::abs (out - was));
         was = out;
     }
     CHECK (jump < 0.003f);
+}
+
+namespace
+{
+// Two effects that change nothing but are late, A by 48 samples and B by 96.
+struct LateRig
+{
+    static constexpr std::size_t lateA = 48, lateB = 96;
+    Mixer mixer { travels, { 0, static_cast<int> (lateA), static_cast<int> (lateB) } };
+    Mixer::Settings settings = opening();
+    std::array<float, lateA> a {};
+    std::array<float, lateB> b {};
+    std::size_t at = 0;
+
+    LateRig() { mixer.prepare (rate); }
+
+    float tick (float in)
+    {
+        if (at % static_cast<std::size_t> (rumination::tickSamples) == 0)
+            mixer.control (settings, Signals {});
+        mixer.arrives (fromInput, { in, in });
+        const auto& into = mixer.mix();
+        const auto intoA = into[toA].left, intoB = into[toB].left;
+        const auto out = Mixer::ceiling (into[toOutput]).left;
+        const auto fromTheA = std::exchange (a[at % lateA], intoA), fromTheB = std::exchange (b[at % lateB], intoB);
+        mixer.returns (fromA, { fromTheA, fromTheA });
+        mixer.returns (fromB, { fromTheB, fromTheB });
+        ++at;
+        return out;
+    }
+
+    // How loud a sine comes out, against how loud it goes in.
+    double gain (double hz)
+    {
+        auto sum = 0.0;
+        for (int i = 0; i < 48000; ++i)
+        {
+            const auto out = static_cast<double> (tick (0.1f * static_cast<float> (std::sin (6.283185307179586 * hz * i / rate))));
+            sum += i >= 24000 ? out * out : 0.0;
+        }
+        return std::sqrt (sum / 24000.0) / (0.1 * std::sqrt (0.5));
+    }
+};
+constexpr std::array hzs { 100.0, 250.0, 500.0, 1000.0, 1500.0, 5000.0 };
+}
+
+TEST_CASE ("MatrixMixer: a late effect mixed with the dry sound, or another path, cancels nothing", "[library][mixer]")
+{
+    LateRig rig;
+    CHECK (rig.mixer.latencySamples() == 48 + 96 + 2);
+    using Route = std::array<std::size_t, 2>;   // a column (input, A, B) into a row (output, A, B)
+    const auto adds = [&rig] (std::initializer_list<Route> whole, std::initializer_list<Route> half) {
+        rig.settings.sends = {};
+        for (const auto& [from, to] : whole)
+            rig.settings.sends[from][to] = 1.0;
+        for (const auto& [from, to] : half)
+            rig.settings.sends[from][to] = 0.5;
+        rig.gain (200.0);
+        for (const auto hz : hzs)
+        {
+            CAPTURE (hz);
+            CHECK (close (rig.gain (hz), 0.5 * static_cast<double> (half.size()), 0.02));
+        }
+    };
+    adds ({ { 0, 1 } }, { { 0, 0 }, { 1, 0 } });                                // dry and A
+    adds ({ { 0, 1 }, { 0, 2 } }, { { 0, 0 }, { 1, 0 }, { 2, 0 } });            // dry, A and B side by side
+    adds ({ { 0, 1 }, { 1, 2 } }, { { 0, 0 }, { 2, 0 } });                      // dry, and A into B
+    adds ({ { 0, 2 }, { 2, 1 } }, { { 0, 0 }, { 1, 0 }, { 2, 0 } });            // the other way round, and B by itself
+}
+
+TEST_CASE ("MatrixMixer: it is as late as it says, whatever is patched", "[library][mixer]")
+{
+    const auto lateness = [] (std::initializer_list<std::array<std::size_t, 2>> on) {
+        LateRig rig;
+        for (const auto& [from, to] : on)
+            rig.settings.sends[from][to] = 1.0;
+        for (int i = 0; i < 48000; ++i)
+            rig.tick (0.0f);
+        for (int i = 0; i < 1000; ++i)
+            if (std::abs (rig.tick (i == 0 ? 0.5f : 0.0f)) > 0.25f)
+                return i;
+        return -1;
+    };
+    CHECK (lateness ({ { 0, 0 } }) == 146);
+    CHECK (lateness ({ { 0, 1 }, { 1, 0 } }) == 146);
+    CHECK (lateness ({ { 0, 1 }, { 1, 2 }, { 2, 0 } }) == 146);
+    CHECK (lateness ({ { 0, 2 }, { 2, 1 }, { 1, 0 } }) == 146);
 }
 
 TEST_CASE ("MatrixMixer: how heavy it is", "[library][load]")
