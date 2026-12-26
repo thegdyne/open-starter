@@ -1493,7 +1493,7 @@ TEST_CASE ("Library: the jet flanger rings, stays as loud, and neither flanger n
     const auto [ringing, ringsAt] = swept (0.9f, false);
     const auto [flipped, flippedAt] = swept (0.9f, true);
     CAPTURE (mild, mildAt, ringing, ringsAt, flipped, flippedAt);
-    CHECK (ringing > 20.0);
+    CHECK (std::abs (ringing - 18.5) < 2.0);   // worked out: 1 + 0.515 / (1 - 0.9) against 1 - 0.515 / 1.9, a little less for its filters
     CHECK (std::abs (std::fmod (ringsAt / 422.6 + 0.5, 1.0) - 0.5) < 0.08);     // on the comb's teeth
     CHECK (std::abs (std::fmod (flippedAt / 422.6, 1.0) - 0.5) < 0.08);         // and, turned over, between them
 
