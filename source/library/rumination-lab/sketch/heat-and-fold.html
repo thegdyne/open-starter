@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<!-- Heat and Fold, the library's, against Noise Engine's originals. For listening, not a pedal: no plugin comes of this page.
+     The library is loaded from open-starter's branch library-heat, at a fixed commit. -->
+<head>
+<meta charset="UTF-8">
+<title>Heat and Fold: new against original</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@c691c858e671ab866010a6853f028dada20eb84c/source/library/rumination-lab/page/lab.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@c691c858e671ab866010a6853f028dada20eb84c/source/library/rumination-lab/sketch/sketch.css">
+<script src="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@c691c858e671ab866010a6853f028dada20eb84c/source/library/rumination-lab/page/parts/strips.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@c691c858e671ab866010a6853f028dada20eb84c/source/library/rumination-lab/page/lab.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@c691c858e671ab866010a6853f028dada20eb84c/source/library/rumination-lab/sketch/sound.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@c691c858e671ab866010a6853f028dada20eb84c/source/library/rumination-lab/sketch/lab-sketch.js"></script>
+<style>
+.resting { opacity: 0.4; }
+.says { font: 17px var(--mono); color: #f2e8cc; text-align: center; min-height: 24px; }
+</style>
+</head>
+<body>
+
+<!-- ===== PANEL ===== -->
+<div class="panel" id="panel" style="width: 1260px;">
+  <div class="panel-header">
+    <div id="input"></div>
+    <div class="nameplate">Heat and Fold</div>
+    <div style="gap:28px;"><div id="ccs"></div><div id="fineButton"></div><div id="output"></div></div>
+  </div>
+
+  <div class="panel-row">
+    <div class="well">
+      <div class="section-label"><span>Hear</span></div>
+      <div id="hear"></div>
+      <div class="says" id="says"></div>
+    </div>
+    <div class="well" style="flex: 0 0 300px;">
+      <div class="section-label"><span>Which</span></div>
+      <div id="which"></div>
+    </div>
+  </div>
+
+  <div class="panel-row">
+    <div class="display" style="height: 190px;"><canvas id="wave" width="2300" height="352"></canvas></div>
+  </div>
+
+  <div class="panel-row">
+    <div class="plate" id="heatPlate" style="flex: 1.35;">
+      <div class="section-label" id="heatLabel"><span>Heat</span></div>
+      <div id="circuit"></div>
+      <div class="controls" id="heatRow"></div>
+    </div>
+    <div class="plate" id="foldPlate">
+      <div class="section-label" id="foldLabel"><span>Fold</span></div>
+      <div class="controls" id="foldRow" style="flex:1;"></div>
+    </div>
+    <div class="plate" style="flex: 0 0 210px;">
+      <div class="section-label" id="mixLabel"><span>Mix</span></div>
+      <div class="controls faders" id="mixRow" style="height: 190px;"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== CONTROLS ===== -->
+<script>
+const c = Lab.controls(Lab.withMods([
+  { id: "input_level", name: "Input",   min: -24, max: 12, def: 0, unit: "dB", cc: 26 },
+  { id: "input_mute",  name: "Mute",    kind: "toggle", cc: 84, help: "Silences what comes in" },
+  { id: "hear",    name: "Hear",    labels: ["Dry", "Original", "New"], def: 2, cc: 81, help: "The sound as it came, Noise Engine's own code, or the library's new part. All at the same loudness" },
+  { id: "which",   name: "Which",   labels: ["Heat", "Fold"], def: 0, cc: 82, help: "The part being played" },
+  { id: "circuit", name: "Circuit", labels: ["Tape", "Tube", "Crunch", "Fuzz"], def: 0, cc: 83, help: "Four different distortions" },
+  { id: "drive",   name: "Drive",   min: 0,   max: 1,  def: 0.6, unit: "%",  cc: 21, help: "How hard it is pushed. It gets dirtier, not louder" },
+  { id: "low",     name: "Low",     min: -12, max: 12, def: 0,   unit: "dB", cc: 22, help: "The circuit's own low control. Not in the original" },
+  { id: "high",    name: "High",    min: -12, max: 12, def: 0,   unit: "dB", cc: 23, help: "The circuit's own high control. Not in the original" },
+  { id: "amount",  name: "Amount",  min: 0,   max: 1,  def: 0.5, unit: "%",  cc: 24, help: "How many times over the wave folds" },
+  { id: "offset",  name: "Offset",  min: -1,  max: 1,  def: 0,   unit: "%",  cc: 25, help: "Moves the wave off its centre, so its halves fold in different places. Not in the original" },
+  { id: "mix",     name: "Mix",     min: 0,   max: 1,  def: 1,   unit: "%",  cc: 59, help: "From the sound as it came to only the effect" },
+  { id: "heat_reset",     name: "Reset",     kind: "trigger", cc: 101, help: "Drive, Low and High back to where they start" },
+  { id: "heat_mod_reset", name: "Reset Mod", kind: "trigger", cc: 102, help: "Heat's modulation amounts back to 0" },
+  { id: "fold_reset",     name: "Reset",     kind: "trigger", cc: 103, help: "Amount and Offset back to where they start" },
+  { id: "fold_mod_reset", name: "Reset Mod", kind: "trigger", cc: 104, help: "Fold's modulation amounts back to 0" },
+  { id: "mix_reset",      name: "Reset",     kind: "trigger", cc: 105, help: "Mix back to full" },
+  { id: "fine",           name: "Fine",      kind: "toggle",  cc: 99, help: "While it is on, or Shift is held, knobs move in small steps" }
+]));
+</script>
+
+<!-- ===== WIRING ===== -->
+<script>
+Lab.look({ readable: "large", headers: "inline" });
+const at = id => document.getElementById(id), put = (id, part) => { at(id).appendChild(part.el); return part; };
+put("input", Lab.input(c));
+put("hear", Lab.choice(c.hear));
+put("which", Lab.choice(c.which));
+put("circuit", Lab.choice(c.circuit));
+put("heatRow", Lab.knob(c.drive, { colour: "var(--coral)" }));
+put("heatRow", Lab.knob(c.low));
+put("heatRow", Lab.knob(c.high, { colour: "var(--cyan)" }));
+put("foldRow", Lab.knob(c.amount, { colour: "var(--coral)" }));
+put("foldRow", Lab.knob(c.offset, { colour: "var(--cyan)" }));
+put("mixRow", Lab.fader(c.mix));
+put("heatLabel", Lab.resets(c, [{ id: "heat_reset", knobs: ["drive", "low", "high"] }, { id: "heat_mod_reset", knobs: ["drive_mod", "low_mod", "high_mod"], toZero: true }]));
+put("foldLabel", Lab.resets(c, [{ id: "fold_reset", knobs: ["amount", "offset"] }, { id: "fold_mod_reset", knobs: ["amount_mod", "offset_mod"], toZero: true }]));
+put("mixLabel", Lab.resets(c, [{ id: "mix_reset", knobs: ["mix"] }]));
+const out = put("output", Lab.output());
+put("fineButton", Lab.fineButton(c.fine));
+put("ccs", Lab.ccSwitch());
+
+// Says what is being heard, and what isn't doing anything just now.
+function tell() {
+  const hear = c.hear.getScaledValue(), fold = c.which.getScaledValue() === 1, circuit = c.circuit.getScaledValue();
+  at("heatPlate").classList.toggle("resting", fold || hear === 0);
+  at("foldPlate").classList.toggle("resting", !fold || hear === 0);
+  at("says").textContent = hear === 0 ? "The sound as it came. The knobs do nothing"
+    : hear === 2 ? (fold ? "The new Fold" : "The new " + c.circuit.text())
+    : fold ? "The original Fold. It had no Offset"
+    : circuit === 3 ? "The original had no Fuzz. This is its Crunch"
+    : "The original " + c.circuit.text() + ". It had no Low or High";
+}
+for (const id of ["hear", "which", "circuit"]) c[id].valueChangedEvent.addListener(tell);
+tell();
+
+// The sound as it came, dim, and what is heard, bright, held still on a rising edge.
+const g = at("wave").getContext("2d");
+function drawWave([dry, wet]) {
+  const w = 2300, h = 352, top = Math.max(0.08, ...dry.map(Math.abs), ...wet.map(Math.abs));
+  g.fillStyle = "#12120e"; g.fillRect(0, 0, w, h);
+  g.strokeStyle = "rgba(242,232,204,0.15)"; g.lineWidth = 2;
+  g.beginPath(); g.moveTo(0, h / 2); g.lineTo(w, h / 2); g.stroke();
+  for (const [line, colour, wide] of [[dry, "rgba(242,232,204,0.35)", 3], [wet, "#fbb040", 5]]) {
+    g.strokeStyle = colour; g.lineWidth = wide; g.beginPath();
+    line.forEach((v, i) => g.lineTo(i / (line.length - 1) * w, h / 2 - v / top * h * 0.44));
+    g.stroke();
+  }
+}
+
+Lab.fit(at("panel"), 40, 100);
+Lab.sketch(c, (shown, peak) => {
+  out.hit(peak.out);
+  if (shown.wave) drawWave(shown.wave);
+}, { test: ["voice", "drums", "riff"] });
+</script>
+
+<!-- ===== SOUND ===== -->
+<script type="text/sound" id="sound">
+// Noise Engine's own Heat and the Fold of its Analog Stage, line for line from its SuperCollider code.
+function makeOriginal(rate) {
+  // SuperCollider's LPF and HPF: second order Butterworth. OnePole-free, so a plain pair of poles.
+  const low = hz => { const C = 1 / Math.tan(Math.PI * Math.min(hz, rate * 0.49) / rate), a = 1 / (1 + Math.SQRT2 * C + C * C); return [a, 2 * a, a, -2 * (1 - C * C) * a, -(1 - Math.SQRT2 * C + C * C) * a]; };
+  const high = hz => { const C = Math.tan(Math.PI * hz / rate), a = 1 / (1 + Math.SQRT2 * C + C * C); return [a, -2 * a, a, 2 * (1 - C * C) * a, -(1 - Math.SQRT2 * C + C * C) * a]; };
+  const filter = () => { let y1 = 0, y2 = 0; return (k, x) => { const y0 = x + k[3] * y1 + k[4] * y2, y = k[0] * y0 + k[1] * y1 + k[2] * y2; y2 = y1; y1 = y0; return y; }; };
+  const circuits = [[0.4, 0.3, 8000, 2.0, 0.85], [0.25, 0.6, 12000, 2.5, 0.8], [0.7, 0.35, 10000, 3.0, 0.7]];   // Tape, Tube, Crunch
+  const tops = circuits.map(c => low(c[2])), block = high(20), first = [filter(), filter()], last = [filter(), filter()];
+  const heat = (side, x, circuit, drive) => {
+    const [curve, lean, , pre, post] = circuits[circuit];
+    const u = first[side](block, x) * pre * (1 + drive * 3), s = u + lean * Math.abs(u) * 0.3;
+    return last[side](tops[circuit], (Math.tanh(s) * (1 - curve) + Math.max(-1, Math.min(1, s)) * curve) * post);
+  };
+  // The Fold: drive 1.5 to 15 times, dulled by how loud it is, folded at a half. (Its 2% drift is left out.)
+  const env = [0, 0], slew = [Math.log(3000), Math.log(3000)], dull = [filter(), filter()], up = Math.exp(Math.log(0.1) / (0.001 * rate)), down = Math.exp(Math.log(0.1) / (0.15 * rate));
+  const quick = 1 - Math.pow(0.001, 1 / (0.005 * rate)), slow = 1 - Math.pow(0.001, 1 / (0.06 * rate));
+  let count = [0, 0], tone = [low(3000), low(3000)];
+  const fold = (side, x, drive) => {
+    const base = 1.5 * Math.pow(10, drive), a = Math.abs(x), keep = a > env[side] ? up : down;
+    env[side] = a + (env[side] - a) * keep;
+    const to = 3000 * Math.pow(4, Math.log(Math.max(0.01, Math.min(1, env[side])) / 0.01) / Math.log(100)), was = Math.exp(slew[side]);
+    slew[side] = Math.log(was + (to - was) * (to > was ? quick : slow));
+    if (count[side]++ % 64 === 0) tone[side] = low(Math.exp(slew[side]));
+    const v = dull[side](tone[side], x * base) + 0.5, p = v / 2 - Math.floor(v / 2);
+    const y = (p < 0.5 ? 2 * p : 2 - 2 * p) - 0.5, out = y * 2.8 * Math.max(0.1, Math.min(1, 1 / Math.sqrt(base))), m = Math.abs(out);
+    return m <= 0.5 ? out : (m - 0.25) / out;   // its last softclip
+  };
+  return { heat, fold };
+}
+
+// What makes the original as loud as the sound that came in, at Drive 0, 25, 50, 75 and 100%: it got up to 11 dB louder. Measured.
+const LEVELS = [[-3.3, -7.2, -9.0, -10.2, -11.0], [-4.5, -7.7, -9.5, -10.6, -11.3], [-5.0, -8.0, -9.5, -10.4, -11.0]], FOLD = [-7.8, -8.7, -8.3, -7.3, -5.9];
+const levelAt = (table, d) => { const p = Math.min(3.999, Math.max(0, d) * 4), k = Math.floor(p); return Math.pow(10, (table[k] + (table[k + 1] - table[k]) * (p - k)) / 20); };
+
+function setup(lab, rate) {
+  const keep = 960;   // 20 ms or so, for the picture
+  return { lab, heat: lab.heat(), fold: lab.fold(), mod: lab.modulation(), old: makeOriginal(rate), now: [0, 0, 1, 0], step: 1 - Math.exp(-1 / (0.008 * rate)),
+    late: [new Float32Array(48), new Float32Array(48)], at: 0, drive: 0, level: 1,
+    dry: new Float32Array(keep), wet: new Float32Array(keep), place: 0, blocks: 0 };
+}
+
+function process(s, c, input, output, n) {
+  const v = s.mod.run(c, 0.5).value;
+  const heat = s.heat.set({ circuit: c.circuit, drive: v.drive, low: v.low, high: v.high, mix: 1 }).run(input);
+  const fold = s.fold.set({ amount: v.amount, offset: v.offset, mix: 1 }).run(input);
+  // Which of the four is heard: dry, the original, Heat, Fold.
+  const heard = c.hear === 0 ? 0 : c.hear === 1 ? 1 : c.which === 1 ? 3 : 2, folding = c.which === 1, circuit = Math.min(2, c.circuit);
+  const drive = folding ? v.amount : v.drive, level = levelAt(folding ? FOLD : LEVELS[circuit], drive);
+  for (let i = 0; i < n; i++) {
+    for (let k = 0; k < 4; k++) s.now[k] += ((k === heard ? 1 : 0) - s.now[k]) * s.step;
+    s.drive += (drive - s.drive) * s.step;
+    s.level += (level - s.level) * s.step;
+    for (const [side, name] of [[0, "left"], [1, "right"]]) {
+      // The new ones are 48 samples late, so the dry and the original wait for them.
+      const x = s.late[side][s.at];
+      s.late[side][s.at] = input[name][i];
+      const old = (folding ? s.old.fold(side, x, s.drive) : s.old.heat(side, x, circuit, s.drive)) * s.level;
+      const effect = s.now[1] * old + s.now[2] * heat[name][i] + s.now[3] * fold[name][i];
+      const y = x * s.now[0] + (1 - s.now[0]) * x * (1 - c.mix) + effect * c.mix;
+      const a = Math.abs(y);
+      output[name][i] = a <= 0.7 ? y : Math.sign(y) * (0.7 + 0.28 * Math.tanh((a - 0.7) / 0.28));
+      if (side === 0) { s.dry[s.place] = x; s.wet[s.place] = output.left[i]; }
+    }
+    s.at = (s.at + 1) % 48;
+    s.place = (s.place + 1) % s.dry.length;
+  }
+  if (++s.blocks % 12 === 0) {
+    // From the last place the dry sound rose through 0, 10 ms of it.
+    const size = s.dry.length, long = 440, read = (a, i) => a[(s.place + i) % size];
+    let from = size - long - 1;
+    while (from > 1 && !(read(s.dry, from - 1) <= 0 && read(s.dry, from) > 0)) from--;
+    const take = a => { const r = []; for (let i = 0; i < long; i += 2) r.push(read(a, from + i)); return r; };
+    s.lab.show("wave", [take(s.dry), take(s.wet)]);
+  }
+}
+</script>
+</body>
+</html>
