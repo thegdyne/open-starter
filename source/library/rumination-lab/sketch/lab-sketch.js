@@ -338,7 +338,7 @@ Lab.sketch = (() => {
           wasm.patched_run(self, 128);
           out.left.set(at(2)); out.right.set(at(3));
           const v = at(5);
-          [out.loud, out.turned, out.places, out.wander] = [[...v.subarray(0, 4)], [...v.subarray(4, 9)], [...v.subarray(9, 22)], v[22]];
+          [out.loud, out.turned, out.places, out.wander] = [[...v.subarray(0, 4)], [...v.subarray(4, 8)], [...v.subarray(8, 21)], v[21]];
           return out;
         };
         return out;

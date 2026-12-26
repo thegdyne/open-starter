@@ -446,7 +446,7 @@ EXPORT ("breakup_run") void breakupRun (Breakups* b, int n)
     }
 }
 
-// patched.h: 30 sends a column at a time, 5 sources, 6 targets, 13 controls in Target's order, the filter's type, Freeze.
+// patched.h: 16 sends a column at a time, 4 sources, 4 targets, 13 controls in Target's order, the filter's type, Freeze.
 EXPORT ("patched_new") Patched* patchedNew (double rate) { auto* b = new Patched; b->prepare (rate); return b; }
 EXPORT ("patched_run") void patchedRun (Patched* b, int n)
 {

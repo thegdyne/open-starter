@@ -67,29 +67,31 @@ const sources = [
   { id: "from_drift", section: "Drift", what: "wander", help: "Slow chaos: it wanders for ever and never repeats" }];
 const targets = [["out_in", "Output"], ["echo_in", "Echo"], ["filter_in", "Filter"], ["freeze_in", "Freeze"], ["echo_time", "Echo"], ["echo_repeats", "Echo"], ["echo_spring", "Echo"],
   ["cutoff", "Filter"], ["resonance", "Filter"], ["drive", "Filter"], ["size", "Freeze"], ["pitch", "Freeze"], ["speed", "Drift"]].map(([id, section], k) => k < 4 ? { id, section, carries: "sound" } : { id, section });
-const spec = { sources, targets, columns: sources.map(s => s.id), rows: ["out_in", "echo_in", "filter_in", "freeze_in", "cutoff", "echo_time"],
-  // A row of these for each column. The input is heard, and so is any effect as soon as something goes into it.
-  starts: [[1, 0, 0, 0, 0, 0], [0.7, 0, 0, 0, 0, 0], [0.7, 0, 0, 0, 0, 0], [0.7, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0]],
-  example: [[0.7, 0.55, 0, 0.6, 0, 0], [0.45, 0, 0.8, 0, 0, 0], [0.6, 0.5, 0, 0, 0, 0], [0.5, 0, 0, 0, 0, 0], [0, 0.35, 0, 0, 0.6, 0]] };
+const spec = { sources, targets, columns: ["from_input", "from_echo", "from_filter", "from_drift"], rows: ["out_in", "echo_in", "filter_in", "cutoff"],
+  // A row of these for each column. The input is heard, and so is an effect as soon as something goes into it.
+  starts: [[1, 0, 0, 0], [0.7, 0, 0, 0], [0.7, 0, 0, 0], [0, 0, 0, 0]],
+  example: [[0.7, 0.55, 0, 0], [0.45, 0, 0.8, 0], [0.6, 0.5, 0, 0], [0, 0.35, 0, 0.6]],
+  // The UC4's encoders are two rows of four, as the grid is: its first group is the top two rows, its second the bottom two.
+  cc: Object.fromEntries([0, 1, 2, 3].flatMap(col => [0, 1, 2, 3].map(row => [`col${col + 1}_row${row + 1}`, [21, 25, 41, 45][row] + col]))) };
 
 const c = Lab.controls([
-  { id: "input_level", name: "Input", min: -24, max: 12, def: 0, unit: "dB", cc: 26 },
+  { id: "input_level", name: "Input", min: -24, max: 12, def: 0, unit: "dB", cc: 77 },
   { id: "input_mute", name: "Mute", kind: "toggle", cc: 86, help: "Silences what comes in. The loops carry on" },
-  { id: "echo_in", name: "In", def: 1, unit: "%", cc: 21, help: "How far open the way into the echo is, for all that is patched into it" },
-  { id: "echo_time", name: "Time", min: 10, max: 3000, def: 375, unit: "ms", cc: 22, skew: 0.4, help: "How long between repeats. Turning it bends them, like a tape changing speed" },
-  { id: "echo_repeats", name: "Repeats", min: 0, max: 1.1, def: 0.4, unit: "%", cc: 23, help: "How much goes round again inside the echo. The grid can send it round a longer way" },
-  { id: "echo_spring", name: "Spring", def: 0, unit: "%", cc: 24, help: "A spring tank behind the repeats" },
-  { id: "filter_in", name: "In", def: 1, unit: "%", cc: 25, help: "How far open the way into the filter is, for all that is patched into it" },
-  { id: "cutoff", name: "Cutoff", min: 20, max: 20000, def: 900, unit: "Hz", cc: 27, skew: 0.3, help: "Where the filter cuts" },
-  { id: "resonance", name: "Resonance", def: 0.45, unit: "%", cc: 28, help: "How much it rings at the cutoff" },
-  { id: "drive", name: "Drive", def: 0.2, unit: "%", cc: 41, help: "How hard the filter is hit" },
-  { id: "filter_type", name: "Type", labels: ["Low", "Band", "High"], def: 0, cc: 81, help: "Which part of the sound is kept: the lows, a band, or the highs" },
-  { id: "freeze_in", name: "In", def: 1, unit: "%", cc: 42, help: "How far open the way into Freeze is. It always remembers its last 4 seconds" },
-  { id: "hold", name: "Hold", labels: ["Off", "On"], def: 0, cc: 82, help: "On catches what has just gone into Freeze and loops it" },
-  { id: "size", name: "Size", min: 0.04, max: 4, def: 0.5, unit: "s", cc: 43, skew: 0.4, help: "How long the loop is" },
-  { id: "pitch", name: "Pitch", min: -24, max: 24, def: 0, unit: "st", cc: 44, help: "The loop played higher or lower, in semitones" },
-  { id: "speed", name: "Speed", min: 0.05, max: 5, def: 0.6, unit: "x", cc: 45, skew: 0.4, help: "How fast Drift wanders" },
-  { id: "out_in", name: "Level", def: 0.8, unit: "%", cc: 46, help: "How loud it all is" },
+  { id: "echo_in", name: "In", def: 1, unit: "%", cc: 51, help: "How far open the way into the echo is, for all that is patched into it" },
+  { id: "echo_time", name: "Time", min: 10, max: 3000, def: 375, unit: "ms", cc: 52, skew: 0.4, help: "How long between repeats. Turning it bends them, like a tape changing speed" },
+  { id: "echo_repeats", name: "Repeats", min: 0, max: 1.1, def: 0.4, unit: "%", cc: 53, help: "How much goes round again inside the echo. The grid can send it round a longer way" },
+  { id: "echo_spring", name: "Spring", def: 0, unit: "%", cc: 54, help: "A spring tank behind the repeats" },
+  { id: "filter_in", name: "In", def: 1, unit: "%", cc: 55, help: "How far open the way into the filter is, for all that is patched into it" },
+  { id: "cutoff", name: "Cutoff", min: 20, max: 20000, def: 900, unit: "Hz", cc: 56, skew: 0.3, help: "Where the filter cuts" },
+  { id: "resonance", name: "Resonance", def: 0.45, unit: "%", cc: 57, help: "How much it rings at the cutoff" },
+  { id: "drive", name: "Drive", def: 0.2, unit: "%", cc: 58, help: "How hard the filter is hit" },
+  { id: "filter_type", name: "Type", labels: ["Low", "Band", "High"], def: 0, cc: 82, help: "Which part of the sound is kept: the lows, a band, or the highs" },
+  { id: "freeze_in", name: "In", def: 1, unit: "%", cc: 71, help: "How far open the way into Freeze is. It always remembers its last 4 seconds" },
+  { id: "hold", name: "Hold", labels: ["Off", "On"], def: 0, cc: 81, help: "On catches what has just gone into Freeze and loops it" },
+  { id: "size", name: "Size", min: 0.04, max: 4, def: 0.5, unit: "s", cc: 72, skew: 0.4, help: "How long the loop is" },
+  { id: "pitch", name: "Pitch", min: -24, max: 24, def: 0, unit: "st", cc: 73, help: "The loop played higher or lower, in semitones" },
+  { id: "speed", name: "Speed", min: 0.05, max: 5, def: 0.6, unit: "x", cc: 74, skew: 0.4, help: "How fast Drift wanders" },
+  { id: "out_in", name: "Level", def: 0.8, unit: "%", cc: 78, help: "How loud it all is" },
   { id: "fine", name: "Fine", kind: "toggle", cc: 99, help: "While it is on, or Shift is held, knobs move in small steps" },
   ...Vintage.patchGrid.controls(spec)
 ]);
@@ -114,7 +116,7 @@ const laneAt = e => {
 let said = "", saidAt = -1e9;
 const say = text => { said = text; saidAt = performance.now(); };
 const surface = { Input: "#8a5a34", Echo: "#d0ae6c", Filter: "#b4b6b8", Freeze: "#7d4030", Drift: "#2c271f", Output: "#d9d1bf" };
-const grid = Vintage.patchGrid(c, at("grid"), { ...spec, surface, cell: 60, size: 46, pick: laneAt, display: glass, say });
+const grid = Vintage.patchGrid(c, at("grid"), { ...spec, surface, cell: 74, size: 56, neon: 130, pick: laneAt, display: glass, say });
 const dial = (row, id, size, kind = "") => { const part = put(row, Vintage.dial(c[id], { size, kind, moves: true })); part.el.dataset.param = id; grid.target(id, part.el, part.moved); };
 for (const id of ["echo_in", "echo_time", "echo_repeats", "echo_spring"]) dial("echo", id, 84);
 for (const id of ["filter_in", "cutoff", "resonance", "drive"]) dial("filter", id, 80, "bar");
@@ -131,7 +133,12 @@ document.querySelectorAll(".pane").forEach(pane => Vintage.screws(pane, { size: 
 const list = (kind, id) => (kind === "row" ? targets : sources)[c[id].getScaledValue()];
 const fed = place => spec.rows.some((_, row) => list("row", `row${row + 1}_target`).id === place && spec.columns.some((_, col) =>
   list("col", `col${col + 1}_source`).carries === "sound" && c[`col${col + 1}_row${row + 1}`].getNormalisedValue() > 0.005));
-const hungry = (place, name) => () => fed(place) ? "" : `No sound goes into ${name} yet. Turn up an orange knob on its row`;
+const followed = id => spec.columns.some((_, col) => list("col", `col${col + 1}_source`).id === id);
+const hungry = (place, name) => () => {
+  if (!spec.rows.some((_, row) => list("row", `row${row + 1}_target`).id === place)) return `No row goes into ${name}. Press a row's name in the grid, then ${name}'s In dial`;
+  if (!fed(place)) return `No sound goes into ${name} yet. Turn up an orange knob on its row`;
+  return followed("from_" + name.toLowerCase()) ? "" : `No column follows ${name}, so it isn't heard. Press a column's name in the grid, then ${name} on the screen`;
+};
 const idle = {};
 for (const id of ["echo_in", "echo_time", "echo_repeats", "echo_spring"]) idle[id] = hungry("echo_in", "Echo");
 for (const id of ["filter_in", "cutoff", "resonance", "drive", "filter_type"]) idle[id] = hungry("filter_in", "Filter");
@@ -184,9 +191,9 @@ function setup(lab, rate) { return { lab, all: lab.patched() }; }
 
 function process(s, c, input, output, n) {
   const settings = [];
-  for (let col = 1; col <= 5; col++) for (let row = 1; row <= 6; row++) settings.push(c[`col${col}_row${row}`]);
-  for (let col = 1; col <= 5; col++) settings.push(c[`col${col}_source`]);
-  for (let row = 1; row <= 6; row++) settings.push(c[`row${row}_target`]);
+  for (let col = 1; col <= 4; col++) for (let row = 1; row <= 4; row++) settings.push(c[`col${col}_row${row}`]);
+  for (let col = 1; col <= 4; col++) settings.push(c[`col${col}_source`]);
+  for (let row = 1; row <= 4; row++) settings.push(c[`row${row}_target`]);
   for (const id of CONTROLS) settings.push(c[id]);
   settings.push(c.filter_type, c.hold);
   const { left, right, loud, turned, places, wander } = s.all.run(input, settings);

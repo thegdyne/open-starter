@@ -17,7 +17,7 @@ public:
     enum Source : std::size_t { input, echo, filter, freeze, drift, sourceCount };
     enum Target : std::size_t { output, echoIn, filterIn, freezeIn, echoTime, echoRepeats, echoSpring, cutoff, resonance, drive, size, pitch, speed, targetCount };
     static constexpr std::size_t sounds = 4;   // the first four of each carry sound
-    static constexpr std::size_t columns = 5, rows = 6;
+    static constexpr std::size_t columns = 4, rows = 4;
     using Grid = PatchGrid<sourceCount, targetCount, columns, rows>;
 
     struct Settings
