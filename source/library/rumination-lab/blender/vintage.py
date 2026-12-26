@@ -875,6 +875,67 @@ def flowing_line(start, stop, aside=0.0, steps=48):
     return moved
 
 
+def filleted(corners, aside=0.0, closed=False):
+    # A path through (x, y, radius) corners, moved over to its left by `aside`. Every curve keeps its centre, so lines
+    # beside each other stay the same distance apart all the way round. A radius of 0 is a sharp corner.
+    count = len(corners)
+    sides = []
+    for k in range(count if closed else count - 1):
+        (ax, ay, _), (bx, by, _) = corners[k], corners[(k + 1) % count]
+        length = math.hypot(bx - ax, by - ay)
+        sides.append(((bx - ax) / length, (by - ay) / length))
+    points = []
+    for k, (x, y, radius) in enumerate(corners):
+        if not closed and k in (0, count - 1):
+            ux, uy = sides[0 if k == 0 else -1]
+            points.append((x - uy * aside, y + ux * aside))
+            continue
+        (ux, uy), (vx, vy) = sides[k - 1], sides[k]
+        bend = math.atan2(ux * vy - uy * vx, ux * vx + uy * vy)
+        reach = math.tan(abs(bend) / 2)
+        way = 1 if bend > 0 else -1
+        if radius <= 0:
+            points.append((x - uy * aside - ux * aside * reach * way, y + ux * aside - uy * aside * reach * way))
+            continue
+        sx, sy = x - ux * radius * reach, y - uy * radius * reach
+        cx, cy = sx - uy * radius * way, sy + ux * radius * way
+        start, size = math.atan2(sy - cy, sx - cx), radius - aside * way
+        steps = max(4, round(abs(bend) / math.radians(5)))
+        points += [(cx + size * math.cos(start + bend * i / steps), cy + size * math.sin(start + bend * i / steps)) for i in range(steps + 1)]
+    return points + points[:1] if closed else points
+
+
+def four_line(text, width, height, gap):
+    # A name in letters drawn for it: every stroke is four lines side by side, one for each head. Returns the lines'
+    # points, centred, and how thick to draw them. It knows the letters it has needed so far.
+    pitch = height * 0.069
+    half = pitch * 1.86   # half a stroke
+    left, right, low, high, mid = half, width - half, half, height - half, height * 0.5
+    all_four, two = (-1.5, -0.5, 0.5, 1.5), (-0.5, 0.5)
+    turn, bowl = height * 0.19, (high - height * 0.5) / 2
+    bar = lambda y, to: ([(2 * half + pitch * 0.35, y, 0), (to, y, 0)], two, False)
+    letters = {
+        "F": [([(left, 0, 0), (left, high, turn), (width, high, 0)], all_four, False), bar(mid, width * 0.88)],
+        "O": [([(left, low, turn * 1.4), (left, high, turn * 1.4), (right, high, turn * 1.4), (right, low, turn * 1.4)], all_four, True)],
+        "R": [([(left, 0, 0), (left, high, turn), (right, high, bowl), (right, high - 2 * bowl, bowl), (2 * half + pitch * 0.35, high - 2 * bowl, 0)], all_four, False)],
+        "E": [([(width, high, 0), (left, high, turn), (left, low, turn), (width, low, 0)], all_four, False), bar(mid, width * 0.88)],
+        "H": [([(left, 0, 0), (left, height, 0)], all_four, False), ([(right, 0, 0), (right, height, 0)], all_four, False), bar(mid, width - 2 * half - pitch * 0.35)],
+        "A": [([(left, 0, 0), (left, high, turn * 1.4), (right, high, turn * 1.4), (right, 0, 0)], all_four, False), bar(height * 0.36, width - 2 * half - pitch * 0.35)],
+        "D": [([(left, low, pitch * 1.9), (left, high, pitch * 1.9), (right, high, turn * 1.4), (right, low, turn * 1.4)], all_four, True)],
+    }
+    made, x0 = [], -(len(text) * width + (len(text) - 1) * gap) / 2
+    for k, letter in enumerate(text):
+        x = x0 + k * (width + gap)
+        for corners, lines, closed in letters[letter]:
+            made += [[(px + x, py - height / 2) for px, py in filleted(corners, n * pitch, closed)] for n in lines]
+        if letter == "R":   # its leg, cut level at the bottom and under the bowl
+            top = high - 2 * bowl - half - pitch * 0.35
+            for n in all_four:
+                start, stop = width * 0.50 + n * pitch * 1.18, right + n * pitch * 1.18
+                made.append([(x + start, top - height / 2), (x + stop, -height / 2)])
+    return made, pitch * 0.60
+
+
 def build_front(front, plan, theme):
     # Everything in a window that never moves, one unit to 100 window pixels, and the shadows of what does.
     w, h = front["width"] / 100, front["height"] / 100
@@ -915,6 +976,11 @@ def build_front(front, plan, theme):
         start, stop = at(*bent["from"]), at(*bent["to"])
         for aside, wide, mat in ((0.0, 0.024, trace), (0.062, 0.008, faint), (-0.062, 0.008, faint)):
             inlay(flowing_line(start, stop, aside), wide, face - 0.02, face + 0.003, mat)
+    for name in front.get("names", []):
+        nx, ny = at(*name["at"])
+        lines, thick = four_line(name["text"], name["width"] / 100, name["height"] / 100, name["gap"] / 100)
+        for points in lines:
+            inlay([(px + nx, py + ny) for px, py in points], thick, face - 0.02, face + 0.004, ink)
     for words in front["words"]:
         written = lib.engraved(words["text"], words["size"] / 100, face - 0.02, face + 0.004, ink)
         written.data.space_character = words.get("spacing", 1.0)
