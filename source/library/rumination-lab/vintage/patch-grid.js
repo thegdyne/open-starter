@@ -45,9 +45,8 @@
   // Its controls: the knobs, what each column follows and each row moves, the buttons that patch them, Reset and Example.
   // The CCs are the fixed set's: encoder pushes 91 on for the rows and 111 on for the columns, and green 104 and 105.
   // { cc: { id: number } } moves any of them.
-  // starts is where the knobs stand before anyone turns them, a row of it for each column: all at 0 without it.
-  const controls = ({ sources, targets, columns, rows, example, starts, cc = {} }) => [
-    ...columns.flatMap((_, col) => rows.map((_, row) => ({ id: send(col, row), name: `Column ${col + 1} to row ${row + 1}`, min: 0, max: 1, def: starts?.[col][row] ?? 0, unit: "%" }))),
+  const controls = ({ sources, targets, columns, rows, example, cc = {} }) => [
+    ...columns.flatMap((_, col) => rows.map((_, row) => ({ id: send(col, row), name: `Column ${col + 1} to row ${row + 1}`, min: 0, max: 1, def: 0, unit: "%" }))),
     ...columns.map((id, col) => ({ id: sourceOf(col), name: `Column ${col + 1}`, labels: sources.map(s => s.id), def: indexIn(sources, id) })),
     ...columns.map((_, col) => ({ id: nextOf(col), name: `Column ${col + 1}`, kind: "trigger", cc: 111 + col })),
     ...rows.map((id, row) => ({ id: targetOf(row), name: `Row ${row + 1}`, labels: targets.map(t => t.id), def: indexIn(targets, id) })),
@@ -56,7 +55,7 @@
     ...(example ? [{ id: "web_example", name: "Example", kind: "trigger", cc: 105, help: "Sets the grid, its rows and its columns to a pattern to start from, replacing what is there. Reset takes it all back" }] : [])
   ].map(one => one.id in cc ? { ...one, cc: cc[one.id] } : one);
 
-  function patchGrid(c, el, { sources, targets, columns, rows, example, coupling, surface = {}, pick = () => null, display = null, say = () => {}, changed = () => {}, sound = false, heard = {}, cell = 54, size = 42, neon = 100 }) {
+  function patchGrid(c, el, { sources, targets, columns, rows, example, coupling, surface = {}, pick = () => null, display = null, say = () => {}, changed = () => {}, sound = false, cell = 54, size = 42, neon = 100 }) {
     const sends = columns.map((_, col) => rows.map((_, row) => c[send(col, row)]));
     // The sources are neon bars at the foot of their columns: half lit is 0, where they move nothing.
     const bars = columns.map(() => Vintage.neon({ height: neon, help: "What this column's source is sending now. For a movement, half lit moves nothing, falling it pulls down, climbing it pushes up. For a sound, it is how loud it is" }));
@@ -136,10 +135,10 @@
     }
 
     // A knob that now does another job, passing sound where it moved a control or the other way round, starts again from 0:
-    // left where it was, an echo's level would become a push on the volume. heard says where sound into a target starts instead.
+    // left where it was, an echo's level would become a push on the volume.
     const jobs = () => sends.map((column, col) => column.map((_, row) => passes(follows(col), patchedTo(row))));
     function startAgain(was) {
-      if (carries) jobs().forEach((column, col) => column.forEach((now, row) => { if (now !== was[col][row]) sends[col][row].setScaledValue(now ? heard[patchedTo(row).id] ?? 0 : 0); }));
+      if (carries) jobs().forEach((column, col) => column.forEach((now, row) => { if (now !== was[col][row]) sends[col][row].setScaledValue(0); }));
     }
     // The rest of a click that patched something would work the control under it as well.
     const swallow = () => {

@@ -68,8 +68,7 @@ const sources = [
 const targets = [["out_in", "Output"], ["echo_in", "Echo"], ["filter_in", "Filter"], ["freeze_in", "Freeze"], ["echo_time", "Echo"], ["echo_repeats", "Echo"], ["echo_spring", "Echo"],
   ["cutoff", "Filter"], ["resonance", "Filter"], ["drive", "Filter"], ["size", "Freeze"], ["pitch", "Freeze"], ["speed", "Drift"]].map(([id, section], k) => k < 4 ? { id, section, carries: "sound" } : { id, section });
 const spec = { sources, targets, columns: ["from_input", "from_echo", "from_filter", "from_drift"], rows: ["out_in", "echo_in", "filter_in", "cutoff"],
-  // A row of these for each column. The input is heard, and so is an effect as soon as something goes into it.
-  starts: [[1, 0, 0, 0], [0.7, 0, 0, 0], [0.7, 0, 0, 0], [0, 0, 0, 0]],
+  // It loads with nothing patched through: every knob in the grid at 0. Example has a row of these for each column.
   example: [[0.7, 0.55, 0, 0], [0.45, 0, 0.8, 0], [0.6, 0.5, 0, 0], [0, 0.35, 0, 0.6]],
   // The UC4's encoders are two rows of four, as the grid is: its first group is the top two rows, its second the bottom two.
   cc: Object.fromEntries([0, 1, 2, 3].flatMap(col => [0, 1, 2, 3].map(row => [`col${col + 1}_row${row + 1}`, [21, 25, 41, 45][row] + col]))) };
@@ -79,12 +78,12 @@ const c = Lab.controls([
   { id: "input_mute", name: "Mute", kind: "toggle", cc: 86, help: "Silences what comes in. The loops carry on" },
   { id: "echo_in", name: "In", def: 1, unit: "%", cc: 51, help: "How far open the way into the echo is, for all that is patched into it" },
   { id: "echo_time", name: "Time", min: 10, max: 3000, def: 375, unit: "ms", cc: 52, skew: 0.4, help: "How long between repeats. Turning it bends them, like a tape changing speed" },
-  { id: "echo_repeats", name: "Repeats", min: 0, max: 1.1, def: 0.4, unit: "%", cc: 53, help: "How much goes round again inside the echo. The grid can send it round a longer way" },
+  { id: "echo_repeats", name: "Repeats", min: 0, max: 1.1, def: 0, unit: "%", cc: 53, help: "How much goes round again inside the echo. The grid can send it round a longer way" },
   { id: "echo_spring", name: "Spring", def: 0, unit: "%", cc: 54, help: "A spring tank behind the repeats" },
   { id: "filter_in", name: "In", def: 1, unit: "%", cc: 55, help: "How far open the way into the filter is, for all that is patched into it" },
   { id: "cutoff", name: "Cutoff", min: 20, max: 20000, def: 900, unit: "Hz", cc: 56, skew: 0.3, help: "Where the filter cuts" },
-  { id: "resonance", name: "Resonance", def: 0.45, unit: "%", cc: 57, help: "How much it rings at the cutoff" },
-  { id: "drive", name: "Drive", def: 0.2, unit: "%", cc: 58, help: "How hard the filter is hit" },
+  { id: "resonance", name: "Resonance", def: 0, unit: "%", cc: 57, help: "How much it rings at the cutoff" },
+  { id: "drive", name: "Drive", def: 0, unit: "%", cc: 58, help: "How hard the filter is hit" },
   { id: "filter_type", name: "Type", labels: ["Low", "Band", "High"], def: 0, cc: 82, help: "Which part of the sound is kept: the lows, a band, or the highs" },
   { id: "freeze_in", name: "In", def: 1, unit: "%", cc: 71, help: "How far open the way into Freeze is. It always remembers its last 4 seconds" },
   { id: "hold", name: "Hold", labels: ["Off", "On"], def: 0, cc: 81, help: "On catches what has just gone into Freeze and loops it" },
@@ -118,7 +117,7 @@ const laneAt = e => {
 let said = "", saidAt = -1e9;
 const say = text => { said = text; saidAt = performance.now(); };
 const surface = { Input: "#8a5a34", Echo: "#d0ae6c", Filter: "#b4b6b8", Freeze: "#7d4030", Drift: "#2c271f", Output: "#d9d1bf" };
-const grid = Vintage.patchGrid(c, at("grid"), { ...spec, surface, cell: 74, size: 56, neon: 130, heard: { out_in: 0.7 }, pick: laneAt, display: glass, say });
+const grid = Vintage.patchGrid(c, at("grid"), { ...spec, surface, cell: 74, size: 56, neon: 130, pick: laneAt, display: glass, say });
 const dial = (row, id, size, kind = "") => { const part = put(row, Vintage.dial(c[id], { size, kind, moves: true })); part.el.dataset.param = id; grid.target(id, part.el, part.moved); };
 for (const id of ["echo_in", "echo_time", "echo_repeats", "echo_spring"]) dial("echo", id, 84);
 for (const id of ["filter_in", "cutoff", "resonance", "drive"]) dial("filter", id, 80, "bar");
@@ -136,12 +135,14 @@ const list = (kind, id) => (kind === "row" ? targets : sources)[c[id].getScaledV
 const fed = place => spec.rows.some((_, row) => list("row", `row${row + 1}_target`).id === place && spec.columns.some((_, col) =>
   list("col", `col${col + 1}_source`).carries === "sound" && c[`col${col + 1}_row${row + 1}`].getNormalisedValue() > 0.005));
 const followed = id => spec.columns.some((_, col) => list("col", `col${col + 1}_source`).id === id);
+const leaves = id => spec.columns.some((_, col) => list("col", `col${col + 1}_source`).id === id && spec.rows.some((_, row) => c[`col${col + 1}_row${row + 1}`].getNormalisedValue() > 0.005));
 const hungry = (place, name) => () => {
   if (!spec.rows.some((_, row) => list("row", `row${row + 1}_target`).id === place)) return `No row goes into ${name}. Press a row's name in the grid, then ${name}'s In dial`;
   if (!fed(place)) return `No sound goes into ${name} yet. Turn up an orange knob on its row`;
-  return followed("from_" + name.toLowerCase()) ? "" : `No column follows ${name}, so it isn't heard. Press a column's name in the grid, then the ${name} panel`;
+  if (followed("from_" + name.toLowerCase())) return leaves("from_" + name.toLowerCase()) ? "" : `${name} goes nowhere yet. Turn up a knob in its column`;
+  return `No column follows ${name}, so it isn't heard. Press a column's name in the grid, then the ${name} panel`;
 };
-const idle = {};
+const idle = { out_in: () => fed("out_in") ? "" : "No sound goes to the output yet. Turn up an orange knob on its row" };
 for (const id of ["echo_in", "echo_time", "echo_repeats", "echo_spring"]) idle[id] = hungry("echo_in", "Echo");
 for (const id of ["filter_in", "cutoff", "resonance", "drive", "filter_type"]) idle[id] = hungry("filter_in", "Filter");
 for (const id of ["freeze_in", "hold"]) idle[id] = hungry("freeze_in", "Freeze");
@@ -164,7 +165,7 @@ function draw() {
     else { g.lineWidth = 5; g.beginPath(); past[k].forEach((v, i) => g.lineTo(210 + i * 7, middle - v * LANE * 0.42)); g.stroke(); }
     g.font = '600 32px "Barlow Semi Condensed", sans-serif'; g.textAlign = "left"; g.fillText(source.section, 24, middle + 10);
   });
-  const asking = grid.asking(), text = asking || (performance.now() - saidAt < 2200 ? said : "");
+  const asking = grid.asking(), text = asking || (performance.now() - saidAt < 2200 ? said : fed("out_in") ? "" : "Nothing goes to the output yet: turn up an orange knob on its row");
   if (!text) return;
   g.font = '600 34px "Barlow Semi Condensed", sans-serif'; g.textAlign = "right";
   const wide = g.measureText(text).width;
