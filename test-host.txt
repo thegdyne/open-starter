@@ -1,7 +1,7 @@
-==> test-host e4803e9, 26 Dec 22:28
+==> test-host 713acba, 26 Dec 23:43
 ==> Building the test host
-Previous HEAD position was a9c5014 Panels: grey means it can't be used, and a grid can always pick what it needs [skip ci]
-HEAD is now at e4803e9 Matrix mixer: paths that meet are kept in step [skip ci]
+Previous HEAD position was e4803e9 Matrix mixer: paths that meet are kept in step [skip ci]
+HEAD is now at 713acba The envelope and the follower, LFOs you can see, and Adjust [skip ci]
 -- Configuring juceaide
 -- Building juceaide
 -- Exporting juceaide
@@ -36,7 +36,7 @@ PROVED  expect nothing between beats: hears one 28 dB under the tone
           sound between beats, up to -34 dB of them, at bar 1 beat 4 (1.480 s)
 ALL PROVED
 ==> Playing Bad Channel as installed
-Bad Channel 0.1.1, AudioUnit, 26 Dec 2026 10:28:42pm
+Bad Channel 0.1.1, AudioUnit, 26 Dec 2026 11:43:38pm
       Every plugin: opens, and drums come through
 PASS  Every plugin: opens, and drums come through
       Every plugin: any sample rate and block size
@@ -57,7 +57,7 @@ PASS  Every plugin: a project loaded while it is playing
 
 6 passed, 1 failed
 ==> Playing ForeHead Looper as installed
-ForeHead Looper 1.2.1, AudioUnit, 26 Dec 2026 10:28:49pm
+ForeHead Looper 1.2.1, AudioUnit, 26 Dec 2026 11:43:45pm
       Every plugin: opens, and drums come through
 PASS  Every plugin: opens, and drums come through
       Every plugin: any sample rate and block size
@@ -77,7 +77,7 @@ PASS  Every plugin: a project loaded while it is playing
 
 7 passed, 0 failed
 ==> Playing Hold Music as installed
-Hold Music 0.1.1, AudioUnit, 26 Dec 2026 10:28:58pm
+Hold Music 0.1.1, AudioUnit, 26 Dec 2026 11:43:54pm
       Every plugin: opens, and drums come through
 PASS  Every plugin: opens, and drums come through
       Every plugin: any sample rate and block size
@@ -98,7 +98,7 @@ PASS  Every plugin: a project loaded while it is playing
 
 6 passed, 1 failed
 ==> Playing MelodyMKR as installed
-MelodyMKR 0.1.0, AudioUnit, 26 Dec 2026 10:29:11pm
+MelodyMKR 0.1.0, AudioUnit, 26 Dec 2026 11:44:08pm
       Every plugin: opens, and drums come through
 PASS  Every plugin: opens, and drums come through
       Every plugin: any sample rate and block size
@@ -118,7 +118,7 @@ PASS  Every plugin: a project loaded while it is playing
 
 7 passed, 0 failed
 ==> Playing Sine of Our Times as installed
-Sine of Our Times 0.2.0, AudioUnit, 26 Dec 2026 10:29:19pm
+Sine of Our Times 0.2.0, AudioUnit, 26 Dec 2026 11:44:16pm
       Every plugin: opens, and drums come through
 PASS  Every plugin: opens, and drums come through
       Every plugin: any sample rate and block size
@@ -138,7 +138,7 @@ PASS  Every plugin: a project loaded while it is playing
 
 7 passed, 0 failed
 ==> Playing Sloth No More as installed
-Sloth No More 0.1.1, AudioUnit, 26 Dec 2026 10:29:30pm
+Sloth No More 0.1.1, AudioUnit, 26 Dec 2026 11:44:27pm
       Every plugin: opens, and drums come through
 PASS  Every plugin: opens, and drums come through
       Every plugin: any sample rate and block size
@@ -158,7 +158,7 @@ PASS  Every plugin: a project loaded while it is playing
 
 7 passed, 0 failed
 ==> Playing Spectral Five as installed
-Spectral Five 0.2.1, AudioUnit, 26 Dec 2026 10:29:38pm
+Spectral Five 0.2.1, AudioUnit, 26 Dec 2026 11:44:35pm
       Every plugin: opens, and drums come through
 PASS  Every plugin: opens, and drums come through
       Every plugin: any sample rate and block size
@@ -178,4 +178,4 @@ PASS  Every plugin: a project loaded while it is playing
         note: turned off: nothing; the project is 1 KB
 
 6 passed, 1 failed
-==> ALL PASSED: e4803e9 Matrix mixer: paths that meet are kept in step [skip ci]
+==> ALL PASSED: 713acba The envelope and the follower, LFOs you can see, and Adjust [skip ci]
