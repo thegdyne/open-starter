@@ -42,6 +42,8 @@ Header-only C++, namespace `rumination`. Each has `prepare (sampleRate)` and can
 | `Fold.h` | A wavefolder: Amount, Offset for even overtones, Mix. From Noise Engine |
 | `TapeEcho.h` | A worn tape echo: three heads, wow, flutter, worn patches, tape drive and a real spring. Every repeat is worse than the last, and Feedback runs away safely. From Noise Engine. `Echo.h` is the clean one, with ping-pong and hold |
 | `Crush.h` | An early sampler: Rate, Bits, Hiss, Tone, Mix. At 4 bits it is the Gloop firmware's, sample for sample. From Noise Engine |
+| `Filter.h` | A filter that growls and sings: low, band, high or notch, 12 or 24 dB, Drive inside it, and Follow, which opens it with how loud the sound is. `FilterCore` and `FilterKnobs` are its insides, for building others. From Noise Engine |
+| `DualFilter.h` | Heat into two of them, in a row or side by side, with sweeps in time and filter 2 locked to filter 1. Grain, Shake and Ring make it crumble, snarl and ring. For tearing a loop apart. From Noise Engine |
 | `FourTimes.h` | Runs any curve at 4 times the rate, 48 samples late, and `Smoothed`, which keeps a curve's corners from folding back. `Drive`, `Heat` and `Fold` use it: a new distortion does too |
 | `Biquad.h` | One filter for one channel: low-pass, high-pass, shelves, a bell |
 | `Echo.h` | Stereo delay: ping-pong, tone, flutter, hold, tape-like time changes |
@@ -58,6 +60,7 @@ Header-only C++, namespace `rumination`. Each has `prepare (sampleRate)` and can
 | `Clock.h` | The host's time made safe to build on: following or free, the beat, bar, unit and tempo every few samples, and when it started, stopped or jumped. See Time below |
 | `Timeline.h` | Which beat each recorded sample fell on, beside a tape. Beats between two places, the sample of a beat, and Rec's loop on the grid |
 | `Phase.h` | Where a loop is, from the clock, and how fast to go through it to stay in time |
+| `Division.h` | The clock's tap: 8 bars to 1/128, dotted and triplet too. How long one is, and how far through it the song is, from the bar line |
 | `Sloths.h` | Three slow chaotic double scrolls, each seen from three sides, seeded so two copies differ |
 | `Breakup.h` | A PT2399 pushed too far: clean up to 1200 ms of delay, then a 1-bit coder whose clock falls away |
 | `Onset.h` | Hears hits (a drum, a plucked note, a syllable): a fast envelope jumping clear above a slow one |
@@ -87,7 +90,7 @@ any new source only needs a `planeOf`.
 **Input.** `input_level` (-24 to 12 dB) and `input_mute`, through `Input.h` before anything else. Bypass
 takes the sound as it came. The page has `Lab.input (c)` in its header.
 
-**Time.** Whatever keeps time with the host does it through these three, never from the tempo itself. The capsule's
+**Time.** Whatever keeps time with the host does it through `Clock`, `Timeline` and `Phase`, never from the tempo itself. The capsule's
 `setHostTime` gives `Clock::block` the host's time; each tick, `Clock::tick` gives the beat, `Timeline::note` writes it
 down beside what is recorded, and `Phase::tick` says where the loop is. The rules:
 - Beats are quarter notes. The grid's unit is the meter's lower number: eighths in 6/8 and 7/8.
@@ -97,6 +100,9 @@ down beside what is recorded, and `Phase::tick` says where the loop is. The rule
 - The tempo changes: the loop stretches. At the tempo it was recorded at, it isn't stretched at all.
 - Speed or Rev changes: the loop carries on from where it is, and joins the song again on the next bar once back at 1.
 - Restart waits for the next bar. The host stops: the loop plays on, free, from where it is.
+- Anything that turns once every so many notes or bars (a sweep, an echo's time) takes its length and its place from
+  `Division`, the clock's tap. On the page the lengths are `Lab.DIVISIONS`, in the same order.
+- An effect must not stop when the song does: give its clock a tempo with `Clock::alone`. A loop doesn't.
 - Place is where the loop should be. A player cuts to it only when `jumped`; otherwise it eases there.
 
 **Instrument parts.** `Breath`, `Reed`, `Tube`, `Movement` and `Noise` make an instrument, and `tests/InstrumentParts.cpp` is

@@ -7,7 +7,9 @@
 #include "../source/library/rumination-lab/sound/Crush.h"
 #include "../source/library/rumination-lab/sound/Deck.h"
 #include "../source/library/rumination-lab/sound/Drive.h"
+#include "../source/library/rumination-lab/sound/DualFilter.h"
 #include "../source/library/rumination-lab/sound/Echo.h"
+#include "../source/library/rumination-lab/sound/Filter.h"
 #include "../source/library/rumination-lab/sound/Fold.h"
 #include "../source/library/rumination-lab/sound/Freeze.h"
 #include "../source/library/rumination-lab/sound/Heat.h"
@@ -684,6 +686,254 @@ TEST_CASE ("Library: tape echo's wow, wear and spring are each heard, and nothin
     CHECK (step < 0.1f);
 }
 
+namespace
+{
+// How a block answers a click, at some frequencies, in dB. The click is quiet, so nothing gives way.
+template <typename Block>
+std::vector<double> answerOf (Block& block, const std::vector<double>& at)
+{
+    std::vector<float> out;
+    for (int i = 0; i < second; ++i)
+    {
+        const auto in = i == 100 ? 0.02f : 0.0f;
+        out.push_back (block.tick ({ in, in }).left);
+    }
+    std::vector<double> levels;
+    for (const auto hz : at)
+    {
+        auto a = 0.0, b = 0.0;
+        for (std::size_t i = 0; i < out.size(); ++i)
+        {
+            const auto turn = 6.283185307179586 * hz * static_cast<double> (i) / rate;
+            a += static_cast<double> (out[i]) * std::cos (turn);
+            b += static_cast<double> (out[i]) * std::sin (turn);
+        }
+        levels.push_back (20.0 * std::log10 (std::hypot (a, b) / 0.02 + 1.0e-9));
+    }
+    return levels;
+}
+rumination::Filter filterWith (rumination::Filter::Settings s, double atRate = rate)
+{
+    rumination::Filter filter;
+    filter.set (s);
+    filter.prepare (atRate);
+    return filter;
+}
+}
+
+TEST_CASE ("Library: the filter's slopes are 24 and 12 dB an octave, and true to its cutoff", "[library][filter]")
+{
+    using Core = rumination::FilterCore;
+    for (const auto steep : { true, false })
+    {
+        const auto fall = steep ? 24.0 : 12.0;
+        auto low = filterWith ({ Core::low, 1000.0f, 0.0f, 0.0f, 0.0f, steep }), high = filterWith ({ Core::high, 1000.0f, 0.0f, 0.0f, 0.0f, steep });
+        auto notch = filterWith ({ Core::notch, 1000.0f, 0.0f, 0.0f, 0.0f, steep });
+        const auto l = answerOf (low, { 100.0, 1000.0, 2000.0, 4000.0 }), h = answerOf (high, { 250.0, 500.0, 1000.0, 10000.0 });
+        CHECK (std::abs (l[0]) < 0.2);
+        CHECK (std::abs (l[1] + 3.0) < 0.3);
+        CHECK (std::abs (l[2] - l[3] - fall) < 1.0);
+        CHECK (std::abs (h[1] - h[0] - fall) < 1.0);
+        CHECK (std::abs (h[2] + 3.0) < 0.3);
+        CHECK (std::abs (h[3]) < 0.3);
+        CHECK (answerOf (notch, { 1000.0 })[0] < -60.0);
+    }
+}
+
+TEST_CASE ("Library: the filter sings in tune at the top of Resonance, at a steady level, and not below", "[library][filter]")
+{
+    for (const auto hz : { 110, 880, 4000 })
+    {
+        auto quiet = filterWith ({ rumination::FilterCore::low, static_cast<float> (hz), 0.8f });
+        CHECK (loudness (toneThrough (quiet, 100.0, 0.0f)) < -100.0);
+        auto sings = filterWith ({ rumination::FilterCore::low, static_cast<float> (hz), 1.0f });
+        std::vector<float> note;
+        for (int i = 0; i < 4 * second; ++i)
+        {
+            const auto out = sings.tick ({}).left;
+            if (i >= 3 * second)
+                note.push_back (out);
+        }
+        const auto level = loudness (note);
+        auto rises = 0;
+        for (std::size_t i = 1; i < note.size(); ++i)
+            rises += note[i - 1] <= 0.0f && note[i] > 0.0f ? 1 : 0;
+        INFO (hz << " Hz sang " << rises << " at " << level);
+        CHECK (std::abs (1200.0 * std::log2 (static_cast<double> (rises) / hz)) < 20.0);
+        CHECK (level > -20.0);
+        CHECK (level < -8.0);
+    }
+}
+
+TEST_CASE ("Library: filters fully open, or at Mix 0, are the sound as it came, and Mix never combs", "[library][filter]")
+{
+    const std::vector<double> across { 30.0, 75.0, 100.0, 1000.0, 5000.0, 12000.0 };
+    for (const auto mix : { 0.0f, 0.5f, 1.0f })
+    {
+        auto filter = filterWith ({ rumination::FilterCore::low, 20000.0f, 0.0f, 0.0f, 0.0f, true, mix });
+        for (const auto level : answerOf (filter, across))
+            CHECK (std::abs (level) < 0.3);
+        // Noise Engine's was 20 ms late when mixed, so it was hollow all the way up.
+        for (const auto routing : { 0.0f, 1.0f })
+        {
+            rumination::DualFilter::Settings s;
+            s.hz1 = s.hz2 = 20000.0f;
+            s.resonance1 = s.resonance2 = 0.0f;
+            s.routing = routing;
+            s.mix = mix;
+            auto dual = std::make_unique<rumination::DualFilter>();
+            dual->set (s);
+            dual->prepare (rate);
+            for (const auto level : answerOf (*dual, across))
+                CHECK (std::abs (level) < 0.3);
+        }
+    }
+}
+
+TEST_CASE ("Library: the filter's Drive is dirt, not loudness, and Follow opens it", "[library][filter]")
+{
+    const auto dirt = [] (float drive) {
+        auto filter = filterWith ({ rumination::FilterCore::low, 2000.0f, 0.3f, drive });
+        const auto out = toneThrough (filter, 200.0, 0.25f);
+        return std::pair { partOf (out, 600) / partOf (out, 200), loudness (out) };
+    };
+    const auto [cleanly, cleanLevel] = dirt (0.0f);
+    const auto [dirtily, dirtyLevel] = dirt (1.0f);
+    CHECK (cleanly < 0.001);
+    CHECK (dirtily > 0.2);
+    CHECK (std::abs (dirtyLevel - cleanLevel) < 5.0);
+
+    const auto bright = [] (float follow, float level) {
+        auto filter = filterWith ({ rumination::FilterCore::low, 300.0f, 0.0f, 0.0f, follow });
+        return loudness (toneThrough (filter, 2000.0, level)) - 20.0 * std::log10 (static_cast<double> (level));
+    };
+    CHECK (bright (1.0f, 0.5f) - bright (0.0f, 0.5f) > 30.0);
+    CHECK (bright (1.0f, 0.5f) - bright (1.0f, 0.005f) > 15.0);   // the louder, the more
+}
+
+TEST_CASE ("Library: the dual filter tracks, sweeps with the beat, and never breaks", "[library][filter]")
+{
+    using Dual = rumination::DualFilter;
+    auto dual = std::make_unique<Dual>();
+    Dual::Settings s;
+    s.hz1 = 1000.0f;
+    s.track = 9;   // three times as high
+    s.sweep1 = -0.5f;
+    s.rate1 = rumination::Division::quarter;
+    s.shape = Dual::steps;
+    dual->set (s);
+    dual->prepare (rate);
+    rumination::Clock clock;   // 120, with no song
+    clock.prepare (rate);
+    clock.alone (120.0);
+    std::vector<double> places;
+    for (int i = 0; i < 2 * second; ++i)
+    {
+        if (i % rumination::tickSamples == 0)
+        {
+            clock.block ({}, true);
+            dual->time (clock.tick (rumination::tickSamples));
+        }
+        dual->tick ({});
+        if (i % 6000 == 5999)
+            places.push_back (dual->hz (0));
+        if (i % 6000 == 5999)
+            CHECK (std::abs (dual->hz (1) / dual->hz (0) - 3.0) < 0.01);
+    }
+    // 24000 samples a beat: three octaves down for the first half of each, back for the second.
+    for (std::size_t k = 0; k + 1 < places.size(); ++k)
+        CHECK (std::abs (places[k] - (k % 4 < 2 ? 125.0 : 1000.0)) < 30.0);
+
+    // Everything at its ends and thrown about, at three rates. Noise Engine's gave NaN at 20 Hz.
+    for (const auto atRate : { 44100.0, 48000.0, 96000.0 })
+    {
+        auto wild = std::make_unique<Dual>();
+        wild->prepare (atRate);
+        auto filter = filterWith ({}, atRate);
+        Heard heard;
+        for (int i = 0; i < static_cast<int> (atRate) * 6; ++i)
+        {
+            if (i % 4000 == 0)
+            {
+                const auto n = i / 4000;
+                const auto k = [n] (int m) { return static_cast<float> (n % m) / static_cast<float> (m - 1); };
+                wild->set ({ n % 4, k (3), n % 4, (n / 2) % 4, n % 2 == 0 ? 20.0f : 20000.0f, k (2), n % 3 == 0 ? 20.0f : 20000.0f, k (3), n % 14, k (4),
+                             n % 16, (n + 5) % 16, 2.0f * k (3) - 1.0f, 2.0f * k (4) - 1.0f, n % 4, 2.0f * k (5) - 1.0f, k (3), k (5), k (3), k (4) });
+                filter.set ({ n % 4, n % 2 == 0 ? 20.0f : 20000.0f, k (3), k (4), 2.0f * k (5) - 1.0f, n % 3 == 0, 1.0f });
+            }
+            const auto in = 0.9f * static_cast<float> (std::sin (6.283185307179586 * 110.0 * i / atRate));
+            heard.add (wild->tick ({ in, -in }));
+            heard.add (filter.tick ({ in, in }));
+        }
+        INFO ("rate " << atRate << " peak " << heard.peak);
+        CHECK (heard.sensible);
+        CHECK (heard.peak < 4.0f);
+    }
+}
+
+TEST_CASE ("Library: the dual filter's Grain, Shake and Ring each change the sound a lot, not how loud it is", "[library][filter]")
+{
+    using Dual = rumination::DualFilter;
+    // A 110 Hz saw, made of its harmonics, through both filters. What is heard at some pitches, and how loud it all is.
+    const auto play = [] (auto change) {
+        Dual::Settings s;
+        s.hz1 = 300.0f;
+        s.track = 1;
+        s.resonance1 = s.resonance2 = 0.5f;
+        change (s);
+        auto dual = std::make_unique<Dual>();
+        dual->set (s);
+        dual->prepare (rate);
+        std::vector<float> out;
+        for (int i = 0; i < 2 * second; ++i)
+        {
+            auto in = 0.0;
+            for (int k = 1; k <= 40; ++k)
+                in += std::sin (6.283185307179586 * 110.0 * k * i / rate) / k;
+            const auto heard = dual->tick ({ static_cast<float> (0.2 * in), 0.0f }).left;
+            if (i >= second)
+                out.push_back (heard);
+        }
+        return out;
+    };
+    // The share of the sound that lies above `hz`, in dB.
+    const auto above = [] (const std::vector<float>& out, double hz) {
+        const auto a = 1.0 - std::exp (-6.283185307179586 * hz / rate);
+        std::vector<float> top;
+        auto one = 0.0, two = 0.0;
+        for (const auto x : out)
+        {
+            one += a * (static_cast<double> (x) - one);
+            const auto high = static_cast<double> (x) - one;
+            two += a * (high - two);
+            top.push_back (static_cast<float> (high - two));
+        }
+        return loudness (top) - loudness (out);
+    };
+    const auto middle = [] (const std::vector<float>& out) {
+        auto sum = 0.0;
+        for (const auto x : out)
+            sum += static_cast<double> (x);
+        return std::abs (sum / static_cast<double> (out.size()));
+    };
+    const auto plain = play ([] (Dual::Settings&) {});
+    const auto grain = play ([] (Dual::Settings& s) { s.grain = 0.7f; });
+    const auto shake = play ([] (Dual::Settings& s) { s.shake = 0.7f; });
+    const auto ring = play ([] (Dual::Settings& s) { s.ring = 1.0f; });
+    INFO ("above 2 kHz: plain " << above (plain, 2000.0) << " grain " << above (grain, 2000.0) << " shake " << above (shake, 2000.0));
+    INFO ("loud: plain " << loudness (plain) << " grain " << loudness (grain) << " shake " << loudness (shake) << " ring " << loudness (ring));
+    INFO ("220 Hz against 330: plain " << partOf (plain, 220) / partOf (plain, 330) << " ring " << partOf (ring, 220) / partOf (ring, 330));
+    INFO ("off centre: plain " << middle (plain) << " grain " << middle (grain) << " shake " << middle (shake) << " ring " << middle (ring));
+    CHECK (above (grain, 2000.0) - above (plain, 2000.0) > 10.0);
+    CHECK (above (shake, 2000.0) - above (plain, 2000.0) > 10.0);
+    CHECK (partOf (ring, 110) / partOf (ring, 330) < 0.5 * partOf (plain, 110) / partOf (plain, 330));
+    for (const auto* out : { &grain, &shake, &ring })
+    {
+        CHECK (std::abs (loudness (*out) - loudness (plain)) < 6.0);
+        CHECK (middle (*out) < 0.01);
+    }
+}
+
 // Not run with the rest: Tests "[.load]" prints how much of a core each part from Noise Engine takes on this machine.
 TEST_CASE ("Library: how heavy the parts are", "[.load]")
 {
@@ -722,6 +972,16 @@ TEST_CASE ("Library: how heavy the parts are", "[.load]")
     echo->set (all);
     echo->prepare (rate);
     weigh ("Tape Echo, Spring", *echo);
+    auto filter = filterWith ({ rumination::FilterCore::low, 1000.0f, 0.5f, 0.5f, 0.5f });
+    weigh ("Filter", filter);
+    auto dual = std::make_unique<rumination::DualFilter>();
+    rumination::DualFilter::Settings both;
+    both.drive = 0.5f;
+    both.sweep1 = both.sweep2 = 0.5f;
+    both.grain = both.shake = both.ring = 0.5f;
+    dual->set (both);
+    dual->prepare (rate);
+    weigh ("Dual Filter", *dual);
 }
 
 TEST_CASE ("Library: a spectrum left alone gives the sound back, its size late", "[library]")

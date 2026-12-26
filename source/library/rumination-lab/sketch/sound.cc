@@ -22,7 +22,10 @@ scoped_lock (mutex&) -> scoped_lock<mutex>;
 #include "../sound/Capacitors.h"
 #include "../sound/Crush.h"
 #include "../sound/Deck.h"
+#include "../sound/Clock.h"
+#include "../sound/DualFilter.h"
 #include "../sound/Echo.h"
+#include "../sound/Filter.h"
 #include "../sound/Fold.h"
 #include "../sound/Freeze.h"
 #include "../sound/Heat.h"
@@ -103,6 +106,48 @@ EXPORT ("tape_run") void tapeRun (TapeEcho* b, int n) { run (*b, n); }
 EXPORT ("crush_new") Crush* crushNew (double rate) { auto* b = new Crush; b->prepare (rate); return b; }
 EXPORT ("crush_set") void crushSet (Crush* b) { b->set ({ value (0), value (1), value (2), value (3), value (4) }); }
 EXPORT ("crush_run") void crushRun (Crush* b, int n) { run (*b, n); }
+
+EXPORT ("filter_new") Filter* filterNew (double rate) { auto* b = new Filter; b->prepare (rate); return b; }
+EXPORT ("filter_set") void filterSet (Filter* b) { b->set ({ whole (0), value (1), value (2), value (3), value (4), isOn (5), value (6) }); }
+EXPORT ("filter_run") void filterRun (Filter* b, int n) { run (*b, n); }
+EXPORT ("filter_hz") double filterHz (Filter* b) { return b->hz(); }
+
+// With a clock of its own, as a sketch has no host.
+struct DualSketch
+{
+    DualFilter filter;
+    Clock clock;
+    double rate = 48000.0;
+};
+EXPORT ("dual_new") DualSketch* dualNew (double rate)
+{
+    auto* b = new DualSketch;
+    b->rate = rate;
+    b->filter.prepare (rate);
+    b->clock.prepare (rate);
+    return b;
+}
+// The settings in DualFilter's order, then the tempo.
+EXPORT ("dual_set") void dualSet (DualSketch* b)
+{
+    b->filter.set ({ whole (0), value (1), whole (2), whole (3), value (4), value (5), value (6), value (7), whole (8), value (9), whole (10), whole (11),
+              value (12), value (13), whole (14), value (15), value (16), value (17), value (18), value (19) });
+    b->clock.alone (static_cast<double> (value (20)));
+}
+EXPORT ("dual_run") void dualRun (DualSketch* b, int n)
+{
+    b->clock.block ({}, true);
+    for (int i = 0; i < n; ++i)
+    {
+        if (i % tickSamples == 0)
+            b->filter.time (b->clock.tick (std::min (tickSamples, n - i)));
+        const auto out = b->filter.tick ({ inL[i], inR[i] });
+        outL[i] = out.left;
+        outR[i] = out.right;
+    }
+}
+EXPORT ("dual_hz") double dualHz (DualSketch* b, int which) { return b->filter.hz (which == 0 ? 0 : 1); }
+EXPORT ("dual_restart") void dualRestart (DualSketch* b) { b->clock.prepare (b->rate); }
 
 EXPORT ("slip_new") Slip* slipNew (double rate) { auto* b = new Slip; b->prepare (rate); return b; }
 EXPORT ("slip_set") void slipSet (Slip* b) { b->set ({ value (0), value (1), value (2), value (3), value (4), whole (5), whole (6), isOn (7) }); }

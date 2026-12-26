@@ -63,6 +63,19 @@ Lab.sketch = (() => {
       heat: () => new Block("heat", { circuit: 0, drive: 0.5, low: 0, high: 0, mix: 1 }),
       tapeEcho: () => new Block("tape", { seconds: 0.3, feedback: 0.5, tone: 0.8, lows: 0.55, drive: 0.15, wow: 0.35, flutter: 0.4, wear: 0.35, spring: 0, heads: 4 }),
       crush: () => new Block("crush", { hz: 8000, bits: 4, hiss: 0, tone: 1, mix: 1 }),
+      // hz() says where the cutoff is just now, wherever Follow or a sweep has taken it.
+      filter() {
+        const b = new Block("filter", { type: 0, hz: 1000, resonance: 0.3, drive: 0, follow: 0, steep: true, mix: 1 });
+        b.hz = () => wasm.filter_hz(b.self);
+        return b;
+      },
+      dualFilter() {
+        const b = new Block("dual", { circuit: 1, drive: 0, type1: 0, type2: 0, hz1: 1000, resonance1: 0.3, hz2: 1000, resonance2: 0.3, track: 0, routing: 0,
+          rate1: 6, rate2: 6, sweep1: 0, sweep2: 0, shape: 0, follow: 0, mix: 1, grain: 0, shake: 0, ring: 0, bpm: 120 });
+        b.hz = which => wasm.dual_hz(b.self, which);
+        b.restart = () => wasm.dual_restart(b.self);   // the clock back to beat 0
+        return b;
+      },
       fold: () => new Block("fold", { amount: 0.5, offset: 0, mix: 1 }),
       lorenz() {
         const self = wasm.lorenz_new(), out = { q: [0, 0, 0, 0], x: 0, y: 0, z: 0, self };

@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="en">
+<!-- Filter and Dual Filter, the library's, against Noise Engine's originals. For listening, not a pedal: no plugin comes of this page.
+     The library is loaded from open-starter's branch library-filters, at a fixed commit. -->
+<head>
+<meta charset="UTF-8">
+<title>Filter and Dual Filter: new against original</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@3cee6a0d6e22fce2e87273ce7e8a1446f024b174/source/library/rumination-lab/page/lab.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@3cee6a0d6e22fce2e87273ce7e8a1446f024b174/source/library/rumination-lab/sketch/sketch.css">
+<script src="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@3cee6a0d6e22fce2e87273ce7e8a1446f024b174/source/library/rumination-lab/page/parts/strips.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@3cee6a0d6e22fce2e87273ce7e8a1446f024b174/source/library/rumination-lab/page/lab.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@3cee6a0d6e22fce2e87273ce7e8a1446f024b174/source/library/rumination-lab/sketch/sound.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@3cee6a0d6e22fce2e87273ce7e8a1446f024b174/source/library/rumination-lab/sketch/lab-sketch.js"></script>
+<style>
+.resting { opacity: 0.4; }
+.says { font: 17px var(--mono); color: #f2e8cc; text-align: center; min-height: 24px; }
+</style>
+</head>
+<body>
+
+<!-- ===== PANEL ===== -->
+<div class="panel" id="panel" style="width: 1500px;">
+  <div class="panel-header">
+    <div id="input"></div>
+    <div class="nameplate">Filter and Dual Filter</div>
+    <div style="gap:28px;"><div id="ccs"></div><div id="fineButton"></div><div id="output"></div></div>
+  </div>
+
+  <div class="panel-row">
+    <div class="well">
+      <div class="section-label"><span>Hear</span></div>
+      <div id="hear"></div>
+      <div class="says" id="says"></div>
+    </div>
+    <div class="well" style="flex: 0 0 420px;">
+      <div class="section-label"><span>Which</span></div>
+      <div id="which"></div>
+    </div>
+  </div>
+
+  <div class="panel-row">
+    <div class="display" style="height: 150px;"><canvas id="curve" width="2780" height="272"></canvas></div>
+  </div>
+
+  <div class="panel-row">
+    <div class="plate" id="filterPlate">
+      <div class="section-label" id="filterLabel"><span>Filter</span></div>
+      <div class="panel-row"><div id="type" style="flex: 2.4;"></div><div id="slope"></div></div>
+      <div class="controls" id="filterRow"></div>
+    </div>
+    <div class="plate" id="dualPlate">
+      <div class="section-label" id="dualLabel"><span>Dual Filter</span></div>
+      <div class="panel-row"><div id="circuit"></div><div id="shape"></div></div>
+      <div class="controls" id="dualRow"></div>
+    </div>
+  </div>
+
+  <div class="panel-row">
+    <div class="plate" id="onePlate">
+      <div class="section-label"><span>Filter 1</span></div>
+      <div id="type1"></div>
+      <div id="rate1"></div>
+      <div class="controls" id="oneRow"></div>
+    </div>
+    <div class="plate" id="twoPlate">
+      <div class="section-label"><span>Filter 2</span></div>
+      <div id="type2"></div>
+      <div id="rate2"></div>
+      <div id="track"></div>
+      <div class="controls" id="twoRow"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== CONTROLS ===== -->
+<script>
+const TYPES = ["Low", "Band", "High", "Notch"], TIMES = [1, 2, 3, 4, 6, 7, 9, 11].map(k => Lab.DIVISIONS[k]);
+const c = Lab.controls(Lab.withMods([
+  { id: "input_level", name: "Input", min: -24, max: 12, def: 0, unit: "dB", cc: 26 },
+  { id: "input_mute", name: "Mute", kind: "toggle", cc: 84, help: "Silences what comes in" },
+  { id: "hear", name: "Hear", labels: ["Dry", "Original", "New"], def: 2, cc: 81, help: "The sound as it came, Noise Engine's own code, or the library's new part" },
+  { id: "which", name: "Which", labels: ["Filter", "Dual Filter"], def: 0, cc: 82, help: "The part being played" },
+  { id: "type", name: "Type", labels: TYPES, def: 0, cc: 83, help: "What is let through: the lows, a band, the highs, or all but a band" },
+  { id: "slope", name: "Slope", labels: ["12 dB", "24 dB"], def: 1, cc: 85, help: "How steeply it cuts, for each octave. The original only had 12, whatever it said" },
+  { id: "circuit", name: "Circuit", labels: ["Tape", "Tube", "Crunch", "Fuzz"], def: 1, cc: 86, help: "Heat's four, for Drive. The original had one soft clip" },
+  { id: "shape", name: "Shape", labels: ["Swing", "Fall", "Rise", "Steps"], def: 1, cc: 104, help: "How the sweeps move. The original only had Swing" },
+  { id: "type1", name: "Type 1", labels: TYPES, def: 0, cc: 87, help: "What filter 1 lets through" },
+  { id: "rate1", name: "Rate 1", labels: TIMES, def: 6, cc: 102, help: "How long one sweep of filter 1 takes" },
+  { id: "type2", name: "Type 2", labels: TYPES, def: 0, cc: 101, help: "What filter 2 lets through" },
+  { id: "rate2", name: "Rate 2", labels: TIMES, def: 2, cc: 103, help: "How long one sweep of filter 2 takes" },
+  { id: "track", name: "Track", labels: ["Free", "/8", "/4", "/3", "/2", "x1", "x2", "x3", "x4", "x5", "x8"], def: 0, cc: 105, help: "Locks filter 2 to so many times filter 1, wherever it goes. The original only went below" },
+  { id: "hz", name: "Cutoff", min: 20, max: 20000, def: 700, unit: "Hz", cc: 21, skew: 0.25, help: "Where the filter bites. Fully open is no filter at all" },
+  { id: "reso", name: "Resonance", min: 0, max: 1, def: 0.65, unit: "%", cc: 22, help: "A peak at the cutoff. From about 90% it sings by itself" },
+  { id: "drive", name: "Drive", min: 0, max: 1, def: 0.4, unit: "%", cc: 23, help: "Pushes the filter until it growls. Dirtier, not louder. Not in the original" },
+  { id: "follow", name: "Follow", min: -1, max: 1, def: 0.35, unit: "%", cc: 24, help: "How loud the sound is opens the filter, or closes it below 0. Not in the original" },
+  { id: "filter_mix", name: "Mix", min: 0, max: 1, def: 1, unit: "%", cc: 25, help: "From the sound as it came to only the filter" },
+  { id: "dual_drive", name: "Drive", min: 0, max: 1, def: 0.35, unit: "%", cc: 27, help: "Heat, before the filters. At 0 there is none" },
+  { id: "dual_follow", name: "Follow", min: -1, max: 1, def: 0, unit: "%", cc: 28, help: "How loud the sound is opens both filters, or closes them below 0. Not in the original" },
+  { id: "grain", name: "Grain", min: 0, max: 1, def: 0.4, unit: "%", cc: 49, help: "Each filter's sound comes out in steps, coarser as its cutoff falls: sweep down and it crumbles" },
+  { id: "shake", name: "Shake", min: 0, max: 1, def: 0.2, unit: "%", cc: 50, help: "The sound moves both cutoffs itself, at its own pitch. A little snarls, a lot tears" },
+  { id: "ring", name: "Ring", min: 0, max: 1, def: 0, unit: "%", cc: 51, help: "Filter 2's sound multiplies everything that comes out. Turn Reso 2 up and it rings" },
+  { id: "routing", name: "Routing", min: 0, max: 1, def: 0, unit: "%", cc: 47, help: "From one filter after the other to side by side" },
+  { id: "tempo", name: "Tempo", min: 50, max: 200, def: 90, unit: "bpm", help: "How fast the sweeps go. The test drums are at 90. In a plugin this is the song" },
+  { id: "dual_mix", name: "Mix", min: 0, max: 1, def: 1, unit: "%", cc: 48, help: "From the sound as it came to only the effect" },
+  { id: "hz1", name: "Freq 1", min: 20, max: 20000, def: 350, unit: "Hz", cc: 41, skew: 0.25, help: "Where filter 1 starts from" },
+  { id: "reso1", name: "Reso 1", min: 0, max: 1, def: 0.7, unit: "%", cc: 42, help: "From about 90% it sings by itself" },
+  { id: "sweep1", name: "Sweep 1", min: -1, max: 1, def: 0.55, unit: "%", cc: 43, help: "How far filter 1 is swept in time, up or down, up to 6 octaves. The original only went down" },
+  { id: "hz2", name: "Freq 2", min: 20, max: 20000, def: 6000, unit: "Hz", cc: 44, skew: 0.25, help: "Where filter 2 starts from. Track takes it over" },
+  { id: "reso2", name: "Reso 2", min: 0, max: 1, def: 0.5, unit: "%", cc: 45, help: "From about 90% it sings by itself" },
+  { id: "sweep2", name: "Sweep 2", min: -1, max: 1, def: -0.35, unit: "%", cc: 46, help: "How far filter 2 is swept in time, up or down, up to 6 octaves" },
+  { id: "filter_reset", name: "Reset", kind: "trigger", cc: 106, help: "The filter's knobs back to where they start" },
+  { id: "filter_mod_reset", name: "Reset Mod", kind: "trigger", help: "The filter's modulation amounts back to 0" },
+  { id: "dual_reset", name: "Reset", kind: "trigger", cc: 107, help: "All of the dual filter's knobs back to where they start" },
+  { id: "dual_mod_reset", name: "Reset Mod", kind: "trigger", help: "All of the dual filter's modulation amounts back to 0" },
+  { id: "fine", name: "Fine", kind: "toggle", cc: 99, help: "While it is on, or Shift is held, knobs move in small steps" }
+], { except: ["filter_mix", "dual_mix", "tempo"] }));
+</script>
+
+<!-- ===== WIRING ===== -->
+<script>
+Lab.look({ readable: "large", headers: "inline" });
+const at = id => document.getElementById(id), put = (id, part) => { at(id).appendChild(part.el); return part; };
+put("input", Lab.input(c));
+for (const id of ["hear", "which", "type", "slope", "circuit", "shape", "type1", "rate1", "type2", "rate2", "track"]) put(id, Lab.choice(c[id]));
+const rows = { filterRow: ["hz", "reso", "drive", "follow", "filter_mix"], dualRow: ["dual_drive", "grain", "shake", "ring", "routing", "dual_follow", "tempo", "dual_mix"], oneRow: ["hz1", "reso1", "sweep1"], twoRow: ["hz2", "reso2", "sweep2"] };
+const colourOf = id => /^hz/.test(id) ? "var(--coral)" : /^reso/.test(id) ? "var(--cyan)" : /mix$/.test(id) ? "var(--cream)" : null, parts = {};
+for (const [row, ids] of Object.entries(rows)) for (const id of ids) parts[id] = put(row, Lab.knob(c[id], colourOf(id) ? { colour: colourOf(id) } : {}));
+const mods = ids => ids.map(id => id + "_mod").filter(id => c[id]), duals = [...rows.dualRow, ...rows.oneRow, ...rows.twoRow];
+put("filterLabel", Lab.resets(c, [{ id: "filter_reset", knobs: rows.filterRow }, { id: "filter_mod_reset", knobs: mods(rows.filterRow), toZero: true }]));
+put("dualLabel", Lab.resets(c, [{ id: "dual_reset", knobs: duals }, { id: "dual_mod_reset", knobs: mods(duals), toZero: true }]));
+const out = put("output", Lab.output());
+put("fineButton", Lab.fineButton(c.fine));
+put("ccs", Lab.ccSwitch());
+
+// Says what is being heard, and what isn't doing anything just now.
+function tell() {
+  const hear = c.hear.getScaledValue(), dual = c.which.getScaledValue() === 1, old = hear === 1;
+  at("filterPlate").classList.toggle("resting", dual || hear === 0);
+  for (const id of ["dualPlate", "onePlate", "twoPlate"]) at(id).classList.toggle("resting", !dual || hear === 0);
+  parts.hz2.el.classList.toggle("resting", dual && c.track.getScaledValue() > 0);   // Track has it
+  at("says").textContent = hear === 0 ? "The sound as it came. The knobs do nothing"
+    : !old ? (dual ? "The new Dual Filter" : "The new Filter")
+    : !dual ? "The original. It had no Drive, Follow or Mix, and only 12 dB"
+    : c.dual_mix.getScaledValue() < 0.97 && c.dual_mix.getScaledValue() > 0.03 ? "The original. Hollow when mixed: its filters come 20 ms late"
+    : "The original. One sweep amount (Sweep 1, below 0), one shape, no Follow, Grain, Shake or Ring";
+}
+for (const id of ["hear", "which", "track", "dual_mix"]) c[id].valueChangedEvent.addListener(tell);
+tell();
+
+// What the filters let through, from 20 Hz to 20 kHz, wherever they are just now.
+const g = at("curve").getContext("2d"), W = 2780, H = 272;
+const mul = (a, b) => [a[0] * b[0] - a[1] * b[1], a[0] * b[1] + a[1] * b[0]], over = (a, b) => { const d = b[0] * b[0] + b[1] * b[1]; return [(a[0] * b[0] + a[1] * b[1]) / d, (a[1] * b[0] - a[0] * b[1]) / d]; };
+const stage = (type, f, k, lift) => over([[1, 0], [0, f * lift], [-f * f, 0], [1 - f * f, 0]][type], [1 - f * f, k * f]);
+function through(type, at, hz, reso, steep) {
+  const f = at / hz, k = Math.max(0.03, (Math.pow(1 - reso, 1.5) - 0.09 * Math.pow(reso, 8)) * (steep ? 0.765 : 1.414)), last = stage(type, f, k, 1.3 * Math.pow(k, 0.3));
+  return steep ? mul(stage(type, f, 1.848, 1.848), last) : last;
+}
+function drawCurve([hzA, hzB]) {
+  const v = id => c[id].getScaledValue(), dual = v("which") === 1;
+  g.fillStyle = "#12120e"; g.fillRect(0, 0, W, H);
+  const y = level => H * 0.3 - level * H / 80, x = hz => Math.log(hz / 20) / Math.log(1000) * W;
+  g.fillStyle = "rgba(242,232,204,0.13)";
+  for (const hz of [100, 1000, 10000]) g.fillRect(x(hz), 0, 2, H);
+  g.fillRect(0, y(0), W, 2);
+  if (v("hear") !== 2) return;
+  const line = (colour, wide, level) => {
+    g.strokeStyle = colour; g.lineWidth = wide; g.beginPath();
+    for (let i = 0; i <= 230; i++) { const h = level(20 * Math.pow(1000, i / 230)); g.lineTo(i / 230 * W, y(Math.max(-60, 20 * Math.log10(Math.hypot(...h) + 1e-6)))); }
+    g.stroke();
+  };
+  if (!dual) return line("#fbb040", 6, hz => through(v("type"), hz, hzA, v("reso"), v("slope") === 1));
+  const beside = v("routing"), one = hz => through(v("type1"), hz, hzA, v("reso1"), true), two = hz => through(v("type2"), hz, hzB, v("reso2"), true);
+  line("rgba(255,120,90,0.45)", 3, one);
+  line("rgba(110,210,230,0.45)", 3, two);
+  line("#fbb040", 6, hz => {
+    const a = one(hz), into = [a[0] * (1 - beside) + beside, a[1] * (1 - beside)], b = mul(into, two(hz)), m = 1 - 0.5 * beside;
+    return [(b[0] + a[0] * beside) * m, (b[1] + a[1] * beside) * m];
+  });
+}
+
+Lab.fit(at("panel"), 40, 100);
+Lab.sketch(c, (shown, peak) => {
+  out.hit(peak.out);
+  if (shown.places) drawCurve(shown.places);
+}, { test: ["drums", "riff", "voice"] });
+</script>
+
+<!-- ===== SOUND ===== -->
+<script type="text/sound" id="sound">
+// Noise Engine's own multimode filter and Dual Filter, line for line from its SuperCollider code.
+function makeOriginal(rate) {
+  // SuperCollider's RLPF, RHPF, BPF and BRF, set again every 64 samples as its control rate does.
+  const set = { low(hz, rq) { const q = Math.max(0.001, rq), p = 2 * Math.PI * hz / rate, d = Math.tan(Math.min(p * q * 0.5, Math.PI / 2 * 0.99)), c = (1 - d) / (1 + d), cs = Math.cos(p), b1 = (1 + c) * cs, a0 = (1 + c - b1) * 0.25; return [a0, 2 * a0, a0, b1, -c]; },
+    high(hz, rq) { const q = Math.max(0.001, rq), p = 2 * Math.PI * hz / rate, d = Math.tan(Math.min(p * q * 0.5, Math.PI / 2 * 0.99)), c = (1 - d) / (1 + d), cs = Math.cos(p), b1 = (1 + c) * cs, a0 = (1 + c + b1) * 0.25; return [a0, -2 * a0, a0, b1, -c]; },
+    band(hz, rq) { const p = 2 * Math.PI * hz / rate, C = 1 / Math.tan(Math.min(p * rq * 0.5, 1.55)), D = 2 * Math.cos(p), a0 = 1 / (1 + C); return [a0, 0, -a0, C * D * a0, (1 - C) * a0]; },
+    notch(hz, rq) { const p = 2 * Math.PI * hz / rate, C = Math.tan(Math.min(p * rq * 0.5, 1.55)), a0 = 1 / (1 + C), a1 = -2 * Math.cos(p) * a0; return [a0, a1, a0, -a1, -(1 - C) * a0]; } };
+  const block = (() => { const C = Math.tan(Math.PI * 20 / rate), a = 1 / (1 + Math.SQRT2 * C + C * C); return [a, -2 * a, a, 2 * (1 - C * C) * a, -(1 - Math.SQRT2 * C + C * C) * a]; })();
+  const filter = () => { let y1 = 0, y2 = 0; return (k, x) => { const y0 = x + k[3] * y1 + k[4] * y2, y = k[0] * y0 + k[1] * y1 + k[2] * y2; y2 = y1; y1 = y0; return y; }; };
+  const kinds = ["low", "band", "high", "notch"], two = () => [filter(), filter()];
+  // Its limiter looks 10 ms ahead, twice: the wet side is 20 ms late.
+  const limiter = () => {
+    const size = Math.ceil(0.01 * rate); let a = new Float64Array(size), b = new Float64Array(size), c = new Float64Array(size), at = 0, level = 1, slope = 0, before = 0, most = 0;
+    return x => {
+      a[at] = x; const y = level * c[at]; level += slope; most = Math.max(most, Math.abs(x));
+      if (++at === size) { at = 0; const peak = Math.max(before, most); before = most; most = 0; const next = peak > 0.95 ? 0.95 / peak : 1; slope = (next - level) / size; const old = c; c = b; b = a; a = old; }
+      return y;
+    };
+  };
+  const single = two(), firsts = two(), rowed = two(), beside = two(), dc = two(), limit = [limiter(), limiter()];
+  let k0 = null, k1 = null, k2 = null, count = 0, beat = 0;
+  const wide = reso => 0.05 * Math.pow(20, 1 - reso), RATIO = [1, 1, 2, 3, 4, 5, 8, 16];
+  // Every sample, before the two sides.
+  const tick = s => {
+    beat += s.bpm / 60 / rate;
+    if (count++ % 64) return;
+    k0 = set[kinds[s.type]](s.hz, wide(s.reso));
+    const lfo = m => 0.505 + 0.495 * Math.sin(2 * Math.PI * beat * m), swept = (hz, m) => hz * (1 - s.amount + s.amount * lfo(m));
+    const f1 = swept(s.hz1, s.rate1), f2 = s.harmonics > 0 ? f1 / RATIO[s.harmonics] : swept(s.hz2, s.rate2);
+    k1 = set[kinds[Math.min(2, s.type1)]](f1, wide(s.reso1)); k2 = set[kinds[Math.min(2, s.type2)]](f2, wide(s.reso2));
+  };
+  const multi = (side, x, s) => single[side](k0, x) * (s.type === 1 ? Math.min(15, 1 / Math.sqrt(wide(s.reso))) : 1);
+  const dual = (side, x, s) => {
+    const y = Math.tanh(dc[side](block, x) * (1 + 4 * s.drive) * 1.2) * 0.85, a = firsts[side](k1, y);
+    const wet = limit[side](s.parallel ? (a + beside[side](k2, y)) * 0.5 : rowed[side](k2, a));
+    return x * (1 - s.mix) + wet * s.mix;
+  };
+  return { tick, multi, dual, restart() { beat = 0; } };
+}
+
+// The panel's choices, as the library numbers them.
+const RATES = [1, 2, 3, 4, 6, 7, 9, 11], SPEEDS = [1 / 16, 1 / 8, 1 / 4, 1 / 2, 1, 4 / 3, 2, 4], TRACKS = [0, 6, 4, 3, 2, 1, 8, 9, 10, 11, 12], BELOW = [0, 6, 4, 3, 2, 1, 0, 0, 0, 0, 0];
+
+function setup(lab, rate) {
+  return { lab, filter: lab.filter(), dual: lab.dualFilter(), mod: lab.modulation(), old: makeOriginal(rate), now: [0, 0, 0, 0], step: 1 - Math.exp(-1 / (0.008 * rate)), blocks: 0, quiet: 1000 };
+}
+
+function process(s, c, input, output, n) {
+  const v = s.mod.run(c, 0.5).value, dual = c.which === 1;
+  // The four effects: the original and the new filter, the original and the new dual.
+  const heard = c.hear === 0 ? -1 : (dual ? 2 : 0) + (c.hear === 2 ? 1 : 0), needed = k => k === heard || s.now[k] > 1e-4;
+  const one = needed(1) ? s.filter.set({ type: c.type, hz: v.hz, resonance: v.reso, drive: v.drive, follow: v.follow, steep: c.slope === 1, mix: c.filter_mix }).run(input) : null;
+  // No host here to say where the beat is, so sound after silence is beat 1: the test drums start there and stay there.
+  // The dual filter always runs, so its clock does too.
+  const silent = input.left.every(x => x === 0) && input.right.every(x => x === 0);
+  if (!silent && s.quiet > 60) { s.dual.restart(); s.old.restart(); }
+  s.quiet = silent ? s.quiet + 1 : 0;
+  const two = s.dual.set({ circuit: c.circuit, drive: v.dual_drive, type1: c.type1, type2: c.type2, hz1: v.hz1, resonance1: v.reso1, hz2: v.hz2, resonance2: v.reso2,
+    track: TRACKS[c.track], routing: v.routing, rate1: RATES[c.rate1], rate2: RATES[c.rate2], sweep1: v.sweep1, sweep2: v.sweep2, shape: c.shape, follow: v.dual_follow,
+    mix: c.dual_mix, grain: v.grain, shake: v.shake, ring: v.ring, bpm: c.tempo }).run(input);
+  const old = { bpm: c.tempo, type: c.type, hz: v.hz, reso: v.reso, hz1: v.hz1, hz2: v.hz2, reso1: v.reso1, reso2: v.reso2, rate1: SPEEDS[c.rate1], rate2: SPEEDS[c.rate2],
+    amount: Math.max(0, -v.sweep1), harmonics: BELOW[c.track], type1: c.type1, type2: c.type2, drive: v.dual_drive, parallel: v.routing >= 0.5, mix: c.dual_mix };
+  for (let i = 0; i < n; i++) {
+    let any = 0;
+    for (let k = 0; k < 4; k++) { s.now[k] += ((k === heard ? 1 : 0) - s.now[k]) * s.step; any += s.now[k]; }
+    s.old.tick(old);
+    for (const [side, name] of [[0, "left"], [1, "right"]]) {
+      const x = input[name][i];
+      let y = x * (1 - any) + s.now[0] * s.old.multi(side, x, old) + s.now[2] * s.old.dual(side, x, old);
+      if (one) y += s.now[1] * one[name][i];
+      y += s.now[3] * two[name][i];
+      const a = Math.abs(y);
+      output[name][i] = a <= 0.7 ? y : Math.sign(y) * (0.7 + 0.28 * Math.tanh((a - 0.7) / 0.28));
+    }
+  }
+  if (++s.blocks % 8 === 0) s.lab.show("places", dual ? [s.dual.hz(0), s.dual.hz(1)] : [s.filter.hz(), 1000]);
+}
+</script>
+</body>
+</html>
