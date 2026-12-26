@@ -65,7 +65,7 @@ public:
         up = glideOver (0.004, rate);
         down = glideOver (0.14, rate);
         warm = glideOver (1.0 / (2.0 * std::numbers::pi * 1000.0), rate);
-        still = glideOver (0.012, 4.0 * rate);
+        still = glideOver (0.02, 4.0 * rate);   // 8 Hz
         heat.prepare (rate);
         for (auto& k : knobs)
             k.prepare (rate);
@@ -141,7 +141,7 @@ public:
         const auto clock1 = perStep * knobs[0].hz(), clock2 = perStep * knobs[1].hz();
         const auto breath1 = knobs[0].sings() ? 2.0e-6 : 0.0, breath2 = knobs[1].sings() ? 2.0e-6 : 0.0;
         const auto beside = routing.now, back1 = knobs[0].level(), back2 = knobs[1].level(), both = 1.0 - 0.5 * beside;
-        const auto rung = ring.now;
+        const auto rung = ring.now, centring = std::min (1.0, 50.0 * std::max (shake.now, ring.now));
         const auto run = [&] (Side& s, float x) {
             s.loud += (s.most - s.loud) * (s.most > s.loud ? up : down);
             s.most = 0.0;
@@ -154,8 +154,10 @@ public:
                 const auto out = (b + a * beside) * both;
                 s.most = std::max (s.most, std::abs (b));
                 const auto times = 1.7 * out * std::clamp (b / (s.loud + 0.001), -1.5, 1.5);
-                s.middle += (times - s.middle) * still;   // a sound times itself is never below 0: take the middle back out
-                return static_cast<float> (out + (times - s.middle - out) * rung);
+                const auto done = out + (times - out) * rung;
+                // Shake and Ring both push a sound off centre, as it is moved by itself: put it back.
+                s.middle += (done - s.middle) * still;
+                return static_cast<float> (done - s.middle * centring);
             });
         };
         const Frame wet { run (sides[0], hot.left), run (sides[1], hot.right) };
@@ -198,7 +200,7 @@ private:
         Smoothed<SoftCeiling> ceiling;
         FilterCore first, second;
         Steps steps1, steps2;
-        double most = 0.0, loud = 0.0, middle = 0.0;   // filter 2's level, and what Ring takes back out
+        double most = 0.0, loud = 0.0, middle = 0.0;   // filter 2's level, and how far off centre it all is
     };
 
     // Once round is 0 to 1. Each starts and ends at the knob, and gets furthest from it in its own way.

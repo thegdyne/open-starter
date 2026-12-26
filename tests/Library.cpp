@@ -923,6 +923,7 @@ TEST_CASE ("Library: the dual filter's Grain, Shake and Ring each change the sou
     INFO ("above 2 kHz: plain " << above (plain, 2000.0) << " grain " << above (grain, 2000.0) << " shake " << above (shake, 2000.0));
     INFO ("loud: plain " << loudness (plain) << " grain " << loudness (grain) << " shake " << loudness (shake) << " ring " << loudness (ring));
     INFO ("220 Hz against 330: plain " << partOf (plain, 220) / partOf (plain, 330) << " ring " << partOf (ring, 220) / partOf (ring, 330));
+    INFO ("off centre: plain " << middle (plain) << " grain " << middle (grain) << " shake " << middle (shake) << " ring " << middle (ring));
     CHECK (above (grain, 2000.0) - above (plain, 2000.0) > 10.0);
     CHECK (above (shake, 2000.0) - above (plain, 2000.0) > 10.0);
     CHECK (partOf (ring, 110) / partOf (ring, 330) < 0.5 * partOf (plain, 110) / partOf (plain, 330));
