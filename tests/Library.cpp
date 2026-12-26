@@ -1436,6 +1436,54 @@ TEST_CASE ("Library: the tape flanger goes through zero, and Bounce swings past 
     CHECK (front < -0.9);
     CHECK (behind > 2.0);
 
+    // Most of the time its first notch is where it can be heard, under 5 kHz: more than 0.1 ms apart.
+    const auto heardFor = [] (int shape, float bounce) {
+        Flanger::Settings s2;
+        s2.shape = shape;
+        s2.hz = 0.5f;
+        s2.bounce = bounce;
+        auto flanger = with<Flanger> (s2);
+        auto heard = 0;
+        for (int i = 0; i < 6 * second; ++i)
+        {
+            flanger.tick ({});
+            if (i >= 2 * second)
+                heard += std::abs (flanger.apartMs()) > 0.1 ? 1 : 0;
+        }
+        return 100.0 * heard / (4.0 * second);
+    };
+    CAPTURE (heardFor (Flanger::swing, 0.0f), heardFor (Flanger::letGo, 0.0f), heardFor (Flanger::letGo, 0.7f));
+    CHECK (heardFor (Flanger::swing, 0.0f) > 85.0);
+    CHECK (heardFor (Flanger::letGo, 0.0f) > 70.0);
+    CHECK (heardFor (Flanger::letGo, 0.7f) > 80.0);
+
+    // Wide: what comes out of one sound in the middle is quite different on each side, and as loud on both.
+    for (const auto kind : { Flanger::tape, Flanger::jet })
+        for (const auto wide : { false, true })
+        {
+            Flanger::Settings s2;
+            s2.kind = kind;
+            s2.wide = wide;
+            s2.hz = 0.5f;
+            s2.feedback = 0.6f;
+            auto flanger = with<Flanger> (s2);
+            auto seed = 5u;
+            auto ll = 0.0, rr = 0.0, lr = 0.0;
+            for (int i = 0; i < 6 * second; ++i)
+            {
+                seed = seed * 1664525u + 1013904223u;
+                const auto x = 0.3f * (static_cast<float> (seed >> 8) / 8388608.0f - 1.0f);
+                const auto out = flanger.tick ({ x, x });
+                const auto l = static_cast<double> (out.left), r = static_cast<double> (out.right);
+                ll += l * l;
+                rr += r * r;
+                lr += l * r;
+            }
+            CAPTURE (kind, wide, lr / std::sqrt (ll * rr), 10.0 * std::log10 (ll / rr));
+            CHECK ((wide ? lr / std::sqrt (ll * rr) < 0.6 : lr / std::sqrt (ll * rr) > 0.999));
+            CHECK (std::abs (10.0 * std::log10 (ll / rr)) < 1.5);
+        }
+
     // Let Go, once a bar at 120: pulled right back just before the bar line, let go on it. How often does it then cross?
     const auto crossings = [] (float bounce) {
         Flanger::Settings s2;
@@ -1493,7 +1541,9 @@ TEST_CASE ("Library: the jet flanger rings, stays as loud, and neither flanger n
     const auto [ringing, ringsAt] = swept (0.9f, false);
     const auto [flipped, flippedAt] = swept (0.9f, true);
     CAPTURE (mild, mildAt, ringing, ringsAt, flipped, flippedAt);
-    CHECK (std::abs (ringing - 18.5) < 2.0);   // worked out: 1 + 0.515 / (1 - 0.9) against 1 - 0.515 / 1.9, a little less for its filters
+    // Ringing or not, the notches go all the way down: they were 11 dB when the copy was set against what came in.
+    CHECK (ringing > 30.0);
+    CHECK (flipped > 30.0);
     CHECK (std::abs (std::fmod (ringsAt / 422.6 + 0.5, 1.0) - 0.5) < 0.08);     // on the comb's teeth
     CHECK (std::abs (std::fmod (flippedAt / 422.6, 1.0) - 0.5) < 0.08);         // and, turned over, between them
 
@@ -1533,7 +1583,7 @@ TEST_CASE ("Library: the jet flanger rings, stays as loud, and neither flanger n
                 const auto n = i / 4000;
                 const auto k = [n] (int m) { return static_cast<float> (n % m) / static_cast<float> (m - 1); };
                 clock.alone (60.0 + 140.0 * static_cast<double> (k (3)));
-                flanger.set ({ (n / 3) % 2, 0.02f + 9.98f * k (2), k (3), k (4), 0.97f * k (3), n % 5 < 2, k (3), k (4), n % 17 - 1, n % 3, k (4), 2.0f * k (3) - 1.0f });
+                flanger.set ({ (n / 3) % 2, 0.02f + 9.98f * k (2), k (3), k (4), 0.97f * k (3), n % 5 < 2, k (3), k (4), n % 17 - 1, n % 3, k (4), 2.0f * k (3) - 1.0f, n % 4 < 2 });
                 chorus.set ({ 0.05f + 7.95f * k (2), 60.0f * k (4), k (3), k (4), 1.0f + 29.0f * k (3), 1 + n % 4, 0.9f * k (3), k (5), k (3), n % 17 - 1 });
             }
             if (i % rumination::tickSamples == 0)

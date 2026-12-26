@@ -176,8 +176,8 @@ EXPORT ("chorus_restart") void chorusRestart (ChorusSketch* b) { b->clock.prepar
 EXPORT ("flanger_new") FlangerSketch* flangerNew (double rate) { return clocked<Flanger> (rate); }
 EXPORT ("flanger_set") void flangerSet (FlangerSketch* b)
 {
-    b->filter.set ({ whole (0), value (1), value (2), value (3), value (4), isOn (5), value (6), value (7), whole (8), whole (9), value (10), value (11) });
-    b->clock.alone (static_cast<double> (value (12)));
+    b->filter.set ({ whole (0), value (1), value (2), value (3), value (4), isOn (5), value (6), value (7), whole (8), whole (9), value (10), value (11), isOn (12) });
+    b->clock.alone (static_cast<double> (value (13)));
 }
 EXPORT ("flanger_run") void flangerRun (FlangerSketch* b, int n) { runClocked (*b, n); }
 EXPORT ("flanger_restart") void flangerRestart (FlangerSketch* b) { b->clock.prepare (b->rate); }

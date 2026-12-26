@@ -32,6 +32,8 @@ namespace rumination
 //
 // Place is where it sits when nothing moves; Depth sweeps it, and at full takes in the whole range wherever Place is. Depth 0
 // is a still, tuned comb. Flip turns the copy over: hollow, odd harmonics. Feedback is Jet's only.
+// Wide is how the Instant Flanger made two sides of one, and Haible after it: the left hears half the delay against the sound turned
+// by two all-pass filters, the right all of it against four. Their notches fall in different places, so it opens right out.
 // All of it is `latencySamples` late (2 ms at 48 kHz), because the copy has to get in front. The wheel can turn with the song.
 class Flanger
 {
@@ -54,6 +56,7 @@ public:
         int shape = swing;
         float bounce = 0.0f;          // 0 to 1
         float follow = 0.0f;          // -1 to 1
+        bool wide = false;
     };
 
     void prepare (double newRate)
@@ -66,14 +69,20 @@ public:
         {
             s.line.prepare (latencySamples + static_cast<int> (0.0055 * rate) + 16);
             s.loop.prepare (static_cast<int> (0.022 * rate) + 8);
+            s.turned = {};
             s.low = s.high = s.speed = s.where = s.aim = s.last = s.chance = 0.0;
         }
         wheel.prepare (rate);
         follower.prepare (rate);
         calm = glideOver (0.008, rate);
+        for (std::size_t k = 0; k < turnHz.size(); ++k)
+        {
+            const auto g = std::tan (std::numbers::pi * turnHz[k] / rate);
+            turns[k] = (1.0 - g) / (1.0 + g);
+        }
         spring = 2.0 * std::numbers::pi * bounceHz / rate;
         set (settings);
-        for (auto* g : { &depth, &place, &feedback, &sign, &spread, &mix, &jetness, &bounce, &follow })
+        for (auto* g : { &depth, &place, &feedback, &sign, &spread, &mix, &jetness, &bounce, &follow, &wide })
             g->jump();
     }
 
@@ -91,6 +100,7 @@ public:
         jetness.to = s.kind == jet ? 1.0 : 0.0;
         bounce.to = part (s.bounce);
         follow.to = std::clamp (static_cast<double> (s.follow), -1.0, 1.0);
+        wide.to = s.wide ? 1.0 : 0.0;
     }
 
     // What Clock::tick gave, every tickSamples, for `every`.
@@ -98,14 +108,14 @@ public:
 
     Frame tick (Frame in) noexcept
     {
-        for (auto* g : { &depth, &place, &feedback, &sign, &spread, &mix, &jetness, &bounce, &follow })
+        for (auto* g : { &depth, &place, &feedback, &sign, &spread, &mix, &jetness, &bounce, &follow, &wide })
             g->tick (step);
-        for (auto* g : { &mix, &sign, &jetness })
+        for (auto* g : { &mix, &sign, &jetness, &wide })
             if (std::abs (g->now - g->to) < 1.0e-5)
                 g->jump();
         const auto turned = wheel.tick();
         pushed = 2.0 * follow.now * follower.tick (in);
-        return { side (sides[0], in.left, turned), side (sides[1], in.right, turned + 0.5 * spread.now) };
+        return { side (sides[0], in.left, turned, true), side (sides[1], in.right, turned + 0.5 * spread.now, false) };
     }
 
     // How far behind the copy is just now on the left, in milliseconds; below 0 it is in front.
@@ -116,22 +126,31 @@ private:
     {
         FineLine line, loop;
         double low = 0.0, high = 0.0, apart = 0.0;
+        std::array<double, 4> turned {};   // the all-pass filters
         double aim = 0.0, where = 0.0, speed = 0.0, last = 0.0, chance = 0.0;   // the reel
     };
 
     static constexpr double bounceHz = 3.2;
+    static constexpr std::array<double, 4> turnHz { 160.0, 480.0, 1500.0, 4500.0 };
+
+    double allPass (Side& s, std::size_t k, double x) const noexcept
+    {
+        const auto out = s.turned[k] - turns[k] * x;
+        s.turned[k] = x + turns[k] * out;
+        return out;
+    }
 
     // Where the reel is, -1 (far behind) to 1 (close, or in front). A bounce can take it a little past either.
-    double reel (Side& s, double turns) noexcept
+    double reel (Side& s, double around) noexcept
     {
-        const auto t = turns - std::floor (turns);
+        const auto t = around - std::floor (around);
         if (t < s.last)
         {
             chaos = chaos * 1664525u + 1013904223u;
             s.chance = static_cast<double> (chaos >> 8) / 8388608.0 - 1.0;
         }
         s.last = t;
-        const auto moving = settings.shape == letGo ? -std::pow (std::max (0.0, (t - 0.3) / 0.7), 1.5) : settings.shape == random ? s.chance : Wheel::swing (turns);
+        const auto moving = settings.shape == letGo ? -std::max (0.0, (t - 0.15) / 0.85) : settings.shape == random ? s.chance : Wheel::swing (around);
         s.aim += (place.now * (1.0 - depth.now) + moving * depth.now + pushed - s.aim) * calm;
         // A weight on a spring: the less it is held, the longer it swings.
         const auto held = 1.0 - 0.95 * std::sqrt (bounce.now);
@@ -142,41 +161,52 @@ private:
         return 1.2 * at / std::pow (2.985984 + six, 1.0 / 6.0);
     }
 
-    float side (Side& s, float in, double turns) noexcept
+    float side (Side& s, float in, double around, bool isLeft) noexcept
     {
         s.line.write (in);
         const auto dry = static_cast<double> (s.line.read (latencySamples));
-        const auto at = reel (s, turns);
+        const auto at = reel (s, around), share = isLeft ? 1.0 - 0.5 * wide.now : 1.0;
 
-        auto wet = 0.0;
+        auto wet = 0.0, against = dry;
         if (jetness.now < 1.0)
         {
-            // It lingers where they cross, as a hand on the reel does, or the best of it would be over in a moment. It goes
-            // further behind than in front: 1.1 ms one way, 2.8 the other.
-            s.apart = -std::min (0.00117 * rate, (latencySamples - 6.0) / 1.6) * at * (0.25 + 0.75 * at * at) * (1.0 + 1.5 * std::max (0.0, -at));
+            // It slows a little where they cross, as a hand on the reel does, or the best of it would be over in a moment; not so
+            // much that nothing is heard. It goes further behind than in front: 1.1 ms one way, 2.6 the other.
+            s.apart = -share * std::min (0.00117 * rate, (latencySamples - 6.0) / 1.42) * at * (0.6 + 0.4 * at * at) * (1.0 + 1.5 * std::max (0.0, -at));
             wet += (1.0 - jetness.now) * static_cast<double> (s.line.read (latencySamples + s.apart));
         }
         if (jetness.now > 0.0)
         {
             const auto behind = 0.014 * rate * std::pow (0.4 / 14.0, 0.5 + 0.5 * at);
-            const auto heard = static_cast<double> (s.loop.read (behind));
+            const auto heard = static_cast<double> (s.loop.read (behind)), part = share < 1.0 ? static_cast<double> (s.loop.read (std::max (FineLine::nearest, behind * share))) : heard;
             // What goes round again: no rumble, no fizz, and it can only get so loud.
             s.low += (heard - s.low) * bottom;
             s.high += (heard - s.low - s.high) * top;
-            s.loop.write (static_cast<float> (dry + std::tanh (feedback.now * sign.now * s.high)));
-            wet += jetness.now * heard * std::pow (1.0 - feedback.now * feedback.now, 0.4);
+            const auto round = dry + std::tanh (feedback.now * sign.now * s.high);
+            s.loop.write (static_cast<float> (round));
+            // The copy is set against what goes into the loop, not what came in: then the notches still go all the way down
+            // when it is ringing.
+            const auto level = std::pow (1.0 - feedback.now, 0.45);
+            wet += jetness.now * part * level;
+            against += (round * level - dry) * jetness.now;
             if (jetness.now > 0.5)
-                s.apart = behind;
+                s.apart = behind * share;
         }
+        auto turned = against;
+        for (std::size_t k = 0; k < (isLeft ? 2u : 4u); ++k)
+            turned = allPass (s, k, turned);
+        against += (turned - against) * wide.now;
+        against = dry + (against - dry) * std::min (1.0, 4.0 * mix.now);
         const auto rest = 1.0 - mix.now, even = 1.0 / std::sqrt (rest * rest + mix.now * mix.now);
-        return static_cast<float> (even * (dry * rest + wet * sign.now * mix.now));
+        return static_cast<float> (even * (against * rest + wet * sign.now * mix.now));
     }
 
     double rate = 48000.0, step = 0.001, bottom = 0.01, top = 0.7, calm = 0.003, spring = 0.0004, pushed = 0.0;
     std::uint32_t chaos = 17;
     Settings settings;
     Wheel wheel;
-    Glide depth { 1.0, 1.0 }, place, feedback, sign { 1.0, 1.0 }, spread, mix { 0.5, 0.5 }, jetness, bounce, follow;
+    Glide depth { 1.0, 1.0 }, place, feedback, sign { 1.0, 1.0 }, spread, mix { 0.5, 0.5 }, jetness, bounce, follow, wide;
+    std::array<double, 4> turns {};
     Follower follower;
     std::array<Side, 2> sides;
 };
