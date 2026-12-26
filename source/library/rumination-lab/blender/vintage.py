@@ -797,7 +797,7 @@ def module_push(theme, at, comp):
     # A round push button in a black collar: up, pressed, and lit from inside.
     frame = round(at * (comp["frames"] - 1))
     high, colour = (0.62, 0.34, 0.62)[frame], theme[comp["colour"]]
-    cap = lib.plain(colour, 0.28, glow=1.5, coat=0.5) if frame == 2 else lib.plain(colour, 0.30, coat=0.6)
+    cap = lib.plain(colour, 0.45, glow=1.7, coat=0.12) if frame == 2 else lib.plain(colour, 0.30, coat=0.6)
     top = rounded([(0, high), (0.55, high - 0.012), (0.76, high - 0.05), (0.83, high - 0.16), (0.83, 0.04), (0, 0.04)], 0.09)
     collar = rounded([(0, -0.02), (0.87, -0.02), (0.87, 0.17), (0.94, 0.19), (1.0, 0.13), (1.0, 0.0), (1.0, -0.06), (0, -0.06)], 0.04)
     return [lathe(collar, lib.plain("#0b0c0e", 0.38, coat=0.35)), lathe(top, cap)]
