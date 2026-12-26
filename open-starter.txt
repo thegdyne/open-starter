@@ -1,6 +1,6 @@
-==> open-starter e784c4b, 26 Dec 16:54
-Previous HEAD position was 1937312 Library: every compressor and limiter knob measured in dB
-HEAD is now at e784c4b Library: Chorus, from Noise Engine, and a Flanger to go with it
+==> open-starter eab5343, 26 Dec 16:56
+Previous HEAD position was e784c4b Library: Chorus, from Noise Engine, and a Flanger to go with it
+HEAD is now at eab5343 Library: a page to hear the Chorus and Flanger, and the jet's ring checked against what it works out to
 ==> Building the library's unit tests
 -- Version: 0.2.0
 -- CMake version: 4.5.1
@@ -23,7 +23,7 @@ HEAD is now at e784c4b Library: Chorus, from Noise Engine, and a Flanger to go w
 -- Setting "Always split block" to OFF
 -- Setting "Use JUCE parameter ranges" to OFF
 -- Copy After Build
--- Configuring done (1.7s)
+-- Configuring done (1.6s)
 -- Generating done (0.2s)
 -- Build files have been written to: ~/src/open-starter-next-auto/Builds/local
 [0/2] Re-checking globbed directories...
@@ -41,33 +41,8 @@ HEAD is now at e784c4b Library: Chorus, from Noise Engine, and a Flanger to go w
 3 warnings generated.
 [3/4] Linking CXX executable Tests
 ==> Unit tests
-Randomness seeded to: 992868563
-
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-Tests is a Catch2 v3.8.1 host application.
-Run with -? for options
-
--------------------------------------------------------------------------------
-Library: the jet flanger rings, stays as loud, and neither flanger nor chorus
-         ever breaks
--------------------------------------------------------------------------------
-~/src/open-starter-next-auto/tests/Library.cpp:1475
-...............................................................................
-
-~/src/open-starter-next-auto/tests/Library.cpp:1496: FAILED:
-  CHECK( ringing > 20.0 )
-with expansion:
-  17.50690113711613805 > 20.0
-with messages:
-  mild := 38.10986497862267441
-  mildAt := 420.0
-  ringing := 17.50690113711613805
-  ringsAt := 840.0
-  flipped := 17.63319965410553181
-  flippedAt := 1050.0
-
+Randomness seeded to: 3221911362
 ===============================================================================
-test cases:    204 |    203 passed | 1 failed
-assertions: 609162 | 609161 passed | 1 failed
+All tests passed (609162 assertions in 204 test cases)
 
-==> FAILED: unit tests
+==> ALL PASSED: eab5343 Library: a page to hear the Chorus and Flanger, and the jet's ring checked against what it works out to
