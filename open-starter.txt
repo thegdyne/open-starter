@@ -1,6 +1,6 @@
-==> open-starter 23d11ae, 26 Dec 17:09
-Previous HEAD position was 8172c68 Chorus and Flanger page: the library at the Wide commit
-HEAD is now at 23d11ae Chorus and Flanger page: the library at the bounce commit
+==> open-starter da086b3, 26 Dec 17:10
+Previous HEAD position was 23d11ae Chorus and Flanger page: the library at the bounce commit
+HEAD is now at da086b3 Flanger: a repeated name
 ==> Building the library's unit tests
 -- Version: 0.2.0
 -- CMake version: 4.5.1
@@ -29,13 +29,6 @@ HEAD is now at 23d11ae Chorus and Flanger page: the library at the bounce commit
 [0/2] Re-checking globbed directories...
 [1/4] Building CXX object CMakeFiles/Tests.dir/source/PluginEditor.cpp.o
 [2/4] Building CXX object CMakeFiles/Tests.dir/tests/Library.cpp.o
-In file included from ~/src/open-starter-next-auto/tests/Library.cpp:10:
-~/src/open-starter-next-auto/tests/../source/library/rumination-lab/sound/Flanger.h:82:20: warning: declaration shadows a local variable [-Wshadow]
-   82 |         for (auto* g : { &depth, &place, &feedback, &sign, &spread, &mix, &jetness, &bounce, &follow, &wide })
-      |                    ^
-~/src/open-starter-next-auto/tests/../source/library/rumination-lab/sound/Flanger.h:79:20: note: previous declaration is here
-   79 |         const auto g = std::tan (std::numbers::pi * turnHz / rate);
-      |                    ^
 ~/src/open-starter-next-auto/tests/Library.cpp:1104:59: warning: comparing floating point with == or != is unsafe [-Wfloat-equal]
  1104 |         same = same && dry.tick ({ beat (i), 0.0f }).left == beat (i);
       |                        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ ^  ~~~~~~~~
@@ -45,11 +38,11 @@ In file included from ~/src/open-starter-next-auto/tests/Library.cpp:10:
 ~/src/open-starter-next-auto/tests/Library.cpp:1421:62: warning: comparing floating point with == or != is unsafe [-Wfloat-equal]
  1421 |         same = same && dry.tick ({ burstAt (i), 0.0f }).left == (i < Flanger::latencySamples ? 0.0f : burstAt (i - Flanger::latencySamples));
       |                        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ ^  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-4 warnings generated.
+3 warnings generated.
 [3/4] Linking CXX executable Tests
 ==> Unit tests
-Randomness seeded to: 18654560
+Randomness seeded to: 860939648
 ===============================================================================
 All tests passed (609174 assertions in 204 test cases)
 
-==> ALL PASSED: 23d11ae Chorus and Flanger page: the library at the bounce commit
+==> ALL PASSED: da086b3 Flanger: a repeated name
