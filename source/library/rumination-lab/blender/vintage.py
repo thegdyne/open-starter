@@ -921,6 +921,8 @@ def four_line(text, width, height, gap):
         "E": [([(width, high, 0), (left, high, turn), (left, low, turn), (width, low, 0)], all_four, False), bar(mid, width * 0.88)],
         "H": [([(left, 0, 0), (left, height, 0)], all_four, False), ([(right, 0, 0), (right, height, 0)], all_four, False), bar(mid, width - 2 * half - pitch * 0.35)],
         "A": [([(left, 0, 0), (left, high, turn * 1.4), (right, high, turn * 1.4), (right, 0, 0)], all_four, False), bar(height * 0.36, width - 2 * half - pitch * 0.35)],
+        "N": [([(left, 0, 0), (left, high, pitch * 1.9), (right, high, turn * 1.4), (right, 0, 0)], all_four, False)],
+        "U": [([(left, height, 0), (left, low, turn * 1.4), (right, low, turn * 1.4), (right, height, 0)], all_four, False)],
         "D": [([(left, low, pitch * 1.9), (left, high, pitch * 1.9), (right, high, turn * 1.4), (right, low, turn * 1.4)], all_four, True)],
     }
     made, x0 = [], -(len(text) * width + (len(text) - 1) * gap) / 2
