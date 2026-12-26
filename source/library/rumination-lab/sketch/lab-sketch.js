@@ -76,6 +76,19 @@ Lab.sketch = (() => {
         b.restart = () => wasm.dual_restart(b.self);   // the clock back to beat 0
         return b;
       },
+      // Both keep time with bpm when every is into Lab.DIVISIONS; -1 is free, at hz. restart(): the clock back to beat 0.
+      chorus() {
+        const b = new Block("chorus", { hz: 0.5, cents: 15, spread: 1, mix: 0.5, delayMs: 8, voices: 3, feedback: 0, tone: 1, fast: 0, every: -1, bpm: 120 });
+        b.restart = () => wasm.chorus_restart(b.self);
+        return b;
+      },
+      // apart() is how many ms behind the copy is just now; below 0, in front.
+      flanger() {
+        const b = new Block("flanger", { kind: 0, hz: 0.12, depth: 1, place: 0.5, feedback: 0, flip: false, spread: 0, mix: 0.5, every: -1, shape: 0, bounce: 0, follow: 0, bpm: 120 });
+        b.restart = () => wasm.flanger_restart(b.self);
+        b.apart = () => wasm.flanger_apart(b.self);
+        return b;
+      },
       isolator: () => new Block("isolator", { low: 0, mid: 0, high: 0, killLow: false, killMid: false, killHigh: false, lowHz: 250, highHz: 2500, cutHz: 20 }),
       // reduction() is how many dB it is turning down just now.
       compressor() {

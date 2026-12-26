@@ -44,6 +44,10 @@ Header-only C++, namespace `rumination`. Each has `prepare (sampleRate)` and can
 | `Crush.h` | An early sampler: Rate, Bits, Hiss, Tone, Mix. At 4 bits it is the Gloop firmware's, sample for sample. From Noise Engine |
 | `Filter.h` | A filter that growls and sings: low, band, high or notch, 12 or 24 dB, Drive inside it, and Follow, which opens it with how loud the sound is. `FilterCore` and `FilterKnobs` are its insides, for building others. From Noise Engine |
 | `DualFilter.h` | Heat into two of them, in a row or side by side, with sweeps in time and filter 2 locked to filter 1. Grain, Shake and Ring make it crumble, snarl and ring. For tearing a loop apart. From Noise Engine |
+| `Chorus.h` | One to four copies drifting in pitch, from the synth choruses of 1982 to a string machine. Depth in cents, a true Spread, feedback, in time with the song or free. From Noise Engine |
+| `Flanger.h` | Tape: two machines crossing over each other, through zero. Jet: the pedals of the later 1970s, fed back until it whistles. Let Go and Bounce are the thumb on the reel, on the beat if you like. 96 samples late |
+| `FineLine.h` | A short delay line read anywhere between samples with the highs intact, for anything that moves a delay a little |
+| `Wheel.h` | What turns a chorus or a flanger: free, or once every `Division` of the song |
 | `Isolator.h` | A DJ's isolator: lows, middle and highs from gone to 12 dB up, a kill for each, movable crossovers that always add up flat, and a Lo Cut. From Noise Engine |
 | `Compressor.h` | A bus compressor, from glue to flattened, with true times, a two-speed Auto release, Auto makeup that keeps it as loud as it came, and another sound to listen to, for ducking. From Noise Engine |
 | `Limiter.h` | Nothing passes its Ceiling, between the samples either; Push drives the sound into it. 72 samples late. From Noise Engine |
