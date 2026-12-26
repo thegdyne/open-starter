@@ -5,6 +5,13 @@ The starter's releases: each heading is a tag, `starter-<version>`, on the merge
 
 ## Unreleased
 
+- Library: every effect in Noise Engine, made again as parts of their own: `Heat.h`, `Fold.h`, `TapeEcho.h`, `Crush.h`, `Filter.h`,
+  `DualFilter.h`, `Isolator.h`, `Compressor.h`, `Limiter.h` and `Chorus.h`, with a new `Flanger.h`. Its reverb and plain echo were left:
+  the library's are better. Each is tested in `tests/Library.cpp`, which also prints what each takes of a processor core.
+- Library: `Clock.h` can keep a tempo of its own when the song stops (`alone`). `Division.h` is its tap for note lengths, and `Wheel.h`
+  turns a sweep by it. `FourTimes.h`, `Biquad.h` and `FineLine.h` are shared by the effects.
+- Sketches load the library from two small branches, `sketch-parts` and `sketch-vintage` (`sketch/publish.sh`): the site that serves
+  them had begun to refuse files from the whole repo, which is over its 50 MB.
 - A MIDI channel for the default CCs: right-click the panel, MIDI Channel. All, as before, or one of the 16, saved with the project.
 - Library: the first instrument parts, `Breath.h`, `Reed.h`, `Tube.h`, `Movement.h` and `Noise.h`, from Wind's sketch 8, held to a
   take of it in `tests/InstrumentParts.cpp`. Not in the sketches' sound (`sketch/sound.js`) yet.

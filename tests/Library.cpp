@@ -1606,11 +1606,11 @@ TEST_CASE ("Library: the jet flanger rings, stays as loud, and neither flanger n
     }
 }
 
-// Not run with the rest: Tests "[.load]" prints how much of a core each part from Noise Engine takes on this machine.
-TEST_CASE ("Library: how heavy the parts are", "[.load]")
+// Prints how much of a core each part from Noise Engine takes on this machine, at 48 kHz.
+TEST_CASE ("Library: how heavy the parts are", "[library][load]")
 {
     const auto weigh = [] (const char* name, auto& block) {
-        constexpr int seconds = 20;
+        constexpr int seconds = 4;
         auto sum = 0.0f;
         const auto from = std::chrono::steady_clock::now();
         for (int i = 0; i < seconds * second; ++i)
@@ -1622,6 +1622,7 @@ TEST_CASE ("Library: how heavy the parts are", "[.load]")
         const auto took = std::chrono::duration<double> (std::chrono::steady_clock::now() - from).count();
         std::printf ("LOAD %-20s %5.2f%% of a core\n", name, 100.0 * took / seconds);
         CHECK (sum >= 0.0f);
+        CHECK (took < 0.25 * seconds);   // far more than any takes; a slow part shows here first
     };
     const char* const circuits[] { "Heat, Tape", "Heat, Tube", "Heat, Crunch", "Heat, Fuzz" };
     for (int k = 0; k < rumination::Heat::count; ++k)

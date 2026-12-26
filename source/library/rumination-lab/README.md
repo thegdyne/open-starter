@@ -245,8 +245,13 @@ Length; Conditions.
 
 `sketch.html` is one small file to copy and change, by hand or with an AI: a panel, a list of
 controls and the sound, in a browser. It loads the parts and the real sound blocks from this repo
-on GitHub (the commit in its links), so it works from anywhere that is online. The comment at its
-top is the guide. After changing `sound/`, run `sketch/build.sh` so the browser gets the same.
+on GitHub (the commits in its links), so it works from anywhere that is online. The comment at its
+top is the guide. After changing `sound/`, run `sketch/build.sh` so the browser gets the same, and
+`sketch/publish.sh` so sketches load it: the site that serves them takes nothing from a repo over 50 MB, so
+what they need is on two small branches, `sketch-parts` and `sketch-vintage`.
+
+The effects from Noise Engine each have a page to hear them against the original: `heat-and-fold.html`,
+`tape-echo-and-crush.html`, `filter-and-dual-filter.html`, `isolator-compressor-limiter.html` and `chorus-and-flanger.html`.
 
 `spectral.html` is the same for a spectral pedal: Spectral Five, with drive, tilt, bin gate, freeze and two
 empty slots for your own. `N` in its sound is the FFT size. Its sound is written out in the page, and the
