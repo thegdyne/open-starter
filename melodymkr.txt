@@ -1,0 +1,176 @@
+==> melodymkr 8d95558, 26 Dec 16:07
+HEAD is now at 8d95558 CC 21 to 28 are the panel's eight knobs, Time among them [skip ci]
+==> Building the test host
+HEAD is now at dcc5c59 Library: Tape Echo and Crush, from Noise Engine [skip ci]
+-- Configuring juceaide
+-- Building juceaide
+-- Exporting juceaide
+-- Testing juceaide
+-- Finished setting up juceaide
+-- Configuring done (0.4s)
+-- Generating done (0.0s)
+-- Build files have been written to: ~/src/open-starter-auto/Builds/play-test
+[0/2] Re-checking globbed directories...
+ninja: no work to do.
+HEAD is now at 8d95558 CC 21 to 28 are the panel's eight knobs, Time among them [skip ci]
+==> Building the unit tests
+-- Version: 0.1.0
+-- CMake version: 4.5.1
+-- CMAKE_BUILD_TYPE: Release
+-- Compiler: AppleClang 21.0.0.21000401
+-- System: Darwin arm64
+-- Generator: Ninja
+-- CPM: Adding package Catch2@3.8.1 (v3.8.1)
+-- Configuring juceaide
+-- Building juceaide
+-- Exporting juceaide
+-- Testing juceaide
+-- Finished setting up juceaide
+-- Building CLAP with CLAP_CXX_STANDARD=17
+-- CLAP version: 1.2.7
+-- Creating CLAP Pamplejuce_CLAP from Pamplejuce
+-- Setting Misbehaviour handler level to 'Ignore'
+-- Setting Checking handler level to 'Minimal'
+-- Setting event resolution to 0 samples (no sample-accurate automation)
+-- Setting "Always split block" to OFF
+-- Setting "Use JUCE parameter ranges" to OFF
+-- Copy After Build
+-- Configuring done (1.7s)
+-- Generating done (0.2s)
+-- Build files have been written to: ~/src/melodymkr-auto/Builds/local
+[0/2] Re-checking globbed directories...
+ninja: no work to do.
+==> Unit tests
+Randomness seeded to: 3692474604
+===============================================================================
+All tests passed (18624727 assertions in 188 test cases)
+
+Filters: [.write-controls-doc] [.write-controls-doc]
+Randomness seeded to: 1093655161
+===============================================================================
+All tests passed (2 assertions in 1 test case)
+
+==> docs/CONTROLS.md is out of date. It should be:
+# Controls reference
+
+**Generated from the plugin. Do not edit by hand.** It is regenerated when someone runs this, not on every build, so it can be behind the code:
+
+```bash
+scripts/run-in-container.sh ./build-linux/Tests "[.write-controls-doc]"
+```
+
+How the signal path works: [ARCHITECTURE.md](ARCHITECTURE.md). Default MIDI CCs: the capsule's `midi-map.json` (`source/capsules/<name>/midi-map.json`).
+
+## Every parameter
+
+| Control | Id | Type | Range | Default |
+|---|---|---|---|---|
+| Level | `level` | Knob | -24 to 12 dB | 0 dB |
+| Delay | `delay` | Knob | 0 to 100 % | 35 % |
+| Reverb | `reverb` | Knob | 0 to 100 % | 50 % |
+| Size | `size` | Knob | 0 to 100 % | 50 % |
+| Input | `input_level` | Knob | -24 to 12 dB | 0 dB |
+| Gut Finger | `gut_finger` | Knob | 0 to 100 % | 50 % |
+| Gut Body | `gut_body` | Knob | 0 to 100 % | 50 % |
+| Gut Ring | `gut_ring` | Knob | 0.3 to 30 s | 9 s |
+| Steel Place | `steel_place` | Knob | 4 to 50 % | 20 % |
+| Steel Lean | `steel_lean` | Knob | -100 to 60 % | -35 % |
+| Steel Ring | `steel_ring` | Knob | 0.3 to 30 s | 9 s |
+| Wind Breath | `wind_breath` | Knob | 20 to 100 % | 55 % |
+| Wind Air | `wind_air` | Knob | 0 to 100 % | 30 % |
+| Wind Vibrato | `wind_vibrato` | Knob | 0 to 100 % | 50 % |
+| Tine Voicing | `tine_voicing` | Knob | 0 to 100 % | 40 % |
+| Tine Distance | `tine_distance` | Knob | -100 to 100 % | 0 % |
+| Tine Bell | `tine_bell` | Knob | 0 to 100 % | 40 % |
+| String Voicing | `string_voicing` | Knob | 0 to 100 % | 40 % |
+| String Distance | `string_distance` | Knob | -100 to 100 % | 0 % |
+| String Ring | `string_ring` | Knob | 0.3 to 4 x | 1 x |
+| Mood | `mood` | Steps | Phrygian, Minor, Dorian, Mixolydian | Minor |
+| Instrument | `sound` | Steps | Gut, Steel, Wind, Tine, String | Tine |
+| Delay Time | `delay_time` | Steps | 1/16, 1/8, 1/8 dot, 1/4, 1/4 dot | 1/8 dot |
+| Input Mute | `input_mute` | Switch | Off, On | Off |
+| Question | `play_1` | Switch | Off, On | Off |
+| Answer | `play_2` | Switch | Off, On | Off |
+| Both | `play_3` | Switch | Off, On | Off |
+| Dice | `roll` | Switch | Off, On | Off |
+| End | `quiet` | Switch | Off, On | Off |
+| Hold | `hold` | Switch | Off, On | Off |
+| Mixolydian | `mood_1` | Switch | Off, On | Off |
+| Dorian | `mood_2` | Switch | Off, On | Off |
+| Minor | `mood_3` | Switch | Off, On | Off |
+| Phrygian | `mood_4` | Switch | Off, On | Off |
+| Gut | `sound_1` | Switch | Off, On | Off |
+| Steel | `sound_2` | Switch | Off, On | Off |
+| Wind | `sound_3` | Switch | Off, On | Off |
+| Tine | `sound_4` | Switch | Off, On | Off |
+| String | `sound_5` | Switch | Off, On | Off |
+| Fine | `fine` | Switch | Off, On | Off |
+==> End of docs/CONTROLS.md
+==> Building and installing the plugin
+==> Building 8d95558 CC 21 to 28 are the panel's eight knobs, Time among them [skip ci]
+-- Version: 0.1.0
+-- CMake version: 4.5.1
+-- CMAKE_BUILD_TYPE: Release
+-- Compiler: AppleClang 21.0.0.21000401
+-- System: Darwin arm64
+-- Generator: Ninja
+-- CPM: Adding package Catch2@3.8.1 (v3.8.1)
+-- Configuring juceaide
+-- Building juceaide
+-- Exporting juceaide
+-- Testing juceaide
+-- Finished setting up juceaide
+-- Building CLAP with CLAP_CXX_STANDARD=17
+-- CLAP version: 1.2.7
+-- Creating CLAP Pamplejuce_CLAP from Pamplejuce
+-- Setting Misbehaviour handler level to 'Ignore'
+-- Setting Checking handler level to 'Minimal'
+-- Setting event resolution to 0 samples (no sample-accurate automation)
+-- Setting "Always split block" to OFF
+-- Setting "Use JUCE parameter ranges" to OFF
+-- Copy After Build
+-- Configuring done (1.6s)
+-- Generating done (0.2s)
+-- Build files have been written to: ~/src/melodymkr-auto/Builds/local
+[0/2] Re-checking globbed directories...
+[1/2] Building VST3 manifest helper for Pamplejuce
+-- Configuring done (0.0s)
+-- Generating done (0.0s)
+-- Build files have been written to: ~/src/melodymkr-auto/Builds/local/vst3_helpers/Pamplejuce
+ninja: no work to do.
+==> Installed ~/Library/Audio/Plug-Ins/Components/MelodyMKR.component
+==> Installed ~/Library/Audio/Plug-Ins/VST3/MelodyMKR.vst3
+==> Running auval aumf Mmkr Rmlb (try 1)
+==> PASS. Quit and reopen your DAW to load the new build.
+==> Play tests
+==> Building the test host
+[0/2] Re-checking globbed directories...
+ninja: no work to do.
+==> Playing MelodyMKR, installed 25 Dec 22:37, 1 script(s) of its own
+MelodyMKR 0.1.0, AudioUnit, 26 Dec 2026 4:07:39pm
+      Every plugin: opens, and drums come through
+PASS  Every plugin: opens, and drums come through
+      Every plugin: any sample rate and block size
+PASS  Every plugin: any sample rate and block size
+      Every plugin: play, stop, cycle, jump, tempo, meter
+PASS  Every plugin: play, stop, cycle, jump, tempo, meter
+      Every plugin: each control, end to end
+PASS  Every plugin: each control, end to end
+      Every plugin: controls thrown about at once
+PASS  Every plugin: controls thrown about at once
+      Every plugin: a project saved and opened again
+PASS  Every plugin: a project saved and opened again
+        note: switches not saved, fine if they are only presses: Dice, Gut, Wind, String, Mixolydian, Dorian, Minor, Answer
+      Every plugin: a project loaded while it is playing
+PASS  Every plugin: a project loaded while it is playing
+        note: turned off: nothing; the project is 1 KB
+      A melody starts at once and End takes it home
+PASS  A melody starts at once and End takes it home
+      Both, with the host stopped
+PASS  Both, with the host stopped
+      The voice goes through
+PASS  The voice goes through
+
+10 passed, 0 failed
+==> ALL PASSED
+==> ALL PASSED: 8d95558 CC 21 to 28 are the panel's eight knobs, Time among them [skip ci]
