@@ -1,7 +1,7 @@
-==> bad-channel 2d3f8dd, 27 Dec 19:55
+==> bad-channel 2d3f8dd, 27 Dec 20:21
 HEAD is now at 2d3f8dd 0.1.1: the screen and the capacitors take turns on Linux [package]
 ==> Building the test host
-HEAD is now at 69da81f auto-test.sh: an installed plugin keeps its own play tests' exceptions; the random number test passes over folders [skip ci]
+HEAD is now at 0f6bc63 auto-test.sh: a plugin's exceptions come from the commit that was tested, and started from open-starter it takes over from itself [skip ci]
 -- Configuring juceaide
 -- Building juceaide
 -- Exporting juceaide
@@ -35,24 +35,22 @@ HEAD is now at 2d3f8dd 0.1.1: the screen and the capacitors take turns on Linux 
 -- Setting "Always split block" to OFF
 -- Setting "Use JUCE parameter ranges" to OFF
 -- Copy After Build
--- Configuring done (1.8s)
+-- Configuring done (1.9s)
 -- Generating done (0.2s)
 -- Build files have been written to: ~/src/bad-channel-auto/Builds/local
 [0/2] Re-checking globbed directories...
 ninja: no work to do.
 ==> Unit tests
-Randomness seeded to: 2626476035
+Randomness seeded to: 2895639560
 ===============================================================================
 All tests passed (145039 assertions in 98 test cases)
 
 Filters: [.write-controls-doc] [.write-controls-doc]
-Randomness seeded to: 1576431581
+Randomness seeded to: 1380088717
 ===============================================================================
 All tests passed (2 assertions in 1 test case)
 
 ==> docs/CONTROLS.md is up to date
-==> Logic is open: waiting for it to be quit before installing
-==> Logic is open: waiting for it to be quit before installing
 ==> Building and installing the plugin
 ==> Building 2d3f8dd 0.1.1: the screen and the capacitors take turns on Linux [package]
 -- Version: 0.1.1
@@ -76,7 +74,7 @@ All tests passed (2 assertions in 1 test case)
 -- Setting "Always split block" to OFF
 -- Setting "Use JUCE parameter ranges" to OFF
 -- Copy After Build
--- Configuring done (1.6s)
+-- Configuring done (1.7s)
 -- Generating done (0.2s)
 -- Build files have been written to: ~/src/bad-channel-auto/Builds/local
 [0/2] Re-checking globbed directories...
@@ -94,7 +92,7 @@ ninja: no work to do.
 [0/2] Re-checking globbed directories...
 ninja: no work to do.
 ==> Playing Bad Channel, installed 24 Dec 20:34, 1 script(s) of its own
-Bad Channel 0.1.1, AudioUnit, 27 Dec 2026 7:57:48pm
+Bad Channel 0.1.1, AudioUnit, 27 Dec 2026 8:21:36pm
       Every plugin: opens, and drums come through
 PASS  Every plugin: opens, and drums come through
       Every plugin: any sample rate and block size
@@ -137,17 +135,17 @@ PASS  Every plugin: a project loaded while it is playing
 -- Setting "Use JUCE parameter ranges" to OFF
 -- Copy After Build
 -- INTEL IPP FOUND at ~/src/bad-channel-auto/Builds/package/_deps/ipp_include-src
--- Configuring done (1.8s)
+-- Configuring done (2.0s)
 -- Generating done (0.2s)
 -- Build files have been written to: ~/src/bad-channel-auto/Builds/package
 [0/2] Re-checking globbed directories...
 [1/2] Building VST3 manifest helper for Pamplejuce
--- Configuring done (0.0s)
+-- Configuring done (0.1s)
 -- Generating done (0.0s)
 -- Build files have been written to: ~/src/bad-channel-auto/Builds/package/vst3_helpers/Pamplejuce
 ninja: no work to do.
 Builds/package/zip/AU/Bad Channel.component: replacing existing signature
 Builds/package/zip/VST3/Bad Channel.vst3: replacing existing signature
 Builds/package/zip/Standalone/Bad Channel.app: replacing existing signature
-PACKAGED: ~/Desktop/Bad Channel-0.1.1-macOS.zip,  97M, a66d2ae44acb90383fd571c16e37af00e84c8ddeda2196662567658bf985adf0
+PACKAGED: ~/Desktop/Bad Channel-0.1.1-macOS.zip,  97M, 789df61bcbcc7ae5a66b3919ea9b3b1e3755c9062a8872c62f656fff20fe7bed
 ==> ALL PASSED: 2d3f8dd 0.1.1: the screen and the capacitors take turns on Linux [package]
