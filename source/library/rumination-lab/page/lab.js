@@ -843,14 +843,18 @@ window.Lab = (() => {
         if (e.left < r.left - 1 || e.right > r.right + 1 || e.top < r.top - 1 || e.bottom > r.bottom + 1) note(el, "spills out of its section");
       }
     }
-    // Everything a patchable grid can pick is bright and takes a click while it is being patched, whatever state it is in.
+    // Everything a patchable grid can pick is bright, lights up and takes a click while it is being patched, whatever state it is in.
     for (const [picking, what] of [["v-patching", "[data-target]"], ["v-choosing", "[data-source]"]]) {
       const already = document.body.classList.contains(picking);
+      const looks = el => [el, ...el.querySelectorAll("*")].map(one => { const cs = getComputedStyle(one); return cs.boxShadow + cs.outlineStyle + cs.outlineColor; }).join();
+      document.body.classList.remove(picking);
+      const unlit = new Map([...panel.querySelectorAll(what)].map(el => [el, looks(el)]));
       document.body.classList.add(picking);
       for (const el of panel.querySelectorAll(what)) {
         let bright = 1;
         for (let up = el; up && up !== panel; up = up.parentElement) bright *= parseFloat(getComputedStyle(up).opacity);
         if (bright < 0.95 || getComputedStyle(el).pointerEvents === "none") note(el, "can't be picked while patching: it is greyed out, or takes no click");
+        else if (seen(el) && looks(el) === unlit.get(el)) note(el, "doesn't light while patching, so it can't be seen that it can be picked");
       }
       document.body.classList.toggle(picking, already);
     }

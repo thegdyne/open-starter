@@ -54,6 +54,8 @@
   .ringed canvas, .v-cross canvas { position: absolute; pointer-events: none; }
   .v-cross { position: relative; }
   .ringed canvas { left: 0; top: 0; }
+  .v-patching .ringed .glows { border-radius: 50%; box-shadow: 0 0 0 10px #ffb53a, 0 0 18px 12px rgba(255,150,40,0.85); }
+  .ringed .v-ctrl > :not(.v-knob), .ringed output { position: relative; z-index: 1; }   /* their names stay clear of the light */
   .ringed .v-ctrl { gap: 4px; }
   .ringed output { font: 600 20px/22px "Barlow Semi Condensed", sans-serif; white-space: nowrap; font-variant-numeric: tabular-nums; }
   .pane.dark .ringed output, .pane.brown .ringed output { color: #ffd9a0; }
@@ -230,6 +232,7 @@ function ringed(row, id, says = true, target = true) {
   box.dataset.param = id;
   over.width = 2 * WIDE; over.height = 2 * HIGH;
   over.style.width = WIDE + "px"; over.style.height = HIGH + "px";
+  part.el.querySelector(".v-face").classList.add("glows");   // lit while a row waits for what it should move
   box.append(part.el, over, ...(says ? [value] : []));
   if (row) at(row).append(box);
   let now = null;
