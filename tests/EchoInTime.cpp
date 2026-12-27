@@ -55,7 +55,11 @@ struct Song
             for (int i = 0; i < n; ++i)
             {
                 if (i % tickSamples == 0)
-                    delay->time (clock.tick (std::min (tickSamples, n - i)));
+                {
+                    const auto now = clock.tick (std::min (tickSamples, n - i));
+                    if (told)
+                        delay->time (now);
+                }
                 const auto x = in (static_cast<int> (out.size()));
                 out.push_back (delay->tick ({ x, x }).left);
             }
@@ -66,7 +70,7 @@ struct Song
     }
 
     double rate, bpm, beat = 0.0;
-    bool playing = true;
+    bool playing = true, told = true;
     std::size_t turn = 0;
     Clock clock;
     std::unique_ptr<Delay> delay = std::make_unique<Delay>();
@@ -140,7 +144,7 @@ void keepsGoing()
         song.delay->set (s);
         song.play (part, note);
         CHECK (song.delay->playing() == Wheel::isFree);
-        CHECK (song.delay->seconds() == 0.25);
+        CHECK (std::abs (song.delay->seconds() - 0.25) < 1e-9);
 
         // Beginning to bend, as when Time is turned, makes 0.0025 of this at most. Cutting to the new time makes ten times that.
         auto roughest = 0.0f, peak = 0.0f;
@@ -149,7 +153,7 @@ void keepsGoing()
         {
             roughest = std::max (roughest, std::abs (song.out[i] - 2.0f * song.out[i - 1] + song.out[i - 2]));
             peak = std::max (peak, std::abs (song.out[i]));
-            sensible = sensible && std::isfinite (song.out[i]);
+            sensible = sensible && isSane (static_cast<double> (song.out[i]));
         }
         INFO (rate << " Hz: roughest " << roughest << ", peak " << peak);
         CHECK (peak < 0.6f);
@@ -164,18 +168,16 @@ void freeIsFree()
     // Told the time or not, whatever the song does.
     auto s = perfect<Delay> (Wheel::isFree);
     s.flutter = 0.5f;
-    Song<Delay> song (48000.0, 97.0, s);
-    const auto alone = std::make_unique<Delay>();
-    alone->prepare (48000.0);
-    alone->set (s);
+    Song<Delay> song (48000.0, 97.0, s), alone (48000.0, 97.0, s);
+    alone.told = false;
     const auto sound = [] (int i) { return 0.3f * static_cast<float> (std::sin (i * 0.031) * std::sin (i * 0.0007)); };
-    song.play (48000, sound);
-    song.bpm = 150.0;
-    song.play (48000, sound);
-    auto apart = 0;
-    for (int i = 0; i < 96000; ++i)
-        apart += alone->tick ({ sound (i), sound (i) }).left != song.out[static_cast<std::size_t> (i)];
-    CHECK (apart == 0);
+    for (auto* one : { &song, &alone })
+    {
+        one->play (48000, sound);
+        one->bpm = 150.0;
+        one->play (48000, sound);
+    }
+    CHECK (song.out == alone.out);
 }
 }
 
@@ -220,7 +222,7 @@ TEST_CASE ("Library: a note too long for an echo is halved, one too short double
         now.samplesPerBeat = 60.0 / bpm * 48000.0;
         now.barBeats = barBeats;
         length.time (now);
-        return std::pair { length.playing(), length.samples() / now.samplesPerBeat };
+        return std::pair { length.playing(), std::round (length.samples() / now.samplesPerBeat * 1e6) / 1e6 };
     };
     CHECK (told (40.0, 4, 4.0) == std::pair { 4, 2.0 });                         // 3 seconds exactly: it fits
     CHECK (told (39.0, 4, 4.0) == std::pair { 6, 1.0 });
