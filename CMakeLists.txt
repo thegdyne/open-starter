@@ -186,6 +186,21 @@ if (PLUGIN_DEBUG_LOG)
     target_compile_definitions(SharedCode INTERFACE PLUGIN_DEBUG_LOG=1)
 endif ()
 
+# In time with other apps, for an instrument that runs without a DAW (source/library/rumination-lab/sound/LinkedSong.h).
+# Off, nothing is fetched and nothing uses the network. Ableton Link 4.1.1, GPL version 2 or later.
+option(PLUGIN_LINK "Fetch Ableton Link, for LinkedSong.h" OFF)
+if (PLUGIN_LINK)
+    include(FetchContent)
+    FetchContent_Declare(AbletonLink GIT_REPOSITORY https://github.com/Ableton/link
+        GIT_TAG 5ba907ae027a8c2ec8824463e37296dcefc5e9be SOURCE_SUBDIR none)
+    FetchContent_MakeAvailable(AbletonLink)
+    # Not its AbletonLinkConfig.cmake: that sets C++17 for everything after it.
+    include("${abletonlink_SOURCE_DIR}/cmake_include/ConfigureAbletonLink.cmake")
+    ConfigureAbletonLink("${abletonlink_SOURCE_DIR}")
+    target_compile_definitions(SharedCode INTERFACE PLUGIN_LINK=1)
+    target_link_libraries(SharedCode INTERFACE Ableton::Link)
+endif ()
+
 # Link to any other modules you added (with juce_add_module) here!
 # Usually JUCE modules must have PRIVATE visibility
 # See https://github.com/juce-framework/JUCE/blob/master/docs/CMake%20API.md#juce_add_module
