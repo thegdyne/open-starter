@@ -61,10 +61,22 @@ Lab.sketch = (() => {
       reverb: () => new Block("reverb", { size: 1, decay: 1, preDelayMs: -1, brightness: 0.5, shimmer: 0.4, type: 3, freeze: false }),
       // The playable reverb (Wash.h): size, dense and regen 0-1 (0.5 is 100%), tone and move -1 to 1, mix, tail 0 clean 1 dirty 2 octave, hold.
       wash: () => new Block("wash", { size: 0.5, dense: 0.6, regen: 0.35, tone: 0, move: 0, mix: 0.5, tail: 0, hold: false }),
-      echo: () => new Block("echo", { seconds: 0.34, feedback: 0.5, pingPong: 0.5, tone: 0.8, flutter: 0.1, hold: false }),
+      // The echoes keep time with bpm when every is into Lab.DIVISIONS; -1 is free, at seconds. seconds() is the time it is going
+      // to, and playing() which length that is: one over 3 s is halved until it fits.
+      echo() {
+        const b = new Block("echo", { seconds: 0.34, feedback: 0.5, pingPong: 0.5, tone: 0.8, flutter: 0.1, hold: false, every: -1, bend: 0, bpm: 120 });
+        b.seconds = () => wasm.echo_seconds(b.self);
+        b.playing = () => wasm.echo_playing(b.self);
+        return b;
+      },
       slip: () => new Block("slip", { seconds: 0.08, feedback: 0.3, semitones: 0, tone: 0.8, harmony: 0.6, direction: 0, interval: 4, hold: false }),
       heat: () => new Block("heat", { circuit: 0, drive: 0.5, low: 0, high: 0, mix: 1 }),
-      tapeEcho: () => new Block("tape", { seconds: 0.3, feedback: 0.5, tone: 0.8, lows: 0.55, drive: 0.15, wow: 0.35, flutter: 0.4, wear: 0.35, spring: 0, heads: 4 }),
+      tapeEcho() {
+        const b = new Block("tape", { seconds: 0.3, feedback: 0.5, tone: 0.8, lows: 0.55, drive: 0.15, wow: 0.35, flutter: 0.4, wear: 0.35, spring: 0, heads: 4, every: -1, bend: 0, bpm: 120 });
+        b.seconds = () => wasm.tape_seconds(b.self);
+        b.playing = () => wasm.tape_playing(b.self);
+        return b;
+      },
       crush: () => new Block("crush", { hz: 8000, bits: 4, hiss: 0, tone: 1, mix: 1 }),
       // hz() says where the cutoff is just now, wherever Follow or a sweep has taken it.
       filter() {

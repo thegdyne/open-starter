@@ -41,7 +41,7 @@ Header-only C++ (`Grains` has a `.cpp` too), namespace `rumination`. Each has `p
 | `Drive.h` | Level into a soft ceiling, 4 times oversampled; untouched at 0 dB |
 | `Heat.h` | Distortion, four circuits that each do something different: Tape, Tube, Crunch and Fuzz. Drive changes the sound, not the loudness; Low and High belong to the circuit. From Noise Engine |
 | `Fold.h` | A wavefolder: Amount, Offset for even overtones, Mix. From Noise Engine |
-| `TapeEcho.h` | A worn tape echo: three heads, wow, flutter, worn patches, tape drive and a real spring. Every repeat is worse than the last, and Feedback runs away safely. From Noise Engine. `Echo.h` is the clean one, with ping-pong and hold |
+| `TapeEcho.h` | A worn tape echo: three heads, wow, flutter, worn patches, tape drive and a real spring. Every repeat is worse than the last, and Feedback runs away safely. From Noise Engine. Time is free, or a `Division` of the song. `Echo.h` is the clean one, with ping-pong and hold |
 | `Crush.h` | An early sampler: Rate, Bits, Hiss, Tone, Mix. At 4 bits it is the Gloop firmware's, sample for sample. From Noise Engine |
 | `Filter.h` | A filter that growls and sings: low, band, high or notch, 12 or 24 dB, Drive inside it, and Follow, which opens it with how loud the sound is. `FilterCore` and `FilterKnobs` are its insides, for building others. From Noise Engine |
 | `DualFilter.h` | Heat into two of them, in a row or side by side, with sweeps in time and filter 2 locked to filter 1. Grain, Shake and Ring make it crumble, snarl and ring. For tearing a loop apart. From Noise Engine |
@@ -54,7 +54,8 @@ Header-only C++ (`Grains` has a `.cpp` too), namespace `rumination`. Each has `p
 | `Limiter.h` | Nothing passes its Ceiling, between the samples either; Push drives the sound into it. 72 samples late. From Noise Engine |
 | `FourTimes.h` | Runs any curve at 4 times the rate, 48 samples late, and `Smoothed`, which keeps a curve's corners from folding back. `Drive`, `Heat` and `Fold` use it: a new distortion does too |
 | `Biquad.h` | One filter for one channel: low-pass, high-pass, shelves, a bell |
-| `Echo.h` | Stereo delay: ping-pong, tone, flutter, hold, tape-like time changes |
+| `Echo.h` | Stereo delay: ping-pong, tone, flutter, hold, tape-like time changes. Time is free, or a `Division` of the song |
+| `EchoTime.h` | How long an echo should be, for the inside of `Echo` and `TapeEcho`: seconds, or a note length at the song's tempo, halved until it fits, with a bend in octaves |
 | `Slip.h` | Pitch shifter with a harmony voice, forwards and backwards |
 | `Looper.h` | Record, overdub and four playback heads with position, size, pitch, level and pan. Position is where a head's window starts and Size grows it to the right, squeezed near the loop's end. 20 ms joins, equal power on a smaller window and straight on the whole loop; a head fades in over 15 ms |
 | `Lorenz.h` | Four slow chaotic modulation sources |
@@ -131,7 +132,8 @@ each `tick`, and never has a clock or a tempo of its own. A volume, a tone or a 
 | `Lorenz`, `Rossler`, `Sloths`, `Wander` | | Movement | |
 | **Effects** | | | |
 | `Drive`, `Heat`, `Fold`, `Crush`, `Breakup` | Sound | Sound | |
-| `Echo`, `TapeEcho`, `Reverb` | Sound | Sound | |
+| `Echo`, `TapeEcho` | Sound | Sound | Yes |
+| `Reverb` | Sound | Sound | |
 | `Wash` | Sound, movement | Sound | |
 | `DelayNoMore3` | Three sounds | Three sounds | |
 | `Pt2399` | Sound, and how fast its clock runs | Sound | |
@@ -162,7 +164,7 @@ each `tick`, and never has a clock or a tempo of its own. A volume, a tone or a 
 | `Division`, `Wheel`, `Phase`, `Timeline` | | For building parts that keep time | Yes |
 
 `Breath`, `Reed`, `Tube`, `Movement` and `Noise` are the insides of a blown instrument and plug into each other. `Biquad`, `Clicks`, `FineLine`,
-`FourTimes`, `Frame`, `Glide`, `Hooks`, `OneRate`, `Random`, `Scale`, `Seed`, `Spaces` and `NoiseSource` are what the others are built from, and have no sockets.
+`EchoTime`, `FourTimes`, `Frame`, `Glide`, `Hooks`, `OneRate`, `Random`, `Scale`, `Seed`, `Spaces` and `NoiseSource` are what the others are built from, and have no sockets.
 
 ### Standard on every pedal
 

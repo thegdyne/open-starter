@@ -7,6 +7,9 @@ The starter's releases: each heading is a tag, `starter-<version>`, on the merge
 
 - Library: a sketch can be played by the melody player: `lab.melody()`. `Melody.h` and `Hooks.h` are untouched.
 - Library: a sketch can use the playable reverb: `lab.wash()`. `Wash.h` is untouched.
+- Library: `Echo.h` and `TapeEcho.h` can keep time with the song. `every` makes Time a note length, 8 bars to 1/128, by the clock given
+  to `time (now)`, and `bend` pulls it off the beat, in octaves. Free, as both start, they sound exactly as they did.
+  `sketch/delay-in-time.html` is them to play with drums.
 - `scripts/auto-test.sh`: a plugin played as installed keeps the exceptions its own play tests name (not saved, loudest), read from
   the commit that was tested, so it no longer fails there for what it is meant to do. Started from open-starter, the script now takes over from itself too. The library's random number test passes over folders, which failed it on Linux.
 - Library: `Wash.h`, a reverb to play like an instrument: Dense goes from separate echoes to a wash, Regen from one repeat through a tail that

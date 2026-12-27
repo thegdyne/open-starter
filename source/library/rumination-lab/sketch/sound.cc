@@ -113,6 +113,8 @@ void runClocked (Clocked<Block>& b, int n)
 using DualSketch = Clocked<DualFilter>;
 using ChorusSketch = Clocked<Chorus>;
 using FlangerSketch = Clocked<Flanger>;
+using EchoSketch = Clocked<Echo>;
+using TapeSketch = Clocked<TapeEcho>;
 
 // The melody player, with a clock of its own to stand in for the host's.
 struct MelodySketch
@@ -143,9 +145,16 @@ EXPORT ("wash_set") void washSet (Wash* b)
 }
 EXPORT ("wash_run") void washRun (Wash* b, int n) { run (*b, n); }
 
-EXPORT ("echo_new") Echo* echoNew (double rate) { auto* b = new Echo; b->prepare (rate); return b; }
-EXPORT ("echo_set") void echoSet (Echo* b) { b->set ({ value (0), value (1), value (2), value (3), value (4), isOn (5) }); }
-EXPORT ("echo_run") void echoRun (Echo* b, int n) { run (*b, n); }
+// The echoes: their settings in order, then the tempo. seconds and playing: the time it is going to, and which length that is.
+EXPORT ("echo_new") EchoSketch* echoNew (double rate) { return clocked<Echo> (rate); }
+EXPORT ("echo_set") void echoSet (EchoSketch* b)
+{
+    b->filter.set ({ value (0), value (1), value (2), value (3), value (4), isOn (5), whole (6), value (7) });
+    b->clock.alone (static_cast<double> (value (8)));
+}
+EXPORT ("echo_run") void echoRun (EchoSketch* b, int n) { runClocked (*b, n); }
+EXPORT ("echo_seconds") double echoSeconds (EchoSketch* b) { return b->filter.seconds(); }
+EXPORT ("echo_playing") int echoPlaying (EchoSketch* b) { return b->filter.playing(); }
 
 EXPORT ("heat_new") Heat* heatNew (double rate) { auto* b = new Heat; b->prepare (rate); return b; }
 EXPORT ("heat_set") void heatSet (Heat* b) { b->set ({ whole (0), value (1), value (2), value (3), value (4) }); }
@@ -155,12 +164,15 @@ EXPORT ("fold_new") Fold* foldNew (double rate) { auto* b = new Fold; b->prepare
 EXPORT ("fold_set") void foldSet (Fold* b) { b->set ({ value (0), value (1), value (2) }); }
 EXPORT ("fold_run") void foldRun (Fold* b, int n) { run (*b, n); }
 
-EXPORT ("tape_new") TapeEcho* tapeNew (double rate) { auto* b = new TapeEcho; b->prepare (rate); return b; }
-EXPORT ("tape_set") void tapeSet (TapeEcho* b)
+EXPORT ("tape_new") TapeSketch* tapeNew (double rate) { return clocked<TapeEcho> (rate); }
+EXPORT ("tape_set") void tapeSet (TapeSketch* b)
 {
-    b->set ({ value (0), value (1), value (2), value (3), value (4), value (5), value (6), value (7), value (8), whole (9) });
+    b->filter.set ({ value (0), value (1), value (2), value (3), value (4), value (5), value (6), value (7), value (8), whole (9), whole (10), value (11) });
+    b->clock.alone (static_cast<double> (value (12)));
 }
-EXPORT ("tape_run") void tapeRun (TapeEcho* b, int n) { run (*b, n); }
+EXPORT ("tape_run") void tapeRun (TapeSketch* b, int n) { runClocked (*b, n); }
+EXPORT ("tape_seconds") double tapeSeconds (TapeSketch* b) { return b->filter.seconds(); }
+EXPORT ("tape_playing") int tapePlaying (TapeSketch* b) { return b->filter.playing(); }
 
 EXPORT ("crush_new") Crush* crushNew (double rate) { auto* b = new Crush; b->prepare (rate); return b; }
 EXPORT ("crush_set") void crushSet (Crush* b) { b->set ({ value (0), value (1), value (2), value (3), value (4) }); }
