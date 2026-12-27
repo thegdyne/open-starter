@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<!-- Four weights on springs, to look at and hit. A sketch to play, not a plugin. The movement is sound/Weights.h, the rest weights.h. -->
+<head>
+<meta charset="UTF-8">
+<title>Four weights on springs</title>
+<link rel="stylesheet" href="../page/lab.css">
+<link rel="stylesheet" href="sketch.css">
+<link rel="stylesheet" href="../vintage/vintage.css">
+<script src="../page/parts/strips.js"></script>
+<script src="../page/lab.js"></script>
+<script src="../vintage/strips.js"></script>
+<script src="../vintage/vintage.js"></script>
+<script src="sound.js"></script>
+<script src="lab-sketch.js"></script>
+<style>
+  body { padding-top: 40px; box-sizing: border-box; }   /* clear of the test sounds */
+  .panel { padding: 12px 40px 18px; gap: 12px; }
+  #input, .panel-header > :last-child { zoom: 1.2; }
+  .big { height: 470px; position: relative; }
+  .big canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; cursor: pointer; }
+  .pane { padding: 10px 24px 12px; gap: 0; }
+  .pane h2 { font-size: 21px; line-height: 24px; margin-left: 10px; text-align: left; }
+  .pane-row { gap: 10px; justify-content: space-evenly; margin-top: -8px; }
+  .panes { display: grid; grid-template-columns: 1fr 440px; gap: 12px; }
+  .ringed { position: relative; display: flex; flex-direction: column; align-items: center; width: 126px; padding-top: 19px; }
+  .ringed canvas { position: absolute; left: 0; top: 0; pointer-events: none; }
+  .ringed .v-ctrl { gap: 4px; }
+  .ringed output { font: 600 20px/22px "Barlow Semi Condensed", sans-serif; white-space: nowrap; font-variant-numeric: tabular-nums; color: #ffd9a0; }
+  .v-ctrl { font-size: 20px; line-height: 22px; letter-spacing: 0.02em; }
+  .v-marks span { font-size: 19px; line-height: 20px; }
+</style>
+</head>
+<body>
+
+<!-- ===== PANEL ===== -->
+<div class="panel" id="panel" style="width: 1500px;">
+  <div class="panel-header">
+    <div id="input"></div>
+    <div class="nameplate">Weights on springs</div>
+    <div style="gap:28px;"><div id="ccs"></div><div id="fineButton"></div><div id="output"></div></div>
+  </div>
+  <div class="display big"><canvas id="view" width="2836" height="920" title="Click a weight to hit it"></canvas></div>
+  <div class="panes">
+    <section class="pane dark"><h2>Weights</h2><div class="pane-row" id="weights"></div></section>
+    <section class="pane brown"><h2>Hits and sound</h2><div class="pane-row" id="hits"></div></section>
+  </div>
+</div>
+
+<!-- ===== CONTROLS ===== -->
+<script>
+const c = Lab.controls([
+  { id: "input_level", name: "Input", min: -24, max: 12, def: 0, unit: "dB", cc: 77 },
+  { id: "input_mute", name: "Mute", kind: "toggle", cc: 86, help: "Silences what comes in. The weights carry on" },
+  { id: "speed", name: "Speed", min: 0.02, max: 20, def: 1, unit: "Hz", cc: 21, skew: 0.3, help: "About how often a weight swings" },
+  { id: "ties", name: "Ties", def: 0.4, unit: "%", cc: 22, help: "How strongly they pull on each other. At 0 each swings by itself. At the top, hit one and they all go" },
+  { id: "swing", name: "Swing", def: 0.5, unit: "%", cc: 23, help: "How long they go on after a hit: from a thud to nearly a minute" },
+  { id: "uneven", name: "Uneven", def: 0.5, unit: "%", cc: 24, help: "At 0 the four weigh the same. Turned up, some are light and quick and some heavy and slow" },
+  { id: "restless", name: "Restless", def: 0, unit: "%", cc: 25, help: "Small knocks at random, so they wander with nothing hitting them" },
+  { id: "hit_by", name: "Hit by", labels: ["Clicks", "Sound"], def: 1, cc: 81, help: "Sound: each hit in what comes in knocks the next weight along. Clicks: only you do" },
+  { id: "hard", name: "How hard", def: 0.8, unit: "%", cc: 26, help: "How hard each hit in the sound knocks a weight" },
+  { id: "depth", name: "Depth", def: 0.6, unit: "%", cc: 27, help: "How far the weights move the sound. At 0 you only see them" },
+  ...[1, 2, 3, 4].flatMap(n => [
+    { id: `hit${n}`, name: `Hit ${n}`, kind: "trigger", cc: 100 + n, help: `Hits weight ${n}` },
+    { id: `struck${n}`, name: `Struck ${n}`, min: 0, max: 100000, def: 0 }]),   // counts them, for the sound
+  { id: "fine", name: "Fine", kind: "toggle", cc: 99, help: "While it is on, or Shift is held, knobs move in small steps" }
+]);
+</script>
+
+<!-- ===== WIRING ===== -->
+<script>
+Lab.look({ readable: "large", headers: "inline" });
+const at = id => document.getElementById(id), put = (id, part) => { at(id).append(part.el); return part; };
+put("input", Lab.input(c));
+put("fineButton", Lab.fineButton(c.fine));
+put("ccs", Lab.ccSwitch());
+const out = put("output", Lab.output());
+
+const turn = v => (-225 + 270 * v) * Math.PI / 180;
+function ring(k, x, y, r, { set, to = set, zero = 0, lit = "#ffd9a0", bed = "#0d0b08", wide = 7 }) {
+  const arc = (a, b, colour) => { k.strokeStyle = colour; k.lineWidth = wide; k.beginPath(); k.arc(x, y, r + wide / 2 + 1, turn(Math.min(a, b)), turn(Math.max(a, b))); k.stroke(); };
+  arc(0, 1, bed);
+  if (Math.abs(set - zero) > 0.002) arc(zero, set, lit);
+  if (Math.abs(to - set) > 0.004) arc(set, to, "#ff5a1e");
+  k.strokeStyle = "#fff6e0"; k.lineWidth = Math.max(4, r / 9); k.lineCap = "round"; k.beginPath();
+  k.moveTo(x + 0.45 * r * Math.cos(turn(set)), y + 0.45 * r * Math.sin(turn(set))); k.lineTo(x + 0.88 * r * Math.cos(turn(set)), y + 0.88 * r * Math.sin(turn(set))); k.stroke();
+  k.lineCap = "butt";
+}
+function ringed(row, id) {
+  const SIZE = 104, WIDE = 126, HIGH = 128, state = c[id], part = Vintage.knob(state, { size: SIZE, kind: "bar" }), box = document.createElement("div"), over = document.createElement("canvas"), value = document.createElement("output"), k = over.getContext("2d");
+  box.className = "ringed"; box.dataset.param = id;
+  over.width = 2 * WIDE; over.height = 2 * HIGH; over.style.width = WIDE + "px"; over.style.height = HIGH + "px";
+  box.append(part.el, over, value);
+  at(row).append(box);
+  const show = () => {
+    k.setTransform(2, 0, 0, 2, 0, 0); k.clearRect(0, 0, WIDE, HIGH);
+    ring(k, WIDE / 2, 19 + SIZE / 2, SIZE / 2, { set: state.getNormalisedValue() });
+    const v = state.getScaledValue();
+    value.textContent = id === "speed" ? (v < 1 ? `${(1 / v).toFixed(v < 0.1 ? 0 : 1)} s` : `${v.toFixed(1)} Hz`) : state.text();
+  };
+  state.valueChangedEvent.addListener(show);
+  show();
+}
+for (const id of ["speed", "ties", "swing", "uneven", "restless"]) ringed("weights", id);
+put("hits", Vintage.toggle(c.hit_by, { width: 54 })).el.dataset.param = "hit_by";
+for (const id of ["hard", "depth"]) ringed("hits", id);
+document.querySelectorAll(".pane").forEach(pane => Vintage.screws(pane, { size: 15 }));
+const strike = n => c["struck" + n].setScaledValue(c["struck" + n].getScaledValue() + 1);
+for (const n of [1, 2, 3, 4]) c["hit" + n].valueChangedEvent.addListener(() => { if (c["hit" + n].isOn()) strike(n); });
+
+// On the left the weights, their springs and the hub. On the right where each has been for the last few seconds.
+const view = at("view"), g = view.getContext("2d"), HUES = ["#ff9a3c", "#5fd0ea", "#c5de8a", "#f0a3c4"], MOVES = ["Cutoff", "Resonance", "Echo", "Pan"];
+const HALF = 460, REACH = 330, FIRST = 230, APART = 270, LEFT = 1330, WIDTH = 1420, READINGS = 1500;
+const past = HUES.map(() => new Array(READINGS).fill(0)), flash = [0, 0, 0, 0], size = [0, 1, 2, 3].map(() => 0), knocks = [];
+let now = [0, 0, 0, 0, 0, 0, 0, 0, 0], begun = false, count = 0, was = null;
+const placeOf = i => [FIRST + i * APART, HALF - now[i] * REACH];
+function spring(x1, y1, x2, y2, turns, wide, colour) {
+  const far = Math.hypot(x2 - x1, y2 - y1), ax = (x2 - x1) / far, ay = (y2 - y1) / far;
+  g.strokeStyle = colour; g.lineWidth = 4; g.lineJoin = "round"; g.beginPath(); g.moveTo(x1, y1);
+  for (let i = 0; i <= 2 * turns; i++) { const t = 0.12 + 0.76 * i / (2 * turns), side = i === 0 || i === 2 * turns ? 0 : i % 2 ? wide : -wide; g.lineTo(x1 + ax * far * t - ay * side, y1 + ay * far * t + ax * side); }
+  g.lineTo(x2, y2); g.stroke();
+}
+function draw() {
+  g.fillStyle = "#11120e"; g.fillRect(0, 0, 2836, 920);
+  const ties = c.ties.getScaledValue(), tie = `rgba(242,235,217,${0.08 + 0.75 * ties})`, hub = HALF - now[4] * REACH;
+  for (const [x, wide] of [[60, 1200], [LEFT, WIDTH]]) {
+    g.fillStyle = "rgba(242,235,217,0.16)"; g.fillRect(x, HALF - REACH - 1, wide, 2); g.fillRect(x, HALF + REACH - 1, wide, 2);
+    g.fillStyle = "rgba(242,235,217,0.4)"; g.fillRect(x, HALF - 1, wide, 2);
+  }
+  g.font = '600 34px "Barlow Semi Condensed", sans-serif'; g.textAlign = "center"; g.fillStyle = "rgba(242,235,217,0.7)";
+  g.fillText("+", 38, HALF - REACH + 11); g.fillText("0", 38, HALF + 12); g.fillText("\u2212", 38, HALF + REACH + 11);
+  // the hub: a bar they all drag about, once they are tied
+  if (ties > 0.01) { g.fillStyle = `rgba(200,170,110,${0.2 + 0.6 * ties})`; g.fillRect(110, hub - 7, 1050, 14); }
+  for (let i = 0; i < 4; i++) {
+    const [x, y] = placeOf(i);
+    if (ties > 0.01) {
+      if (Math.abs(y - hub) > 6) spring(x, hub, x, y, 6, 15, tie);
+      if (i < 3) { const [x2, y2] = placeOf(i + 1); spring(x, y, x2, y2, 7, 13, tie); }
+    }
+  }
+  const octaves = [-1.0, 0.45, -0.35, 1.1], uneven = c.uneven.getScaledValue();
+  for (let i = 0; i < 4; i++) {
+    const [x, y] = placeOf(i), r = size[i] = 50 * 2 ** (uneven * octaves[i] / 2.2);
+    g.fillStyle = HUES[i]; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
+    g.lineWidth = 5; g.strokeStyle = "rgba(0,0,0,0.55)"; g.stroke();
+    if (flash[i] > 0.02) { g.lineWidth = 12 * flash[i]; g.strokeStyle = `rgba(255,255,255,${flash[i]})`; g.beginPath(); g.arc(x, y, r + 10 + 50 * (1 - flash[i]), 0, 7); g.stroke(); flash[i] *= 0.88; }
+    g.fillStyle = "#15110c"; g.font = '700 46px "Barlow Semi Condensed", sans-serif'; g.fillText(i + 1, x, y + 16);
+    g.fillStyle = HUES[i]; g.font = '600 38px "Barlow Semi Condensed", sans-serif'; g.fillText(MOVES[i], x, 895);
+  }
+  for (const [when, i] of knocks) { const x = LEFT + WIDTH * (1 - (count - when) / READINGS); if (x < LEFT) continue; g.fillStyle = HUES[i]; g.globalAlpha = 0.85; g.beginPath(); g.moveTo(x - 11, 62); g.lineTo(x + 11, 62); g.lineTo(x, 88); g.fill(); g.globalAlpha = 1; }
+  past.forEach((points, i) => {
+    g.strokeStyle = HUES[i]; g.lineWidth = 5; g.lineJoin = "round"; g.beginPath();
+    points.forEach((v, k) => g.lineTo(LEFT + k * WIDTH / (READINGS - 1), HALF - v * REACH));
+    g.stroke();
+  });
+  g.fillStyle = "rgba(242,235,217,0.85)"; g.font = '600 38px "Barlow Semi Condensed", sans-serif'; g.textAlign = "right";
+  g.fillText(begun ? "Click a weight to hit it" : "Click anywhere to start the drums", 1220, 48);
+  g.fillText("The last 8 seconds. Arrows are hits", 2750, 48);
+}
+view.addEventListener("pointerdown", e => {
+  const box = view.getBoundingClientRect(), x = (e.clientX - box.left) / box.width * 2836;
+  if (x > 1260) return;
+  strike(1 + Math.max(0, Math.min(3, Math.round((x - FIRST) / APART))));   // the nearest one, as they are moving
+});
+const idle = { hard: () => c.hit_by.getScaledValue() ? "" : "Hit by is on Clicks, so the sound hits nothing", uneven: () => "" };
+let said = Lab.working(c, { idle, say: () => {} });
+c.hit_by.valueChangedEvent.addListener(said.show);
+Lab.eachFrame(draw);
+Lab.fit(at("panel"), 24, 54);
+Lab.sketch(c, (shown, peak) => {
+  out.hit(peak.out);
+  if (!shown.at) return;
+  now = shown.at.at(-1);
+  shown.at.forEach(one => past.forEach((list, i) => list.push(one[i])));
+  past.forEach(list => list.splice(0, list.length - READINGS));
+  count += shown.at.length;
+  if (was) for (let i = 0; i < 4; i++) if (now[5 + i] !== was[5 + i]) { flash[i] = 1; knocks.push([count, i]); }
+  if (knocks.length > 80) knocks.splice(0, 20);
+  was = now;
+}, { test: ["drums", "riff", "voice"] });
+window.addEventListener("pointerdown", e => {
+  begun = true;
+  if (!e.target.closest?.(".sketch-bar")) document.querySelector('[data-do="test-drums"]').click();
+}, { capture: true, once: true });
+</script>
+
+<!-- ===== SOUND ===== -->
+<script type="text/sound" id="sound">
+function setup(lab) { return { lab, all: lab.weights(), count: 0 }; }
+
+function process(s, c, input, output, n) {
+  const { left, right, at } = s.all.run(input, [c.speed, c.ties, c.swing, c.uneven, c.restless, c.hard, c.depth, c.hit_by, c.struck1, c.struck2, c.struck3, c.struck4]);
+  output.left.set(left); output.right.set(right);
+  if (s.count++ % 2) s.lab.add("at", at);
+}
+</script>
+</body>
+</html>

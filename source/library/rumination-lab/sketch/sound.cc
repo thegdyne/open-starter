@@ -45,6 +45,7 @@ scoped_lock (mutex&) -> scoped_lock<mutex>;
 #include "../sound/TapeEcho.h"
 #include "../sound/Window.h"
 #include "matrix-mixer.h"
+#include "weights.h"
 
 #define EXPORT(name) __attribute__ ((export_name (name)))
 
@@ -497,6 +498,28 @@ EXPORT ("mixer_run") void mixerRun (MixerSketch* b, int n)
     *v++ = static_cast<float> (b->envelopePlace());
     *v++ = static_cast<float> (b->followerHears());
     b->envelopePicture (v);
+}
+
+// weights.h: the five settings, how hard sounds hit, Depth, whether sounds hit at all, and how often each weight was clicked. Back: where
+// the four are, the hub, and how often each has been hit.
+EXPORT ("weights_new") WeightsSketch* weightsNew (double rate) { auto* b = new WeightsSketch; b->prepare (rate); return b; }
+EXPORT ("weights_run") void weightsRun (WeightsSketch* b, int n)
+{
+    WeightsSketch::Settings s;
+    s.weights = { value (0), value (1), value (2), value (3), value (4) };
+    s.hits = value (5);
+    s.depth = value (6);
+    s.fromSound = isOn (7);
+    for (int i = 0; i < 4; ++i)
+        s.struck[static_cast<std::size_t> (i)] = whole (8 + i);
+    b->set (s);
+    run (*b, n);
+    for (std::size_t i = 0; i < 4; ++i)
+    {
+        values[i] = static_cast<float> (b->level (i));
+        values[5 + i] = static_cast<float> (b->hitsOn (i));
+    }
+    values[4] = static_cast<float> (b->middle());
 }
 
 EXPORT ("input_new") Input* inputNew (double rate) { auto* b = new Input; b->prepare (rate); return b; }
