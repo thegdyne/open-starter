@@ -1,0 +1,25 @@
+/* The small knob beside a dial, and the Outs that are pressed to give it something (small-knobs.js). Load after vintage.css. */
+
+.small-box { position: relative; }
+.v-face.small-knob { position: absolute; border-radius: 50%; z-index: 3; transition: box-shadow 0.12s; }
+/* The ring is in the colour of what moves it, and glows as that moves. While a mover's Out is pressed, green is where that goes, amber is
+   where it could go, and one that something else has keeps that one's colour. */
+.small-knob::after { content: ""; position: absolute; inset: 0; border-radius: 50%; pointer-events: none; opacity: 0; }
+.small-knob.small-used::after { box-shadow: 0 0 0 1px #17140f, 0 0 0 4px var(--small-whose), 0 0 9px 5px var(--small-whose); opacity: var(--small-glow, 1); }
+.small-knob.small-used { box-shadow: 0 0 0 1px #17140f, 0 0 0 4px color-mix(in srgb, var(--small-whose) 55%, #17140f); }
+.small-aiming .small-knob:not(.small-used) { box-shadow: 0 0 0 1px #17140f, 0 0 0 3px #ffb53a; }
+.small-aiming .small-knob.small-mine { box-shadow: 0 0 0 1px #17140f, 0 0 0 4px #35e06f, 0 0 7px 4px rgba(40,230,110,0.55); }
+.small-aiming .small-knob.small-mine::after { opacity: 0; }
+/* It is set, but its dial can't be moved just now (a rate that is in time): a broken ring, in its mover's colour, that doesn't glow. */
+.small-knob.small-held, .small-aiming .small-knob.small-held { box-shadow: none; outline: 4px dotted var(--small-whose); outline-offset: 0; }
+.small-knob.small-held::after { opacity: 0; }
+
+/* An Out: the lamp and its word are the button. It wears its mover's colour, and is amber while it is pressed. */
+.small-out, .small-sound { cursor: pointer; border-radius: 6px; padding: 2px 6px; margin: -2px -6px; }
+.small-out .small-socket { border-radius: 50%; box-shadow: 0 0 0 1px #17140f, 0 0 0 4px var(--small-whose); }
+.small-out:hover, .small-sound:hover { background: rgba(255,181,58,0.28); }
+.small-out.small-pressed { background: #ffb53a; color: #1c140a !important; text-shadow: none; box-shadow: 0 0 14px 4px rgba(255,150,40,0.8); }
+.small-out.small-pressed span { opacity: 1 !important; }
+
+/* What the pressed mover reaches through the grid as well: a box round it, so it doesn't rely on telling green from amber. */
+.small-goes { outline: 5px solid #35e06f !important; outline-offset: 2px; border-radius: 8px; box-shadow: 0 0 26px 8px rgba(40,230,110,0.55); }
