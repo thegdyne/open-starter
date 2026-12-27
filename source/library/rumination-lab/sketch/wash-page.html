@@ -47,7 +47,7 @@ const both=(left,right)=>v=>Math.abs(v)<.02?'Off':(v<0?left:right)+' '+pc(Math.a
 const knobs=[
 {name:'Size',a:0,b:1,v:.55,says:v=>{const m=lib?lib.msOf(v):0;return m<1000?Math.round(m)+' ms':(m/1000).toFixed(2)+' s'}},
 {name:'Dense',a:0,b:1,v:.6,says:v=>v<.02?'Echoes':v>.98?'Wash':pc(v)},
-{name:'Regen',a:0,b:1,v:.3,mid:true,says:v=>{const f=lib?lib.feedbackOf(v):0;return f===1?'100% never fades':f>1?Math.max(101,Math.round(f*100))+'% builds':Math.min(99,Math.round(f*100))+'%'}},
+{name:'Regen',a:0,b:1,v:.3,mid:true,says:v=>{const f=lib?lib.feedbackOf(v):0;return f===1?'100% never fades':f>1?Math.max(101,Math.round(f*100))+(f<1.25?'% builds':'% runs away'):Math.min(99,Math.round(f*100))+'%'}},
 {name:'Tone',a:-1,b:1,v:0,mid:true,says:both('Less high','Less low')},
 {name:'Move',a:-1,b:1,v:0,mid:true,says:both('Random','Smooth')},
 {name:'Mix',a:0,b:1,v:.5,says:v=>v<.01?'Dry':v>.99?'Wet':pc(v)+' wet'}];

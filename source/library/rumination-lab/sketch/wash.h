@@ -20,7 +20,8 @@
 //
 //   Size   0 to 1: 30 ms to 1.5 s. It glides, no faster than an octave of bend
 //   Dense  0 echoes, 1 wash
-//   Regen  0 one repeat, 0.5 is 100%, above that it grows until the limiter in the loop holds it
+//   Regen  0 one repeat, 0.5 is 100%. Above that it runs away: up to 250% a trip, into overload. Past 3 o'clock new sound
+//          knocks it down, and it roars back in the gaps
 //   Tone   -1 takes the highs out on every trip, 1 the lows, 0 nothing
 //   Move   -1 random drift, 1 a smooth sine, 0 still
 //   Mix    0 dry, 1 wet
@@ -47,7 +48,7 @@ public:
             const auto left = 1.0 - regen / 0.485;
             return 1.0 - left * left;
         }
-        return regen <= 0.515 ? 1.0 : 1.0 + 0.3 * std::pow ((regen - 0.515) / 0.485, 1.5);
+        return regen <= 0.515 ? 1.0 : 1.0 + 1.5 * std::pow ((regen - 0.515) / 0.485, 1.6);
     }
 
     void prepare (double newRate, Random random)
@@ -87,14 +88,14 @@ public:
             delay[i].clear();
             for (auto& s : smear[i])
                 s.line.clear();
-            low[i] = high[i] = top[i] = rough[i] = sub[i] = sub2[i] = 0.0;
+            low[i] = high[i] = top[i] = warm[i] = rumble[i] = rough[i] = sub[i] = sub2[i] = 0.0;
         }
         for (auto& c : climbs)
         {
             c.line.clear();
             c.a = c.b = c.c = c.d = c.e = c.f = 0.0;
         }
-        steady = kept = news = quiet = loud = before = after = highPart = 0.0;
+        steady = kept = news = quiet = pushed = loud = before = after = highPart = 0.0;
         guard = keep = 1.0;
     }
 
@@ -165,21 +166,36 @@ public:
         const auto newL = 0.5 * inL * open * lift, newR = 0.5 * inR * open * lift;
 
         news = std::max (news, newL * newL + newR * newR);
+        const auto fresher = std::abs (newL) + std::abs (newR);
+        pushed += (fresher - pushed) * (fresher > pushed ? attack : pushRelease);
+        const auto down = pushes * pushed / (pushed + 0.05);
+        const auto loops = keep * (1.0 - down * (1.0 - 0.6 / std::max (0.6, gain[0].now)));
         auto energy = 0.0;
         for (std::size_t i = 0; i < lines; ++i)
         {
             gain[i].tick (quick);
-            x[i] = x[i] * gain[i].now * keep + (i < 4 ? newL : newR);
+            x[i] = x[i] * gain[i].now * loops + (i < 4 ? newL : newR);
             energy += x[i] * x[i];
         }
         steady += (energy - steady) * steadyStep;
         loud += (energy - loud) * (energy > loud ? attack : release);
-        guard = loud > ceiling ? std::sqrt (ceiling / loud) : 1.0;
+        const auto most = ceiling * (1.0 + 7.0 * heat);
+        guard = loud > most ? std::sqrt (most / loud) : 1.0;
 
         for (std::size_t i = 0; i < lines; ++i)
         {
-            // Under a few Hz nothing goes round again, or an offset would never leave.
             auto y = x[i] * guard;
+            if (heat > 0.0)
+            {
+                // Running away: each delay overloads by itself. The strongest notes win and fight, so it howls and never settles.
+                // The very top and bottom are kept out, or it would end as hiss.
+                warm[i] += (y - warm[i]) * warmStep;
+                auto hot = std::tanh (1.5 * warm[i]) / 1.15;
+                rumble[i] += (hot - rumble[i]) * rumbleStep;
+                hot -= rumble[i];
+                y += (hot - y) * heat;
+            }
+            // Under a few Hz nothing goes round again, or an offset would never leave.
             sub[i] += (y - sub[i]) * subStep;
             y -= sub[i];
             sub2[i] += (y - sub2[i]) * subStep;
@@ -190,7 +206,7 @@ public:
         }
 
         mix.tick (slow);
-        const auto angle = mix.now * std::numbers::pi * 0.5, dry = std::cos (angle), wet = std::sin (angle);
+        const auto angle = mix.now * std::numbers::pi * 0.5, dry = std::cos (angle), wet = std::sin (angle) * (1.0 - 0.6 * down);
         return { static_cast<float> (inL * dry + wetL * wet), static_cast<float> (inR * dry + wetR * wet) };
     }
 
@@ -347,13 +363,13 @@ private:
         const auto ease = [&] (double seconds) { return 1.0 - std::exp (-ticks / (seconds * rate)); };
         const auto target = secondsOf (size.to) * rate;
         const auto flush = [] (double& v) { if (std::abs (v) < 1.0e-30) v = 0.0; };
-        for (auto* all : { &low, &high, &top, &rough, &sub, &sub2, &split })
+        for (auto* all : { &low, &high, &top, &rough, &sub, &sub2, &split, &warm, &rumble })
             for (auto& v : *all)
                 flush (v);
         for (auto& c : climbs)
             for (auto* v : { &c.a, &c.b, &c.c, &c.d, &c.e, &c.f })
                 flush (*v);
-        for (auto* v : { &loud, &steady, &before, &after, &highPart })
+        for (auto* v : { &loud, &steady, &before, &after, &highPart, &pushed })
             flush (*v);
         if (fresh)
         {
@@ -369,6 +385,9 @@ private:
             roughStep = filterAt (5000.0, rate);
             climbStep = filterAt (5000.0, rate);
             floorStep = filterAt (90.0, rate);
+            pushRelease = glideOver (0.12, rate);
+            warmStep = filterAt (5000.0, rate);
+            rumbleStep = filterAt (70.0, rate);
             joinStep = filterAt (180.0, rate);
             splitStep = filterAt (2500.0, rate);
         }
@@ -390,9 +409,13 @@ private:
         if (std::abs (length - target) < 0.4)
             length = target;
 
+        heat = std::clamp ((regen.now - 0.53) / 0.27, 0.0, 1.0);
+
         // Move: both ways, further is deeper and a little faster.
         const auto far = std::abs (move.now), seconds = length / rate;
         const auto depth = far * far * std::min (0.007, 0.12 * seconds) * rate;
+        // Running away, the delays come loose too, each by itself: the howl bends and won't sit on one note.
+        const auto loose = heat * heat * std::min (0.004, 0.1 * seconds) * rate;
         turn += (0.15 + 0.75 * far) * ticks / rate;
         turn -= std::floor (turn);
 
@@ -401,6 +424,7 @@ private:
         const auto feedback = feedbackOf (regen.now);
         const auto full = std::max (1.0, feedback);
         // Past 3 o'clock new sound goes in harder, up to twice, and so pushes the tail further down.
+        pushes = std::clamp ((regen.now - 0.76) / 0.1, 0.0, 1.0);
         lift = 1.0 + std::clamp ((regen.now - 0.78) / 0.22, 0.0, 1.0);
         for (std::size_t i = 0; i < lines; ++i)
         {
@@ -415,7 +439,7 @@ private:
             wander[i].advance (ticks / rate);
             const auto swing = move.now < 0.0 ? wander[i].now() : std::sin (2.0 * std::numbers::pi * (turn + static_cast<double> ((i * 3) % lines) / lines));
             // Whole samples when nothing moves. The matrix's own trip is a sample less.
-            const auto want = depth > 1.0e-3 ? rest + depth * swing : std::round (rest);
+            const auto want = depth + loose > 1.0e-3 ? rest + depth * swing + loose * wander[i].now() : std::round (rest);
             aimAt (spot[i], spotStep[i], std::max (12.0, want));
             const auto own = feedback < 1.0 ? std::pow (feedback, part) : feedback;
             gain[i].to = own + (full - own) * held.to;
@@ -465,14 +489,14 @@ private:
     std::array<std::array<Smear, smears>, lines> smear;
     std::array<Climb, lines> climbs;
     std::array<Wander, lines> wander;
-    std::array<double, lines> spot {}, spotStep {}, low {}, high {}, top {}, rough {}, sub {}, sub2 {};
+    std::array<double, lines> spot {}, spotStep {}, low {}, high {}, top {}, rough {}, warm {}, rumble {}, sub {}, sub2 {};
     std::array<double, lines> split {};
     std::array<Glide, lines> gain;
     Glide size, dense, regen, tone, move, mix, ways, dirt, climb, held;
     double length = 0.0, turn = 0.0, blur = 0.0, darker = 0.0, thinner = 0.0, lowStep = 1.0, highStep = 0.0;
-    double quick = 0.0, slow = 0.0, attack = 0.0, release = 0.0, listen = 0.0, steadyStep = 0.0, subStep = 0.0, settle = 0.0, roughStep = 0.0, climbStep = 0.0, floorStep = 0.0, joinStep = 0.0, splitStep = 0.0;
+    double quick = 0.0, slow = 0.0, attack = 0.0, release = 0.0, listen = 0.0, pushRelease = 0.0, warmStep = 0.0, rumbleStep = 0.0, steadyStep = 0.0, subStep = 0.0, settle = 0.0, roughStep = 0.0, climbStep = 0.0, floorStep = 0.0, joinStep = 0.0, splitStep = 0.0;
     double steady = 0.0, kept = 0.0, keep = 1.0, news = 0.0, quiet = 0.0;
-    double loud = 0.0, guard = 1.0, lift = 1.0, before = 0.0, after = 0.0, highPart = 0.0;
+    double loud = 0.0, guard = 1.0, lift = 1.0, heat = 0.0, pushes = 0.0, pushed = 0.0, before = 0.0, after = 0.0, highPart = 0.0;
     int count = 0;
     bool fresh = true;
 };
