@@ -17,7 +17,8 @@
 //
 //   Clock      1 is a trip of 2 seconds and a whine at 11 kHz. 0 is a trip of a minute and 375 Hz (tripSeconds, whineHz)
 //   Breakage   0 is only the whine and a little grit. Then bad places in the memory, heard as clunks that come round once a
-//              trip; then zipper, as the clock lurches and comes back in steps; past 0.6 the clock stops dead, and starts again
+//              trip; past 0.2 zipper, as the clock lurches and comes back in steps; past 0.6 the clock stops dead, and starts again.
+//              Each comes in small and grows to its worst at 1
 //
 // The memory, the whine and the way a run of the same bits makes bigger and bigger steps are how the chip works. All of Breakage
 // is by ear: players describe zipper, clunks and stalls, and nobody has published measurements.
@@ -159,7 +160,7 @@ private:
         // Each waits only while Breakage is up enough for it, so turning it up doesn't set one off at once.
         if (b > 0.2 && (untilLurch -= seconds) <= 0.0)
         {
-            lurch = lurches.between (0.6, 2.2) * (lurches.chance (0.65) ? -1.0 : 1.0);
+            lurch = (b - 0.2) / 0.8 * lurches.between (0.6, 2.2) * (lurches.chance (0.65) ? -1.0 : 1.0);
             lurchFor = lurchLasts = lurches.between (0.12, 0.6);
             untilLurch = lurchFor + lurches.wait (3.4 - 2.8 * b);
             held = lurches.swing();
@@ -170,14 +171,16 @@ private:
 
         if (b > 0.6 && (untilStall -= seconds) <= 0.0)
         {
-            stallFor = std::min (2.5, stalls.around (0.4, 0.7));
+            const auto grown = (b - 0.6) / 0.4;
+            stallKick = 0.25 + 0.75 * grown;
+            stallFor = std::min (2.5, stalls.around (0.4, 0.7)) * (0.08 + 0.92 * grown);
             untilStall = stallFor + stalls.wait (5.5 - 4.5 * b);
-            volts = stalls.chance (0.5) ? 0.9 : -0.9;
+            volts = (stalls.chance (0.5) ? 0.9 : -0.9) * stallKick;
             held = stalls.swing();
         }
         if (stallFor > 0.0 && (stallFor -= seconds) <= 0.0)
         {
-            volts = volts > 0.0 ? -0.7 : 0.7;
+            volts = (volts > 0.0 ? -0.7 : 0.7) * stallKick;
             held = stalls.swing();
         }
 
@@ -199,7 +202,7 @@ private:
     Glide clock { 0.7, 0.7 }, breakage { 0.3, 0.3 };
     double rate = 48000.0, ease = 1.0, centre = 0.0, leak = 1.0, flips = 0.0, level = 1.0;
     double phase = 0.0, perStep = 0.0, volts = 0.0, slope = 0.0, lift = 0.0, middle = 0.0, held = 0.0, paceNow = 1.0;
-    double lurch = 0.0, lurchFor = 0.0, lurchLasts = 1.0, untilLurch = 0.0, stallFor = 0.0, untilStall = 0.0;
+    double lurch = 0.0, lurchFor = 0.0, lurchLasts = 1.0, untilLurch = 0.0, stallFor = 0.0, stallKick = 1.0, untilStall = 0.0;
     int at = 0, run = 0, ticks = 0;
     bool last = false;
 };

@@ -795,9 +795,9 @@ TEST_CASE ("Chip: clunks come round, then it lurches, then it stalls, whatever i
     };
     CHECK (paces (0.15)[0] > 0.98);
     CHECK (paces (0.15)[1] < 1.02);
-    CHECK (paces (0.5)[0] < 0.7);
+    CHECK (paces (0.5)[0] < 0.8);
     CHECK (paces (0.5)[0] > 0.1);
-    CHECK (paces (0.5)[1] > 1.4);
+    CHECK (paces (0.5)[1] > 1.2);
     CHECK (paces (1.0)[1] < 5.0);
 
     for (std::uint32_t seed = 1; seed <= 6; ++seed)
@@ -811,6 +811,40 @@ TEST_CASE ("Chip: clunks come round, then it lurches, then it stalls, whatever i
         for (std::size_t i = 0; i < stalls.size(); ++i)
             CHECK (std::abs (at96[i] - stalls[i]) <= 1);
     }
+}
+
+TEST_CASE ("Chip: its faults come in small and grow", "[noise]")
+{
+    // The furthest a lurch goes, in octaves, and the longest stall, in seconds, over a few seeds.
+    const auto worst = [] (double broken) {
+        auto furthest = 0.0, longest = 0.0;
+        for (std::uint32_t seed = 1; seed <= 4; ++seed)
+        {
+            Chip chip;
+            chip.set ({ 0.5, broken });
+            chip.prepare (48000.0, Random { seed });
+            auto still = 0;
+            for (int i = 0; i < 48000 * 30; ++i)
+            {
+                chip.tick();
+                const auto stopped = chip.pace() < 1.0e-12;
+                still = stopped ? still + 1 : 0;
+                longest = std::max (longest, still / 48000.0);
+                furthest = std::max (furthest, stopped ? 0.0 : std::abs (std::log2 (chip.pace())));
+            }
+        }
+        return std::array { furthest, longest };
+    };
+    const auto start = worst (0.25), middle = worst (0.6), early = worst (0.65), late = worst (0.8), full = worst (1.0);
+    CHECK (start[0] > 0.03);
+    CHECK (start[0] < 0.2);
+    CHECK (middle[0] > 3.0 * start[0]);
+    CHECK (full[0] > 1.5 * middle[0]);
+    CHECK (full[0] > 1.8);
+    CHECK (early[1] > 0.01);
+    CHECK (early[1] < 0.55);
+    CHECK (late[1] > 1.5 * early[1]);
+    CHECK (full[1] > 1.3 * late[1]);
 }
 
 TEST_CASE ("Chip: turning Breakage up doesn't set a fault off at once", "[noise]")
