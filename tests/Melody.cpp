@@ -6,6 +6,7 @@
 #include "helpers/SongHost.h"
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <cmath>
 #include <cstdint>
 #include <limits>
@@ -153,9 +154,61 @@ TEST_CASE ("Melody: Busy at 0 is the riff, at 1 every eighth is taken, and more 
     CHECK (walks == 0);
 }
 
+TEST_CASE ("Melody: Rolling is one shape on two chords, and makes the test riff", "[library][melody]")
+{
+    Melody melody;
+    melody.prepare (Random { 1 });
+    const auto notesOf = [&] (const Melody::Settings& with) {
+        melody.set (with);
+        std::vector<int> out;
+        for (const auto& s : melody.line())
+            out.push_back (melody.midi (s));
+        return out;
+    };
+    // lab-sketch.js, riff()
+    CHECK (notesOf ({ .seed = 247, .style = Melody::rolling, .key = 9, .scale = 2, .octave = -1, .busy = 1.0 })
+           == std::vector<int> { 45, 57, 52, 60, 64, 57, 55, 52, 41, 53, 48, 57, 60, 53, 52, 48 });
+
+    auto wrong = 0;
+    for (std::uint32_t seed = 0; seed < 4000; ++seed)
+        for (int scale = 0; scale < 4; ++scale)
+            for (int part = 0; part < 3; ++part)
+            {
+                Melody::Line last;
+                for (int busy = 0; busy <= 20; ++busy)
+                {
+                    melody.set ({ .seed = seed, .style = Melody::rolling, .part = part, .scale = scale, .busy = busy / 20.0 });
+                    const auto line = melody.line();
+                    for (const auto& was : last)
+                        wrong += std::none_of (line.begin(), line.end(), [&] (const auto& s) { return s.beat == was.beat && s.place == was.place; });
+                    for (std::size_t i = 1; i < line.count; ++i)
+                        wrong += line[i].beat <= line[i - 1].beat;
+                    last = line;
+                }
+                const auto rounds = part == Melody::both ? 4u : 2u;
+                wrong += last.count != rounds * 8;
+                for (std::size_t round = 0; round + 1 < rounds; ++round)
+                    for (std::size_t i = 1; i < 7; ++i)   // the last note of all can be moved, to end at home
+                        wrong += last[round * 8 + i].place - last[round * 8].place != last[i].place - last[0].place;
+                wrong += last[0].place == last[8].place;                                        // the chord moves
+                wrong += part != Melody::answer && last[0].place != 0;                          // a question starts at home
+                wrong += part != Melody::question && last.last().place != 0 && last.last().place != 7;   // and the answer ends there
+                for (const auto& s : last)   // every chord has a fifth, seven semitones up, not a diminished one
+                    if (std::abs (std::fmod (s.beat, 8.0 / rounds)) < 1e-9)
+                        wrong += Scale::of (scale).semitones (s.place + 4) - Scale::of (scale).semitones (s.place) != 7;
+            }
+    CHECK (wrong == 0);
+
+    // Back to Riffs, the same seed is the riff it was.
+    const auto riff = notesOf ({ .seed = 77, .busy = 0.5 });
+    CHECK (notesOf ({ .seed = 77, .style = Melody::rolling, .busy = 0.5 }) != riff);
+    CHECK (notesOf ({ .seed = 77, .busy = 0.5 }) == riff);
+}
+
 TEST_CASE ("Melody: on time, one note at a time, whatever the host's buffer is", "[library][melody]")
 {
-    const Melody::Settings with { .seed = 77, .part = Melody::both, .key = 9, .busy = 0.6, .change = 0.5 };
+    const auto style = GENERATE (0, 1);
+    const Melody::Settings with { .seed = 77, .style = style, .part = Melody::both, .key = 9, .busy = 0.6, .change = 0.5 };
     std::vector<Heard> first;
     for (const auto block : { 512, 1, 37, 64, 1024 })
     {
@@ -218,6 +271,7 @@ TEST_CASE ("Melody: a change of setting never strikes a note", "[library][melody
     {
         rig.settings.seed = static_cast<std::uint32_t> (dice.pick (1u << 20));
         rig.settings.key = static_cast<int> (dice.pick (12));
+        rig.settings.style = static_cast<int> (dice.pick (2));
         rig.settings.scale = static_cast<int> (dice.pick (4));
         rig.settings.busy = dice.next();
         rig.settings.part = static_cast<int> (dice.pick (3));

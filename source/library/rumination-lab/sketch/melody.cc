@@ -36,9 +36,9 @@ EXPORT ("prepare") void prepare (double newRate, unsigned seed)
 }
 EXPORT ("dice") void dice (unsigned seed) { thrower = hooks::Thrower { seed }; }
 EXPORT ("throwAgain") unsigned throwAgain() { return thrower.next(); }
-EXPORT ("set") void set (unsigned seed, int part, int key, int scale, int octave, double busy, double change, int repeat, double newBpm)
+EXPORT ("set") void set (unsigned seed, int style, int part, int key, int scale, int octave, double busy, double change, int repeat, double newBpm)
 {
-    settings = { .seed = seed, .part = part, .key = key, .scale = scale, .octave = octave, .busy = busy, .change = change, .repeat = repeat != 0 };
+    settings = { .seed = seed, .style = style, .part = part, .key = key, .scale = scale, .octave = octave, .busy = busy, .change = change, .repeat = repeat != 0 };
     bpm = newBpm;
     clock.alone (bpm);
     melody.set (settings);

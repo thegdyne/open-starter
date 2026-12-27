@@ -5,7 +5,7 @@ The starter's releases: each heading is a tag, `starter-<version>`, on the merge
 
 ## Unreleased
 
-- Library: a melody player any tone can be played by: `Melody.h`, with MelodyMKR's riffs (`Hooks.h`, every seed the same song), Busy, and
+- Library: a melody player any tone can be played by: `Melody.h`, with MelodyMKR's riffs (`Hooks.h`, every seed the same song), a second style that rolls round two chords, Busy, and
   Change from Fence Wire. `Scale.h` has the scales and a quantiser for any moving pitch. `sketch/melody.html` is it to play.
 - Library: `TapeEcho.h`, `Crush.h`, `Flanger.h`, `Filter.h`, `DualFilter.h`, `Capacitors.h` and `SpectralFreeze` can be given their own random
   numbers with `start`, so two of one no longer move alike. Without it they are exactly as they were.

@@ -10,6 +10,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <initializer_list>
 
 // The melody player: riffs from a number, in a key and a scale, in time with the song. It makes no sound. It says when a note starts
 // and stops, which one, and how hard, so anything with a pitch and an envelope can be played by it.
@@ -20,11 +21,14 @@
 //   for (const auto& e : melody.tick (clock.tick (n), n))       // every tickSamples or fewer
 //       e.isOn ? tone.strike (e.hz, e.force) : tone.release();  // e.at samples into these n
 //
-// One note at a time: one is always let go before the next. The riffs are Hooks.h's, two bars long, and their seed is all a project
-// has to save. Dice is hooks::Thrower, which gives the next seed.
+// One note at a time: one is always let go before the next. Two bars long, and the seed is all a project has to save. Dice is
+// hooks::Thrower, which gives the next seed.
+//
+//   Style   Riffs are Hooks.h's, MelodyMKR's own: hooks with room between. Rolling is a run of eighths round a chord, and in bar two
+//           the same shape on another chord. The sketches' test riff is one of them. A seed gives one of each.
 //
 //   Busy    0 is the riff as it was made. Up, more notes come in between, softer, from the riff's own notes, their octaves and the
-//           root. At 1 every eighth is taken. More only ever adds, so turned down again it is the same riff, thinned out.
+//           root. In Rolling, from the rest of the shape. At 1 every eighth is taken. More only ever adds, so turned down again it is the same riff, thinned out.
 //   Change  0 is exact. Up, notes wander from their own along the scale and stay where they went, as in a Turing machine.
 //           Back at 0 the riff returns. From Fence Wire.
 //   Repeat  Off, it plays once and stops.
@@ -40,11 +44,13 @@ namespace rumination
 class Melody
 {
 public:
+    enum Style { riffs, rolling };
     enum Part { question, answer, both };   // both: the two at twice the speed, a bar each
 
     struct Settings
     {
         std::uint32_t seed = 1;
+        int style = riffs;
         int part = question;
         int key = 0, scale = 2, octave = 0;   // C, Minor. Octave 0 has the root from C at 131 Hz up
         double busy = 0.0, change = 0.0;
@@ -85,13 +91,14 @@ public:
 
     void set (Settings next) noexcept
     {
+        next.style = std::clamp (next.style, 0, 1);
         next.part = std::clamp (next.part, 0, 2);
         next.key = std::clamp (next.key, 0, 11);
         next.octave = std::clamp (next.octave, -4, 5);
         next.busy = isSane (next.busy) ? std::clamp (next.busy, 0.0, 1.0) : settings.busy;
         next.change = isSane (next.change) ? std::clamp (next.change, 0.0, 1.0) : settings.change;
         const auto isNew = next.seed != settings.seed;
-        made = made && ! isNew && next.part == settings.part && next.busy == settings.busy;
+        made = made && ! isNew && next.style == settings.style && next.part == settings.part && next.scale == settings.scale && next.busy == settings.busy;
         if (isNew || next.change <= 0.0)
             wander = {};
         settings = next;
@@ -183,7 +190,7 @@ public:
     {
         auto at = step.place;
         // Phrygian is Minor but for its second, so there the sixth goes up to the second over the octave. From MelodyMKR.
-        if (settings.scale == phrygian && hooks::detail::inOctave (at) == 5)
+        if (settings.style == riffs && settings.scale == phrygian && hooks::detail::inOctave (at) == 5)
             at += 3;
         at += wander[slotOf (step)];
         return std::clamp (48 + settings.key + 12 * settings.octave + Scale::of (settings.scale).semitones (at), 0, 127);
@@ -382,12 +389,125 @@ private:
         }
     }
 
+    // ---- Rolling
+
+    // Eight eighths round a chord, as places over its root: its notes and its seventh. All start on the root.
+    static std::array<int, 8> shapeFrom (Random& dice) noexcept
+    {
+        const auto any = [&] (std::initializer_list<int> of) { return *(of.begin() + dice.pick (of.size())); };
+        const auto other = [&] (std::initializer_list<int> of, int than) {
+            auto one = any (of);
+            while (one == than)
+                one = any (of);
+            return one;
+        };
+        std::array<int, 8> s {};
+        const auto way = dice.next();
+        if (way < 0.6)   // up to a peak, not straight, then down
+        {
+            const auto peakAt = static_cast<std::size_t> (any ({ 3, 4, 4, 5 }));
+            const auto peak = any ({ 9, 11, 11, 13 });
+            s[1] = any ({ 7, 7, 4 });
+            for (std::size_t i = 2; i < peakAt; ++i)
+                s[i] = peak == 9 ? other ({ 2, 4, 7 }, s[i - 1]) : other ({ 2, 4, 7, 9 }, s[i - 1]);
+            s[peakAt] = peak;
+            hooks::List<int, 5> down { 7, 6, 4, 2 };
+            if (peak > 9)
+                down = { 9, 7, 6, 4, 2 };
+            for (auto left = 7 - peakAt, i = peakAt + 1; const auto place : down)
+            {
+                // Each is taken with the chance that ends with just as many as there is room for.
+                const auto still = down.count - static_cast<std::size_t> (std::find (down.begin(), down.end(), place) - down.begin());
+                if (left > 0 && dice.pick (still) < left)
+                {
+                    s[i++] = place;
+                    --left;
+                }
+            }
+        }
+        else if (way < 0.8)   // three, three and two
+        {
+            const auto low = any ({ 4, 4, 2 }), one = any ({ 7, 9 });
+            s = { 0, low, one, 0, low, other ({ 7, 9, 11 }, one), 0, any ({ 4, 7 }) };
+        }
+        else   // the root, and a line that moves over it
+        {
+            const auto one = any ({ 7, 4, 9 }), two = other ({ 7, 9, 11 }, one), three = other ({ 7, 9, 11, 6 }, two);
+            s = { 0, one, 0, two, 0, three, 0, other ({ 4, 6, 7 }, three) };
+        }
+        return s;
+    }
+
+    // The question goes from home to another chord. The answer starts on another again and comes home. Both is the two at twice the
+    // speed. At Busy 0 there are three notes of each time round: its root, its highest, and one more.
+    void roll() noexcept
+    {
+        Random dice { settings.seed };
+        dice = dice.stream ("rolling");
+        const auto shape = shapeFrom (dice);
+        // The chords MelodyMKR's deep note goes to in each scale, so none is a diminished one. The likeliest first.
+        static constexpr std::array<std::array<int, 3>, 4> chords { { { -2, -4, -1 }, { -1, -4, 2 }, { -2, -1, 2 }, { -2, -1, 2 } } };
+        const auto& to = chords[static_cast<std::size_t> (std::clamp (settings.scale, 0, 3))];
+        const auto pick = dice.next();
+        const auto first = pick < 0.5 ? std::size_t { 0 } : pick < 0.75 ? std::size_t { 1 } : std::size_t { 2 };
+        const auto second = (first + 1 + dice.pick (2)) % 3;
+        const auto homeAt = dice.chance (0.5) ? 0 : 7;
+
+        const auto top = static_cast<std::size_t> (std::max_element (shape.begin(), shape.end()) - shape.begin());
+        auto more = 1 + dice.pick (7);
+        while (more == top)
+            more = 1 + dice.pick (7);
+        std::array<std::size_t, 5> rest {};
+        for (std::size_t i = 1, k = 0; i < 8; ++i)
+            if (i != top && i != more)
+                rest[k++] = i;
+        for (std::size_t i = rest.size() - 1; i > 0; --i)
+            std::swap (rest[i], rest[dice.pick (i + 1)]);
+
+        // Each time round: which chord, and whether it ends at home.
+        struct Round
+        {
+            int chord = 0;
+            bool isLast = false;
+        };
+        hooks::List<Round, 4> rounds;
+        if (settings.part != answer)
+        {
+            rounds.add ({ 0, false });
+            rounds.add ({ to[first], false });
+        }
+        if (settings.part != question)
+        {
+            rounds.add ({ to[second], false });
+            rounds.add ({ 0, true });
+        }
+        const auto each = length / static_cast<double> (rounds.count);
+        const auto step = [&] (std::size_t round, std::size_t i, bool isOwn) {
+            const auto place = rounds[round].isLast && i == 7 ? homeAt : shape[i] + rounds[round].chord;
+            const auto force = i == 0 ? 0.8 : i == top ? 0.75 : i % 2 == 0 ? 0.62 : 0.56;
+            return Step { (static_cast<double> (round) + static_cast<double> (i) / 8.0) * each, place, force, isOwn };
+        };
+        own = between = {};
+        for (std::size_t round = 0; round < rounds.count; ++round)
+            for (std::size_t i = 0; i < 8; ++i)
+                if (i == 0 || i == top || i == more)
+                    own.add (step (round, i, true));
+        for (const auto i : rest)
+            for (std::size_t round = 0; round < rounds.count; ++round)
+                between.add (step (round, i, false));
+    }
+
     void remake() noexcept
     {
         if (made)
             return;
         made = true;
-        if (! hasSong || songSeed != settings.seed || songPart != settings.part)
+        if (settings.style == rolling)
+        {
+            roll();
+            hasSong = false;
+        }
+        else if (! hasSong || songSeed != settings.seed || songPart != settings.part)
         {
             if (! hasSong || songSeed != settings.seed)
                 song = hooks::songOf (settings.seed);

@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Melody</title>
-<meta name="claude:search" content="A riff maker to play: Play, Dice for a new riff, Busy and Change sliders, key, scale, octave and tempo, over a picture of the notes. Dark page, one yellow.">
+<meta name="claude:search" content="A riff maker to play: Play, Dice for a new riff, two styles (Riffs and Rolling), Busy and Change sliders, key, scale, octave and tempo, over a picture of the notes. Dark page, one yellow.">
 <style>
 :root{color-scheme:dark;--ground:#19141f;--ink:#fbf7ff;--riff:#ffd84a;--fill:#8f6fd0}
 *{box-sizing:border-box;min-width:0}
@@ -30,6 +30,7 @@ input[type=number]{width:100%}
 <canvas id="see" role="img" aria-label="The notes of the riff over two bars"></canvas>
 <div class="line big"><button id="play" aria-pressed="false">Play</button><button id="dice">Dice</button></div>
 <div class="out"><span id="says" role="status">Stopped. Press Play to hear it.</span><div id="meter" role="img" aria-label="How loud the sound leaving the page is"><i></i></div></div>
+<div class="line" id="styles"><button data-style="0">Riffs</button><button data-style="1">Rolling</button></div>
 <div class="line" id="parts"><button data-part="0">Question</button><button data-part="1">Answer</button><button data-part="2">Both</button><button id="repeat" aria-pressed="true" style="margin-left:auto">Repeat</button></div>
 <div class="pair">
 <label><span>Busy <b id="busyIs"></b></span><input id="busy" type="range" min="0" max="1" step="0.01" value="0.5"></label>
@@ -49,14 +50,15 @@ input[type=number]{width:100%}
 {
 const $=id=>document.getElementById(id),names=['C','C#','D','Eb','E','F','F#','G','Ab','A','Bb','B'];
 $('key').innerHTML=names.map((n,i)=>`<option value="${i}"${i===9?' selected':''}>${n}`).join('');
-let lib=null,audio=null,gain=null,ear=null,level=0,since=0,part=0,repeat=true,on=false,failed='';
+let lib=null,audio=null,gain=null,ear=null,level=0,since=0,style=0,part=0,repeat=true,on=false,failed='';
 const random=()=>crypto.getRandomValues(new Uint32Array(1))[0],percent=id=>Math.round($(id).value*100)+'%';
 function send(){
   if(!lib)return;
   const seed=Math.min(1048575,Math.max(0,Math.round(+$('seed').value)||0));
-  lib.set(seed,part,+$('key').value,$('scale').selectedIndex,+$('octave').value,+$('busy').value,+$('change').value,repeat?1:0,+$('tempo').value);
+  lib.set(seed,style,part,+$('key').value,$('scale').selectedIndex,+$('octave').value,+$('busy').value,+$('change').value,repeat?1:0,+$('tempo').value);
   $('busyIs').textContent=percent('busy');$('changeIs').textContent=percent('change');$('tempoIs').textContent=$('tempo').value+' BPM';$('volumeIs').textContent=percent('volume');
   for(const b of document.querySelectorAll('[data-part]'))b.setAttribute('aria-pressed',+b.dataset.part===part);
+  for(const b of document.querySelectorAll('[data-style]'))b.setAttribute('aria-pressed',+b.dataset.style===style);
   $('repeat').setAttribute('aria-pressed',repeat);
   if(gain)gain.gain.setTargetAtTime(2.2*$('volume').value**2,audio.currentTime,.02);
 }
@@ -76,6 +78,7 @@ const show=()=>{$('play').setAttribute('aria-pressed',on);$('play').textContent=
 $('play').onclick=()=>{if(!on&&!start())return;on=!on;since=performance.now();lib.play(on?1:0);show()};
 $('dice').onclick=()=>{if(!lib)return;$('seed').value=lib.throwAgain();send()};
 $('repeat').onclick=()=>{repeat=!repeat;send()};
+$('styles').onclick=e=>{if(e.target.dataset.style){style=+e.target.dataset.style;send()}};
 $('parts').onclick=e=>{if(e.target.dataset.part){part=+e.target.dataset.part;send()}};
 for(const id of ['busy','change','tempo','volume','key','scale','octave','seed'])$(id).oninput=send;
 function draw(){
