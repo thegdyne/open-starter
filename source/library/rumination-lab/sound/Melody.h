@@ -110,7 +110,7 @@ public:
         if (isPlaying && ! begins && (next.bars != settings.bars || next.rest != settings.rest))
             carryOn (next.bars, next.rest);
         const auto isNew = next.seed != settings.seed;
-        made = made && ! isNew && next.style == settings.style && next.part == settings.part && next.scale == settings.scale && next.busy == settings.busy;
+        made = made && ! isNew && next.style == settings.style && next.part == settings.part && next.scale == settings.scale && std::abs (next.busy - settings.busy) <= 0.0;
         if (isNew || next.change <= 0.0)
             wander = {};
         settings = next;

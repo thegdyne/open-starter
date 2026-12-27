@@ -92,6 +92,7 @@ struct Rig
     std::vector<Heard> heard;
 };
 
+bool same (double a, double b) { return std::abs (a - b) <= 0.0; }
 bool isIn (int midi, int key, int scale)
 {
     const auto& steps = Scale::of (scale).steps;
@@ -129,10 +130,10 @@ TEST_CASE ("Melody: Busy at 0 is the riff, at 1 every eighth is taken, and more 
                 {
                     wrong += line.count != tune.count;
                     for (std::size_t i = 0; i < std::min (line.count, tune.count); ++i)
-                        wrong += line[i].beat * 2.0 != tune[i].beat || line[i].place != tune[i].place || line[i].force != tune[i].force || ! line[i].isOwn;
+                        wrong += ! same (line[i].beat * 2.0, tune[i].beat) || line[i].place != tune[i].place || ! same (line[i].force, tune[i].force) || ! line[i].isOwn;
                 }
                 for (const auto& was : last)
-                    wrong += std::none_of (line.begin(), line.end(), [&] (const auto& s) { return s.beat == was.beat && s.place == was.place && s.isOwn == was.isOwn; });
+                    wrong += std::none_of (line.begin(), line.end(), [&] (const auto& s) { return same (s.beat, was.beat) && s.place == was.place && s.isOwn == was.isOwn; });
                 for (std::size_t i = 1; i < line.count; ++i)
                     wrong += line[i].beat <= line[i - 1].beat;
                 for (std::size_t i = 2; i < line.count; ++i)
@@ -181,7 +182,7 @@ TEST_CASE ("Melody: Rolling is one shape on two chords, and makes the test riff"
                     melody.set ({ .seed = seed, .style = Melody::rolling, .part = part, .scale = scale, .busy = busy / 20.0 });
                     const auto line = melody.line();
                     for (const auto& was : last)
-                        wrong += std::none_of (line.begin(), line.end(), [&] (const auto& s) { return s.beat == was.beat && s.place == was.place; });
+                        wrong += std::none_of (line.begin(), line.end(), [&] (const auto& s) { return same (s.beat, was.beat) && s.place == was.place; });
                     for (std::size_t i = 1; i < line.count; ++i)
                         wrong += line[i].beat <= line[i - 1].beat;
                     last = line;
