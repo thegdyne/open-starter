@@ -5,6 +5,8 @@ The starter's releases: each heading is a tag, `starter-<version>`, on the merge
 
 ## Unreleased
 
+- Library: `Wash.h`, a reverb to play like an instrument: Dense goes from separate echoes to a wash, Regen from one repeat through a tail that
+  never fades to one that runs away and howls, Size bends the pitch as it glides, and Hold grabs what is there. `sketch/wash.html` is it to play.
 - Library: `Resonator.h`, a thing that rings when a sound or a note hits it: bars and bells, sympathetic strings, one string, FM, strings in
   chords and a string in a room, with 1 to 4 notes. Written from Emilie Gillet's published engine (MIT licence) and held to it sample for sample.
   `OneRate.h` runs it, or anything else made for 48 kHz, at any rate. `sketch/resonator.html` is it to play.

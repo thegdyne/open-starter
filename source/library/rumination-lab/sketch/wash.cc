@@ -1,6 +1,6 @@
-// The trial reverb for wash.html, compiled to WebAssembly by build-wash.sh, and three things to feed it.
-#include "wash.h"
+// The playable reverb (Wash.h) for wash.html, compiled to WebAssembly by build-wash.sh, and three things to feed it.
 #include "../sound/Limiter.h"
+#include "../sound/Wash.h"
 
 #define EXPORT(name) __attribute__ ((export_name (name)))
 
@@ -91,8 +91,6 @@ EXPORT ("knob") void knob (int which, double value)
         *all[which] = value;
     else if (which == 6)
         settings.tail = static_cast<int> (value);
-    else if (which == 7)
-        settings.smear = value > 0.5;
     else
         settings.hold = value > 0.5;
     wash.set (settings);

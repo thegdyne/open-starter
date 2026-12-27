@@ -1,9 +1,9 @@
 #pragma once
 
-#include "../sound/Frame.h"
-#include "../sound/Glide.h"
-#include "../sound/Random.h"
-#include "../sound/Wander.h"
+#include "Frame.h"
+#include "Glide.h"
+#include "Random.h"
+#include "Wander.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -11,21 +11,30 @@
 #include <numbers>
 #include <vector>
 
-// A trial, for wash.html: a reverb to play and not a room. "Wash" is a working name. It moves to ../sound/ once it sounds right.
+// A reverb to play like an instrument, and not a room: from separate echoes to a wash, from one repeat to a tail that never ends,
+// and past that into a howl. Reverb.h is for rooms. Played on sketch/wash.html.
 //
-// Eight delays feed each other through a mix that neither adds nor loses level (a Householder reflection, turned over so that
-// eight equal delays are one plain echo). With Dense down that is what they are. Dense then moves their lengths apart (Spread)
-// or smears each trip round (Smear). When nothing moves, every delay is a whole number of samples, so at 100% Regen a trip
-// round loses nothing and the tail really does stay.
-//
-//   Size   0 to 1: 30 ms to 1.5 s. It glides, no faster than an octave of bend
+//   Size   0 to 1: 30 ms to 1.5 s. It glides, bending the pitch by little more than an octave
 //   Dense  0 echoes, 1 wash
-//   Regen  0 one repeat, 0.5 is 100%. Above that it runs away: up to 250% a trip, into overload. Past 3 o'clock new sound
-//          knocks it down, and it roars back in the gaps
+//   Regen  0 one repeat, 0.5 is 100%: the tail stays. Above that it runs away, up to 250% a trip, into overload. Past 3 o'clock
+//          (0.83) new sound knocks it down, and it roars back in the gaps
 //   Tone   -1 takes the highs out on every trip, 1 the lows, 0 nothing
-//   Move   -1 random drift, 1 a smooth sine, 0 still
+//   Move   the delays move, so the tail bends in pitch: -1 at random, 1 in a smooth sine, 0 still. Further is more
 //   Mix    0 dry, 1 wet
+//   Tail   clean, dirty, or octave: some of it climbs an octave on every trip
 //   Hold   100% (or Regen, if that is more), and nothing new gets in
+//
+//   wash.prepare (rate, random.stream ("wash"));
+//   wash.set ({ .size = 0.5, .regen = 0.6 });      // as often as you like: everything glides
+//   out = wash.tick (in);
+//
+// Sockets: sound in and out. For movement, set it again with the movement added.
+// Running away it goes up to about 8 dB over full scale: put a Limiter after it.
+//
+// How it works. Eight delays feed each other through a mix that neither adds nor loses level (a Householder reflection, turned
+// over so that eight equal delays are one plain echo). With Dense down that is what they are. Dense smears each trip round, with
+// three allpasses in each. When nothing moves, every delay is a whole number of samples, so at 100% a trip round loses nothing.
+// Whatever takes level out of the loop does it to all eight alike: a part of the tail that missed it would outlast the rest.
 namespace rumination
 {
 class Wash
@@ -36,7 +45,7 @@ public:
     {
         double size = 0.5, dense = 0.6, regen = 0.35, tone = 0.0, move = 0.0, mix = 0.5;
         int tail = clean;
-        bool smear = true, hold = false;
+        bool hold = false;
     };
 
     static double secondsOf (double size) noexcept { return 0.03 * std::pow (50.0, std::clamp (size, 0.0, 1.0)); }
@@ -51,7 +60,7 @@ public:
         return regen <= 0.515 ? 1.0 : 1.0 + 1.5 * std::pow ((regen - 0.515) / 0.485, 1.6);
     }
 
-    void prepare (double newRate, Random random)
+    void prepare (double newRate, Random random = Random {})
     {
         rate = newRate;
         makeReader();
@@ -77,6 +86,7 @@ public:
             fade[i] = static_cast<float> (v * v);
         }
         clear();
+        turn = 0.0;
         fresh = true;
         count = 0;
     }
@@ -107,7 +117,6 @@ public:
         aim (tone, s.tone, -1.0, 1.0);
         aim (move, s.move, -1.0, 1.0);
         aim (mix, s.mix, 0.0, 1.0);
-        ways.to = s.smear ? 1.0 : 0.0;
         dirt.to = s.tail == dirty ? 1.0 : 0.0;
         climb.to = s.tail == octave ? 1.0 : 0.0;
         held.to = s.hold ? 1.0 : 0.0;
@@ -118,6 +127,8 @@ public:
 
     Frame tick (Frame in) noexcept
     {
+        if (reader.empty())
+            return in;   // not prepared
         if (count == 0)
             work();
         count = (count + 1) % tickSamples;
@@ -214,7 +225,7 @@ private:
     static constexpr std::size_t lines = 8, smears = 3, taps = 16, places = 512;
     static constexpr double ceiling = 0.36;   // of all eight together, squared: about 0.3 RMS out of each side
 
-    // The lengths Spread goes to, as parts of the longest, and long next to short on each side.
+    // With Dense up the eight lengths part a little, long next to short on each side, or a short Size would ring at one pitch.
     static constexpr std::array<double, lines> apart { 1.0, 0.607, 0.783, 0.449, 0.891, 0.531, 0.697, 0.373 };
     // The smears, as parts of the longest delay and at most so many seconds.
     static constexpr double parts[smears][lines] = { { 0.131, 0.113, 0.139, 0.121, 0.127, 0.109, 0.134, 0.118 },
@@ -373,7 +384,7 @@ private:
             flush (*v);
         if (fresh)
         {
-            for (auto* g : { &size, &dense, &regen, &tone, &move, &mix, &ways, &dirt, &climb, &held })
+            for (auto* g : { &size, &dense, &regen, &tone, &move, &mix, &dirt, &climb, &held })
                 g->jump();
             length = target;
             quick = glideOver (0.006, rate);
@@ -397,14 +408,11 @@ private:
             if (std::abs (g->now - g->to) < 1.0e-5)
                 g->jump();
         }
-        for (auto* g : { &dense, &ways })
-        {
-            // Slow enough that lengths moving apart bend and don't chirp.
-            g->now += std::clamp ((g->to - g->now) * ease (0.12), -ticks / rate, ticks / rate);
-            if (std::abs (g->now - g->to) < 1.0e-5)
-                g->jump();
-        }
-        // Size bends the pitch as tape does: an octave up at most on the way down, a fifth or so down on the way up.
+        // Slow enough that lengths moving apart bend and don't chirp.
+        dense.now += std::clamp ((dense.to - dense.now) * ease (0.12), -ticks / rate, ticks / rate);
+        if (std::abs (dense.now - dense.to) < 1.0e-5)
+            dense.jump();
+        // Size bends the pitch as tape does: little more than an octave up on the way down, a fifth or so down on the way up.
         length += std::clamp ((target - length) * ease (0.16), -1.0 * ticks, 0.4 * ticks);
         if (std::abs (length - target) < 0.4)
             length = target;
@@ -419,8 +427,7 @@ private:
         turn += (0.15 + 0.75 * far) * ticks / rate;
         turn -= std::floor (turn);
 
-        const auto spread = dense.now * (1.0 - ways.now);
-        blur = 0.72 * std::min (1.0, dense.now * 1.15) * ways.now;
+        blur = 0.72 * std::min (1.0, dense.now * 1.15);
         const auto feedback = feedbackOf (regen.now);
         const auto full = std::max (1.0, feedback);
         // Past 3 o'clock new sound goes in harder, up to twice, and so pushes the tail further down.
@@ -428,11 +435,11 @@ private:
         lift = 1.0 + std::clamp ((regen.now - 0.78) / 0.22, 0.0, 1.0);
         for (std::size_t i = 0; i < lines; ++i)
         {
-            const auto part = std::pow (apart[i], spread) * (1.0 + 0.09 * dense.now * ways.now * (apart[i] - 1.0));
+            const auto part = 1.0 + 0.09 * dense.now * (apart[i] - 1.0);
             auto rest = length * part;
             for (std::size_t k = 0; k < smears; ++k)
             {
-                const auto want = std::max (12.0, std::round (parts[k][i] * std::min (length, mostSeconds * rate) * std::pow (apart[i], spread)));
+                const auto want = std::max (12.0, std::round (parts[k][i] * std::min (length, mostSeconds * rate)));
                 rest -= want;
                 aimAt (smear[i][k].at, smear[i][k].step, want);
             }
@@ -492,7 +499,7 @@ private:
     std::array<double, lines> spot {}, spotStep {}, low {}, high {}, top {}, rough {}, warm {}, rumble {}, sub {}, sub2 {};
     std::array<double, lines> split {};
     std::array<Glide, lines> gain;
-    Glide size, dense, regen, tone, move, mix, ways, dirt, climb, held;
+    Glide size, dense, regen, tone, move, mix, dirt, climb, held;
     double length = 0.0, turn = 0.0, blur = 0.0, darker = 0.0, thinner = 0.0, lowStep = 1.0, highStep = 0.0;
     double quick = 0.0, slow = 0.0, attack = 0.0, release = 0.0, listen = 0.0, pushRelease = 0.0, warmStep = 0.0, rumbleStep = 0.0, steadyStep = 0.0, subStep = 0.0, settle = 0.0, roughStep = 0.0, climbStep = 0.0, floorStep = 0.0, joinStep = 0.0, splitStep = 0.0;
     double steady = 0.0, kept = 0.0, keep = 1.0, news = 0.0, quiet = 0.0;
