@@ -1,6 +1,6 @@
-==> open-starter 2690f75, 27 Dec 16:26
-Previous HEAD position was ff1e028 Melody: no compile warnings [skip ci]
-HEAD is now at 2690f75 OwnSong and LinkedSong: a clock with no DAW, and one shared with other apps [skip ci]
+==> open-starter 5b1ff69, 27 Dec 16:43
+Previous HEAD position was 2690f75 OwnSong and LinkedSong: a clock with no DAW, and one shared with other apps [skip ci]
+HEAD is now at 5b1ff69 Delay No More 3 page: the Start from buttons fit on any Mac, and no clipped text over the picture
 ==> Building the library's unit tests
 -- Version: 0.2.0
 -- CMake version: 4.5.1
@@ -27,34 +27,34 @@ HEAD is now at 2690f75 OwnSong and LinkedSong: a clock with no DAW, and one shar
 -- Generating done (0.2s)
 -- Build files have been written to: ~/src/open-starter-next-auto/Builds/local
 [0/2] Re-checking globbed directories...
-[1/4] Building CXX object CMakeFiles/Tests.dir/tests/OwnSong.cpp.o
+[1/4] Building CXX object CMakeFiles/Tests.dir/tests/DelayNoMore3.cpp.o
 [2/4] Building CXX object CMakeFiles/Tests.dir/source/PluginEditor.cpp.o
 [3/4] Linking CXX executable Tests
 ==> Unit tests
-Randomness seeded to: 1382892329
-LOAD Heat, Tape            1.38% of a core
-LOAD Heat, Tube            2.17% of a core
+Randomness seeded to: 3137685987
+LOAD Heat, Tape            1.41% of a core
+LOAD Heat, Tube            2.18% of a core
 LOAD Heat, Crunch          1.11% of a core
-LOAD Heat, Fuzz            1.15% of a core
-LOAD Fold                  1.16% of a core
+LOAD Heat, Fuzz            1.14% of a core
+LOAD Fold                  1.17% of a core
 LOAD Crush                 0.08% of a core
-LOAD Tape Echo             1.40% of a core
-LOAD Tape Echo, Spring     5.68% of a core
-LOAD Filter                1.88% of a core
-LOAD Dual Filter           5.17% of a core
+LOAD Tape Echo             1.39% of a core
+LOAD Tape Echo, Spring     5.58% of a core
+LOAD Filter                1.85% of a core
+LOAD Dual Filter           5.05% of a core
 LOAD Isolator              0.12% of a core
-LOAD Compressor            0.10% of a core
+LOAD Compressor            0.09% of a core
 LOAD Limiter               0.10% of a core
-LOAD Chorus, 4 voices      0.94% of a core
-LOAD Flanger, Tape         0.51% of a core
-LOAD Flanger, Jet          0.73% of a core
+LOAD Chorus, 4 voices      0.93% of a core
+LOAD Flanger, Tape         0.50% of a core
+LOAD Flanger, Jet          0.71% of a core
 LOAD Matrix Mixer          0.09% of a core
-Hiss     0.08% of a core
+Hiss     0.09% of a core
 Velvet   0.06% of a core
 Crackle  0.08% of a core
 Hum      0.05% of a core
 Chip     0.08% of a core
 ===============================================================================
-All tests passed (11634112 assertions in 284 test cases)
+All tests passed (11634161 assertions in 290 test cases)
 
-==> ALL PASSED: 2690f75 OwnSong and LinkedSong: a clock with no DAW, and one shared with other apps [skip ci]
+==> ALL PASSED: 5b1ff69 Delay No More 3 page: the Start from buttons fit on any Mac, and no clipped text over the picture
