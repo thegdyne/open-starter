@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="en">
+<!-- Six things that swing, slosh, orbit and snap, each playing along with the riff. A sketch to play, not a plugin. The movements are
+     systems.h, the sound systems-sound.h. -->
+<head>
+<meta charset="UTF-8">
+<title>Six moving things</title>
+<link rel="stylesheet" href="../page/lab.css">
+<link rel="stylesheet" href="sketch.css">
+<link rel="stylesheet" href="../vintage/vintage.css">
+<script src="../page/parts/strips.js"></script>
+<script src="../page/lab.js"></script>
+<script src="../vintage/strips.js"></script>
+<script src="../vintage/vintage.js"></script>
+<script src="sound.js"></script>
+<script src="lab-sketch.js"></script>
+<style>
+  body { padding-top: 40px; box-sizing: border-box; }   /* clear of the test sounds */
+  .panel { padding: 12px 40px 18px; gap: 12px; }
+  #input, .panel-header > :last-child { zoom: 1.2; }
+  .big { height: 640px; position: relative; }
+  .big canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; cursor: pointer; }
+  .pane { padding: 10px 18px 12px; gap: 0; }
+  .pane h2 { font-size: 21px; line-height: 24px; margin-left: 10px; text-align: left; }
+  .pane-row { gap: 4px; justify-content: space-evenly; margin-top: -8px; }
+  .panes { display: grid; grid-template-columns: 1fr 640px; gap: 12px; }
+  .ringed { position: relative; display: flex; flex-direction: column; align-items: center; width: 126px; padding-top: 19px; }
+  .ringed canvas { position: absolute; left: 0; top: 0; pointer-events: none; }
+  .ringed .v-ctrl { gap: 4px; }
+  .ringed output { font: 600 20px/22px "Barlow Semi Condensed", sans-serif; white-space: nowrap; font-variant-numeric: tabular-nums; color: #ffd9a0; }
+  .v-ctrl { font-size: 20px; line-height: 22px; letter-spacing: 0.02em; }
+  .v-marks span { font-size: 19px; line-height: 20px; }
+  .choices { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; }
+  .choices button { padding: 13px 4px; border: 0; border-radius: 6px; cursor: pointer; background: #1d1813; color: #f2ebd9; box-shadow: 0 0 0 2px #6b5c42; font: 700 25px/28px "Barlow Semi Condensed", sans-serif; letter-spacing: 0.02em; }
+  .choices button.chosen { background: #ffb53a; color: #1d1406; box-shadow: 0 0 0 2px #ffdc9a; }
+  .knobset { display: contents; }
+  .knobset[hidden] { display: none; }
+</style>
+</head>
+<body>
+
+<!-- ===== PANEL ===== -->
+<div class="panel" id="panel" style="width: 1880px;">
+  <div class="panel-header">
+    <div id="input"></div>
+    <div class="nameplate">Six moving things</div>
+    <div style="gap:28px;"><div id="ccs"></div><div id="fineButton"></div><div id="output"></div></div>
+  </div>
+  <div class="choices" id="choices"></div>
+  <div class="display big"><canvas id="view" width="3580" height="1258" title="Click it to push it"></canvas></div>
+  <div class="panes">
+    <section class="pane dark"><h2 id="named"></h2><div class="pane-row" id="own"></div></section>
+    <section class="pane brown"><h2>What it does to the sound</h2><div class="pane-row" id="does"></div></section>
+  </div>
+</div>
+
+<!-- ===== CONTROLS ===== -->
+<script>
+const CORNERS = ["Top left", "Top right", "Low left", "Low right"];
+const THINGS = [
+  { id: "wheel", name: "Waterwheel", four: ["Spin", "Left or right", "Up or down", "Shove"], knobs: [
+    ["Pour", "How fast the water comes in"], ["Leak", "How fast the buckets drain"], ["Tilt", "How upright the wheel is, so how hard the water turns it"], ["Friction", "How stiffly it turns"]] },
+  { id: "magnets", name: "Magnets", four: CORNERS, knobs: [
+    ["Magnets", "How strong they are"], ["Height", "How far above them it swings. Low is wild, high is smooth"], ["Flip", "Has the magnets slowly turn over, so they push it away instead of pulling"], ["Lively", "How fast it keeps itself going"]] },
+  { id: "tray", name: "Slosh tray", four: CORNERS, knobs: [
+    ["Thick", "From water to oil"], ["Fill", "How much is in it, so how far it tips the tray"], ["Springs", "How stiff the springs under the tray are"], ["Lively", "How hard it keeps itself going"]] },
+  { id: "bodies", name: "Three bodies", four: ["Big one", "Middle one", "Small one", "Close pass"], knobs: [
+    ["Gravity", "How hard they pull on each other"], ["Uneven", "At 0 they weigh the same. Turned up, one is heavy and one is light and gets thrown"], ["Edge", "How hard the ring is that keeps them in"], ["Lively", "How far apart they are flung"]] },
+  { id: "strip", name: "Steel strip", four: ["Left", "Middle", "Right", "Snap"], knobs: [
+    ["Squeeze", "How hard its ends are pushed together. Low, it only flexes. High, it bows and snaps across"], ["Stiff", "How stiff the steel is"], ["Ring", "How long it shivers after a snap"], ["Lively", "How hard it keeps itself going"]] },
+  { id: "wonky", name: "Wonky", four: CORNERS, knobs: [
+    ["Load", "How much of the bar's weight is at its heavy end"], ["Gravity", "How hard the heavy end falls"], ["Uneven", "How different the four elastics are"], ["Lively", "How fast it keeps itself going"]] }];
+const c = Lab.controls([
+  { id: "input_level", name: "Input", min: -24, max: 12, def: 0, unit: "dB", cc: 77 },
+  { id: "input_mute", name: "Mute", kind: "toggle", cc: 86, help: "Silences what comes in. It carries on" },
+  { id: "thing", name: "What moves", labels: THINGS.map(t => t.name), def: 0, cc: 81, help: "Which of the six is playing" },
+  ...THINGS.flatMap(t => t.knobs.map(([name, help], k) => ({ id: t.id + (k + 1), name, def: 0.5, unit: "%", help }))),
+  { id: "speed", name: "Speed", min: 0.05, max: 8, def: 0.6, unit: "Hz", cc: 25, skew: 0.35, help: "How fast it all goes" },
+  { id: "hits", name: "Hits push", def: 0.25, unit: "%", cc: 26, help: "How hard each note that comes in pushes it. At 0 only your clicks do" },
+  { id: "filter", name: "Filter", def: 0.7, unit: "%", cc: 27, help: "Folds the riff, sweeps a filter over it and leans it from side to side. At 0 the riff is as it came" },
+  { id: "harp", name: "Harp", def: 0.7, unit: "%", cc: 28, help: "Plucks a note whenever a movement has gone far enough, in time with the riff and in its key. Higher up the graph is a higher note" },
+  { id: "swell", name: "Swell", def: 0.5, unit: "%", cc: 41, help: "Four held notes, A E G and C, each as loud as its movement is high" },
+  { id: "echo", name: "Echo", def: 0.6, unit: "%", cc: 42, help: "Throws the riff and the harp into an echo as the third movement goes up" },
+  { id: "clicks", name: "Clicks", min: 0, max: 100000, def: 0 }, { id: "across", name: "Across", min: -2, max: 2, def: 0 }, { id: "upward", name: "Upward", min: -2, max: 2, def: 0 },   // for the sound
+  { id: "fine", name: "Fine", kind: "toggle", cc: 99, help: "While it is on, or Shift is held, knobs move in small steps" }
+]);
+</script>
+
+<!-- ===== WIRING ===== -->
+<script>
+Lab.look({ readable: "large", headers: "inline" });
+const at = id => document.getElementById(id), put = (id, part) => { at(id).append(part.el); return part; };
+put("input", Lab.input(c));
+put("fineButton", Lab.fineButton(c.fine));
+put("ccs", Lab.ccSwitch());
+const out = put("output", Lab.output());
+
+const turn = v => (-225 + 270 * v) * Math.PI / 180;
+function ring(k, x, y, r, { set, to = set, zero = 0, lit = "#ffd9a0", bed = "#0d0b08", wide = 7 }) {
+  const arc = (a, b, colour) => { k.strokeStyle = colour; k.lineWidth = wide; k.beginPath(); k.arc(x, y, r + wide / 2 + 1, turn(Math.min(a, b)), turn(Math.max(a, b))); k.stroke(); };
+  arc(0, 1, bed);
+  if (Math.abs(set - zero) > 0.002) arc(zero, set, lit);
+  if (Math.abs(to - set) > 0.004) arc(set, to, "#ff5a1e");
+  k.strokeStyle = "#fff6e0"; k.lineWidth = Math.max(4, r / 9); k.lineCap = "round"; k.beginPath();
+  k.moveTo(x + 0.45 * r * Math.cos(turn(set)), y + 0.45 * r * Math.sin(turn(set))); k.lineTo(x + 0.88 * r * Math.cos(turn(set)), y + 0.88 * r * Math.sin(turn(set))); k.stroke();
+  k.lineCap = "butt";
+}
+function ringed(row, id) {
+  const SIZE = 104, WIDE = 126, HIGH = 128, state = c[id], part = Vintage.knob(state, { size: SIZE, kind: "bar" }), box = document.createElement("div"), over = document.createElement("canvas"), value = document.createElement("output"), k = over.getContext("2d");
+  box.className = "ringed"; box.dataset.param = id;
+  over.width = 2 * WIDE; over.height = 2 * HIGH; over.style.width = WIDE + "px"; over.style.height = HIGH + "px";
+  box.append(part.el, over, value);
+  at(row).append(box);
+  const show = () => {
+    k.setTransform(2, 0, 0, 2, 0, 0); k.clearRect(0, 0, WIDE, HIGH);
+    ring(k, WIDE / 2, 19 + SIZE / 2, SIZE / 2, { set: state.getNormalisedValue() });
+    const v = state.getScaledValue();
+    value.textContent = id === "speed" ? (v < 1 ? `${(1 / v).toFixed(v < 0.1 ? 0 : 1)} s` : `${v.toFixed(1)} Hz`) : state.text();
+  };
+  state.valueChangedEvent.addListener(show);
+  show();
+}
+for (const t of THINGS) {
+  const box = document.createElement("div");
+  box.className = "knobset"; box.id = "set_" + t.id;
+  at("own").append(box);
+  t.knobs.forEach((_, k) => ringed("set_" + t.id, t.id + (k + 1)));
+}
+for (const id of ["speed", "hits"]) ringed("own", id);
+for (const id of ["filter", "harp", "swell", "echo"]) ringed("does", id);
+const thing = () => THINGS[c.thing.getScaledValue()];
+THINGS.forEach((t, k) => {
+  const button = document.createElement("button");
+  button.textContent = t.name; button.title = `Plays along with the ${t.name.toLowerCase()}`;
+  button.addEventListener("click", () => c.thing.setScaledValue(k));
+  at("choices").append(button);
+});
+function choose() {
+  THINGS.forEach((t, k) => { at("set_" + t.id).hidden = t !== thing(); at("choices").children[k].classList.toggle("chosen", t === thing()); });
+  at("named").textContent = thing().name;
+}
+c.thing.valueChangedEvent.addListener(() => { choose(); fresh(); });
+choose();
+document.querySelectorAll(".pane").forEach(pane => Vintage.screws(pane, { size: 15 }));
+// A click pushes it there, or away from there.
+const view = at("view"), g = view.getContext("2d"), HUES = ["#ff9a3c", "#5fd0ea", "#c5de8a", "#f0a3c4"], ROLES = ["sweeps the filter", "folds the riff", "throws the echo", "leans it left or right"];
+const X = 840, Y = 660, U = 430, HALF = 700, REACH = 440, LEFT = 1790, WIDTH = 1730, READINGS = 1500, TRAIL = 420, SIZES = [14, 7, 6, 10, 7, 7], NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
+const past = HUES.map(() => new Array(READINGS).fill(null)), trail = [], plucks = [];
+let now = new Array(14).fill(0), picture = [], before = null, flash = 0, begun = false, count = 0, pushedAt = null;
+const fresh = () => { past.forEach(list => list.fill(null)); trail.length = plucks.length = picture.length = 0; before = null; };   // another thing, another graph
+const spot = (x, y) => [X + x * U, Y - y * U];
+const disc = (x, y, r, colour, edge = "rgba(0,0,0,0.55)") => { g.fillStyle = colour; g.beginPath(); g.arc(x, y, Math.max(0, r), 0, 7); g.fill(); g.lineWidth = 5; g.strokeStyle = edge; g.stroke(); };
+const line = (points, colour, wide) => { g.strokeStyle = colour; g.lineWidth = wide; g.lineJoin = g.lineCap = "round"; g.beginPath(); points.forEach(p => g.lineTo(...p)); g.stroke(); };
+const shape = (points, colour) => { g.fillStyle = colour; g.beginPath(); points.forEach(p => g.lineTo(...p)); g.closePath(); g.fill(); };
+const say = (text, x, y, colour, size = 44, side = "center") => { g.fillStyle = colour; g.font = `600 ${size}px "Barlow Semi Condensed", sans-serif`; g.textAlign = side; g.fillText(text, x, y); };
+// Where something has been, fading behind it.
+function tail(where, colour, wide = 6) {
+  for (let i = 3; i < trail.length; i += 3) { g.globalAlpha = 0.55 * i / trail.length; g.strokeStyle = colour; g.lineWidth = wide; g.lineCap = "butt"; g.beginPath(); g.moveTo(...where(trail[i - 3])); g.lineTo(...where(trail[i])); g.stroke(); }
+  g.globalAlpha = 1;
+}
+const DRAW = {
+  wheel(p) {
+    const R = 0.86, pour = c.wheel1.getScaledValue(), many = p.length - 2;
+    const cup = i => { const a = p[0] + 2 * Math.PI * i / many; return [...spot(R * Math.sin(a), R * Math.cos(a) - 0.03), p[2 + i]]; };
+    const wide = (14 + 40 * pour) * Math.sqrt(p[1]);
+    g.fillStyle = "rgba(95,208,234,0.75)"; g.fillRect(X - wide / 2, 60, wide, Y - R * U - 60);
+    g.fillStyle = "#6b5c42"; g.fillRect(X - 70, 60, 140, 46);
+    g.lineWidth = 16; g.strokeStyle = "#6b5c42"; g.beginPath(); g.arc(X, Y, R * U, 0, 7); g.stroke();
+    for (let i = 0; i < many; i++) line([[X, Y], cup(i).slice(0, 2)], "rgba(138,122,92,0.55)", 6);
+    for (let i = 0; i < many; i++) {
+      const [x, y, full] = cup(i), h = 92, level = Math.min(1, full) * h;
+      g.fillStyle = "#17130e"; g.fillRect(x - 48, y - h / 2, 96, h);
+      g.fillStyle = "#4aa9c8"; g.fillRect(x - 48, y + h / 2 - level, 96, level);
+      line([[x - 50, y - h / 2], [x - 50, y + h / 2], [x + 50, y + h / 2], [x + 50, y - h / 2]], "#c9b27c", 8);
+      if (full > 0.12) { g.fillStyle = "rgba(95,208,234,0.5)"; g.fillRect(x - 4, y + h / 2 + 5, 8, 20 + 40 * c.wheel2.getScaledValue()); }
+    }
+    disc(X, Y, 34, "#8a5a34");
+    const turn = now[0], from = -Math.PI / 2, to = from + 2.4 * turn;
+    g.lineWidth = 18; g.lineCap = "butt"; g.strokeStyle = HUES[0]; g.beginPath(); g.arc(X, Y, 120, Math.min(from, to), Math.max(from, to)); g.stroke();
+    const [ax, ay] = [X + 120 * Math.cos(to), Y + 120 * Math.sin(to)], way = to + (turn > 0 ? Math.PI / 2 : -Math.PI / 2);
+    shape([[ax + 40 * Math.cos(way), ay + 40 * Math.sin(way)], [ax + 30 * Math.cos(way + 1.9), ay + 30 * Math.sin(way + 1.9)], [ax + 30 * Math.cos(way - 1.9), ay + 30 * Math.sin(way - 1.9)]], HUES[0]);
+  },
+  magnets(p) {
+    const s = 0.86, [x, y] = spot(s * p[0], s * p[1]);
+    [[-0.8, 0.8], [0.8, 0.8], [-0.8, -0.8], [0.8, -0.8]].forEach(([mx, my], i) => {
+      const [px, py] = spot(s * mx, s * my), near = Math.max(0, now[i]), pole = p[2 + i];
+      disc(px, py, 74 + 70 * near, `rgba(255,255,255,${0.04 + 0.12 * near})`, "transparent");
+      if (near > 0.05) { g.globalAlpha = near; line([[x, y], [px, py]], HUES[i], 6); g.globalAlpha = 1; }
+      disc(px, py, 66, HUES[i]); say(pole > 0 ? "pulls" : "pushes", px, py + 13, "#15110c", 38);
+    });
+    tail(q => spot(s * q[0], s * q[1]), "#e4cf9c");
+    line([[X, Y], [x, y]], "rgba(242,235,217,0.3)", 4); disc(X, Y, 9, "#8a7a5c");
+    disc(x, y, 38 + 14 * (1 - c.magnets2.getScaledValue()), "#e4cf9c");
+  },
+  tray(p) {
+    const at3 = (x, y, z) => [X + 420 * x + 150 * y, Y + 150 - 190 * y - 250 * z], floor = (x, y) => -0.42 * (p[4] * x + p[5] * y);
+    const ORDER = [[-1, 1, 0], [1, 1, 1], [1, -1, 3], [-1, -1, 2]], low = ORDER.map(([x, y]) => at3(x, y, floor(x, y))), top = ORDER.map(([x, y]) => at3(x, y, floor(x, y) + 1.15)), wet = ORDER.map(([x, y, i]) => at3(x, y, floor(x, y) + 0.44 * p[i]));
+    ORDER.forEach(([x, y], k) => { const [a, b] = low[k], end = at3(x, y, -0.8); const coil = []; for (let i = 0; i <= 10; i++) coil.push([a + (end[0] - a) * i / 10 + (i % 2 ? 16 : -16) * (i > 0 && i < 10), b + (end[1] - b) * i / 10]); line(coil, "#8a7a5c", 7); });
+    shape(low, "#2a231b"); shape([low[0], low[1], top[1], top[0]], "#3a3025"); shape([low[0], low[3], top[3], top[0]], "#332a20");
+    shape([low[3], low[2], wet[2], wet[3]], "rgba(58,140,175,0.92)"); shape([low[2], low[1], wet[1], wet[2]], "rgba(48,120,152,0.92)"); shape(wet, "rgba(110,205,232,0.9)");
+    line([...wet, wet[0]], "#c9f1fb", 5);
+    line([low[3], low[2], low[1]], "#c9b27c", 9); line([top[0], top[1], top[2], top[3], top[0]], "#c9b27c", 9); low.forEach((q, k) => line([q, top[k]], "#c9b27c", 9));
+    ORDER.forEach(([, , i], k) => disc(...wet[k], 24, HUES[i]));
+  },
+  bodies(p) {
+    g.lineWidth = 6 + 16 * c.bodies3.getScaledValue(); g.strokeStyle = "#6b5c42"; g.beginPath(); g.arc(X, Y, 0.98 * U, 0, 7); g.stroke();
+    disc(X, Y, 6, "#6b5c42");
+    for (let i = 0; i < 3; i++) tail(q => spot(q[3 * i], q[3 * i + 1]), HUES[i], 7);
+    for (let i = 0; i < 3; i++) for (let j = 0; j < i; j++) {
+      const a = spot(p[3 * i], p[3 * i + 1]), b = spot(p[3 * j], p[3 * j + 1]), near = 1 - Math.hypot(a[0] - b[0], a[1] - b[1]) / U / 0.6;
+      if (near > 0) { g.globalAlpha = near; line([a, b], HUES[3], 14 * near); g.globalAlpha = 1; }
+    }
+    for (let i = 0; i < 3; i++) disc(...spot(p[3 * i], p[3 * i + 1]), 44 * Math.cbrt(p[3 * i + 2]), HUES[i]);
+  },
+  strip(p) {
+    const squeeze = 60 * c.strip1.getScaledValue(), ends = [X - 1.42 * U + squeeze, X + 1.42 * U - squeeze], put = (k, v) => [ends[0] + (ends[1] - ends[0]) * k / 8, Y - 330 * v];
+    const bowed = nodes => {   // a smooth line through them, flat at the ends
+      const all = [0, ...nodes, 0], points = [];
+      for (let k = 0; k < 8; k++) for (let i = 0; i < 8; i++) {
+        const t = i / 8, a = all[k], b = all[k + 1], da = k ? (b - all[k - 1]) / 2 : 0, db = k < 7 ? (all[k + 2] - a) / 2 : 0;
+        points.push(put(k + t, (2 * t ** 3 - 3 * t * t + 1) * a + (t ** 3 - 2 * t * t + t) * da + (-2 * t ** 3 + 3 * t * t) * b + (t ** 3 - t * t) * db));
+      }
+      return [...points, put(8, 0)];
+    }, points = bowed(p);
+    line([put(0, 0), put(8, 0)], "rgba(242,235,217,0.18)", 3);
+    for (const back of [60, 40, 20]) { const old = trail.at(-back); if (old?.length === 7) { g.globalAlpha = 0.12; line(bowed(old), "#dfe5e8", 14); g.globalAlpha = 1; } }
+    line(points, "#4c5257", 34); line(points, "#dfe5e8", 20);
+    for (const [end, way] of [[ends[0], -1], [ends[1], 1]]) { g.fillStyle = "#6b5c42"; g.fillRect(end + (way < 0 ? -90 : 0), Y - 90, 90, 180); shape([[end + way * 170, Y - 34], [end + way * 170, Y + 34], [end + way * 100, Y]], "#ffb53a"); }
+    [1, 3, 5].forEach((k, i) => disc(...put(k + 1, p[k]), 32, HUES[i]));
+    const [mx, my] = put(4, p[3]), fast = now[3]; if (Math.abs(fast) > 0.08) { line([[mx, my], [mx, my - 260 * fast]], HUES[3], 14); shape([[mx - 26, my - 260 * fast], [mx + 26, my - 260 * fast], [mx, my - 260 * fast - 40 * Math.sign(fast)]], HUES[3]); }
+  },
+  wonky(p) {
+    const s = 0.36, hub = spot(s * p[0], s * p[1]), end = (along, q = p) => spot(s * (q[0] - along * Math.sin(q[2])), s * (q[1] + along * Math.cos(q[2])));
+    tail(q => end(1.5, q), "#e4cf9c", 5);
+    [[-2, 1.6], [2, 1.6], [-2, -1.6], [2, -1.6]].forEach(([px, py], i) => {
+      const a = spot(s * px, s * py), b = [hub[0] + Math.sign(px) * 34, hub[1] - Math.sign(py) * 34], long = Math.hypot(a[0] - b[0], a[1] - b[1]) / U / s;
+      g.strokeStyle = HUES[i]; g.lineCap = "round"; g.lineWidth = (8 + 18 * p[3 + i]) / Math.sqrt(Math.max(0.6, long)); g.beginPath(); g.moveTo(...a);
+      g.quadraticCurveTo((a[0] + b[0]) / 2, (a[1] + b[1]) / 2 + Math.max(0, 1.35 - long) * 230, ...b); g.stroke();
+      g.fillStyle = "#4a4031"; g.fillRect(a[0] - 40, a[1] - 40, 80, 80); disc(...a, 22, HUES[i]);
+    });
+    line([end(-0.8), end(1.5)], "#1c1711", 40); line([end(-0.8), end(1.5)], "#b9b2a2", 28);
+    disc(...end(1.5), 26 + 44 * c.wonky1.getScaledValue(), "#e4cf9c"); disc(...hub, 54, "#8a5a34"); disc(...hub, 14, "#f2ebd9");
+  }
+};
+function draw() {
+  g.fillStyle = "#11120e"; g.fillRect(0, 0, 3580, 1258);
+  const t = thing();
+  g.save(); g.beginPath(); g.rect(0, 0, 1700, 1258); g.clip();
+  if (picture.length) DRAW[t.id](picture);
+  if (flash > 0.02 && pushedAt) { g.lineWidth = 14 * flash; g.strokeStyle = `rgba(255,255,255,${flash})`; g.beginPath(); g.arc(...pushedAt, 30 + 90 * (1 - flash), 0, 7); g.stroke(); }
+  flash *= 0.88;
+  g.restore();
+  // the four movements, and each note where it was plucked
+  g.fillStyle = "rgba(242,235,217,0.16)"; g.fillRect(LEFT, HALF - REACH - 1, WIDTH, 2); g.fillRect(LEFT, HALF + REACH - 1, WIDTH, 2);
+  g.fillStyle = "rgba(242,235,217,0.4)"; g.fillRect(LEFT, HALF - 1, WIDTH, 2);
+  past.forEach((points, i) => line(points.map((v, k) => [LEFT + k * WIDTH / (READINGS - 1), HALF - v * REACH, v]).filter(p => p[2] !== null), HUES[i], 5));
+  const harp = c.harp.getScaledValue() > 0.005;
+  for (const n of plucks) { const x = LEFT + WIDTH * (1 - (count - n.when) / READINGS), y = HALF - n.level * REACH; if (harp && x > LEFT) { disc(x, y, 31, HUES[n.i]); say(n.note, x, y + 14, "#15110c", 40); } }
+  HUES.forEach((hue, i) => { const x = LEFT + (i % 2) * 880, y = 62 + 62 * (i >> 1); disc(x + 16, y - 14, 14, hue); say(t.four[i], x + 48, y, hue, 46, "left"); const wide = g.measureText(t.four[i]).width; say(ROLES[i], x + 64 + wide, y, "rgba(242,235,217,0.7)", 40, "left"); });
+  say(harp ? "Dots are notes the harp has plucked" : "The harp is at 0, so no notes are plucked", LEFT + WIDTH, 1220, "rgba(242,235,217,0.7)", 40, "right");
+  say(begun ? "Click it to push it" : "Click anywhere to start the riff", 40, 1220, "rgba(242,235,217,0.85)", 44, "left");
+}
+view.addEventListener("pointerdown", e => {
+  const box = view.getBoundingClientRect(), x = (e.clientX - box.left) / box.width * 3580, y = (e.clientY - box.top) / box.height * 1258;
+  if (x > 1700) return;
+  c.across.setScaledValue((x - X) / U); c.upward.setScaledValue((Y - y) / U); c.clicks.setScaledValue(c.clicks.getScaledValue() + 1);
+  pushedAt = [x, y]; flash = 1;
+});
+Lab.eachFrame(draw);
+Lab.fit(at("panel"), 24, 54);
+Lab.sketch(c, (shown, peak) => {
+  out.hit(peak.out);
+  if (!shown.at) return;
+  if (shown.at.at(-1)[13] !== SIZES[c.thing.getScaledValue()]) return;
+  now = shown.at.at(-1);
+  picture = now.slice(14);
+  for (const one of shown.at) {
+    if (one[13] !== SIZES[c.thing.getScaledValue()]) continue;   // from before it was changed
+    count++;
+    past.forEach((list, i) => list.push(one[i]));
+    trail.push(one.slice(14));
+    if (before) for (let i = 0; i < 4; i++) if (one[4 + i] !== before[4 + i]) plucks.push({ when: count, i, level: one[i], note: NAMES[Math.round(one[8 + i]) % 12] });
+    before = one;
+  }
+  past.forEach(list => list.splice(0, list.length - READINGS));
+  trail.splice(0, Math.max(0, trail.length - TRAIL));
+  while (plucks.length && plucks[0].when < count - READINGS) plucks.shift();
+}, { test: ["riff", "drums", "voice"] });
+window.addEventListener("pointerdown", e => {
+  begun = true;
+  if (!e.target.closest?.(".sketch-bar")) document.querySelector('[data-do="test-riff"]').click();
+}, { capture: true, once: true });
+</script>
+
+<!-- ===== SOUND ===== -->
+<script type="text/sound" id="sound">
+function setup(lab) { return { lab, all: lab.systems(), count: 0 }; }
+
+function process(s, c, input, output, n) {
+  const own = [1, 2, 3, 4].map(k => c[["wheel", "magnets", "tray", "bodies", "strip", "wonky"][c.thing] + k]);
+  const { left, right, at } = s.all.run(input, [c.thing, c.speed, ...own, c.hits, c.filter, c.harp, c.swell, c.echo, c.clicks, c.across, c.upward]);
+  output.left.set(left); output.right.set(right);
+  if (s.count++ % 2) s.lab.add("at", at);
+}
+</script>
+</body>
+</html>

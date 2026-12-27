@@ -45,6 +45,7 @@ scoped_lock (mutex&) -> scoped_lock<mutex>;
 #include "../sound/TapeEcho.h"
 #include "../sound/Window.h"
 #include "matrix-mixer.h"
+#include "systems-sound.h"
 #include "wonky.h"
 
 #define EXPORT(name) __attribute__ ((export_name (name)))
@@ -498,6 +499,27 @@ EXPORT ("mixer_run") void mixerRun (MixerSketch* b, int n)
     *v++ = static_cast<float> (b->envelopePlace());
     *v++ = static_cast<float> (b->followerHears());
     b->envelopePicture (v);
+}
+
+// systems-sound.h: which system, Speed, its four knobs, Hits, Filter, Harp, Swell, Echo, then how often it was clicked and where. Back: the
+// four movements, how many notes each has played, the last of them, the pushes, and its picture: how many numbers, then those.
+EXPORT ("systems_new") SystemsSketch* systemsNew (double rate) { auto* b = new SystemsSketch; b->prepare (rate); return b; }
+EXPORT ("systems_run") void systemsRun (SystemsSketch* b, int n)
+{
+    b->set ({ whole (0), value (1), { value (2), value (3), value (4), value (5) }, value (6), value (7), value (8), value (9), value (10), whole (11), value (12), value (13) });
+    run (*b, n);
+    for (std::size_t i = 0; i < 4; ++i)
+    {
+        values[i] = static_cast<float> (b->chosen().level (i));
+        values[4 + i] = static_cast<float> (b->plucked (i));
+        values[8 + i] = static_cast<float> (b->note (i));
+    }
+    values[12] = static_cast<float> (b->pushed());
+    std::array<double, System::most> picture {};
+    const auto many = b->chosen().picture (picture.data());
+    values[13] = static_cast<float> (many);
+    for (std::size_t i = 0; i < picture.size(); ++i)
+        values[14 + i] = static_cast<float> (picture[i]);
 }
 
 // wonky.h: Speed, the four tensions, Load, Gravity, Swing, Restless, how hard sounds hit, Depth, whether sounds hit at all, then how often it

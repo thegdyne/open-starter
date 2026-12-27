@@ -349,6 +349,19 @@ Lab.sketch = (() => {
         };
         return out;
       },
+      // sketch/systems-sound.h, for systems.html: settings in its order. out.at is the four movements, their notes, the pushes and the picture.
+      systems() {
+        const self = wasm.systems_new(sampleRate), out = pair();
+        out.run = (input, settings) => {
+          settings.forEach((x, i) => { at(5)[i] = number(x); });
+          at(0).set(input.left); at(1).set(input.right);
+          wasm.systems_run(self, 128);
+          out.left.set(at(2)); out.right.set(at(3));
+          out.at = [...at(5).subarray(0, 14 + at(5)[13])];
+          return out;
+        };
+        return out;
+      },
       // sketch/wonky.h, for wonky.html: settings in its order. out.at is the four elastics, which are slack, the hub, the bar and the knocks.
       wonky() {
         const self = wasm.wonky_new(sampleRate), out = pair();
