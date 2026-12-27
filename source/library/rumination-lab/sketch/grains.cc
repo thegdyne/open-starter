@@ -1,62 +1,27 @@
-// The original grain engine, unchanged, for grains.html: a page to play next to the module, before the library gets a part of its own.
-// The engine is Emilie Gillet's (MIT licence, https://github.com/pichenettes/eurorack, folder beads). build-grains.sh fetches it.
-// Only this file is ours: it turns knob positions into the engine's settings as beads.cc and cv_reader.h do on the module, and feeds it.
+// What grains.html plays: the library's Grains, with three sounds to feed it. The engine in it is Emilie Gillet's (../sound/grains).
+#include "../sound/Grains.h"
+
 #include <algorithm>
-#include <cassert>
+#include <array>
 #include <cmath>
 #include <cstdint>
-#include <cstring>
-#include <type_traits>
-
-// Lets this file look inside the engine, to draw what it holds. It changes nothing in there.
-#define private public
-#define protected public
-#include "beads/dsp/processor.h"
-#undef private
-#undef protected
-#include "stmlib/utils/random.h"
 
 namespace
 {
-constexpr int rate = 48000, blockSize = 12, mostFrames = 4096, longest = rate * 20;
+constexpr int rate = 48000, mostFrames = 4096, longest = rate * 20;
 enum Knob { density, timeBack, size, pitch, shape, timeRandom, sizeRandom, shapeRandom, pitchRandom, feedback, dryWet, reverb, knobs };
 enum Sound { voice, drone, riff, sounds };
 
-constexpr int bufferFrames = 192000, columns = 480, perColumn = bufferFrames / columns, mostGrains = 32;
-uint8_t memoryA[512 * 1024], memoryB[256 * 1024];
-uint16_t reverbMemory[32768];
-beads::Processor engine;
+using rumination::Grains;
+constexpr std::size_t columns = Grains::View::columns, mostGrains = 32;
+Grains cloud;
 float tapes[sounds][2][longest];
-int lengths[sounds], playing = -1, place = 0, held = blockSize;
-float fade = 0, knob[knobs], smooth[knobs];
+int lengths[sounds], playing = -1, place = 0;
+float fade = 0, knob[knobs];
 bool frozen = false, cloudHeard = true;
-float heard = 1, left[mostFrames], right[mostFrames], waiting[blockSize][2];
+float heard = 1, left[mostFrames], right[mostFrames];
 // The picture: the loudest of each column of the buffer, where recording has got to, then three numbers for each grain.
 float picture[columns + 1 + mostGrains * 3];
-int seen = 0;
-
-// cv_reader.h, LAW_DETUNE: the Pitch knob rests on 0, 1, 3, 4, 7, 12 and 24 semitones.
-float semitonesFor (float v)
-{
-    const float turn = 2.0f * v - 1.0f, sign = turn < 0.0f ? -1.0f : 1.0f, at = std::min (turn * sign * 6.0f, 6.0f);
-    const float steps[] = { 0, 1, 3, 4, 7, 12, 24, 24 };
-    const int i = int (at);
-    return stmlib::Crossfade (steps[i], steps[i + 1], stmlib::SmoothStep (std::max ((at - float (i) - 0.33333333f) * 1.5f, 0.0f))) * sign;
-}
-
-// cv_reader.h, LAW_ATTENUVERTER: the small knobs.
-float smallKnob (float v)
-{
-    const float x = v - 0.5f;
-    return (2.0f / 0.47f) * x * std::max (std::fabs (x) - 0.03f, 0.0f);
-}
-
-float aim (int k)
-{
-    if (k == pitch) return semitonesFor (knob[k]);
-    if (k >= timeRandom && k <= pitchRandom) return smallKnob (knob[k]);
-    return k >= feedback ? std::min (knob[k] * 1.005f, 1.0f) : knob[k]; // beads.cc: the last three reach the top just before the end.
- }
 
 // The module turns its input up until it peaks near 0.9, so that is where each sound is put.
 void level (int s)
@@ -140,88 +105,13 @@ void makeRiff()
     level (riff);
 }
 
-void block()
+// The page's knobs all go from 0 to 1, the small ones with their middle at a half.
+Grains::Settings settingsNow()
 {
-    beads::FloatFrame in[blockSize], out[blockSize];
-    bool freeze[blockSize];
-    for (int i = 0; i < blockSize; ++i)
-    {
-        in[i] = 0.0f;
-        freeze[i] = frozen;
-        if (playing >= 0 && lengths[playing] > 0)
-        {
-            fade = std::min (1.0f, fade + 1.0f / 480.0f);
-            in[i].l = tapes[playing][0][place] * fade;
-            in[i].r = tapes[playing][1][place] * fade;
-            place = (place + 1) % lengths[playing];
-        }
-    }
-    // The module's own smoothing of its knobs, at the same 4000 times a second.
-    for (int k = 0; k < knobs; ++k) smooth[k] += 0.05f * (aim (k) - smooth[k]);
-
-    beads::Parameters p;
-    p.time = { smooth[timeBack], smooth[timeRandom], 0.0f, false };
-    p.size = { smooth[size], smooth[sizeRandom], 0.0f, false };
-    p.shape = { smooth[shape], smooth[shapeRandom], 0.0f, false };
-    p.pitch = { smooth[pitch], smooth[pitchRandom], 0.0f, false };
-    p.monophonic_mode = false;
-    const beads::ModulatedParameter d { smooth[density], 0.0f };
-    const beads::Processor::MixParameters mix { smooth[feedback], smooth[dryWet], smooth[reverb], false };
-    engine.Process (beads::SEED_BUTTON_STATE_LOCKED, nullptr, freeze, d, p, mix, in, out, blockSize);
-    for (int i = 0; i < blockSize; ++i)
-    {
-        heard += 0.002f * ((cloudHeard ? 1.0f : 0.0f) - heard);
-        // Clipped where the module's output is.
-        out[i].l = std::clamp (out[i].l, -1.0f, 0.999999f);
-        out[i].r = std::clamp (out[i].r, -1.0f, 0.999999f);
-        waiting[i][0] = in[i].l + (out[i].l - in[i].l) * heard;
-        waiting[i][1] = in[i].r + (out[i].r - in[i].r) * heard;
-    }
-    held = 0;
-}
-
-float loudnessOf (const beads::DelayGrain& g)
-{
-    using Shape = beads::GrainEnvelope;
-    const auto& e = g.envelope_;
-    if (g.done()) return 0.0f;
-    float v = 1.0f;
-    if (e.stage_ != Shape::STAGE_SUSTAIN)
-    {
-        const float t = e.stage_ == Shape::STAGE_ATTACK ? e.phase_ : 1.0f - e.phase_;
-        const float base = e.stage_ == Shape::STAGE_ATTACK ? t : t * t * t * t;
-        v = base + (stmlib::SmoothStep (t) - base) * e.smoothness_;
-    }
-    return std::max (0.0f, v * std::max (0.0f, g.voice_stealing_envelope_.value_));
-}
-
-void lookInside()
-{
-    const auto& tape = engine.processor_digital_.stereo_delay_line_;
-    static_assert (std::remove_reference_t<decltype (tape)>::MAX_DELAY == bufferFrames);
-    // Recording runs down through the memory, so only what it has passed since last time has changed.
-    const int now = tape.write_ptr_, passed = (seen - now + bufferFrames) % bufferFrames;
-    for (int c = 0; c <= passed / perColumn + 1; ++c)
-    {
-        const int column = (now / perColumn + c) % columns;
-        float peak = 0;
-        for (int i = column * perColumn; i < (column + 1) * perColumn; i += 2)
-        {
-            const auto x = tape.Load (i);
-            peak = std::max (peak, std::max (std::fabs (x.l), std::fabs (x.r)));
-        }
-        picture[column] = peak;
-    }
-    seen = now;
-    picture[columns] = float (now) / bufferFrames;
-    for (int g = 0; g < mostGrains; ++g)
-    {
-        const auto& grain = engine.processor_digital_.granular_player_.grain_[g];
-        float* out = picture + columns + 1 + g * 3;
-        out[0] = float (grain.delay_) / 1024.0f / bufferFrames;
-        out[1] = loudnessOf (grain);
-        out[2] = float (grain.speed_) / 1024.0f;
-    }
+    const auto small = [] (float v) { return 2.0 * v - 1.0; };
+    return { .density = knob[density], .time = knob[timeBack], .size = knob[size], .shape = knob[shape], .pitch = knob[pitch],
+        .timeRandom = small (knob[timeRandom]), .sizeRandom = small (knob[sizeRandom]), .shapeRandom = small (knob[shapeRandom]),
+        .pitchRandom = small (knob[pitchRandom]), .feedback = knob[feedback], .mix = knob[dryWet], .reverb = knob[reverb], .frozen = frozen };
 }
 }
 
@@ -233,11 +123,8 @@ void lookInside()
 
 OUT (prepare) void prepare (uint32_t seed)
 {
-    uint8_t* memory[] = { memoryA, memoryA + 256 * 1024, memoryB };
-    stmlib::Random::Seed (seed);
-    engine.Init (memory, reverbMemory);
-    engine.Configure (beads::Processor::MEDIA_DIGITAL, false);
-    for (int k = 0; k < knobs; ++k) smooth[k] = aim (k);
+    cloud.set (settingsNow());
+    cloud.prepare (rate, rumination::Random (seed));
     makeDrone();
     makeRiff();
 }
@@ -258,7 +145,13 @@ OUT (taped) void taped (int frames)
 }
 OUT (look) float* look()
 {
-    lookInside();
+    const auto& view = cloud.look();
+    std::copy (view.loudest.begin(), view.loudest.end(), picture);
+    picture[columns] = view.head;
+    auto* to = picture + columns + 1;
+    for (const auto& g : view.grains)
+        for (const float x : { g.at, g.loudness, g.speed })
+            *to++ = x;
     return picture;
 }
 OUT (looks) int looks() { return sizeof (picture) / sizeof (float); }
@@ -266,10 +159,19 @@ OUT (lefts) float* lefts() { return left; }
 OUT (rights) float* rights() { return right; }
 OUT (render) void render (int n)
 {
+    cloud.set (settingsNow());
     for (int i = 0; i < n; ++i)
     {
-        if (held >= blockSize) block();
-        left[i] = waiting[held][0];
-        right[i] = waiting[held++][1];
+        rumination::Frame in;
+        if (playing >= 0 && lengths[playing] > 0)
+        {
+            fade = std::min (1.0f, fade + 1.0f / 480.0f);
+            in = { tapes[playing][0][place] * fade, tapes[playing][1][place] * fade };
+            place = (place + 1) % lengths[playing];
+        }
+        const auto out = cloud.tick (in);
+        heard += 0.002f * ((cloudHeard ? 1.0f : 0.0f) - heard);
+        left[i] = in.left + (out.left - in.left) * heard;
+        right[i] = in.right + (out.right - in.right) * heard;
     }
 }

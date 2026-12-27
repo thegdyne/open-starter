@@ -31,7 +31,7 @@ A panel must never take the processor from the music. On Linux nothing but the p
 
 ## Sound (`sound/`)
 
-Header-only C++, namespace `rumination`. Each has `prepare (sampleRate)` and can be used alone.
+Header-only C++ (`Grains` has a `.cpp` too), namespace `rumination`. Each has `prepare (sampleRate)` and can be used alone.
 
 | File | What it is |
 |---|---|
@@ -64,6 +64,7 @@ Header-only C++, namespace `rumination`. Each has `prepare (sampleRate)` and can
 | `Buffer.h` | Always recording up to 10 minutes, mono or stereo (16-bit); frozen, holds what it had and carries on recording. `clear()`, `peaks()` for a close-up drawn from the sound itself, and `saved()` / `restore()` so a frozen buffer comes back with its project |
 | `Window.h` | A window into a frozen `Buffer`, played in grains: Position, Size (of what lies from Position to the newest sound, or with `keepLength` of all that is recorded, so Position slides it), Pitch, Speed (-2 to 2, backwards below 0, gliding) apart from Pitch, and a transport. Every grain is lined up on the waveform (WSOLA), so a held chord stays pure at any speed and grain size, and each hit plays once, on time and sharp. Pitched up, grains are read through a filter so they don't alias. Grains on: Grain's length, Cloud, Shimmer and Width, all clean at 0. Slices: up to 32 equal parts, each one on or off. A loop of exactly its length |
 | `Deck.h` | The slice deck, whole: a `Buffer` worked like a tape deck, one `Window` cut into slices, its Gain, Level, Pan and FX Send, the slices' sends, a Space (`Reverb`), Balance and the ceiling, in time with the host. Hold Music's sound; see The slice deck below |
+| `Grains.h` | A grain cloud: always recording the last 4 seconds, and playing them back as up to 32 grains over the live sound. Density, Time, Size, Shape and Pitch, a Random for each of the last four, Feedback into the recording, Mix, a reverb last, and frozen. `look()` is the recording and every grain, to draw. Settings are knob positions. The engine is Emilie Gillet's own code, MIT licence, in `grains/`: leave it as it is. It has a `Grains.cpp`, which a plugin's build finds by itself and a sketch has to compile too. 12 samples late at 48 kHz, under 2 ms at other rates |
 | `Clock.h` | The host's time made safe to build on: following or free, the beat, bar, unit and tempo every few samples, and when it started, stopped or jumped. See Time below |
 | `OwnSong.h` | The song of an instrument that runs with no DAW: Play, a tempo and Tap, told to `Clock` as a DAW would tell it |
 | `LinkedSong.h` | `OwnSong`, in time with other apps on this machine or the same network, Bitwig too, by Ableton Link. Only with `PLUGIN_LINK` on |
@@ -139,6 +140,7 @@ each `tick`, and never has a clock or a tempo of its own. A volume, a tone or a 
 | `Looper`, `Freeze` | Sound | Sound | |
 | `Buffer` | Sound | What it recorded, for `Window` | |
 | `Window` | A `Buffer` | Sound | |
+| `Grains` | Sound, movement | Sound | |
 | `Deck` | Sound | Sound | Its own `Clock`, from the host |
 | `Capacitors` | Sound, a `Looper`'s heads | Sound, a push to `Lorenz` | |
 | **From one kind to another** | | | |

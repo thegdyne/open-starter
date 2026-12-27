@@ -76,7 +76,7 @@ let audio=null,gain=null,starting=null,post=()=>{},sound=-1,frozen=false,cloud=t
 
 // Runs in the audio thread where the browser allows it, on the page where it doesn't.
 const makeEngine=(bytes,seed,first,show)=>{
-  const lib=new WebAssembly.Instance(new WebAssembly.Module(bytes),{}).exports;lib._initialize?.();
+  const lib=new WebAssembly.Instance(new WebAssembly.Module(bytes),{wasi_snapshot_preview1:{fd_close:()=>0,fd_seek:()=>0,fd_write:()=>0}}).exports;lib._initialize?.();
   first.forEach((v,k)=>lib.set(k,v));lib.prepare(seed);let since=0;
   return{take(m){if(m.voice){const n=m.voice.length;for(const side of[0,1])new Float32Array(lib.memory.buffer,lib.tape(side),n).set(m.voice);lib.taped(n)}else lib[m.do](...m.with)},
     fill(l,r){lib.render(l.length);l.set(new Float32Array(lib.memory.buffer,lib.lefts(),l.length));r.set(new Float32Array(lib.memory.buffer,lib.rights(),l.length));

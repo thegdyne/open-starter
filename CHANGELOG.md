@@ -5,6 +5,9 @@ The starter's releases: each heading is a tag, `starter-<version>`, on the merge
 
 ## Unreleased
 
+- Library: `Grains.h`, a grain cloud: always recording the last 4 seconds, Freeze, and up to 32 grains over the live sound, with
+  Feedback and a reverb. Its engine is Emilie Gillet's own code, whole and unchanged in its sound (MIT licence, `sound/grains/`).
+  `sketch/grains.html` is it to play. It is the library's first part with a `.cpp`, which every plugin's build picks up by itself.
 - Library: `DelayNoMore3.h`, Sloth No More's three delays as a part of their own, wired as Nonlinearcircuits' Delay No More 3: each has its
   own way in and out, and feeds itself, the one before and the next. `sketch/delay-no-more-3.html` is it to play. Its Chip brings in
   `Pt2399.h`, a model of the delay chip itself, with its noise, a clock that drifts and faults. At 0 it is Sloth No More's sound.
