@@ -213,7 +213,7 @@ TEST_CASE ("Random: nothing in the library makes random numbers its own way", "[
     for (const auto& file : std::filesystem::directory_iterator (folder))
     {
         const auto name = file.path().filename().string();
-        if (settled.contains (name) || name == "Random.h")
+        if (! file.is_regular_file() || settled.contains (name) || name == "Random.h")
             continue;
         std::ifstream in (file.path());
         const std::string all { std::istreambuf_iterator<char> (in), {} };

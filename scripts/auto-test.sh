@@ -164,6 +164,18 @@ starter_round() {   # the commit
     say "ALL PASSED: $(git -C "$starter" log -1 --format='%h %s')"
 }
 
+exceptions() {   # a plugin's name: what its play tests say of the plugin itself (not saved, loudest), without the tests, which are its own round's
+    local at capsule
+    at="$HOME/src/$(printf '%s' "$1" | tr '[:upper:] ' '[:lower:]-')"
+    capsule=$(sed -n 's/^set(CAPSULE_DIR "${CMAKE_CURRENT_SOURCE_DIR}\/\(.*\)")$/\1/p' "$at/CMakeLists.txt" 2>/dev/null | head -n 1)
+    [ -n "$capsule" ] || return 0
+    find "$at/$capsule/playtests" -name '*.txt' -exec awk '
+        FNR == 1 { test = 0 }
+        { sub(/\r$/, ""); low = tolower($0) }
+        low ~ /^[ \t]*test / { test = 1 }
+        low ~ /^[ \t]*not saved / || (! test && low ~ /^[ \t]*loudest /)' {} + 2>/dev/null
+}
+
 host_round() {   # the commit
     local name status=0
     say "Building the test host"
@@ -176,7 +188,8 @@ host_round() {   # the commit
         [ "$name" != "$product" ] || continue
         [ -d "$HOME/Library/Audio/Plug-Ins/Components/$name.component" ] || { say "$name isn't installed"; continue; }
         say "Playing $name as installed"
-        played "$name" "$work.heard" </dev/null 2>&1 | tee -a "$log" | grep -E "^FAIL|^        [^n]|passed"
+        exceptions "$name" > "$work.exceptions.txt"
+        played "$name" "$work.heard" "$work.exceptions.txt" </dev/null 2>&1 | tee -a "$log" | grep -E "^FAIL|^        [^n]|passed"
     done < <(plugins)
     [ "$status" = 0 ] || { say "FAILED: a test of the test host's catches nothing"; return 1; }
     say "ALL PASSED: $(git -C "$host" log -1 --format='%h %s')"
