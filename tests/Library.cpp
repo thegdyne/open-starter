@@ -3618,6 +3618,13 @@ std::vector<float> chancesOf (std::size_t which, const rumination::Random* rando
         s.resonance1 = s.resonance2 = 1.0f;
         through (*part, s, 2.0, true);
     }
+    else if (which == 7)
+    {
+        const auto part = std::make_unique<Reverb>();
+        Reverb::Settings s;
+        s.type = 5;   // Spring
+        through (*part, s, 2.0);
+    }
     else if (which == 5)
     {
         const auto part = std::make_unique<Capacitors>();
@@ -3653,7 +3660,7 @@ TEST_CASE ("Library: two of the same effect move apart once each has its own ran
 {
     const rumination::Random random { 5u };
     const auto one = random.stream ("one"), two = random.stream ("two");
-    for (std::size_t which = 0; which < 7; ++which)
+    for (std::size_t which = 0; which < 8; ++which)
     {
         CAPTURE (which);
         const auto plain = chancesOf (which, nullptr), first = chancesOf (which, &one);
@@ -3669,4 +3676,29 @@ TEST_CASE ("Library: two of the same effect move apart once each has its own ran
         CHECK (most > 0.01f);
         CHECK (apart > 0.05f * most);
     }
+}
+
+TEST_CASE ("Library: a spring reverb keeps its own wobble when it is prepared after", "[library][random]")
+{
+    using rumination::Reverb;
+    const rumination::Random random { 5u };
+    std::array<std::unique_ptr<Reverb>, 2> springs { std::make_unique<Reverb>(), std::make_unique<Reverb>() };
+    Reverb::Settings settings;
+    settings.type = 5;
+    springs[0]->start (random);
+    for (auto& spring : springs)
+    {
+        spring->prepare (rate);
+        spring->set (settings);
+    }
+    springs[1]->start (random);
+    auto apart = 0.0f, most = 0.0f;
+    for (int i = 0; i < second; ++i)
+    {
+        const auto x = burstAt (i), a = springs[0]->tick ({ x, x }).left, b = springs[1]->tick ({ x, x }).left;
+        apart = std::max (apart, std::abs (a - b));
+        most = std::max (most, std::abs (a));
+    }
+    CHECK (most > 0.01f);
+    CHECK (apart < 1.0e-7f);
 }

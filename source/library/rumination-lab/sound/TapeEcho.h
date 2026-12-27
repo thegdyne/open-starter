@@ -44,7 +44,11 @@ public:
 
     // Its own random numbers (Random.h), so two of these never move alike. Call it whenever they should begin again.
     // Never called, it is as it always was: every one the same.
-    void start (Random from) noexcept { random = from.bits(); }
+    void start (Random from) noexcept
+    {
+        random = from.bits();
+        tank.start (from.stream ("spring"));
+    }
 
     void prepare (double newRate)
     {
