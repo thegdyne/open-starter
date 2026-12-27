@@ -31,7 +31,8 @@
   .pane .ctrl-label { font-size: 23px; }
   .reading { font: 600 23px/25px "Barlow Semi Condensed", sans-serif; font-variant-numeric: tabular-nums; color: #ffd9a0; white-space: nowrap; }
   .pane .pill-btn { height: 40px; font-size: 22px; padding: 0 18px; white-space: nowrap; }
-  .starts { gap: 8px; flex: 1; }
+  .starts { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; flex: 1; align-content: center; padding: 0 22px; }
+  .starts > *, .starts > * > *, .starts .pill-btn { width: 100%; box-sizing: border-box; } .starts .pill-btn { font-size: 22px; height: 40px; }
 </style>
 </head>
 <body>
@@ -51,7 +52,7 @@
   </div>
   <div class="all">
     <section class="pane dark"><h2>All three</h2><div class="pane-row" id="all"></div></section>
-    <section class="pane dark"><h2>Start from <span id="resets"></span></h2><div class="pane-row starts" id="starts"></div></section>
+    <section class="pane dark"><h2>Start from</h2><div class="pane-row starts" id="starts"></div></section>
   </div>
 </div>
 
@@ -131,7 +132,7 @@ function start(from) {
   if (from === "module") c.grit.setScaledValue(0);
 }
 for (const id of ["plain", "module", "sloth"]) { const part = put("starts", Lab.button(c[id])); part.el.title = c[id].help; c[id].valueChangedEvent.addListener(() => { if (c[id].getNormalisedValue() > 0.5) start(id); }); }
-at("resets").append(Lab.resets(c, [{ id: "still", knobs: MOVED, toZero: true }]).el);
+at("starts").append(Lab.resets(c, [{ id: "still", knobs: MOVED, toZero: true }]).el);
 
 // The picture: a box for each delay, over its own pane, and a line for everything that goes between them, as thick as it is loud.
 const g = at("view").getContext("2d"), W = 3572, H = 772, X = [596, 1786, 2976], TOP = 250, TALL = 260, HALF = 330;
@@ -145,7 +146,7 @@ function arrow(points, colour, amount, name, x, y) {
   g.beginPath(); points.slice(0, -1).forEach(p => g.lineTo(...p)); g.lineTo(ex - head * 0.8 * Math.cos(a), ey - head * 0.8 * Math.sin(a)); g.stroke();
   g.beginPath(); g.moveTo(ex, ey); for (const t of [2.6, -2.6]) g.lineTo(ex + head * Math.cos(a + t), ey + head * Math.sin(a + t)); g.fill();
   g.globalAlpha = on ? 1 : 0.6;
-  say(on ? `${name} ${Math.round(100 * amount)}%` : name, x, y, colour, 42);
+  if (name) say(on ? `${name} ${Math.round(100 * amount)}%` : name, x, y, colour, 42);
   g.globalAlpha = 1;
 }
 const clock = v => v === 0 ? "Clock stopped" : Math.abs(Math.log2(v)) > 0.03 ? "Clock lurching" : "";
