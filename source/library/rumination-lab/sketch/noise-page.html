@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Noise sources</title>
+<meta name="claude:search" content="Six noise sources to play and compare: hiss, crackle, hum, chip, wander and velvet. Each has a Play button, two sliders and a button that makes it move a tone instead. Dark page with a bright block of colour for each source.">
+<style>
+:root{color-scheme:dark;--bg:#19141f;--ink:#fbf7ff}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:18px/1.4 Outfit,"Avenir Next","Segoe UI",sans-serif;overflow-x:clip}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+header,main{max-width:1240px;margin:auto;padding:20px 16px}
+header{display:flex;flex-wrap:wrap;gap:12px 32px;align-items:center;justify-content:space-between}
+h1{font-size:40px;line-height:1.05;margin:0}h2{font-size:34px;line-height:1.05;margin:0}p{margin:0}
+main{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,350px),1fr));gap:16px;padding-top:4px;padding-bottom:40px}
+section{background:var(--c);color:#19141f;border-radius:14px;padding:18px;display:flex;flex-direction:column;gap:12px}
+section p{min-height:2.8em}
+canvas{width:100%;height:84px;background:#19141f;border-radius:8px;display:block}
+button{font-family:inherit;font-size:20px;font-weight:600;line-height:1;min-height:52px;border-radius:10px;border:3px solid #19141f;background:transparent;color:#19141f;cursor:pointer;padding:0 14px}
+button[aria-pressed=true]{background:#19141f;color:var(--c)}
+button:focus-visible,input:focus-visible{outline:4px solid #19141f;outline-offset:3px}header input:focus-visible{outline-color:#fbf7ff}
+.row{display:flex;gap:10px}.row button{flex:1}.spots button{min-height:44px;font-size:18px}
+label{display:grid;gap:2px;font-weight:600;font-size:20px}label span{display:flex;justify-content:space-between;gap:10px}label b{font-weight:500;text-align:end}
+input{width:100%;height:44px;margin:0;accent-color:#19141f;background:transparent}
+header label{grid-template-columns:auto 200px;align-items:center;gap:14px}header input{accent-color:#fbf7ff}
+#bad{color:#ffb3a7;max-width:1240px;margin:auto;padding:0 16px}
+</style></head><body>
+<header><h1>Noise sources</h1><label>Volume <input id="volume" type="range" min="0" max="1" step="0.01" value="0.75"></label></header>
+<p id="bad" role="status"></p>
+<main id="all"></main>
+<script>/*WASM*/</script>
+<script>
+{
+const per=n=>n<1?'1 every '+(1/n).toFixed(1).replace('.0','')+' seconds':n<10?n.toFixed(1)+' a second':Math.round(n<1000?n:Math.round(n/100)*100).toLocaleString('en-GB')+' a second';
+const amount=x=>Math.round(x*100)+'%';
+const colour=x=>x<.02?'Brown':x>.98?'White':Math.abs(x-.5)<.02?'Pink':x<.5?'Brown to pink':'Pink to white';
+// id is its place in noise-sources.cc.
+const parts=[
+{id:0,name:'Hiss',c:'#ff9ec4',says:'Soft rumble to bright white. Uneven makes it swell, then jump.',still:'Steady noise moves nothing. Turn Uneven up.',spots:[['Brown',0],['Pink',.5],['White',1]],knobs:[['Colour',.5,colour],['Uneven',0,amount]]},
+{id:1,name:'Crackle',c:'#ff8a3d',says:'One pop now and then, up to frying.',knobs:[['Density',.45,x=>lib?per(lib.means(1,x)):''],['Size',.4,amount]]},
+{id:2,name:'Hum',c:'#ffd84a',says:'Round mains hum to hard buzz.',spots:[['50 Hz',0],['60 Hz',1]],knobs:[null,['Buzz',.35,amount]]},
+{id:3,name:'Chip',c:'#6fd3ff',says:'A delay chip run too slow. Broken adds clunks, zipper, then stalls.',still:'It only moves things when it breaks. Turn Broken up.',knobs:[['Clock',.55,x=>lib?Math.round(lib.means(3,x)/10)*10+' Hz whine':''],['Broken',.3,amount]]},
+{id:5,name:'Velvet',c:'#c9a6ff',says:'Even ticks that melt into smooth noise. Wide is darker.',still:'Too many ticks to move anything. Turn Density down.',stuck:k=>k[0]>.45,knobs:[['Density',.75,x=>lib?per(lib.means(5,x)):''],['Wide',0,amount]]},
+{id:4,name:'Wander',c:'#8fe3b0',says:'No sound of its own. It drifts whatever you give it: here, a tone.',only:true,knobs:[['Speed',.45,amount],['Shake',.2,amount]]}];
+const $=i=>document.getElementById(i),state={};
+$('all').innerHTML=parts.map(p=>`<section style="--c:${p.c}"><h2>${p.name}</h2><p id="says${p.id}">${p.says}</p><canvas id="see${p.id}" role="img" aria-label="${p.name}, drawn as it plays"></canvas>
+<div class="row"><button id="play${p.id}" aria-pressed="false">Play</button>${p.only?'':`<button id="move${p.id}" aria-pressed="false">Move a tone</button>`}</div>
+${p.spots?`<div class="row spots">${p.spots.map(([n,v],i)=>`<button id="spot${p.id}-${i}" aria-pressed="false">${n}</button>`).join('')}</div>`:''}
+${p.knobs.map((k,i)=>k?`<label for="k${p.id}-${i}"><span>${k[0]}<b id="v${p.id}-${i}"></b></span><input id="k${p.id}-${i}" type="range" min="0" max="1" step="0.005" value="${k[1]}"></label>`:'').join('')}</section>`).join('');
+let lib=null,failed=false,resting=0,audio=null,gain=null;
+const trails={};
+const send=p=>lib&&lib.play(p.id,state[p.id].on||state[p.id].moves?1:0,state[p.id].moves||p.only?1:0);
+const says=p=>{const s=state[p.id];$('says'+p.id).textContent=p.still&&s.moves&&(p.stuck?p.stuck(s.k):s.k[1]<.02)?p.still:p.says};
+const knob=(p,i,v)=>{state[p.id].k[i]=v;says(p);if(lib)lib.knob(p.id,i,v);const show=$('v'+p.id+'-'+i);if(show)show.textContent=p.knobs[i][2](v);p.spots?.forEach(([,at],s)=>i===0&&$('spot'+p.id+'-'+s).setAttribute('aria-pressed',Math.abs(at-v)<.003))};
+function start(){
+  clearTimeout(resting);
+  if(audio){audio.resume();return true}
+  if(failed)return false;
+  if(!lib){$('bad').textContent='Still loading. Press again in a moment.';return false}
+  $('bad').textContent='';
+  audio=new (window.AudioContext||window.webkitAudioContext)();
+  parts.forEach(p=>state[p.id].k.forEach((v,i)=>lib.knob(p.id,i,v)));
+  lib.prepare(audio.sampleRate,crypto.getRandomValues(new Uint32Array(1))[0]);
+  const n=2048,node=audio.createScriptProcessor(n,0,2);gain=audio.createGain();
+  node.onaudioprocess=e=>{lib.render(n);const m=lib.memory.buffer;
+    e.outputBuffer.getChannelData(0).set(new Float32Array(m,lib.lefts(),n));e.outputBuffer.getChannelData(1).set(new Float32Array(m,lib.rights(),n));
+    for(const p of parts){const s=state[p.id];if(!s.on&&!s.moves)continue;const x=new Float32Array(m,lib.shown(p.id),n),t=trails[p.id]??=[];
+      for(let i=0;i<n;i+=128){let lo=1,hi=-1;for(let j=i;j<i+128;j++){if(x[j]<lo)lo=x[j];if(x[j]>hi)hi=x[j]}t.push([lo,hi])}
+      if(t.length>600)t.splice(0,t.length-600)}};
+  const stop=audio.createDynamicsCompressor();stop.threshold.value=-3;stop.knee.value=0;stop.ratio.value=20;stop.attack.value=.001;
+  node.connect(gain).connect(stop).connect(audio.destination);window.keepNode=node;loud();return true}
+// Nothing playing: the sound engine rests, once the last one has faded.
+const rest=()=>{clearTimeout(resting);if(audio&&!Object.values(state).some(s=>s.on||s.moves))resting=setTimeout(()=>audio.suspend(),400)};
+const loud=()=>gain&&gain.gain.setTargetAtTime(1.8*$('volume').value**2,audio.currentTime,.02);
+$('volume').oninput=loud;
+for(const p of parts){
+  const s=state[p.id]={on:false,moves:false,k:p.knobs.map(k=>k?k[1]:0)};
+  const show=()=>{$('play'+p.id).setAttribute('aria-pressed',s.on);$('play'+p.id).textContent=s.on?'Stop':'Play';if(!p.only){$('move'+p.id).setAttribute('aria-pressed',s.moves);$('move'+p.id).textContent=s.moves?'Stop':'Move a tone'}send(p);says(p);trails[p.id]=[];rest()};
+  $('play'+p.id).onclick=()=>{if(!start())return;s.on=!s.on;s.moves=false;show()};
+  if(!p.only)$('move'+p.id).onclick=()=>{if(!start())return;s.moves=!s.moves;s.on=false;show()};
+  p.knobs.forEach((k,i)=>{if(k)$('k'+p.id+'-'+i).oninput=e=>knob(p,i,+e.target.value);knob(p,i,s.k[i])});
+  p.spots?.forEach(([,v],i)=>$('spot'+p.id+'-'+i).onclick=()=>{const slider=$('k'+p.id+'-0');if(slider)slider.value=v;knob(p,0,v)});
+}
+const draw=()=>{for(const p of parts){const el=$('see'+p.id),busy=state[p.id].on||state[p.id].moves;if(!busy&&el.still===innerWidth)continue;el.still=busy?0:innerWidth;const w=el.clientWidth*devicePixelRatio|0,h=el.clientHeight*devicePixelRatio|0,s=state[p.id];
+  if(el.width!==w||el.height!==h){el.width=w;el.height=h}
+  const g=el.getContext('2d'),t=trails[p.id]??[],moves=s.moves||p.only,step=w/600,size=moves?.45:.85;
+  g.clearRect(0,0,w,h);g.fillStyle=p.c;
+  if(!s.on&&!s.moves){g.fillRect(0,h/2-1,w,2);continue}
+  t.forEach(([lo,hi],i)=>{const a=h/2-Math.min(.5,hi*size)*h,b=h/2-Math.max(-.5,lo*size)*h;g.fillRect(w-(t.length-i)*step,a-1,step+.5,Math.max(2,b-a+2))})}
+  requestAnimationFrame(draw)};draw();
+const bytes=Uint8Array.from(atob(window.NOISE),c=>c.charCodeAt(0));
+WebAssembly.instantiate(bytes,{}).then(r=>{lib=r.instance.exports;lib._initialize?.();for(const p of parts)state[p.id].k.forEach((v,i)=>knob(p,i,v))}).catch(e=>{failed=true;$('bad').textContent='The sound could not start in this browser: '+e.message});
+}
+</script></body></html>

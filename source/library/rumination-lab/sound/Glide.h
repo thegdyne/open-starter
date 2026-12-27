@@ -28,6 +28,13 @@ struct Glide
     void jump() noexcept { now = to; }
 };
 
+// Sends a glide to a new setting, kept in its range. A bad number from outside changes nothing, or it would stay for good.
+inline void aim (Glide& glide, double value, double lowest, double highest) noexcept
+{
+    if (isSane (value))
+        glide.to = std::clamp (value, lowest, highest);
+}
+
 // A control modulation has pushed past an end turns back, so one set at its end still moves, as in ForeHead Looper.
 inline double turnBack (double value, double lowest, double highest) noexcept
 {
