@@ -4,6 +4,8 @@
 #include "Drive.h"
 #include "Frame.h"
 #include "Glide.h"
+#include "Pt2399.h"
+#include "Random.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -25,7 +27,10 @@ namespace rumination
 // They are plain gains, 1 being as loud as it came out. All at 0, as it starts, it is three delays that know nothing of each
 // other. A ring whose gains multiply to over 1 howls by itself, safely: what goes into a delay can't pass 1.
 //
-// It gives only the repeats, never the sound that went in, and levels and pans are up to whoever loads it. Anything may be
+// Chip brings in the PT2399 itself (Pt2399.h): its noise, which grows with the delay time, a clock that drifts, and faults. At 0, as
+// it starts, there is none of it, and the sound is Sloth No More's.
+//
+// Sockets: three sounds in, three out. It gives only the repeats, never the sound that went in, and levels and pans are up to whoever loads it. Anything may be
 // moved: call set() every tickSamples. A change of time glides, bending what is in the delay.
 class DelayNoMore3
 {
@@ -39,6 +44,8 @@ public:
         Three ms { 240.0, 360.0, 540.0 };
         Three feedback {}, back {}, pass {};   // 0 to 2
         double grit = 0.25;                    // 0 to 1, for all three
+        double chip = 0.0;                     // 0 to 1: from Sloth No More's delays to the chip's
+        Pt2399Loose::Settings loose;           // how the chip drifts, hisses and goes wrong. Nothing with chip at 0
     };
 
     // The module's links, worked out from its resistors: into 1 is about half as strong as into 2 and 3. Together they come
@@ -77,23 +84,32 @@ public:
         for (auto& drive : drives)
             drive.prepare (rate);
         makeUp.jump();
+        chip.jump();
+        chipDull = 1.0 - std::exp (-2.0 * std::numbers::pi * 16000.0 / rate);
+        awake = false;
         for (auto& stage : stages)
         {
+            stage.real.prepare (rate);
             stage.breakup.jump();
             for (auto* glide : { &stage.time, &stage.feedback, &stage.back, &stage.pass })
                 glide->jump();
         }
     }
 
+    // The chips' own random numbers (Random.h), so two of these never drift alike. Before prepare.
+    void start (const Random& from) noexcept { random = from; }
+
     void set (const Settings& s) noexcept
     {
         settings = s;
+        aim (chip, s.chip, 0.0, 1.0);
+        loose.set (s.loose);
         const auto grit = std::clamp (s.grit, 0.0, 1.0);
         const auto push = 1.0 + grit * grit * 14.0;
         for (auto& drive : drives)
             drive.set ({ static_cast<float> (20.0 * std::log10 (push)) });
         makeUp.to = std::pow (push, -0.6);
-        chip = std::min (1.0, 48000.0 * (1.0 - 0.86 * grit) / rate);
+        clocked = std::min (1.0, 48000.0 * (1.0 - 0.86 * grit) / rate);
         rough = std::clamp (grit * 1.5 - 0.15, 0.0, 1.0);
         const auto brightest = 10500.0 * std::pow (0.2, grit);
 
@@ -132,10 +148,17 @@ public:
             const auto &own = stages[k], &before = stages[(k + 2) % count], &after = stages[(k + 1) % count];
             into[k] = driven[k] + own.out * own.feedback.now + before.out * before.pass.now + after.out * after.back.now;
         }
+        const auto real = chip.tick (quick);
+        wake (real > 1.0e-5);
+        if (awake)
+            loose.tick();
+
         Three out;
         for (std::size_t k = 0; k < count; ++k)
         {
             out[k] = run (stages[k], into[k]);
+            if (awake)
+                stages[k].out = out[k] += (realOut (k, into[k]) - out[k]) * real;
             stages[k].loud = std::max (stages[k].loud * quieter, std::abs (out[k]));
         }
         return out;
@@ -145,6 +168,9 @@ public:
     double ms (std::size_t k) const noexcept { return stages[k].time.now / rate * 1000.0; }
     double loud (std::size_t k) const noexcept { return stages[k].loud; }
 
+    // And how fast its chip's clock runs just now: 1 is as it should, 0 is stopped.
+    double pace (std::size_t k) const noexcept { return awake ? loose.pace[k] : 1.0; }
+
 private:
     struct Stage
     {
@@ -152,8 +178,42 @@ private:
         std::size_t at = 0;
         Breakup breakup;
         Glide time, feedback, back, pass;   // time in samples
-        double dull = 1.0, phase = 0.0, held = 0.0, low = 0.0, lastLow = 0.0, out = 0.0, loud = 0.0;
+        double dull = 1.0, phase = 0.0, held = 0.0, low = 0.0, lastLow = 0.0, own = 0.0, out = 0.0, loud = 0.0;
+        Pt2399 real;
+        double realLow = 0.0, realLast = 0.0, realOwn = 0.0;
     };
+
+    // With Chip at 0 the chips don't run. They start empty, so nothing old comes out of them.
+    void wake (bool now) noexcept
+    {
+        if (now == awake)
+            return;
+        awake = now;
+        if (! now)
+            return;
+        loose.prepare (rate, random);
+        for (auto& stage : stages)
+        {
+            stage.real.clear();
+            stage.realLow = stage.realLast = stage.realOwn = 0.0;
+        }
+    }
+
+    // The same thing going in, through the chip: then its hiss, the little filter after it, and a DC blocker.
+    double realOut (std::size_t k, double in) noexcept
+    {
+        auto& stage = stages[k];
+        const auto volts = stage.real.tick (Pt2399::full * std::tanh (in), stage.time.now / rate, loose.pace[k], [&] { return loose.comparator (k); });
+        stage.realLow += (volts / Pt2399::full + loose.hiss[k] - stage.realLow) * chipDull;
+        stage.realOwn = stage.realLow - stage.realLast + blocker * stage.realOwn;
+        stage.realLast = stage.realLow;
+        if (! isSane (stage.realOwn))
+        {
+            stage.real.clear();
+            stage.realOwn = stage.realLow = stage.realLast = 0.0;
+        }
+        return stage.realOwn;
+    }
 
     double run (Stage& stage, double in) const noexcept
     {
@@ -162,21 +222,21 @@ private:
         stage.at = stage.at + 1 < stage.line.size() ? stage.at + 1 : 0;
 
         // The chip: a sample and hold, then the low-pass and a DC blocker.
-        stage.phase += chip;
+        stage.phase += clocked;
         if (stage.phase >= 1.0)
         {
             stage.phase -= 1.0;
             stage.held = late;
         }
         stage.low += (late + (stage.held - late) * rough - stage.low) * stage.dull;
-        stage.out = stage.low - stage.lastLow + blocker * stage.out;
+        stage.own = stage.low - stage.lastLow + blocker * stage.own;
         stage.lastLow = stage.low;
-        if (! isSane (stage.out))
+        if (! isSane (stage.own))
         {
-            stage.out = stage.low = stage.lastLow = stage.held = 0.0;
+            stage.own = stage.low = stage.lastLow = stage.held = 0.0;
             stage.breakup.clear();
         }
-        return stage.out;
+        return stage.out = stage.own;
     }
 
     // This many samples back, between samples (Hermite).
@@ -196,7 +256,11 @@ private:
 
     Settings settings;
     double rate = 48000.0, quick = 0.001, slow = 0.0002, blocker = 0.997, quieter = 0.9999;
-    double chip = 1.0, rough = 0.0;
+    double clocked = 1.0, rough = 0.0, chipDull = 1.0;
+    bool awake = false;
+    Random random { 2399 };
+    Pt2399Loose loose;
+    Glide chip;
     std::array<Drive, 2> drives;   // each takes two: 1 and 2, then 3
     Glide makeUp;
     std::array<Stage, count> stages;

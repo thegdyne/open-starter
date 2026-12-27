@@ -69,7 +69,7 @@ EXPORT ("prepare") void prepare (double newRate, unsigned seed, int which)
     steady.prepare (rate);
     moving.prepare (rate);
     // The same seed for both, so they differ only by what the knobs do.
-    none.set ({});
+    none.set ({ 0.0, 0.7, -69.2, 0.0 });   // the first model
     none.prepare (rate, random);
     some.prepare (rate, random);
     DelayNoMore3::Settings s;

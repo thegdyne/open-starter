@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en">
-<!-- Three delays in a ring, wired as Delay No More 3 by Andrew Fitch of Nonlinearcircuits. A sketch to play, not a plugin. The delays are
+<!-- Three delays in a ring, wired as Delay No More 3 by Andrew Fitch of Nonlinearcircuits. A sketch to play, not a plugin. It opens with Chip at 100%; the library part starts at 0. The delays are
      ../sound/DelayNoMore3.h, and what this page adds to them is delay-no-more-3.h. -->
 <head>
 <meta charset="UTF-8">
@@ -24,14 +24,14 @@
   .pane h2 { font-size: 24px; line-height: 28px; margin: 0 14px; text-align: left; display: flex; align-items: center; justify-content: space-between; }
   .pane-row { gap: 4px; justify-content: space-evenly; flex: none; }
   .three { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; }
-  .all { display: grid; grid-template-columns: 1fr 850px; gap: 12px; }
+  .all { display: grid; grid-template-columns: 1fr 740px; gap: 12px; }
   .pane .ctrl-main { width: 118px !important; }
   .pane .att-wrap { width: 58px; margin: 0 0 40px; }
   .pane .att-num { font-size: 23px; }
   .pane .ctrl-label { font-size: 23px; }
   .reading { font: 600 23px/25px "Barlow Semi Condensed", sans-serif; font-variant-numeric: tabular-nums; color: #ffd9a0; white-space: nowrap; }
   .pane .pill-btn { height: 40px; font-size: 22px; padding: 0 18px; white-space: nowrap; }
-  .starts { gap: 14px; flex: 1; }
+  .starts { gap: 8px; flex: 1; }
 </style>
 </head>
 <body>
@@ -63,19 +63,21 @@ const c = Lab.controls(Lab.withMods([
   { id: "input_level", name: "Input", min: -24, max: 12, def: 0, unit: "dB", cc: 77 },
   { id: "input_mute", name: "Mute", kind: "toggle", cc: 86, help: "Silences what comes in. The delays carry on" },
   ...each((k, i) => [
-    { id: `delay_${k}`, name: "Delay", min: 20, max: 2600, def: MS[i], unit: "ms", skew: 0.4, cc: 21 + i, help: "How long before it comes back. Past 1200 ms it starts to break up, and by 2600 it is in pieces" },
+    { id: `delay_${k}`, name: "Delay", min: 20, max: 2600, def: MS[i], unit: "ms", skew: 0.4, cc: 21 + i, help: "How long before it comes back. Past 1200 ms it starts to break up, and by 2600 it is in pieces. With Chip up it gets dirtier all the way instead" },
     { id: `feedback_${k}`, name: "Feedback", min: 0, max: 1.2, def: 0, unit: "%", cc: 24 + i, help: `How much of delay ${k} goes back into itself. Past 100% it builds up and howls` },
     { id: `back_${k}`, name: "FB-1", min: 0, max: 1.2, def: 0, unit: "%", cc: 41 + i, help: `How much of delay ${k} goes back into the one before it, delay ${BEFORE[i]}` },
     { id: `pass_${k}`, name: "Pass On", min: 0, max: 1, def: 0, unit: "%", cc: 44 + i, help: `How much of delay ${k} goes on into delay ${NEXT[i]}. The module has no knob for this: it is always at 100%, unless a cable in its second row breaks it` },
     { id: `out_${k}`, name: "Out", min: 0, max: 1, def: 0.8, unit: "%", cc: 51 + i, help: `How loud delay ${k} is in what you hear. It changes nothing in the ring` },
     { id: `in_${k}`, name: `Input into ${k}`, kind: "toggle", def: true, cc: 101 + i, help: `Whether delay ${k} hears the input` }
   ]),
-  { id: "grit", name: "Grit", def: 0.25, unit: "%", cc: 27, help: "Drives what goes in, then makes the delays duller and rougher" },
+  { id: "grit", name: "Grit", def: 0.25, unit: "%", cc: 27, help: "Drives what goes in, then makes the delays duller and rougher. With Chip at 100% it only drives" },
+  { id: "chip", name: "Chip", def: 1, unit: "%", cc: 54, help: "0% is Sloth No More's delays. 100% is the real delay chip: its noise, which grows with the delay time, and a clock that drifts" },
+  { id: "faults", name: "Faults", def: 0, unit: "%", cc: 55, help: "How badly the chips' clocks go wrong. They lurch, and past 50% they stop dead now and then. Nothing with Chip at 0%" },
   { id: "width", name: "Width", def: 0.7, unit: "%", cc: 28, help: "Spreads them out: 1 to the left, 2 in the middle, 3 to the right" },
   { id: "mix", name: "Mix", def: 0.5, unit: "%", cc: 47, help: "0% is only the input, 50% is both, 100% is only the delays" },
-  { id: "drift", name: "Drift Speed", min: 0.02, max: 4, def: 0.4, skew: 0.4, unit: "", cc: 48, help: "How fast the movement is that the small knobs use. With those at 0, it does nothing" },
+  { id: "drift", name: "Move Speed", min: 0.02, max: 4, def: 0.4, skew: 0.4, unit: "", cc: 48, help: "How fast the movement is that the small knobs use. With those at 0, it does nothing" },
   { id: "plain", name: "Three plain delays", kind: "trigger", cc: 91, help: "Nothing goes between them, and nothing goes round" },
-  { id: "module", name: "As the module", kind: "trigger", cc: 92, help: "Wired as the real one with nothing in its second row: Pass On at full, and the input into delay 1. It howls by itself, building over about ten seconds, so Out opens at 35%" },
+  { id: "module", name: "As the module", kind: "trigger", cc: 92, help: "Wired as the real one with nothing in its second row: Pass On at full, and the input into delay 1. It howls by itself after about four seconds, so Out opens at 35%" },
   { id: "sloth", name: "As Sloth No More", kind: "trigger", cc: 93, help: "Its settings as it opens, sample for sample the same delays" },
   { id: "still", name: "Small knobs to 0", kind: "trigger", cc: 94, help: "Nothing moves by itself any more" },
   { id: "fine", name: "Fine", kind: "toggle", cc: 99, help: "While it is on, or Shift is held, knobs move in small steps" }
@@ -97,8 +99,9 @@ function knob(row, id, colour) {
   const state = c[id], part = put(row, Lab.knob(state, { colour, mark: "#ffffff" })), value = document.createElement("output");
   value.className = "reading";
   part.el.querySelector(".ctrl-main").append(value);
-  const say = () => { const v = state.getScaledValue(); value.textContent = id.startsWith("delay") ? `${Math.round(v)} ms` : id === "drift" ? v.toFixed(2) : `${Math.round(100 * v)}%`; };
+  const say = () => { const v = state.getScaledValue(); value.textContent = id.startsWith("delay") ? `${Math.round(v)} ms` : id === "drift" ? v.toFixed(2) : id === "faults" && v > 0 && c.chip.getScaledValue() < 0.005 ? "Needs Chip" : `${Math.round(100 * v)}%`; };
   state.valueChangedEvent.addListener(say);
+  if (id === "faults") c.chip.valueChangedEvent.addListener(say);
   say();
 }
 each(k => {
@@ -107,12 +110,12 @@ each(k => {
   knob(`low${k}`, `feedback_${k}`, SELF); knob(`low${k}`, `back_${k}`, BACK); knob(`low${k}`, `pass_${k}`, PASS);
   return [];
 });
-["grit", "width", "mix", "drift"].forEach(id => knob("all", id, CREAM));
+["grit", "chip", "faults", "width", "mix", "drift"].forEach(id => knob("all", id, CREAM));
 Lab.look({ knob: null, knobSize: undefined, amountSize: undefined });
 document.querySelectorAll(".pane").forEach(pane => Vintage.screws(pane, { size: 15 }));
 
 // What Start from sets. Pass On is a part of the module's own link: 1.94 into 2 and into 3, 0.99 into 1 (DelayNoMore3::wiredPass).
-const WIRED = [1.94, 1.94, 0.99], MOVED = each(k => ["delay", "feedback", "back", "pass", "out"].map(id => `${id}_${k}_mod`)).concat("grit_mod");
+const WIRED = [1.94, 1.94, 0.99], MOVED = each(k => ["delay", "feedback", "back", "pass", "out"].map(id => `${id}_${k}_mod`)).concat("grit_mod", "chip_mod", "faults_mod");
 function start(from) {
   const own = 0.5 * 1.04 * 0.7, along = 0.5 * 1.04 * 0.3;   // Sloth No More's Feedback at 50% and Cross at 30%
   MOVED.forEach(id => c[id].setScaledValue(0));
@@ -123,14 +126,16 @@ function start(from) {
     c[`in_${k}`].setNormalisedValue(from === "module" && k > 1 ? 0 : 1);
     return [];
   });
-  ["grit", "width"].forEach(id => c[id].reset());
+  ["grit", "width", "faults"].forEach(id => c[id].reset());
+  c.chip.setScaledValue(from === "sloth" ? 0 : 1);
+  if (from === "module") c.grit.setScaledValue(0);
 }
 for (const id of ["plain", "module", "sloth"]) { const part = put("starts", Lab.button(c[id])); part.el.title = c[id].help; c[id].valueChangedEvent.addListener(() => { if (c[id].getNormalisedValue() > 0.5) start(id); }); }
 at("resets").append(Lab.resets(c, [{ id: "still", knobs: MOVED, toZero: true }]).el);
 
 // The picture: a box for each delay, over its own pane, and a line for everything that goes between them, as thick as it is loud.
 const g = at("view").getContext("2d"), W = 3572, H = 772, X = [596, 1786, 2976], TOP = 250, TALL = 260, HALF = 330;
-let ms = [...MS], loud = [0, 0, 0], where = null, was = "";
+let ms = [...MS], loud = [0, 0, 0], pace = [1, 1, 1], where = null, was = "";
 const say = (text, x, y, colour, size, side = "center") => { g.fillStyle = colour; g.font = `600 ${size}px "Barlow Semi Condensed", sans-serif`; g.textAlign = side; g.fillText(text, x, y); };
 const place = id => where?.[id] ?? c[id].getScaledValue();
 function arrow(points, colour, amount, name, x, y) {
@@ -143,8 +148,9 @@ function arrow(points, colour, amount, name, x, y) {
   say(on ? `${name} ${Math.round(100 * amount)}%` : name, x, y, colour, 42);
   g.globalAlpha = 1;
 }
+const clock = v => v === 0 ? "Clock stopped" : Math.abs(Math.log2(v)) > 0.03 ? "Clock lurching" : "";
 function draw() {
-  const now = [...ms.map(Math.round), ...loud.map(v => Math.round(60 * v)), ...each(k => [place(`feedback_${k}`), place(`back_${k}`), place(`pass_${k}`), c[`in_${k}`].isOn()].map(v => Math.round(200 * v)))].join();
+  const now = [...ms.map(Math.round), ...loud.map(v => Math.round(60 * v)), ...pace.map(clock), Math.round(100 * place("chip")), ...each(k => [place(`feedback_${k}`), place(`back_${k}`), place(`pass_${k}`), c[`in_${k}`].isOn()].map(v => Math.round(200 * v)))].join();
   if (now === was) return;
   was = now;
   g.fillStyle = "#11120e"; g.fillRect(0, 0, W, H);
@@ -156,28 +162,31 @@ function draw() {
   arrow([[X[2] + HALF, mid - 60], [W - 90, mid - 60], [W - 90, 40], [90, 40], [90, mid - 60], [X[0] - HALF, mid - 60]], PASS, place("pass_3"), "Pass On", X[1], 96);
   arrow([[X[0] - HALF, mid + 70], [90, mid + 70], [90, H - 40], [W - 90, H - 40], [W - 90, mid + 70], [X[2] + HALF, mid + 70]], BACK, place("back_1"), "FB-1", X[1], H - 66);
   X.forEach((x, i) => {
-    const k = i + 1, broken = Math.min(1, Math.max(0, Math.log2(ms[i] / 1200)));
+    const k = i + 1, chip = place("chip") > 0.5, wrong = place("chip") > 0.05 && clock(pace[i]), broken = chip ? 0 : Math.min(1, Math.max(0, Math.log2(ms[i] / 1200)));
+    const how = wrong || (chip ? ms[i] < 350 ? "Nearly clean" : ms[i] < 900 ? "Grainy" : ms[i] < 1700 ? "Dirty" : "Very dirty" : broken > 0.6 ? "In pieces" : broken > 0 ? "Breaking up" : "Clean");
     arrow([[x + 200, end], [x + 200, end + 74], [x - 200, end + 74], [x - 200, end]], SELF, place(`feedback_${k}`), "Feedback", x, end + 56);
     if (c[`in_${k}`].isOn()) arrow([[x, 128], [x, TOP]], CREAM, 0.3, "", x, 0);
     say(c[`in_${k}`].isOn() ? "Input" : "No input", x + (c[`in_${k}`].isOn() ? 36 : 0), 206, c[`in_${k}`].isOn() ? CREAM : "rgba(242,235,217,0.6)", 42, c[`in_${k}`].isOn() ? "left" : "center");
     g.fillStyle = "#1f1b14"; g.fillRect(x - HALF, TOP, 2 * HALF, TALL);
     g.fillStyle = `rgba(255,140,40,${(0.75 * Math.min(1, loud[i])).toFixed(3)})`; g.fillRect(x - HALF, TOP, 2 * HALF, TALL);
-    g.lineWidth = 6; g.strokeStyle = broken > 0 ? "#ff6a4d" : "#b4935c"; g.strokeRect(x - HALF, TOP, 2 * HALF, TALL);
+    g.lineWidth = 6; g.strokeStyle = broken > 0 || wrong ? "#ff6a4d" : "#b4935c"; g.strokeRect(x - HALF, TOP, 2 * HALF, TALL);
     say(`${Math.round(ms[i])} ms`, x, TOP + 116, "#ffffff", 104);
-    // Its time, against where it starts to break up.
+    // Its time, against where it gets rough: from a line for Sloth No More's, all the way for the chip.
     const left = x - HALF + 40, wide = 2 * HALF - 80, spot = v => left + wide * (Math.log2(v / 20) / Math.log2(130)), line = spot(1200);
-    g.fillStyle = "rgba(255,255,255,0.22)"; g.fillRect(left, TOP + 160, line - left, 10); g.fillStyle = "#c0402a"; g.fillRect(line, TOP + 160, left + wide - line, 10);
+    if (chip) { const fade = g.createLinearGradient(left, 0, left + wide, 0); fade.addColorStop(0, "#4a463f"); fade.addColorStop(0.4, "#5a4a3c"); fade.addColorStop(1, "#c0402a"); g.fillStyle = fade; g.fillRect(left, TOP + 160, wide, 10); }
+    else { g.fillStyle = "rgba(255,255,255,0.22)"; g.fillRect(left, TOP + 160, line - left, 10); g.fillStyle = "#c0402a"; g.fillRect(line, TOP + 160, left + wide - line, 10); }
     g.fillStyle = "#ffffff"; g.beginPath(); g.arc(spot(ms[i]), TOP + 165, 17, 0, 7); g.fill();
-    say(broken > 0.6 ? "In pieces" : broken > 0 ? "Breaking up" : "Clean", x, TOP + 226, broken > 0 ? "#ffb09c" : CREAM, 46);
+    say(how, x, TOP + 226, broken > 0 || wrong ? "#ffb09c" : CREAM, 46);
   });
 }
+Lab.working(c, { waits: { faults: () => c.faults.getScaledValue() > 0 && c.chip.getScaledValue() < 0.005 ? "Waiting for Chip: it has no chip to go wrong" : "" } });
 Lab.eachFrame(draw);
 document.fonts?.ready.then(() => { was = ""; });
 Lab.fit(at("panel"), 24, 54);
 Lab.sketch(c, (shown, peak) => {
   out.hit(peak.out);
   if (!shown.now) return;
-  ({ ms, loud, where } = shown.now);
+  ({ ms, loud, pace, where } = shown.now);
 }, { test: ["riff", "drums", "voice"] });
 c.delay_1.valueChangedEvent.addListener(() => { if (!where) ms[0] = c.delay_1.getScaledValue(); });
 </script>
@@ -190,9 +199,9 @@ const WIRED = [1.94, 1.94, 0.99];
 function process(s, c, input, output, n) {
   const v = s.mod.run(c, c.drift).value, list = [];
   for (let i = 0; i < 3; i++) { const k = i + 1; list.push(v["delay_" + k], v["feedback_" + k], v["back_" + k], v["pass_" + k] * WIRED[i], c["in_" + k], v["out_" + k]); }
-  const { left, right, ms, loud } = s.three.run(input, [...list, v.grit, c.width, c.mix]);
+  const { left, right, ms, loud, pace } = s.three.run(input, [...list, v.grit, c.width, c.mix, v.chip, v.faults]);
   output.left.set(left); output.right.set(right);
-  s.lab.show("now", { ms, loud, where: { ...v } });
+  s.lab.show("now", { ms, loud, pace, where: { ...v } });
 }
 </script>
 </body>

@@ -6,7 +6,8 @@ The starter's releases: each heading is a tag, `starter-<version>`, on the merge
 ## Unreleased
 
 - Library: `DelayNoMore3.h`, Sloth No More's three delays as a part of their own, wired as Nonlinearcircuits' Delay No More 3: each has its
-  own way in and out, and feeds itself, the one before and the next. `sketch/delay-no-more-3.html` is it to play.
+  own way in and out, and feeds itself, the one before and the next. `sketch/delay-no-more-3.html` is it to play. Its Chip brings in
+  `Pt2399.h`, a model of the delay chip itself, with its noise, a clock that drifts and faults. At 0 it is Sloth No More's sound.
 - Library: `OwnSong.h`, a clock for an instrument that runs with no DAW (Play, tempo and Tap), and `LinkedSong.h`, the same in time
   with other apps by Ableton Link. Link is fetched only with `PLUGIN_LINK` on; it is off. No plugin uses either yet.
 - Library: a melody player any tone can be played by: `Melody.h`, with MelodyMKR's riffs (`Hooks.h`, every seed the same song), a second

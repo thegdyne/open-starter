@@ -20,6 +20,7 @@ namespace
 {
 constexpr double rate = 48000.0;
 using rumination::DelayNoMore3;
+using rumination::Random;
 using rumination::tickSamples;
 using Three = DelayNoMore3::Three;
 
@@ -242,4 +243,119 @@ TEST_CASE ("DelayNoMore3: wired as the module it howls by itself, and nothing ma
     }
     CHECK (sane);
     CHECK (most < 3.0);
+}
+
+TEST_CASE ("DelayNoMore3: with Chip up its dirt grows with the delay time, and with it down there is none of it", "[library][delay]")
+{
+    // What is left of a tone when the tone is taken away, against it.
+    const auto dirt = [] (double ms) {
+        DelayNoMore3 three;
+        DelayNoMore3::Settings s;
+        s.ms = { ms, ms, ms };
+        s.grit = 0.0;
+        s.chip = 1.0;
+        s.loose.drift = 0.0;
+        s.loose.hiss = -200.0;
+        three.set (s);
+        three.prepare (rate);
+        const auto turn = 2.0 * std::numbers::pi * 400.0 / rate;
+        auto all = 0.0, a = 0.0, b = 0.0;
+        const auto from = static_cast<int> (rate) * 3, count = static_cast<int> (rate) * 2;
+        for (int i = 0; i < from + count; ++i)
+        {
+            const auto y = three.tick ({ 0.3 * std::sin (turn * i), 0.0, 0.0 })[0];
+            if (i < from)
+                continue;
+            all += y * y;
+            a += y * std::sin (turn * i);
+            b += y * std::cos (turn * i);
+        }
+        const auto tone = 2.0 * (a * a + b * b) / count;
+        return std::sqrt (std::max (0.0, all - tone) / tone);
+    };
+    const auto near = dirt (340.0), far = dirt (1000.0), farthest = dirt (2000.0);
+    INFO ("dirt at 340, 1000 and 2000 ms: " << near << ", " << far << ", " << farthest);
+    CHECK (near < 0.02);
+    CHECK (far > near * 2.0);
+    CHECK (farthest > far * 1.5);
+
+    // Turned up and back down, it leaves nothing behind.
+    DelayNoMore3 never, once;
+    DelayNoMore3::Settings s;
+    s.loose.faults = 0.7;
+    never.set (s);
+    once.set (s);
+    never.prepare (rate);
+    once.prepare (rate);
+    auto during = 0.0, after = 0.0;
+    const auto down = static_cast<int> (rate) * 3, settled = down + static_cast<int> (rate) / 3;
+    for (int i = 0; i < static_cast<int> (rate) * 6; ++i)
+    {
+        s.chip = i < down ? 1.0 : 0.0;
+        if (i % tickSamples == 0)
+            once.set (s);
+        const auto in = plucks (i);
+        const auto apart = std::abs (once.tick ({ in, in, in })[1] - never.tick ({ in, in, in })[1]);
+        if (i < down)
+            during = std::max (during, apart);
+        else if (i > settled)
+            after = std::max (after, apart);
+    }
+    CHECK (during > 0.05);
+    CHECK (after < 1.0e-9);
+}
+
+TEST_CASE ("DelayNoMore3: its chips drift by their own seed, and never run away with faults", "[library][delay]")
+{
+    const auto run = [] (std::uint32_t seed, double faults) {
+        DelayNoMore3 three;
+        DelayNoMore3::Settings s;
+        s.chip = 1.0;
+        s.loose.faults = faults;
+        three.start (Random { seed });
+        three.set (s);
+        three.prepare (rate);
+        std::vector<double> out;
+        for (int i = 0; i < static_cast<int> (rate) * 4; ++i)
+            out.push_back (three.tick ({ plucks (i), 0.0, 0.0 })[0]);
+        return out;
+    };
+    const auto one = run (1, 0.0);
+    CHECK (one == run (1, 0.0));
+    CHECK (one != run (2, 0.0));
+    CHECK (one != run (1, 0.5));
+
+    DelayNoMore3 three;
+    three.prepare (rate);
+    Random dice { 5 };
+    DelayNoMore3::Settings s;
+    auto most = 0.0;
+    auto sane = true, stopped = false;
+    for (int i = 0; i < static_cast<int> (rate) * 40; ++i)
+    {
+        if (i % 9600 == 0)
+        {
+            for (std::size_t k = 0; k < 3; ++k)
+            {
+                s.ms[k] = 20.0 * std::pow (130.0, dice.next());
+                s.feedback[k] = 1.3 * dice.next();
+                s.back[k] = 1.3 * dice.next();
+                s.pass[k] = 2.0 * dice.next();
+            }
+            s.chip = dice.next() < 0.2 ? 0.0 : dice.next();
+            s.loose.faults = 1.0;
+        }
+        if (i % tickSamples == 0)
+            three.set (s);
+        const auto in = dice.swing();
+        for (auto v : three.tick ({ in, 0.0, in }))
+        {
+            sane = sane && rumination::isSane (v);
+            most = std::max (most, std::abs (v));
+        }
+        stopped = stopped || three.pace (0) == 0.0;
+    }
+    CHECK (sane);
+    CHECK (stopped);
+    CHECK (most < 4.0);
 }
