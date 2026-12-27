@@ -1,13 +1,13 @@
-==> test-host ed84467, 27 Dec 16:28
+==> test-host 640ab95, 27 Dec 16:45
 ==> Building the test host
-Previous HEAD position was ff1e028 Melody: no compile warnings [skip ci]
-HEAD is now at ed84467 OwnSong and LinkedSong: a clock with no DAW, and one shared with other apps [skip ci]
+Previous HEAD position was ed84467 OwnSong and LinkedSong: a clock with no DAW, and one shared with other apps [skip ci]
+HEAD is now at 640ab95 Library: DelayNoMore3 and Pt2399, three delays in a ring and the delay chip itself [skip ci]
 -- Configuring juceaide
 -- Building juceaide
 -- Exporting juceaide
 -- Testing juceaide
 -- Finished setting up juceaide
--- Configuring done (0.5s)
+-- Configuring done (0.4s)
 -- Generating done (0.0s)
 -- Build files have been written to: ~/src/open-starter-auto/Builds/play-test
 [0/2] Re-checking globbed directories...
@@ -36,7 +36,7 @@ PROVED  expect nothing between beats: hears one 28 dB under the tone
           sound between beats, up to -34 dB of them, at bar 1 beat 4 (1.480 s)
 ALL PROVED
 ==> Playing Bad Channel as installed
-Bad Channel 0.1.1, AudioUnit, 27 Dec 2026 4:28:17pm
+Bad Channel 0.1.1, AudioUnit, 27 Dec 2026 4:45:42pm
       Every plugin: opens, and drums come through
 PASS  Every plugin: opens, and drums come through
       Every plugin: any sample rate and block size
@@ -57,7 +57,7 @@ PASS  Every plugin: a project loaded while it is playing
 
 6 passed, 1 failed
 ==> Playing ForeHead Looper as installed
-ForeHead Looper 1.2.1, AudioUnit, 27 Dec 2026 4:28:24pm
+ForeHead Looper 1.2.1, AudioUnit, 27 Dec 2026 4:45:49pm
       Every plugin: opens, and drums come through
 PASS  Every plugin: opens, and drums come through
       Every plugin: any sample rate and block size
@@ -77,7 +77,7 @@ PASS  Every plugin: a project loaded while it is playing
 
 7 passed, 0 failed
 ==> Playing Hold Music as installed
-Hold Music 0.1.1, AudioUnit, 27 Dec 2026 4:28:32pm
+Hold Music 0.1.1, AudioUnit, 27 Dec 2026 4:45:56pm
       Every plugin: opens, and drums come through
 PASS  Every plugin: opens, and drums come through
       Every plugin: any sample rate and block size
@@ -98,7 +98,7 @@ PASS  Every plugin: a project loaded while it is playing
 
 6 passed, 1 failed
 ==> Playing MelodyMKR as installed
-MelodyMKR 0.1.0, AudioUnit, 27 Dec 2026 4:28:43pm
+MelodyMKR 0.1.0, AudioUnit, 27 Dec 2026 4:46:08pm
       Every plugin: opens, and drums come through
 PASS  Every plugin: opens, and drums come through
       Every plugin: any sample rate and block size
@@ -118,7 +118,7 @@ PASS  Every plugin: a project loaded while it is playing
 
 7 passed, 0 failed
 ==> Playing Sine of Our Times as installed
-Sine of Our Times 0.2.0, AudioUnit, 27 Dec 2026 4:28:50pm
+Sine of Our Times 0.2.0, AudioUnit, 27 Dec 2026 4:46:15pm
       Every plugin: opens, and drums come through
 PASS  Every plugin: opens, and drums come through
       Every plugin: any sample rate and block size
@@ -138,7 +138,7 @@ PASS  Every plugin: a project loaded while it is playing
 
 7 passed, 0 failed
 ==> Playing Sloth No More as installed
-Sloth No More 0.1.1, AudioUnit, 27 Dec 2026 4:29:00pm
+Sloth No More 0.1.1, AudioUnit, 27 Dec 2026 4:46:24pm
       Every plugin: opens, and drums come through
 PASS  Every plugin: opens, and drums come through
       Every plugin: any sample rate and block size
@@ -158,7 +158,7 @@ PASS  Every plugin: a project loaded while it is playing
 
 7 passed, 0 failed
 ==> Playing Spectral Five as installed
-Spectral Five 0.2.1, AudioUnit, 27 Dec 2026 4:29:07pm
+Spectral Five 0.2.1, AudioUnit, 27 Dec 2026 4:46:32pm
       Every plugin: opens, and drums come through
 PASS  Every plugin: opens, and drums come through
       Every plugin: any sample rate and block size
@@ -178,4 +178,4 @@ PASS  Every plugin: a project loaded while it is playing
         note: turned off: nothing; the project is 1 KB
 
 6 passed, 1 failed
-==> ALL PASSED: ed84467 OwnSong and LinkedSong: a clock with no DAW, and one shared with other apps [skip ci]
+==> ALL PASSED: 640ab95 Library: DelayNoMore3 and Pt2399, three delays in a ring and the delay chip itself [skip ci]
