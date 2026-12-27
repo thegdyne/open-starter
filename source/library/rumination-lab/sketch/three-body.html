@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en">
-<!-- Three bodies in a dish, slinging each other about and turning their own knobs. A sketch to play, not a plugin. The movement is
+<!-- Three bodies slinging each other about in a ring and turning their own knobs. A sketch to play, not a plugin. The movement is
      ../sound/ThreeBody.h, and what it does to the riff is three-body.h. -->
 <head>
 <meta charset="UTF-8">
@@ -55,9 +55,9 @@ const c = Lab.controls(Lab.withMods([
   { id: "input_mute", name: "Mute", kind: "toggle", cc: 86, help: "Silences what comes in. It carries on" },
   { id: "gravity", name: "Gravity", def: 0.5, unit: "%", cc: 21, help: "How hard they pull on each other" },
   { id: "uneven", name: "Uneven", def: 0.5, unit: "%", cc: 22, help: "At 0 they weigh the same. Turned up, one is heavy and one is light and gets thrown" },
-  { id: "edge", name: "Edge", def: 0.5, unit: "%", cc: 23, help: "How hard the rim throws them back" },
+  { id: "edge", name: "Edge", def: 0.5, unit: "%", cc: 23, help: "How hard the ring is that keeps them in" },
   { id: "lively", name: "Lively", def: 0.5, unit: "%", cc: 24, help: "How much it keeps going, so how far apart they are flung" },
-  { id: "speed", name: "Speed", def: 0.55, unit: "%", cc: 25, help: "How fast it all goes" },
+  { id: "speed", name: "Speed", def: 0.49, unit: "%", cc: 25, help: "How fast it all goes" },
   { id: "hits", name: "Hits push", def: 0.25, unit: "%", cc: 26, help: "How hard each note that comes in knocks one of them. At 0 only your clicks do" },
   { id: "filter", name: "Filter", def: 0.7, unit: "%", cc: 27, help: "Folds the riff, sweeps a filter over it and leans it from side to side. At 0 the riff is as it came" },
   { id: "harp", name: "Harp", def: 0.7, unit: "%", cc: 28, help: "Plucks a note whenever a movement has gone far enough, in time with the riff and in its key. Higher up the graph is a higher note" },
@@ -97,76 +97,62 @@ OWN.forEach(id => knob("own", id));
 DOES.forEach(id => knob("does", id));
 Lab.look({ knob: null, knobSize: undefined, amountSize: undefined });
 at("resets").append(Lab.resets(c, [{ id: "still", knobs: OWN.map(id => id + "_mod"), toZero: true }]).el);
+const AMOUNTS = [0.4, 0.3, -0.3, 0.3, 0, 0];
 // It opens with the feedback on, to be heard at once. A double-click takes any of them to 0.
-[0.6, 0.5, -0.6, 0.45, 0.35, 0.4].forEach((v, k) => c[OWN[k] + "_mod"].setScaledValue(v));
+AMOUNTS.forEach((v, k) => c[OWN[k] + "_mod"].setScaledValue(v));
 document.querySelectorAll(".pane").forEach(pane => Vintage.screws(pane, { size: 15 }));
 
-// The dish, seen from above and to one side: a sheet that sinks under each body by how hard it pulls.
+// The three from above, and the ring that keeps them in.
 const view = at("view"), g = view.getContext("2d"), ROLES = ["sweeps the filter", "folds the riff", "throws the echo", "leans it left or right"], FOUR = ["Big one", "Middle one", "Small one", "Close pass"];
-const X = 910, Y = 540, U = 480, WALL = 1.22, TILT = 0.66, DEEP = 300, HALF = 760, REACH = 460, LEFT = 1990, WIDTH = 1530, READINGS = 1500, TRAIL = 260, NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
+const X = 950, Y = 680, U = 470, HALF = 760, REACH = 460, LEFT = 1990, WIDTH = 1530, READINGS = 1500, TRAIL = 420, NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
 const past = HUES.map(() => []), trail = [], plucks = [];
 // Where they start, to look at until the sound is on.
 let now = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.55, 0.1, 1.47, -0.5, 0.35, 1, -0.1, -0.6, 0.57, ...OWN.map(id => c[id].getNormalisedValue()), 0, 0, 0, 0, 0, 0, 0.81], before = null, flash = 0, begun = false, count = 0, pushedAt = null;
-const pulls = () => 0.35 + 0.65 * now[21];   // deeper with more gravity
-const height = (x, y) => {
-  const out = x * x + y * y, over = Math.max(0, Math.sqrt(out) - 0.9);
-  let z = 0.18 * out + 1.3 * over;
-  for (let i = 0; i < 3; i++) { const dx = x - now[12 + 3 * i], dy = y - now[13 + 3 * i]; z -= pulls() * 0.23 * now[14 + 3 * i] / Math.sqrt(dx * dx + dy * dy + 0.035); }
-  return z;
-};
-const spot = (x, y, z = height(x, y)) => [X + x * U, Y - y * U * TILT - z * DEEP * 0.75];
+const spot = (x, y) => [X + x * U, Y - y * U];
 const line = (points, colour, wide) => { g.strokeStyle = colour; g.lineWidth = wide; g.lineJoin = g.lineCap = "round"; g.beginPath(); points.forEach(p => g.lineTo(...p)); g.stroke(); };
 const disc = (x, y, r, colour, edge = "rgba(0,0,0,0.55)") => { g.fillStyle = colour; g.beginPath(); g.arc(x, y, Math.max(0, r), 0, 7); g.fill(); g.lineWidth = 5; g.strokeStyle = edge; g.stroke(); };
 const say = (text, x, y, colour, size = 44, side = "center") => { g.fillStyle = colour; g.font = `600 ${size}px "Barlow Semi Condensed", sans-serif`; g.textAlign = side; g.fillText(text, x, y); };
-const RINGS = 13, SPOKES = 36;
-function sheet() {
-  const shades = Array.from({ length: 6 }, () => new Path2D()), grid = [];
-  for (let r = 0; r <= RINGS * 3; r++) { const row = []; for (let a = 0; a <= SPOKES * 2; a++) { const t = Math.PI * a / SPOKES, f = WALL * r / RINGS / 3; row.push([...spot(f * Math.cos(t), f * Math.sin(t)), height(f * Math.cos(t), f * Math.sin(t))]); } grid.push(row); }
-  const bit = (p, q) => { const k = Math.max(0, Math.min(5, Math.floor(-(p[2] + q[2]) * 1.9 + 0.8))); shades[k].moveTo(p[0], p[1]); shades[k].lineTo(q[0], q[1]); };
-  for (let r = 3; r <= RINGS * 3; r += 3) for (let a = 0; a < SPOKES * 2; a++) bit(grid[r][a], grid[r][a + 1]);
-  for (let a = 0; a < SPOKES * 2; a += 2) for (let r = a % 4 ? 9 : 3; r < RINGS * 3; r++) bit(grid[r][a], grid[r + 1][a]);
-  g.lineCap = "round";
-  shades.forEach((path, k) => { g.lineWidth = 2.5 + 0.5 * k; g.strokeStyle = ["#3a3b32", "#555443", "#7d7452", "#a98f59", "#d3ac62", "#ffd58a"][k]; g.stroke(path); });
-  line(grid.at(-1), "#8a7a5c", 7 + 13 * now[23]);   // the rim, as thick as Edge
-}
-// Round the rim, each knob in the direction it listens in. Its dot fills as its body goes that way.
-function listeners(lines) {
+// Round the ring, each knob in the direction it listens in. Its dot fills as its body goes that way.
+function listeners() {
   OWN.forEach((id, k) => {
-    const turn = Math.PI * k / 3, who = LISTENS[k], amount = c[id].mod.getScaledValue(), heard = now[27 + k], up = amount * heard;
-    const [x, y] = [X + 1.42 * U * Math.cos(turn), Y - 1.42 * U * TILT * Math.sin(turn) + (k > 3 ? 200 : -60)], side = [1, 0, 0, -1, 0, 0][k];
-    if (lines && Math.abs(amount) > 0.005) { g.globalAlpha = 0.12 + 0.6 * Math.abs(up); g.setLineDash([4, 22]); line([spot(now[12 + 3 * who], now[13 + 3 * who]), [x, y]], HUES[who], 8); g.setLineDash([]); g.globalAlpha = 1; }
-    if (lines) return;
-    disc(x, y, 34, "#11120e", HUES[who]);
-    if (Math.abs(up) > 0.02) { g.fillStyle = HUES[who]; g.beginPath(); g.moveTo(x, y); g.arc(x, y, 28, -Math.PI / 2, -Math.PI / 2 + 2 * Math.PI * up, up < 0); g.fill(); }
-    const low = k > 3, text = c[id].name;
-    if (side) { say(text, x, y - 88, HUES[who], 46); say(`${Math.round(100 * now[21 + k])}%`, x, y - 48, "#f2ebd9", 40); }
-    else { const way = [0, 1, -1, 0, -1, 1][k]; say(text, x + way * 52, y + (low ? 4 : -4), HUES[who], 46, way > 0 ? "left" : "right"); say(k === 4 ? speedText() : `${Math.round(100 * now[21 + k])}%`, x + way * 52, y + (low ? 46 : 38), "#f2ebd9", 40, way > 0 ? "left" : "right"); }
+    const turn = Math.PI * k / 3, hue = HUES[LISTENS[k]], up = c[id].mod.getScaledValue() * now[27 + k], [x, y] = [X + 1.17 * U * Math.cos(turn), Y - 1.17 * U * Math.sin(turn)], way = Math.cos(turn) > 0 ? 1 : -1;
+    disc(x, y, 30, "#11120e", hue);
+    if (Math.abs(up) > 0.02) { g.fillStyle = hue; g.beginPath(); g.moveTo(x, y); g.arc(x, y, 24, -Math.PI / 2, -Math.PI / 2 + 2 * Math.PI * up, up < 0); g.fill(); }
+    say(c[id].name, x + way * 48, y - 4, hue, 46, way > 0 ? "left" : "right");
+    say(k === 4 ? speedText() : `${Math.round(100 * now[21 + k])}%`, x + way * 48, y + 40, "#f2ebd9", 40, way > 0 ? "left" : "right");
   });
 }
 const speedText = () => now[33] < 1 ? `${(1 / now[33]).toFixed(1)} s` : `${now[33].toFixed(1)} Hz`;
+// The sound sends where they have been 30 times a second. This plays it back a moment later at the screen's own rate, so they glide.
+let playing = 0, clock = 0;
+function glide() {
+  const time = performance.now(), behind = trail.length - 1 - playing, passed = Math.min(100, time - clock);
+  clock = time;
+  playing = Math.max(0, Math.min(trail.length - 1, behind > 60 ? trail.length - 19 : playing + passed / 5.33 * (1 + 0.015 * (behind - 18))));
+  const k = Math.floor(playing), part = playing - k, a = trail[k], b = trail[Math.min(k + 1, trail.length - 1)];
+  return a ? a.map((v, i) => v + part * (b[i] - v)) : now.slice(12, 21);
+}
 function bodies() {
-  for (let i = 0; i < 3; i++) for (let k = 1; k < trail.length; k++) {
-    const a = trail[k - 1], b = trail[k], part = k / trail.length;
-    g.globalAlpha = 0.85 * part * part; g.strokeStyle = HUES[i]; g.lineWidth = 3 + 11 * part; g.lineCap = "butt"; g.beginPath(); g.moveTo(...spot(a[3 * i], a[3 * i + 1])); g.lineTo(...spot(b[3 * i], b[3 * i + 1])); g.stroke();
+  const p = glide(), upTo = Math.floor(playing), first = Math.max(0, upTo - TRAIL);
+  g.lineWidth = 6 + 16 * now[23]; g.strokeStyle = "#6b5c42"; g.beginPath(); g.arc(X, Y, 0.98 * U, 0, 7); g.stroke();
+  disc(X, Y, 6, "#6b5c42");
+  g.lineWidth = 7; g.lineCap = "butt";
+  for (let i = 0; i < 3; i++) for (let k = first + 2; k <= upTo; k += 2) {
+    const a = trail[k - 2], b = trail[k];
+    g.globalAlpha = 0.55 * (k - first) / TRAIL; g.strokeStyle = HUES[i]; g.beginPath(); g.moveTo(...spot(a[3 * i], a[3 * i + 1])); g.lineTo(...spot(b[3 * i], b[3 * i + 1])); g.stroke();
   }
   g.globalAlpha = 1;
-  const where = [0, 1, 2].map(i => [now[12 + 3 * i], now[13 + 3 * i], now[14 + 3 * i]]);
   for (let i = 0; i < 3; i++) for (let j = 0; j < i; j++) {
-    const near = 1 - Math.hypot(where[i][0] - where[j][0], where[i][1] - where[j][1]) / 0.6;
-    if (near > 0) { g.globalAlpha = near; line([spot(where[i][0], where[i][1]), spot(where[j][0], where[j][1])], HUES[3], 16 * near); g.globalAlpha = 1; }
+    const a = spot(p[3 * i], p[3 * i + 1]), b = spot(p[3 * j], p[3 * j + 1]), near = 1 - Math.hypot(a[0] - b[0], a[1] - b[1]) / U / 0.6;
+    if (near > 0) { g.globalAlpha = near; line([a, b], HUES[3], 14 * near); g.globalAlpha = 1; }
   }
-  [0, 1, 2].sort((a, b) => where[b][1] - where[a][1]).forEach(i => {   // the furthest first
-    const [x, y] = spot(where[i][0], where[i][1]), r = 48 * Math.cbrt(where[i][2]), light = g.createRadialGradient(x - r * 0.35, y - r * 1.05, r * 0.1, x, y - r * 0.6, r * 1.15);
-    light.addColorStop(0, "#fffbe9"); light.addColorStop(0.3, HUES[i]); light.addColorStop(1, "#2a1a10");
-    g.fillStyle = "rgba(0,0,0,0.4)"; g.beginPath(); g.ellipse(x + 8, y + r * 0.2, r * 1.05, r * 0.5, 0, 0, 7); g.fill();
-    g.fillStyle = light; g.beginPath(); g.arc(x, y - r * 0.6, r, 0, 7); g.fill();
-  });
+  for (let i = 0; i < 3; i++) disc(...spot(p[3 * i], p[3 * i + 1]), 48 * Math.cbrt(p[3 * i + 2]), HUES[i]);
 }
 function draw() {
   g.fillStyle = "#11120e"; g.fillRect(0, 0, 3580, 1358);
   {
     g.save(); g.beginPath(); g.rect(0, 0, 1900, 1358); g.clip();
-    sheet(); listeners(true); bodies(); listeners(false);
+    listeners(); bodies();
     if (flash > 0.02 && pushedAt) { g.lineWidth = 14 * flash; g.strokeStyle = `rgba(255,255,255,${flash})`; g.beginPath(); g.arc(...pushedAt, 30 + 90 * (1 - flash), 0, 7); g.stroke(); }
     flash *= 0.88;
     g.restore();
@@ -184,7 +170,7 @@ function draw() {
 view.addEventListener("pointerdown", e => {
   const box = view.getBoundingClientRect(), x = (e.clientX - box.left) / box.width * 3580, y = (e.clientY - box.top) / box.height * 1358;
   if (x > 1900) return;
-  // the body nearest the click as drawn, wells and all
+  // the body nearest the click
   const near = [0, 1, 2].map(i => { const p = spot(now[12 + 3 * i], now[13 + 3 * i]); return Math.hypot(p[0] - x, p[1] - y); }), i = near.indexOf(Math.min(...near));
   c.across.setScaledValue(now[12 + 3 * i]); c.upward.setScaledValue(now[13 + 3 * i]); c.clicks.setScaledValue(c.clicks.getScaledValue() + 1);
   pushedAt = [x, y]; flash = 1;
@@ -204,7 +190,9 @@ Lab.sketch(c, (shown, peak) => {
     before = one;
   }
   past.forEach(list => list.splice(0, Math.max(0, list.length - READINGS)));
-  trail.splice(0, Math.max(0, trail.length - TRAIL));
+  const gone = Math.max(0, trail.length - TRAIL - 80);
+  trail.splice(0, gone);
+  playing = Math.max(0, playing - gone);
   while (plucks.length && plucks[0].when < count - READINGS) plucks.shift();
 }, { test: ["riff", "drums", "voice"] });
 window.addEventListener("pointerdown", e => {
