@@ -24,6 +24,7 @@ Lab.sketch = (() => {
       return view[i];
     };
     const pair = () => ({ left: new Float32Array(128), right: new Float32Array(128) });
+    const silent = pair();
     const number = v => (v === true ? 1 : v === false ? 0 : Number.isFinite(v) ? v : 0);
 
     // A block with named settings. set() keeps the ones it isn't given; run(input) gives back its sound.
@@ -56,13 +57,35 @@ Lab.sketch = (() => {
     }
 
     const lab = {
+      // For a control made with Lab.timedControls: the part's every, a place in Lab.DIVISIONS, or -1 when it is free.
+      every: (c, id) => id + "_sync" in c && c[id + "_sync"] < 0.5 ? -1 : places[id + "_note"][Math.round(c[id + "_note"])],
+      // A box's lamps (Lab.signals), once a block: way is "in" or "out", and what goes that way { left, right }, or a number, -1 to 1.
+      signal: (id, way, what) => {
+        const key = id + "_" + way;
+        if (typeof what === "number") { signals[key] = 0.15 + 0.425 * (1 + Math.max(-1, Math.min(1, what))); return; }
+        let most = 0;
+        for (let i = 0; i < 128; i++) most = Math.max(most, Math.abs(what.left[i]), Math.abs(what.right[i]));
+        signals[key] = Math.max((signals[key] ?? 0) * 0.985, most < 1e-4 ? 0 : 1 + 20 * Math.log10(most) / 48);
+      },
       show: (name, value) => { shown[name] = value; },
       add: (name, value) => { (shown[name] ??= []).push(value); },   // every one of them reaches the page, in a list
       reverb: () => new Block("reverb", { size: 1, decay: 1, preDelayMs: -1, brightness: 0.5, shimmer: 0.4, type: 3, freeze: false }),
-      echo: () => new Block("echo", { seconds: 0.34, feedback: 0.5, pingPong: 0.5, tone: 0.8, flutter: 0.1, hold: false }),
+      // The echoes keep time with bpm when every is into Lab.DIVISIONS; -1 is free, at seconds. seconds() is the time it is going
+      // to, and playing() which length that is: one over 3 s is halved until it fits.
+      echo() {
+        const b = new Block("echo", { seconds: 0.34, feedback: 0.5, pingPong: 0.5, tone: 0.8, flutter: 0.1, hold: false, every: -1, bend: 0, bpm: 120 });
+        b.seconds = () => wasm.echo_seconds(b.self);
+        b.playing = () => wasm.echo_playing(b.self);
+        return b;
+      },
       slip: () => new Block("slip", { seconds: 0.08, feedback: 0.3, semitones: 0, tone: 0.8, harmony: 0.6, direction: 0, interval: 4, hold: false }),
       heat: () => new Block("heat", { circuit: 0, drive: 0.5, low: 0, high: 0, mix: 1 }),
-      tapeEcho: () => new Block("tape", { seconds: 0.3, feedback: 0.5, tone: 0.8, lows: 0.55, drive: 0.15, wow: 0.35, flutter: 0.4, wear: 0.35, spring: 0, heads: 4 }),
+      tapeEcho() {
+        const b = new Block("tape", { seconds: 0.3, feedback: 0.5, tone: 0.8, lows: 0.55, drive: 0.15, wow: 0.35, flutter: 0.4, wear: 0.35, spring: 0, heads: 4, every: -1, bend: 0, bpm: 120 });
+        b.seconds = () => wasm.tape_seconds(b.self);
+        b.playing = () => wasm.tape_playing(b.self);
+        return b;
+      },
       crush: () => new Block("crush", { hz: 8000, bits: 4, hiss: 0, tone: 1, mix: 1 }),
       // hz() says where the cutoff is just now, wherever Follow or a sweep has taken it.
       filter() {
@@ -75,6 +98,14 @@ Lab.sketch = (() => {
           rate1: 6, rate2: 6, sweep1: 0, sweep2: 0, shape: 0, follow: 0, mix: 1, grain: 0, shake: 0, ring: 0, bpm: 120 });
         b.hz = which => wasm.dual_hz(b.self, which);
         b.restart = () => wasm.dual_restart(b.self);   // the clock back to beat 0
+        return b;
+      },
+      // An LFO on its own: at() is where it is, -1 to 1. shape 0 sine 1 triangle 2 ramp 3 square 4 hump 5 random.
+      lfo() {
+        const b = new Block("lfo", { hz: 1, every: -1, shape: 0, skew: 0, bpm: 120 }), run = b.run.bind(b);
+        b.run = () => { run(silent); return b; };
+        b.at = () => wasm.lfo_at(b.self);
+        b.restart = () => wasm.lfo_restart(b.self);
         return b;
       },
       // Both keep time with bpm when every is into Lab.DIVISIONS; -1 is free, at hz. restart(): the clock back to beat 0.
@@ -349,6 +380,20 @@ Lab.sketch = (() => {
         };
         return out;
       },
+      // The three delays, in a ring (delay-no-more-3.h). run (input, values): for each delay its ms, feedback, back, pass, in and level, then
+      // Grit, Width, Mix, Chip and Faults. ms is where each one's time has got to, loud how loud it is, and pace how fast its chip's clock runs.
+      delayNoMore3() {
+        const self = wasm.dnm3_new(sampleRate), out = pair();
+        out.run = (input, list) => {
+          list.forEach((v, i) => { at(5)[i] = number(v); });
+          at(0).set(input.left); at(1).set(input.right);
+          wasm.dnm3_run(self, 128);
+          out.left.set(at(2)); out.right.set(at(3));
+          out.ms = Array.from(at(5).slice(0, 3)); out.loud = Array.from(at(5).slice(3, 6)); out.pace = Array.from(at(5).slice(6, 9));
+          return out;
+        };
+        return out;
+      },
       breakup: () => new Block("breakup", { ms: 500 }),
       // The standard modulation: every control with an attenuverter (Lab.withMods), moved by one Lorenz,
       // each a different phase of it. const m = s.mod.run(c, speed 0.001-4, on); then m.value.time is where
@@ -385,14 +430,16 @@ Lab.sketch = (() => {
       }
     };
 
-    let shown = {}, modded = [];
+    let shown = {}, modded = [], places = {};
+    const signals = {};   // how bright each box's lamps are
     const silence = new Float32Array(128);
     registerProcessor("sketch", class extends AudioWorkletProcessor {
-      constructor({ processorOptions: { values, blocks, mods = [] } }) {
+      constructor({ processorOptions: { values, blocks, mods = [], places: lengths = {} } }) {
         super();
         load(blocks);
         this.c = values;
         modded = mods;
+        places = lengths;
         // The standard input stage, when the sketch has Input and Mute: what process() hears.
         if ("input_level" in values) this.inputStage = new Block("input", { db: 0, muted: false });
         this.output = pair();
@@ -430,6 +477,7 @@ Lab.sketch = (() => {
         // To the page, 30 times a second.
         if ((this.sinceShown += 128) >= sampleRate / 30) {
           this.sinceShown = 0;
+          for (const any in signals) { shown.signals = { ...signals }; break; }
           this.port.postMessage({ shown, peak: this.peak });
           shown = {};
           this.peak = { in: [0, 0], out: [0, 0] };
@@ -633,10 +681,12 @@ Lab.sketch = (() => {
       const values = Object.fromEntries(Object.entries(controls).map(([id, c]) => [id, c.getScaledValue()]));
       const blocks = Uint8Array.from(atob(window.RUMINATION_SOUND), ch => ch.charCodeAt(0));
       const mods = Object.keys(controls).filter(id => controls[id].mod).map(id => ({ id, ...controls[id].range }));
-      node = new AudioWorkletNode(context, "sketch", { outputChannelCount: [2], processorOptions: { values, blocks, mods } });
+      const places = Object.fromEntries(Object.entries(controls).filter(([, c]) => c.places).map(([id, c]) => [id, c.places]));
+      node = new AudioWorkletNode(context, "sketch", { outputChannelCount: [2], processorOptions: { values, blocks, mods, places } });
       node.onprocessorerror = () => say("error", "The sound code stopped. The browser's console says why.");
       node.port.onmessage = ({ data }) => {
         if (data.error) return say("error", data.error);
+        if (data.shown.signals) Lab.showSignals(data.shown.signals);
         if (data.shown.moved) Lab.showMoved(controls, data.shown.moved);
         controls.input_level?.showPeak?.(data.peak.in);
         show(data.shown, data.peak);
@@ -675,5 +725,7 @@ Lab.sketch = (() => {
     }));
     on("stop", () => { stop(); lit(""); });   // tails ring on
     midi(controls, text => say("midi", text));
+    // start(): switches the sound on with nothing coming in, for a sketch with a Play button of its own. Call it from a click.
+    return { start: async () => { try { say("error", ""); await start(); } catch (error) { say("error", `${error.name}: ${error.message}`); } } };
   };
 })();
