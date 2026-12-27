@@ -26,6 +26,7 @@ starter_branch=starter-next
 host_branch=main
 starter="$HOME/src/open-starter-next-auto"
 host="$HOME/src/open-starter-auto"
+host_passed=""
 
 # The plugins on this machine: the names of the repos in ~/src that are made with the library, each in a folder of its own name
 # (hold-music). So a new one is found as soon as it is cloned. scripts/roll-out.sh asks for them with --plugins.
@@ -165,15 +166,20 @@ starter_round() {   # the commit
 }
 
 exceptions() {   # a plugin's name: what its play tests say of the plugin itself (not saved, loudest), without the tests, which are its own round's
-    local at capsule
-    at="$HOME/src/$(printf '%s' "$1" | tr '[:upper:] ' '[:lower:]-')"
-    capsule=$(sed -n 's/^set(CAPSULE_DIR "${CMAKE_CURRENT_SOURCE_DIR}\/\(.*\)")$/\1/p' "$at/CMakeLists.txt" 2>/dev/null | head -n 1)
+    # From its newest tested commit, in git: the folder in ~/src can be on any branch.
+    local slug at from capsule file
+    slug=$(printf '%s' "$1" | tr '[:upper:] ' '[:lower:]-')
+    at="$HOME/src/$slug"
+    from="origin/$slug-next"
+    git -C "$at" rev-parse -q --verify "$from" >/dev/null || from=origin/main
+    capsule=$(git -C "$at" show "$from:CMakeLists.txt" 2>/dev/null | sed -n 's/^set(CAPSULE_DIR "${CMAKE_CURRENT_SOURCE_DIR}\/\(.*\)")$/\1/p' | head -n 1)
     [ -n "$capsule" ] || return 0
-    find "$at/$capsule/playtests" -name '*.txt' -exec awk '
-        FNR == 1 { test = 0 }
-        { sub(/\r$/, ""); low = tolower($0) }
-        low ~ /^[ \t]*test / { test = 1 }
-        low ~ /^[ \t]*not saved / || (! test && low ~ /^[ \t]*loudest /)' {} + 2>/dev/null
+    git -C "$at" ls-tree --name-only "$from" "$capsule/playtests/" 2>/dev/null | grep '\.txt$' | while IFS= read -r file; do
+        git -C "$at" show "$from:$file" | awk '
+            { sub(/\r$/, ""); low = tolower($0) }
+            low ~ /^[ \t]*test / { test = 1 }
+            low ~ /^[ \t]*not saved / || (! test && low ~ /^[ \t]*loudest /)'
+    done
 }
 
 host_round() {   # the commit
@@ -192,6 +198,7 @@ host_round() {   # the commit
         played "$name" "$work.heard" "$work.exceptions.txt" </dev/null 2>&1 | tee -a "$log" | grep -E "^FAIL|^        [^n]|passed"
     done < <(plugins)
     [ "$status" = 0 ] || { say "FAILED: a test of the test host's catches nothing"; return 1; }
+    host_passed=1
     say "ALL PASSED: $(git -C "$host" log -1 --format='%h %s')"
 }
 
@@ -259,7 +266,7 @@ main() {
         echo "error: it is already running, in another window (process $other_one). Leave that one, or stop it first: kill $other_one" >&2; exit 1
     fi
     echo "$$" > "$running"
-    local now="" tested="${AUTO_TESTED:-}" once="${1:-}" name other all=("$home") mine="$product"
+    local now="" tested="${AUTO_TESTED:-}" once="${1:-}" name other newer all=("$home") mine="$product"
     everyone() {   # looked for again each time round, so a new plugin needs no restart
         all=("$home")
         [ -z "$linux" ] || return 0
@@ -297,8 +304,11 @@ main() {
             one test-host "$HOME/src/open-starter" "$host_branch" host_round
         fi
         [ "$once" != "--once" ] || return 0
-        if grep -q "^main" "$work/scripts/auto-test.sh" 2>/dev/null && ! cmp -s "$work/scripts/auto-test.sh" "${BASH_SOURCE[0]}"; then
-            cp "$work/scripts/auto-test.sh" "$work.sh"
+        # Started from a plugin, the newer version is that plugin's. Started from open-starter, it is main's.
+        newer="$work/scripts/auto-test.sh"
+        [ -f "$newer" ] || [ -z "$host_passed" ] || newer="$host/scripts/auto-test.sh"
+        if grep -q "^main" "$newer" 2>/dev/null && ! cmp -s "$newer" "${BASH_SOURCE[0]}"; then
+            cp "$newer" "$work.sh"
             echo "==> A newer version of this script takes over."
             AUTO_TEST_HOME="$home" AUTO_TESTED="$tested" exec bash "$work.sh"
         fi
