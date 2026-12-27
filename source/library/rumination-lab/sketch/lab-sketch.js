@@ -59,6 +59,14 @@ Lab.sketch = (() => {
     const lab = {
       // For a control made with Lab.timedControls: the part's every, a place in Lab.DIVISIONS, or -1 when it is free.
       every: (c, id) => id + "_sync" in c && c[id + "_sync"] < 0.5 ? -1 : places[id + "_note"][Math.round(c[id + "_note"])],
+      // A box's lamps (Lab.signals), once a block: way is "in" or "out", and what goes that way { left, right }, or a number, -1 to 1.
+      signal: (id, way, what) => {
+        const key = id + "_" + way;
+        if (typeof what === "number") { signals[key] = 0.15 + 0.425 * (1 + Math.max(-1, Math.min(1, what))); return; }
+        let most = 0;
+        for (let i = 0; i < 128; i++) most = Math.max(most, Math.abs(what.left[i]), Math.abs(what.right[i]));
+        signals[key] = Math.max((signals[key] ?? 0) * 0.985, most < 1e-4 ? 0 : 1 + 20 * Math.log10(most) / 48);
+      },
       show: (name, value) => { shown[name] = value; },
       add: (name, value) => { (shown[name] ??= []).push(value); },   // every one of them reaches the page, in a list
       reverb: () => new Block("reverb", { size: 1, decay: 1, preDelayMs: -1, brightness: 0.5, shimmer: 0.4, type: 3, freeze: false }),
@@ -423,6 +431,7 @@ Lab.sketch = (() => {
     };
 
     let shown = {}, modded = [], places = {};
+    const signals = {};   // how bright each box's lamps are
     const silence = new Float32Array(128);
     registerProcessor("sketch", class extends AudioWorkletProcessor {
       constructor({ processorOptions: { values, blocks, mods = [], places: lengths = {} } }) {
@@ -468,6 +477,7 @@ Lab.sketch = (() => {
         // To the page, 30 times a second.
         if ((this.sinceShown += 128) >= sampleRate / 30) {
           this.sinceShown = 0;
+          for (const any in signals) { shown.signals = { ...signals }; break; }
           this.port.postMessage({ shown, peak: this.peak });
           shown = {};
           this.peak = { in: [0, 0], out: [0, 0] };
@@ -676,6 +686,7 @@ Lab.sketch = (() => {
       node.onprocessorerror = () => say("error", "The sound code stopped. The browser's console says why.");
       node.port.onmessage = ({ data }) => {
         if (data.error) return say("error", data.error);
+        if (data.shown.signals) Lab.showSignals(data.shown.signals);
         if (data.shown.moved) Lab.showMoved(controls, data.shown.moved);
         controls.input_level?.showPeak?.(data.peak.in);
         show(data.shown, data.peak);
