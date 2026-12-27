@@ -83,6 +83,10 @@
     Every section with knobs has a Reset (its knobs back to def); one with attenuverters also a Reset Mod (them to 0).
     Each is a control with kind: "trigger", named "Reset" or "Reset Mod". Switches and choices are left alone.
     Lab.button(c.x)  toggle, trigger, or step through labels    Lab.choice(c.x)  a button for each label
+    Lab.timed(c, "time", { bpm })  for anything that can keep time with the song: one knob, what it is set to, and a Free / In time switch.
+                  Put ...Lab.timedControls({ id: "time", name: "Time", min, max, def, unit, cc, syncCc }) in the list, outside withMods.
+                  bpm is () => the tempo; call its show() when that changes. most: the longest it can be, in seconds (3 for an echo).
+                  In SOUND, every: lab.every(c, "time") goes with hz or seconds: c.time, and bpm.
     Lab.crossfader(element, c.x)    Lab.capacitor({ name, colour }) with show(charge, burst)
     Lab.lorenz(canvas) returns draw(x, z, stir)    Lab.reading(name, colour) with show(-1 to 1)
     Lab.meter(element, 2) returns hit([left, right])
@@ -143,6 +147,8 @@
                   the cutoff falls), shake 0-1 (the sound moves the cutoffs at its own pitch), ring 0-1 (filter 2 times
                   everything), bpm })  96 samples late. hz(0), hz(1). restart(): its
                   clock to beat 0. In a plugin the library's Clock.h keeps the time.
+    lab.lfo()     set({ hz, every (-1 free, or into Lab.DIVISIONS), shape 0 sine 1 triangle 2 ramp 3 square 4 hump 5 random, skew -1 to 1, bpm }),
+                  then run(); at() is where it is, -1 to 1.
     lab.chorus()  set({ hz 0.05-8, cents 0-60, spread 0-1, mix 0-1, delayMs 1-30, voices 1-4, feedback 0-0.9, tone 0-1, fast 0-1 (a string
                   machine's shiver), every (-1 free, or into Lab.DIVISIONS), bpm })  no delay to its dry.
     lab.flanger()  set({ kind 0 tape 1 jet, hz 0.02-10, depth 0-1, place 0-1, feedback 0-0.97 (jet), flip, spread 0-1, mix 0-1 (half is

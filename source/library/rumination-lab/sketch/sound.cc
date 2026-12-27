@@ -34,6 +34,7 @@ scoped_lock (mutex&) -> scoped_lock<mutex>;
 #include "../sound/Heat.h"
 #include "../sound/Input.h"
 #include "../sound/Isolator.h"
+#include "../sound/Lfo.h"
 #include "../sound/Limiter.h"
 #include "../sound/Looper.h"
 #include "../sound/Lorenz.h"
@@ -111,6 +112,12 @@ void runClocked (Clocked<Block>& b, int n)
 using DualSketch = Clocked<DualFilter>;
 using ChorusSketch = Clocked<Chorus>;
 using FlangerSketch = Clocked<Flanger>;
+struct LfoSketch
+{
+    Lfo lfo;
+    Clock clock;
+    double rate = 48000.0;
+};
 using EchoSketch = Clocked<Echo>;
 using TapeSketch = Clocked<TapeEcho>;
 }
@@ -176,6 +183,33 @@ EXPORT ("dual_set") void dualSet (DualSketch* b)
 EXPORT ("dual_run") void dualRun (DualSketch* b, int n) { runClocked (*b, n); }
 EXPORT ("dual_hz") double dualHz (DualSketch* b, int which) { return b->filter.hz (which == 0 ? 0 : 1); }
 EXPORT ("dual_restart") void dualRestart (DualSketch* b) { b->clock.prepare (b->rate); }
+
+// An LFO alone, with a clock of its own. Its settings, then the tempo.
+EXPORT ("lfo_new") LfoSketch* lfoNew (double rate)
+{
+    auto* b = new LfoSketch;
+    b->rate = rate;
+    b->lfo.prepare (rate);
+    b->clock.prepare (rate);
+    return b;
+}
+EXPORT ("lfo_set") void lfoSet (LfoSketch* b)
+{
+    b->lfo.set ({ static_cast<double> (value (0)), whole (1), whole (2), static_cast<double> (value (3)) });
+    b->clock.alone (static_cast<double> (value (4)));
+}
+EXPORT ("lfo_run") void lfoRun (LfoSketch* b, int n)
+{
+    b->clock.block ({}, true);
+    for (int done = 0; done < n; done += tickSamples)
+        b->lfo.time (b->clock.tick (tickSamples));
+}
+EXPORT ("lfo_at") double lfoAt (LfoSketch* b) { return b->lfo.at (0.0); }
+EXPORT ("lfo_restart") void lfoRestart (LfoSketch* b)
+{
+    b->clock.prepare (b->rate);
+    b->lfo.restart();
+}
 
 // Their settings in order, then the tempo.
 EXPORT ("chorus_new") ChorusSketch* chorusNew (double rate) { return clocked<Chorus> (rate); }

@@ -26,13 +26,13 @@ window.Lab = (() => {
   // for one that is on while pressed). `def` is where it starts and resets to; skew below 1 gives
   // more of the travel to the low end, as JUCE's does. id, name, unit and cc are for showing it; help is a line on
   // what it is for, shown when the pointer rests on it.
-  function control({ id = "", name = "", min = 0, max = 1, def = min, unit = "", cc = null, skew = 1, labels = null, kind = null, help = "" } = {}) {
+  function control({ id = "", name = "", min = 0, max = 1, def = min, unit = "", cc = null, skew = 1, labels = null, kind = null, help = "", places = null } = {}) {
     if (labels) [min, max] = [0, labels.length - 1];
     const toUnit = v => (max > min ? Math.pow(unitOf(v, min, max), skew) : 0);
     const home = toUnit(Number(def)), listeners = new Set();
     let at = home;
     const self = {
-      id, name, cc, help, labels, kind: kind ?? (labels ? "choice" : "continuous"), range: { min, max, skew },
+      id, name, cc, help, labels, places, unit, kind: kind ?? (labels ? "choice" : "continuous"), range: { min, max, skew },
       getNormalisedValue: () => at,
       setNormalisedValue(v) { if (unit01(v) !== at) { at = unit01(v); listeners.forEach(fn => fn(at)); } },
       getScaledValue() { const v = min + Math.pow(at, 1 / skew) * (max - min); return labels ? Math.round(v) : v; },
@@ -376,7 +376,7 @@ window.Lab = (() => {
     }
     follow(state, () => { const n = state.getNormalisedValue(); turn(n); draw(ring, n); draw(ghostRing, n); });
     turns(el, state, 320, reset);
-    belongs(el, state, el.querySelector(".ctrl-label"));
+    belongs(el, state, options.steady ? null : el.querySelector(".ctrl-label"));   // steady: its value is always shown somewhere else
     return { el, label: el.querySelector(".ctrl-label"), lamp: dot, ghost: n => draw(ghostRing, n) };
   }
 
@@ -878,8 +878,8 @@ window.Lab = (() => {
   // A knob with its attenuverter beside it, tagged with what moves it (from Sloth No More). show(0 to 1)
   // puts a dot on the ring where modulation has taken it, and a line to it from where the knob is set.
   // live() says whether to show them: say false while the amount is 0 or modulation is off.
-  function moved(state, by, { tag = "", tagClass = "", colour = "var(--amber)", mark = "#fff", live = () => true, reset, byReset } = {}) {
-    const knobPart = knob(state, { colour, mod: false, ...(reset === undefined ? {} : { reset }) });
+  function moved(state, by, { tag = "", tagClass = "", colour = "var(--amber)", mark = "#fff", live = () => true, reset, byReset, steady = false } = {}) {
+    const knobPart = knob(state, { colour, mod: false, steady, ...(reset === undefined ? {} : { reset }) });
     knobPart.el.appendChild(amount(by, { tag, tagClass, ...(byReset === undefined ? {} : { reset: byReset }) }).el);
     const ring = knobPart.el.querySelector(".knob-arc");
     ring.insertAdjacentHTML("beforeend", `<path class="moved-line" d="${arc}" pathLength="100" fill="none" stroke="${mark}" stroke-width="3"/><circle class="moved-dot" r="3.8" fill="${mark}" stroke="#12120e" stroke-width="1"/>`);
@@ -1050,7 +1050,62 @@ window.Lab = (() => {
   // What Division.h can count in, in its order: a control's labels, whose number goes to the sound as it is.
   const DIVISIONS = ["8 bars", "4 bars", "2 bars", "1 bar", "1/2", "1/4 dot", "1/4", "1/8 dot", "1/4 trip", "1/8", "1/8 trip", "1/16", "1/16 trip", "1/32", "1/64", "1/128"];
 
-  return { DIVISIONS, eachFrame, write, working, look: parts => {
+  // ---- Free or In time: the standard for anything that can keep time with the song ----
+  // One knob, a switch under it, and always what it is set to in words. Free, the knob is smooth, in ms or Hz. In time, the same
+  // knob steps through note lengths. Each remembers where it was, and only the one in use hears its CC.
+
+  const barBeats = [32, 16, 8, 4, 2, 1.5, 1, 0.75, 2 / 3, 0.5, 1 / 3, 0.25, 1 / 6, 0.125, 0.0625, 0.03125];   // in 4/4, as DIVISIONS
+  const usual = { time: [4, 5, 6, 7, 8, 9, 10, 11], turns: [1, 2, 3, 4, 6, 9, 10, 11] };   // an echo's; an LFO's or a sweep's
+
+  // Its controls, for the list given to Lab.controls: <id>, the free one; <id>_note, the length; and <id>_sync, the switch.
+  // unit "Hz" turns up to go quicker, anything else to last longer, in both. lengths and length (where it starts) are places
+  // in DIVISIONS. only: "time" is for a part that can't be free: no <id>, and no switch. In SOUND, lab.every(c, id) is the
+  // part's `every`: a place in DIVISIONS, or -1 when free.
+  function timedControls({ id, name = "Time", unit = "ms", cc = null, syncCc = null, lengths = null, length = 6, inTime = false, only = null, help = "", ...free }) {
+    const quicker = unit === "Hz", places = [...(lengths ?? usual[quicker || only ? "turns" : "time"])].sort((a, b) => quicker || only ? a - b : b - a);
+    const note = { id: id + "_note", name, labels: places.map(k => DIVISIONS[k]), places, def: places.indexOf(length), cc, help: (help ? help + ". " : "") + "In time with the song, as a note length" };
+    if (only === "time") return [note];
+    return [{ id, name, unit, cc, help: (help ? help + ". " : "") + "Free: it takes no notice of the song's tempo", ...free }, note,
+      { id: id + "_sync", name: name + " is", labels: ["Free", "In time"], def: inTime ? 1 : 0, cc: syncCc, help: `Free, ${name} is in ${unit}. In time, it is a note length and goes with the song's tempo` }];
+  }
+
+  // The part. bpm() is the song's tempo; call show() when that changes. most is the longest it can be, in seconds: a longer
+  // length is halved until it fits, as EchoTime.h does, and the words say so. The rest is as Lab.knob's.
+  function timed(c, id, { bpm = () => 120, most = Infinity, bar = 4, ...options } = {}) {
+    const free = c[id], note = c[id + "_note"], sync = c[id + "_sync"], cc = note.cc;
+    const el = make("timed", `<div class="timed-knobs"></div><div class="timed-says" data-value></div>`), box = el.firstChild, says = el.lastChild;
+    const parts = { free: free && knob(free, { ...options, steady: true }), note: knob(note, { ...options, steady: true }) };
+    if (free) box.append(parts.free.el);
+    box.append(parts.note.el);
+    if (sync) el.append(choice(sync).el);
+    else el.append(make("timed-only", "In time only"));
+    const inTime = () => !sync || sync.getScaledValue() === 1;
+    const playing = () => {
+      const asked = note.places[note.getScaledValue()];
+      let beats = barBeats[asked] * (asked < 4 ? bar / 4 : 1);
+      while (beats * 60 / bpm() > most * (1 + 1e-9)) beats /= 2;
+      const at = barBeats.findIndex((b, k) => Math.abs(b * (k < 4 ? bar / 4 : 1) - beats) < 1e-6);
+      return { asked, place: at < 0 ? asked : at, seconds: beats * 60 / bpm() };
+    };
+    const inWords = s => s >= 10 ? s.toFixed(0) + " s" : s >= 1 ? s.toFixed(1) + " s" : (s * 1000).toFixed(0) + " ms";
+    const show = () => {
+      const on = inTime(), now = playing();
+      if (free) {
+        parts.free.el.classList.toggle("timed-away", on);
+        free.cc = on ? null : cc;
+      }
+      parts.note.el.classList.toggle("timed-away", !on);
+      note.cc = on ? cc : null;
+      write(says, on ? `${DIVISIONS[now.place]} = ${inWords(now.seconds)}` : free.text());
+      says.title = on && now.place !== now.asked ? `${DIVISIONS[now.asked]} is over ${most} seconds at this tempo, so ${DIVISIONS[now.place]} plays` : "";
+      says.classList.toggle("halved", on && now.place !== now.asked);
+    };
+    for (const s of [free, note, sync]) s?.valueChangedEvent.addListener(show);
+    show();
+    return { el, show, inTime, playing, parts };
+  }
+
+  return { DIVISIONS, timedControls, timed, eachFrame, write, working, look: parts => {
     Object.assign(look, parts);
     const root = document.documentElement.classList;
     root.toggle("lab-readable", !!look.readable);

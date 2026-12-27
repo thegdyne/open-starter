@@ -24,6 +24,7 @@ Lab.sketch = (() => {
       return view[i];
     };
     const pair = () => ({ left: new Float32Array(128), right: new Float32Array(128) });
+    const silent = pair();
     const number = v => (v === true ? 1 : v === false ? 0 : Number.isFinite(v) ? v : 0);
 
     // A block with named settings. set() keeps the ones it isn't given; run(input) gives back its sound.
@@ -56,6 +57,8 @@ Lab.sketch = (() => {
     }
 
     const lab = {
+      // For a control made with Lab.timedControls: the part's every, a place in Lab.DIVISIONS, or -1 when it is free.
+      every: (c, id) => id + "_sync" in c && c[id + "_sync"] < 0.5 ? -1 : places[id + "_note"][Math.round(c[id + "_note"])],
       show: (name, value) => { shown[name] = value; },
       add: (name, value) => { (shown[name] ??= []).push(value); },   // every one of them reaches the page, in a list
       reverb: () => new Block("reverb", { size: 1, decay: 1, preDelayMs: -1, brightness: 0.5, shimmer: 0.4, type: 3, freeze: false }),
@@ -87,6 +90,14 @@ Lab.sketch = (() => {
           rate1: 6, rate2: 6, sweep1: 0, sweep2: 0, shape: 0, follow: 0, mix: 1, grain: 0, shake: 0, ring: 0, bpm: 120 });
         b.hz = which => wasm.dual_hz(b.self, which);
         b.restart = () => wasm.dual_restart(b.self);   // the clock back to beat 0
+        return b;
+      },
+      // An LFO on its own: at() is where it is, -1 to 1. shape 0 sine 1 triangle 2 ramp 3 square 4 hump 5 random.
+      lfo() {
+        const b = new Block("lfo", { hz: 1, every: -1, shape: 0, skew: 0, bpm: 120 }), run = b.run.bind(b);
+        b.run = () => { run(silent); return b; };
+        b.at = () => wasm.lfo_at(b.self);
+        b.restart = () => wasm.lfo_restart(b.self);
         return b;
       },
       // Both keep time with bpm when every is into Lab.DIVISIONS; -1 is free, at hz. restart(): the clock back to beat 0.
@@ -411,14 +422,15 @@ Lab.sketch = (() => {
       }
     };
 
-    let shown = {}, modded = [];
+    let shown = {}, modded = [], places = {};
     const silence = new Float32Array(128);
     registerProcessor("sketch", class extends AudioWorkletProcessor {
-      constructor({ processorOptions: { values, blocks, mods = [] } }) {
+      constructor({ processorOptions: { values, blocks, mods = [], places: lengths = {} } }) {
         super();
         load(blocks);
         this.c = values;
         modded = mods;
+        places = lengths;
         // The standard input stage, when the sketch has Input and Mute: what process() hears.
         if ("input_level" in values) this.inputStage = new Block("input", { db: 0, muted: false });
         this.output = pair();
@@ -659,7 +671,8 @@ Lab.sketch = (() => {
       const values = Object.fromEntries(Object.entries(controls).map(([id, c]) => [id, c.getScaledValue()]));
       const blocks = Uint8Array.from(atob(window.RUMINATION_SOUND), ch => ch.charCodeAt(0));
       const mods = Object.keys(controls).filter(id => controls[id].mod).map(id => ({ id, ...controls[id].range }));
-      node = new AudioWorkletNode(context, "sketch", { outputChannelCount: [2], processorOptions: { values, blocks, mods } });
+      const places = Object.fromEntries(Object.entries(controls).filter(([, c]) => c.places).map(([id, c]) => [id, c.places]));
+      node = new AudioWorkletNode(context, "sketch", { outputChannelCount: [2], processorOptions: { values, blocks, mods, places } });
       node.onprocessorerror = () => say("error", "The sound code stopped. The browser's console says why.");
       node.port.onmessage = ({ data }) => {
         if (data.error) return say("error", data.error);
