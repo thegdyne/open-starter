@@ -70,6 +70,7 @@ Header-only C++, namespace `rumination`. Each has `prepare (sampleRate)` and can
 | `Division.h` | The clock's tap: 8 bars to 1/128, dotted and triplet too. How long one is, and how far through it the song is, from the bar line |
 | `Sloths.h` | Three slow chaotic double scrolls, each seen from three sides, seeded so two copies differ |
 | `Breakup.h` | A PT2399 pushed too far: clean up to 1200 ms of delay, then a 1-bit coder whose clock falls away |
+| `DelayNoMore3.h` | Three PT2399 delays in a ring, each with its own way in and out: back into itself, back into the one before, and on into the next. All at 0 they are three plain delays; at `wiredPass` it is the module's ring, and howls. The wiring is that of Delay No More 3 by Andrew Fitch of Nonlinearcircuits, the sound Sloth No More's, sample for sample. `together` works all three from two knobs. `sketch/delay-no-more-3.html` is it to play, and `sketch/delay-no-more-3.h` the example of loading it. Its name is for the library only: not for a panel or a release |
 | `Onset.h` | Hears hits (a drum, a plucked note, a syllable): a fast envelope jumping clear above a slow one |
 | `Rossler.h` | A smooth chaotic modulation source: one loop, no jumps between wings |
 | `Lfo.h` | An LFO: sine, triangle, ramp, square, hump and random, free (down to once in twenty minutes) or once every `Division` of the song. Skew pushes the middle of any wave to one side. `LfoPair` is two, each with Step: its own sine, caught as the other comes round. Any column can read one from its own place in the turn |
