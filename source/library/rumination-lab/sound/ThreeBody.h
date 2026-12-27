@@ -6,8 +6,8 @@
 #include <cmath>
 #include <cstddef>
 
-// A heavy body near the middle of a dish, and two lighter ones that go round it. All three roll down the same dish and pull on each other by
-// weight, so the light two tug each other's orbits out of shape and nudge the heavy one about, and it never quite repeats.
+// A heavy body rolls round a dish, and two lighter ones go round it as it goes. All three roll down the same dish and pull on each other by
+// weight, so the light two tug each other's orbits out of shape and the heavy one off its path, and it never quite repeats.
 namespace rumination
 {
 class ThreeBody
@@ -39,7 +39,7 @@ public:
             at[k] = k == speed ? settings.knob[k] : moveTravel (settings.knob[k], settings.interact, heardBy (k));
 
         pull  = 0.2 * std::exp2 (1.6 * (at[gravity] - 0.5));
-        reach = { 0.0, 0.26 + 0.34 * at[energy], 0.42 + 0.6 * at[energy] };
+        reach = { 0.42 + 0.26 * at[energy], 0.2 + 0.16 * at[energy], 0.34 + 0.28 * at[energy] };
 
         const auto time  = std::min (2.6 * hz() * std::max (0.0, seconds), 0.25);
         const auto parts = 1 + static_cast<int> (time / 0.004);
@@ -55,10 +55,8 @@ public:
         if (which >= close)
             return std::tanh (1.9 - 6.0 * nearest);
         const auto& b = bodies[which];
-        const auto& big = bodies[heavy];
-        if (which == heavy)   // how far it has been nudged from the middle
-            return std::tanh (14.0 * (std::hypot (b.x, b.y) - 0.1));
-        return std::tanh (2.2 * (std::hypot (b.x - big.x, b.y - big.y) / reach[which] - 1.0));   // how far out it is, against its usual orbit
+        const auto middle = which == heavy ? Body {} : bodies[heavy];   // the heavy one goes round the middle, the others round it
+        return std::tanh (2.2 * (std::hypot (b.x - middle.x, b.y - middle.y) / reach[which] - 1.0));   // how far out it is, against its usual
     }
 
     // Apply an output directly to any target control (base: 0 to 1, amount: -1 to 1).
@@ -74,13 +72,14 @@ public:
 
 private:
     static constexpr std::array<Body, 3> initialBodies { {
-        { 0.03, 0.0, 0.0, 0.0 },
-        { 0.40, 0.18, -0.49, 1.08 },
-        { -0.72, -0.04, 0.06, -0.92 }
+        { 0.55, 0.0, 0.0, 0.3 },
+        { 0.80, 0.12, -0.55, 1.45 },
+        { 0.08, -0.05, 0.1, -0.8 }
     } };
     static constexpr std::array<double, 3> weigh { 4.0, 1.0, 0.4 };
-    static constexpr double dish = 0.5, rim = 4.0, soft = 0.07, fastest = 9.0;
-    static constexpr double settle = 0.3, guide = 0.3, oval = 0.3;   // how firmly the heavy one is held near the middle, and the others in orbit, and how far from round those are
+    static constexpr double dish = 0.9, rim = 4.0, soft = 0.05, fastest = 9.0;
+    static constexpr double lopsided = 0.06;              // the dish is a little steeper one way than the other, so the path they take together keeps turning
+    static constexpr double guide = 0.3, oval = 0.3, roll = 0.12;     // how firmly the light two are kept in orbit, how far from round, and how firmly all three are kept going round the dish
 
     void step (double dt) noexcept
     {
@@ -94,8 +93,8 @@ private:
             const auto over = std::max (0.0, out - 0.9);
 
             const auto back = dish + rim * over / std::max (0.01, out);
-            fx[i] -= back * a.x;
-            fy[i] -= back * a.y;
+            fx[i] -= (back + lopsided) * a.x;
+            fy[i] -= (back - lopsided) * a.y;
 
             for (std::size_t j = i + 1; j < 3; ++j)
             {
@@ -120,9 +119,7 @@ private:
             bodies[i].vx += fx[i] * dt;
             bodies[i].vy += fy[i] * dt;
         }
-        const auto calm = std::exp (-settle * dt);
-        bodies[heavy].vx *= calm;
-        bodies[heavy].vy *= calm;
+        keepRolling (dt);
         keepInOrbit (medium, dt);
         keepInOrbit (light, dt);
 
@@ -137,6 +134,30 @@ private:
 
             a.x += a.vx * dt;
             a.y += a.vy * dt;
+        }
+    }
+
+    // All three as one, going round the dish: helped when slow, held back when fast, and leaned towards going round. Everyone gets the
+    // same nudge, so how the light two go round the heavy one isn't touched.
+    void keepRolling (double dt) noexcept
+    {
+        Body all;
+        for (std::size_t i = 0; i < 3; ++i)
+        {
+            const auto part = weigh[i] / (weigh[heavy] + weigh[medium] + weigh[light]);
+            all.x += part * bodies[i].x;
+            all.y += part * bodies[i].y;
+            all.vx += part * bodies[i].vx;
+            all.vy += part * bodies[i].vy;
+        }
+        const auto far2 = all.x * all.x + all.y * all.y, round2 = reach[heavy] * reach[heavy], wants = dish * round2;
+        const auto has = 0.5 * (all.vx * all.vx + all.vy * all.vy + (dish + lopsided) * all.x * all.x + (dish - lopsided) * all.y * all.y);
+        const auto slow = std::expm1 (-0.35 * std::clamp ((has - wants) / wants, -1.0, 1.0) * dt);
+        const auto spin = roll * dt * (round2 * std::sqrt (dish) - (all.x * all.vy - all.y * all.vx)) / (far2 + 0.05);
+        for (auto& b : bodies)
+        {
+            b.vx += slow * all.vx - spin * all.y;
+            b.vy += slow * all.vy + spin * all.x;
         }
     }
 
@@ -156,14 +177,17 @@ private:
         const auto has = 0.5 * (vx * vx + vy * vy + dish * far2) - held / std::sqrt (far2 + soft);
         const auto wants = 0.5 * round2 * (turning2 * (1.0 + oval) + dish) - held / std::sqrt (round2 + soft);
         const auto push = -share * std::clamp ((has - wants) / (round2 * turning2), -1.0, 1.0) * (x * vx + y * vy);
-        a.vx += push * x - spin * y;
-        a.vy += push * y + spin * x;
+        const auto px = push * x - spin * y, py = push * y + spin * x, back = weigh[i] / weigh[heavy];
+        a.vx += px;
+        a.vy += py;
+        bodies[heavy].vx -= back * px;   // and the heavy one is pushed back, as by any pull
+        bodies[heavy].vy -= back * py;
     }
 
     Settings settings;
     std::array<Body, 3> bodies = initialBodies;
     std::array<double, knobs> at { 0.5, 0.5, 0.5 };
-    std::array<double, 3> reach { 0.0, 0.43, 0.72 };
+    std::array<double, 3> reach { 0.55, 0.28, 0.48 };
     double pull = 0.2, nearest = 1.0;
 };
 }

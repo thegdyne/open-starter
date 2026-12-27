@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en">
-<!-- A heavy body with two lighter ones going round it, tugging on each other and turning their own knobs. A sketch to play, not a plugin. The movement is
+<!-- A heavy body rolling round a dish with two lighter ones going round it, tugging on each other and turning their own knobs. A sketch to play, not a plugin. The movement is
      ../sound/ThreeBody.h, and what it does to the riff is three-body.h. -->
 <head>
 <meta charset="UTF-8">
@@ -55,7 +55,7 @@ const c = Lab.controls(Lab.withMods([
   { id: "input_mute", name: "Mute", kind: "toggle", cc: 86, help: "Silences what comes in. It carries on" },
   { id: "speed", name: "Speed", def: 0.49, unit: "%", cc: 21, help: "How fast they go" },
   { id: "gravity", name: "Gravity", def: 0.5, unit: "%", cc: 22, help: "How hard they pull on each other" },
-  { id: "energy", name: "Energy", def: 0.5, unit: "%", cc: 23, help: "How far out the two lighter ones orbit" },
+  { id: "energy", name: "Energy", def: 0.5, unit: "%", cc: 23, help: "How far out they all go" },
   { id: "interact", name: "Interact", min: -1, max: 1, def: 0, unit: "%", cc: 24, help: "How far the bodies turn Gravity and Energy themselves, and which way. At 0, in the middle, those stay where you set them" },
   { id: "filter", name: "Filter", def: 0.7, unit: "%", cc: 27, help: "Folds the riff, sweeps a filter over it and leans it from side to side. At 0 the riff is as it came" },
   { id: "harp", name: "Harp", def: 0.7, unit: "%", cc: 28, help: "Plucks a note whenever a movement has gone far enough, in time with the riff and in its key. Higher up the graph is a higher note" },
@@ -121,7 +121,7 @@ const view = at("view"), g = view.getContext("2d"), ROLES = ["sweeps the filter"
 const X = 950, Y = 680, U = 470, HALF = 760, REACH = 460, LEFT = 1990, WIDTH = 1530, READINGS = 1500, TRAIL = 420, NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
 const past = HUES.map(() => []), trail = [], plucks = [];
 // Where they start, to look at until the sound is on.
-let now = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.03, 0, 0.4, 0.18, -0.72, -0.04, 0.5, 0.5, 0, 0, 0.6, ...DOES.map(id => c[id].getNormalisedValue())], before = null, begun = false, count = 0;
+let now = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.55, 0, 0.8, 0.12, 0.08, -0.05, 0.5, 0.5, 0, 0, 0.6, ...DOES.map(id => c[id].getNormalisedValue())], before = null, begun = false, count = 0;
 const spot = (x, y) => [X + x * U, Y - y * U];
 const line = (points, colour, wide) => { g.strokeStyle = colour; g.lineWidth = wide; g.lineJoin = g.lineCap = "round"; g.beginPath(); points.forEach(p => g.lineTo(...p)); g.stroke(); };
 const disc = (x, y, r, colour, edge = "rgba(0,0,0,0.55)") => { g.fillStyle = colour; g.beginPath(); g.arc(x, y, Math.max(0, r), 0, 7); g.fill(); g.lineWidth = 5; g.strokeStyle = edge; g.stroke(); };
