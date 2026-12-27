@@ -26,7 +26,11 @@
   .pairs { display: grid; gap: 12px; }
   .pane { padding: 9px 24px 10px; gap: 0; }
   .pane h2 { font-size: 21px; line-height: 24px; margin-left: 10px; }
-  .pane .tops { display: flex; align-items: center; justify-content: space-between; min-height: 24px; }
+  /* A box's name with its lamps, as a pane's name is. */
+  .pane .signals { flex: 1; min-height: 24px; margin: 0 10px; font: 600 21px/24px "Barlow Semi Condensed", sans-serif; letter-spacing: 0.10em; color: inherit; text-shadow: none; }
+  .pane .signals .signal span { font-size: 20px; line-height: 24px; letter-spacing: 0.04em; }
+  #adjustTops { gap: 70px; }
+  .pane .tops { display: flex; align-items: center; justify-content: space-between; min-height: 24px; margin: -7px 0 7px; }
   .pane-row { gap: 8px; justify-content: space-evenly; margin-top: -9px; }
   #grid { margin-top: 0; }
   .legend { display: flex; justify-content: center; gap: 26px; font: 600 19px/22px "Barlow Semi Condensed", sans-serif; }
@@ -77,7 +81,7 @@
   <div class="halves">
     <div class="stack">
       <div class="display"><canvas id="lanes" width="2944" height="512"></canvas></div>
-      <div class="pairs" style="grid-template-columns: 566px 1fr 178px;">
+      <div class="pairs" style="grid-template-columns: 566px 1fr 226px;">
         <section class="pane cream" data-source="from_echo"><div class="tops"><h2>Echo</h2></div><div class="pane-row" id="echo"></div></section>
         <section class="pane metal" data-source="from_filter"><div class="tops"><h2>Filter</h2></div><div class="pane-row" id="filter"></div></section>
         <section class="pane white"><div class="tops"><h2>Output</h2></div><div class="pane-row" id="outs"></div></section>
@@ -97,7 +101,7 @@
     <section class="pane dark" data-source="from_lfo2"><div class="tops"><h2>LFO 2</h2></div><div class="pane-row" id="lfo2"></div></section>
   </div>
   <div class="pairs" style="grid-template-columns: 1fr 184px 580px;">
-    <section class="pane dark"><div class="tops"><h2>Adjust</h2></div><div class="pane-row">
+    <section class="pane dark"><div class="tops" id="adjustTops"></div><div class="pane-row">
       <div class="side" id="adj_a" data-source="from_adj_a"></div><div class="side" id="adj_b" data-source="from_adj_b"></div>
     </div></section>
     <section class="pane dark" data-source="from_drift"><div class="tops"><h2>Drift</h2></div><div class="pane-row" id="drift"></div></section>
@@ -328,6 +332,15 @@ document.addEventListener("keydown", e => { if (e.key === "Escape" && taking) ta
 
 ringed("outs", "out_in");
 put("gridTops", grid.resets);
+// Each box's name, with a lamp for what goes in and one for what comes out.
+const lamps = (place, ...rest) => { const [id, name, into, out] = rest; place.append(Lab.signals(id, name, { into, out, inline: true, size: 24 }).el); };
+for (const [id, name, into, out] of [["echo", "Echo", "sound", "sound"], ["filter", "Filter", "sound", "sound"], ["freeze", "Freeze", "sound", "sound"], ["outs", "Output", "sound", null],
+  ["envelope", "Envelope", "movement", "movement"], ["follower", "Follower", "sound", "movement"], ["lfo1", "LFO 1", null, "movement"], ["lfo2", "LFO 2", null, "movement"], ["drift", "Drift", null, "movement"]]) {
+  const tops = at(id).closest(".pane").querySelector(".tops");
+  tops.replaceChildren();
+  lamps(tops, id, name, into, out);
+}
+for (const side of ["a", "b"]) lamps(at("adjustTops"), "adj_" + side, "Adjust " + side.toUpperCase(), "movement", "movement");
 document.querySelectorAll(".pane").forEach(pane => Vintage.screws(pane, { size: 15 }));
 
 // What a dial does nothing for, and why.
@@ -500,9 +513,17 @@ function process(s, c, input, output, n) {
   for (let row = 1; row <= 4; row++) settings.push(c[`row${row}_target`]);
   for (const id of CONTROLS) settings.push(c[id]);
   settings.push(c.filter_type, c.hold, s.lab.every(c, "lfo1_rate"), WAVE[c.lfo1_shape], s.lab.every(c, "lfo2_rate"), WAVE[c.lfo2_shape], TRIGGERS[c.env_from], c.env_cycle, c.follow_from, c.adj_a_from, c.adj_b_from);
-  const { left, right, loud, turned, places, moving, lfos, envelope } = s.all.run(input, settings);
+  const { left, right, loud, turned, places, moving, lfos, envelope, entering } = s.all.run(input, settings);
   output.left.set(left); output.right.set(right);
   s.lab.show("now", { loud, turned, places });
+  // The lamps. moving is Drift, LFO 1, LFO 2, the envelope, the follower, its gate, Adjust A and B. The envelope, the follower and the gate rest at 0.
+  const lamp = s.lab.signal, [drift, lfo1, lfo2, env, follow, , adjA, adjB] = moving;
+  ["outs", "echo", "filter", "freeze"].forEach((id, k) => { lamp(id, "in", { level: entering[k] }); if (k) lamp(id, "out", { level: loud[k] }); });
+  lamp("drift", "out", drift); lamp("lfo1", "out", lfo1); lamp("lfo2", "out", lfo2); lamp("envelope", "out", env, 0); lamp("follower", "out", follow, 0); lamp("adj_a", "out", adjA); lamp("adj_b", "out", adjB);
+  lamp("follower", "in", { level: loud[c.follow_from] });
+  const low = k => (k >= 3 && k <= 5 ? 0 : -1), trigger = [0, 1, 2, 5, 6, 7][c.env_from];
+  if (c.env_cycle) lamp("envelope", "in", { level: 0 }); else lamp("envelope", "in", moving[trigger], low(trigger));
+  for (const x of ["a", "b"]) { const k = c[`adj_${x}_from`]; if (k < 4) lamp("adj_" + x, "in", { level: loud[k] }); else lamp("adj_" + x, "in", moving[k - 4], low(k - 4)); }
   // The page draws about 30 times a second, so it gets every other reading since the last time, for one smooth line.
   if (s.count++ % 2) s.lab.add("moving", [...moving, envelope.hears]);
   s.lab.show("lfos", lfos);

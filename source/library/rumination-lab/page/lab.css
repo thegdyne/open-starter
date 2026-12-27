@@ -308,6 +308,11 @@ input[type="range"]::-webkit-slider-thumb {
 /* In and Out (Lab.signals): the brass lamp, unlit, and its glass alight over it, as bright as the signal. */
 .section-label.signals { align-self: stretch; justify-content: space-between !important; }
 .signal { display: flex; flex-direction: column; align-items: center; gap: 1px; width: 22px; }
+.section-label.signals.signals-line { justify-content: flex-start !important; gap: 24px; padding-top: 0; }
+.signals.signals-line .signal { flex-direction: row; width: auto; gap: 6px; }
+.signals.signals-line .signal span { opacity: 0.72; font-weight: 500; }
+.signals.signals-line .signal:empty { display: none; }
+.signals.signals-line .signal:last-child { flex-direction: row-reverse; margin-left: auto; }
 .signal-lamp { position: relative; flex: none; }
 .signal-brass, .signal-light, .signal-glass { position: absolute; inset: 0; }
 .signal-glass { clip-path: circle(33%); }

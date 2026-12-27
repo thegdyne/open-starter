@@ -546,7 +546,8 @@ EXPORT ("mixer_run") void mixerRun (MixerSketch* b, int n)
     b->set (s);
     run (*b, n);
     // Back: how loud the four sounds are, what the columns send, where the controls are, what the movements send, and for each LFO
-    // where it is, how fast, and a picture of one turn. Then the envelope's place, what goes into the follower, and the envelope's picture.
+    // where it is, how fast, and a picture of one turn. Then the envelope's place, what goes into the follower, and the envelope's picture. Last, how loud
+    // what goes into the output, the echo, the filter and the freeze is.
     v = values;
     for (std::size_t k = 0; k < MixerSketch::soundCount; ++k)
         *v++ = static_cast<float> (b->where().loudness (k));
@@ -566,6 +567,9 @@ EXPORT ("mixer_run") void mixerRun (MixerSketch* b, int n)
     *v++ = static_cast<float> (b->envelopePlace());
     *v++ = static_cast<float> (b->followerHears());
     b->envelopePicture (v);
+    v += MixerSketch::pictureSize;
+    for (std::size_t k = 0; k < MixerSketch::soundCount; ++k)
+        *v++ = static_cast<float> (b->entering (k));
 }
 
 EXPORT ("input_new") Input* inputNew (double rate) { auto* b = new Input; b->prepare (rate); return b; }

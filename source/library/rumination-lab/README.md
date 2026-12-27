@@ -196,7 +196,8 @@ sketch's SOUND `lab.every (c, id)` is the part's `every`. Call it Free and In ti
 **In and Out.** `Lab.signals (id, name, { into, out })` is a box's heading with a lamp each side, as bright as what goes in and what comes out: amber
 for sound, blue for movement. In lit and Out dark, the box is keeping it. Both dark, nothing reaches it. A side the box hasn't got has no lamp. A
 sketch's SOUND says `lab.signal (id, "in", input)` once a block; a plugin's page calls `Lab.showSignals` with the levels it is sent. They are lamps,
-not meters: they say that something is there, not how loud it is.
+not meters: they say that something is there, not how loud it is. `inline` puts the words beside them, for a full panel. `sketch/matrix-mixer.html` has
+them on every box. A panel with several boxes has them from the start; one with a single effect has its Input and Output meters.
 
 **Input.** `input_level` (-24 to 12 dB) and `input_mute`, through `Input.h` before anything else. Bypass
 takes the sound as it came. The page has `Lab.input (c)` in its header.

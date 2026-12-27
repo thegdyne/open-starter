@@ -1114,15 +1114,15 @@ window.Lab = (() => {
   const carried = { sound: ["sound", "amber"], movement: ["movement", "blue"] };
   // The heading: into and out are "sound", "movement" or null. It goes where a section-label does. In SOUND, call
   // lab.signal(id, "in", input) and lab.signal(id, "out", output), or give it a number for a movement, once a block.
-  function signals(id, name, { into = null, out = null } = {}) {
-    const el = make("section-label signals", `<div class="signal"></div><span>${name}</span><div class="signal"></div>`), [left, right] = el.querySelectorAll(".signal");
+  // inline puts the words beside the lamps, for a panel with no height to spare. size is a lamp's.
+  function signals(id, name, { into = null, out = null, inline = false, size = look.readable === "large" ? 26 : 14 } = {}) {
+    const el = make("section-label signals" + (inline ? " signals-line" : ""), `<div class="signal"></div><span>${name}</span><div class="signal"></div>`), [left, right] = el.querySelectorAll(".signal");
     for (const [box, way, carries] of [[left, "in", into], [right, "out", out]]) {
       if (!carries) continue;
       const word = way === "in" ? "In" : "Out", lamp = make("signal-lamp " + carried[carries][1]), light = make("signal-light", `<div class="signal-glow"></div><div class="signal-glass"></div>`), glass = light.lastChild, brass = make("signal-brass");
       lamp.append(brass, light);
       box.append(lamp, make("", word, "span"));
       box.title = way === "in" ? `Lit by the ${carried[carries][0]} going into ${name}. Dark, nothing reaches it` : `Lit by the ${carried[carries][0]} coming out of ${name}. Dark, nothing does`;
-      const size = look.readable === "large" ? 26 : 14;
       lamp.style.width = lamp.style.height = size + "px";
       picture(brass, "led", size, size);
       picture(glass, "led", size, size)(1);

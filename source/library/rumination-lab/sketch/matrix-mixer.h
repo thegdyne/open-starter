@@ -37,6 +37,8 @@ public:
     void prepare (double newRate)
     {
         rate = newRate;
+        entered = {};
+        fading = std::exp (-1.0 / (0.15 * rate));
         mixer.prepare (rate);
         tape.prepare (rate);
         low.prepare (rate);
@@ -61,6 +63,8 @@ public:
         }
         mixer.arrives (input, in);
         const auto& into = mixer.mix();
+        for (std::size_t k = 0; k < soundCount; ++k)
+            entered[k] = std::max (entered[k] * fading, static_cast<double> (std::max (std::abs (into[k].left), std::abs (into[k].right))));
         mixer.returns (echo, tape.tick (into[echoIn]));
         mixer.returns (filter, low.tick (into[filterIn]));
         mixer.returns (freeze, loop.tick (into[freezeIn]));
@@ -91,6 +95,9 @@ public:
     }
     double envelopePlace() const noexcept { return slopes.place(); }
     double followerHears() const noexcept { return loudness.heard(); }
+
+    // How loud what goes into the output, the echo, the filter and the freeze is, 0 to 1, as MatrixMixer::loudness has what comes out.
+    double entering (std::size_t which) const noexcept { return std::clamp ((20.0 * std::log10 (entered[which] + 1.0e-6) + 48.0) / 42.0, 0.0, 1.0); }
 
     // What a movement sends.
     double moving (std::size_t source) const noexcept { return std::clamp (signals[source].now * signals[source].amount + signals[source].offset, -1.0, 1.0); }
@@ -177,6 +184,8 @@ private:
     Trigger trigger;
     LevelFollower loudness;
     std::array<Signal, sourceCount> signals {};
+    std::array<double, soundCount> entered {};
+    double fading = 0.9998;
     bool started = false;
     double rate = 48000.0;
     int left = 0;
