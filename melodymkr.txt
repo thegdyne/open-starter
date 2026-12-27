@@ -1,7 +1,7 @@
-==> melodymkr 8d95558, 27 Dec 20:00
+==> melodymkr 8d95558, 27 Dec 20:24
 HEAD is now at 8d95558 CC 21 to 28 are the panel's eight knobs, Time among them [skip ci]
 ==> Building the test host
-HEAD is now at 69da81f auto-test.sh: an installed plugin keeps its own play tests' exceptions; the random number test passes over folders [skip ci]
+HEAD is now at 0f6bc63 auto-test.sh: a plugin's exceptions come from the commit that was tested, and started from open-starter it takes over from itself [skip ci]
 -- Configuring juceaide
 -- Building juceaide
 -- Exporting juceaide
@@ -41,12 +41,12 @@ HEAD is now at 8d95558 CC 21 to 28 are the panel's eight knobs, Time among them 
 [0/2] Re-checking globbed directories...
 ninja: no work to do.
 ==> Unit tests
-Randomness seeded to: 825603417
+Randomness seeded to: 1800181824
 ===============================================================================
 All tests passed (18624727 assertions in 188 test cases)
 
 Filters: [.write-controls-doc] [.write-controls-doc]
-Randomness seeded to: 1650248308
+Randomness seeded to: 497602122
 ===============================================================================
 All tests passed (2 assertions in 1 test case)
 
@@ -147,7 +147,7 @@ ninja: no work to do.
 [0/2] Re-checking globbed directories...
 ninja: no work to do.
 ==> Playing MelodyMKR, installed 25 Dec 22:37, 1 script(s) of its own
-MelodyMKR 0.1.0, AudioUnit, 27 Dec 2026 8:01:09pm
+MelodyMKR 0.1.0, AudioUnit, 27 Dec 2026 8:25:19pm
       Every plugin: opens, and drums come through
 PASS  Every plugin: opens, and drums come through
       Every plugin: any sample rate and block size
