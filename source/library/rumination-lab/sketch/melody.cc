@@ -1,5 +1,5 @@
-// The melody player for melody.html, compiled to WebAssembly by build-melody.sh. The page plays the library's own code, on a plain
-// tone with a decay.
+// The melody player for melody.html, compiled to WebAssembly by build-melody.sh. The page plays the library's own code. Clock.h with a
+// tempo of its own and Tone, a plain tone with a decay, are stand-ins, so there is something to feed Melody and something to hear it on.
 #include "../sound/Clock.h"
 #include "../sound/Hooks.h"
 #include "../sound/Melody.h"
@@ -58,7 +58,8 @@ EXPORT ("render") void render (int count)
     for (int done = 0; done < count;)
     {
         const auto n = std::min (tickSamples, count - done);
-        const auto& events = melody.tick (clock.tick (n), n);
+        melody.time (clock.tick (n));
+        const auto& events = melody.tick (n);
         std::size_t next = 0;
         for (int i = 0; i < n; ++i)
         {

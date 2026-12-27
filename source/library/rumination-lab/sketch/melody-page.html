@@ -1,49 +1,53 @@
 <!DOCTYPE html>
 <html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Melody</title>
-<meta name="claude:search" content="A riff maker to play: Play, Dice for a new riff, two styles (Riffs and Rolling), Busy and Change sliders, key, scale, octave and tempo, over a picture of the notes. Dark page, one yellow.">
+<meta name="claude:search" content="A riff maker to play: Play, Dice for a new riff, two styles (Riffs and Rolling), Busy and Change, key, scale and octave, under a picture of the notes. Three boxes: a clock feeds Melody, and Melody plays a test tone. Dark page, yellow and violet.">
 <style>
 :root{color-scheme:dark;--ground:#19141f;--ink:#fbf7ff;--riff:#ffd84a;--fill:#8f6fd0}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--ground);color:var(--ink);font:18px/1.35 Outfit,"Avenir Next","Segoe UI",sans-serif}
-main{max-width:1100px;margin:auto;padding:20px 16px 40px;display:grid;gap:18px}
-h1{font-size:40px;line-height:1;margin:0}p{margin:0}
+main{max-width:1100px;margin:auto;padding:20px 16px 40px;display:grid;gap:10px}
+h1{font-size:40px;line-height:1;margin:0 0 8px}h2{font-size:26px;line-height:1;margin:0}h2 small{font-size:18px;font-weight:500;color:#cbbfd8;margin-left:8px}p{margin:0}
+section{border:2px solid var(--riff);border-radius:14px;padding:16px;display:grid;gap:16px}.spare{border:2px dashed #6a5d78}
+.wire{justify-self:center;font-weight:600;color:#cbbfd8}.wire::after{content:" \2193"}
+.grow{flex:1 1 240px}#melodyBox .line .line{flex-wrap:nowrap;gap:0}#melodyBox .line .line button{border-radius:0;margin-left:-2px}#melodyBox .line .line button:first-child{border-radius:10px 0 0 10px;margin-left:0}#melodyBox .line .line button:last-child{border-radius:0 10px 10px 0}#play{min-width:150px}
 .top,.line{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
 .top{justify-content:space-between}
-canvas{width:100%;height:300px;display:block;background:#0f0b14;border-radius:12px}
+canvas{width:100%;height:270px;display:block;background:#0f0b14;border-radius:12px}
 button,select,input[type=number]{font-family:inherit;font-size:20px;font-weight:600;line-height:1;min-height:52px;border-radius:10px;border:2px solid #6a5d78;background:#2a2233;color:var(--ink);padding:0 18px}
 button{cursor:pointer}
 button[aria-pressed=true]{background:var(--riff);border-color:var(--riff);color:#19141f}
-.big button{flex:1 1 180px;min-height:76px;font-size:28px}
 :focus-visible{outline:3px solid var(--ink);outline-offset:3px}
-.pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,235px),1fr));gap:18px 28px}
+.pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:18px 28px}
 label{font-weight:600;font-size:20px;display:grid;gap:4px}label span{display:flex;justify-content:space-between}label b{font-weight:500}
 input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--riff)}
 .pick{grid-template-columns:auto 1fr;align-items:center;gap:12px}
 input[type=number]{width:100%}
 .key i{display:inline-block;width:18px;height:12px;border-radius:3px;margin-right:8px}.key{display:flex;gap:22px;font-size:18px}
-.out{display:flex;gap:16px;align-items:center;font-size:20px;font-weight:600;min-height:56px}#says{flex:1 1 auto}#meter{flex:0 1 260px;height:16px;border-radius:8px;background:#0f0b14;overflow:hidden}#meter i{display:block;height:100%;background:var(--riff);transform-origin:left;transform:scaleX(0)}
+.out{flex:3 1 420px;display:flex;gap:16px;align-items:center;font-size:20px;font-weight:600;min-height:56px}.out{flex-wrap:nowrap}#says{flex:1 1 auto}#meter{flex:0 1 260px;height:16px;border-radius:8px;background:#0f0b14;overflow:hidden}#meter i{display:block;height:100%;background:var(--riff);transform-origin:left;transform:scaleX(0)}
 #bad{color:#ffb3a7}#bad:empty{display:none}
 </style></head><body><main>
-<div class="top"><h1>Melody</h1><div class="key"><span><i style="background:var(--riff)"></i>the riff</span><span><i style="background:var(--fill)"></i>added by Busy</span></div></div>
+<h1>Melody</h1>
 <p id="bad" role="status"></p>
+<section class="spare" id="clockBox"><h2>Clock <small>stand-in</small></h2>
+<div class="line"><button id="play" aria-pressed="false">Play</button><label class="grow"><span>Tempo <b id="tempoIs"></b></span><input id="tempo" type="range" min="60" max="170" step="1" value="120"></label></div></section>
+<p class="wire">clock</p>
+<section id="melodyBox"><div class="top"><h2>Melody</h2><div class="key"><span><i style="background:var(--riff)"></i>the riff</span><span><i style="background:var(--fill)"></i>added by Busy</span></div></div>
 <canvas id="see" role="img" aria-label="The notes of the riff over two bars"></canvas>
-<div class="line big"><button id="play" aria-pressed="false">Play</button><button id="dice">Dice</button></div>
-<div class="out"><span id="says" role="status">Stopped. Press Play to hear it.</span><div id="meter" role="img" aria-label="How loud the sound leaving the page is"><i></i></div></div>
-<div class="line" id="styles"><button data-style="0">Riffs</button><button data-style="1">Rolling</button></div>
-<div class="line" id="parts"><button data-part="0">Question</button><button data-part="1">Answer</button><button data-part="2">Both</button><button id="repeat" aria-pressed="true" style="margin-left:auto">Repeat</button></div>
-<div class="pair">
+<div class="line"><button id="dice">Dice</button><div class="line" id="styles"><button data-style="0">Riffs</button><button data-style="1">Rolling</button></div><div class="line" id="parts"><button data-part="0">Question</button><button data-part="1">Answer</button><button data-part="2">Both</button></div><button id="repeat" aria-pressed="true">Repeat</button></div>
+<div class="pair two">
 <label><span>Busy <b id="busyIs"></b></span><input id="busy" type="range" min="0" max="1" step="0.01" value="0.5"></label>
 <label><span>Change <b id="changeIs"></b></span><input id="change" type="range" min="0" max="1" step="0.01" value="0"></label>
-<label><span>Tempo <b id="tempoIs"></b></span><input id="tempo" type="range" min="60" max="170" step="1" value="120"></label>
-<label><span>Volume <b id="volumeIs"></b></span><input id="volume" type="range" min="0" max="1" step="0.01" value="0.8"></label>
 </div>
 <div class="pair">
 <label class="pick">Key <select id="key"></select></label>
 <label class="pick">Scale <select id="scale"><option>Mixolydian<option>Dorian<option selected>Minor<option>Phrygian</select></label>
 <label class="pick">Octave <select id="octave"><option value="-2">2 down<option value="-1" selected>1 down<option value="0">Middle<option value="1">1 up</select></label>
 <label class="pick">Seed <input id="seed" type="number" min="0" max="1048575" step="1"></label>
-</div>
+</div></section>
+<p class="wire">notes</p>
+<section class="spare" id="toneBox"><h2>Test tone <small>stand-in</small></h2>
+<div class="line"><div class="out"><span id="says" role="status">Stopped. Press Play.</span><div id="meter" role="img" aria-label="How loud the sound going out is"><i></i></div></div><label class="grow"><span>Volume <b id="volumeIs"></b></span><input id="volume" type="range" min="0" max="1" step="0.01" value="0.8"></label></div></section>
 </main>
 <script>/*WASM*/</script>
 <script>
@@ -88,7 +92,7 @@ function draw(){
   let peak=0;
   if(ear){const d=new Float32Array(ear.fftSize);ear.getFloatTimeDomainData(d);for(const v of d)peak=Math.max(peak,Math.abs(v))}
   level=Math.max(peak,level*.9);$('meter').firstChild.style.transform=`scaleX(${Math.min(1,level).toFixed(3)})`;
-  const words=!on?'Stopped. Press Play to hear it.':audio.state!=='running'&&performance.now()-since>600?'The browser is holding the sound back. Press Stop, then Play.':+$('volume').value===0?'Volume is at 0.':'Playing. The bar is the sound going out.';
+  const words=!on?'Stopped. Press Play.':audio.state!=='running'&&performance.now()-since>600?'No sound yet. Press Stop, then Play.':+$('volume').value===0?'Volume is at 0.':'Playing.';
   if($('says').textContent!==words)$('says').textContent=words;
   const el=$('see'),k=devicePixelRatio,w=Math.round(el.clientWidth*k),h=Math.round(el.clientHeight*k),g=el.getContext('2d');
   if(el.width!==w||el.height!==h){el.width=w;el.height=h}

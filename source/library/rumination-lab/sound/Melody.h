@@ -12,13 +12,16 @@
 #include <cstdint>
 #include <initializer_list>
 
-// The melody player: riffs from a number, in a key and a scale, in time with the song. It makes no sound. It says when a note starts
-// and stops, which one, and how hard, so anything with a pitch and an envelope can be played by it.
+// The melody player: riffs from a number, in a key and a scale, in time with the song.
+//
+//   In    the clock: time(), as every part that keeps time takes it. It has no tempo and no clock of its own
+//   Out   notes: on and off, which one, and how hard. It makes no sound, so anything with a pitch and an envelope can be played by it
 //
 //   melody.prepare (random.stream ("melody"));
 //   melody.set ({ .seed = 1234, .key = 9, .scale = 2, .busy = 0.5 });
 //   melody.play (true);
-//   for (const auto& e : melody.tick (clock.tick (n), n))       // every tickSamples or fewer
+//   melody.time (now);                                          // what Clock::tick (n) gave, every tickSamples or fewer
+//   for (const auto& e : melody.tick (n))
 //       e.isOn ? tone.strike (e.hz, e.force) : tone.release();  // e.at samples into these n
 //
 // One note at a time: one is always let go before the next. Two bars long, and the seed is all a project has to save. Dice is
@@ -84,6 +87,7 @@ public:
         random = stream;
         random.restart();
         wander = {};
+        now = {};
         on = isPlaying = false;
         made = false;
         remake();
@@ -114,8 +118,40 @@ public:
     }
     [[nodiscard]] bool playing() const noexcept { return isPlaying; }
 
-    // What happens in the next n samples, in order.
-    const Events& tick (const Clock::Now& now, int n) noexcept
+    // What Clock::tick gave, before each tick.
+    void time (const Clock::Now& next) noexcept { now = next; }
+
+    // What happens in the next n samples, in order. Without a new time it is silent.
+    const Events& tick (int n) noexcept
+    {
+        advance (n);
+        now = {};
+        return events;
+    }
+
+    [[nodiscard]] const Line& line() const noexcept { return notes; }
+    [[nodiscard]] hooks::Kind kind() const noexcept { return song.kind; }
+    // How far through the two bars it is, in quarter notes.
+    [[nodiscard]] double place() const noexcept { return isPlaying && ! begins ? (reached - start) - length * std::floor ((reached - start) / length) : 0.0; }
+    // The note a step sounds now, with Change, the key and the scale.
+    [[nodiscard]] int midi (const Step& step) const noexcept
+    {
+        auto at = step.place;
+        // Phrygian is Minor but for its second, so there the sixth goes up to the second over the octave. From MelodyMKR.
+        if (settings.style == riffs && settings.scale == phrygian && hooks::detail::inOctave (at) == 5)
+            at += 3;
+        at += wander[slotOf (step)];
+        return std::clamp (48 + settings.key + 12 * settings.octave + Scale::of (settings.scale).semitones (at), 0, 127);
+    }
+    [[nodiscard]] bool hasWandered (const Step& step) const noexcept { return wander[slotOf (step)] != 0; }
+
+private:
+    static constexpr int phrygian = 3;
+    static constexpr double longest = 0.75, lastLongest = 2.0;
+
+    static std::size_t slotOf (const Step& step) noexcept { return static_cast<std::size_t> (std::lround (step.beat * 8.0)) % slots; }
+
+    void advance (int n) noexcept
     {
         events = {};
         const auto perSample = 1.0 / now.samplesPerBeat;
@@ -123,7 +159,7 @@ public:
         {
             release (0);
             begins = begins || isPlaying;   // from the top when there is a beat again
-            return events;
+            return;
         }
         if (begins || now.started)
         {
@@ -178,30 +214,7 @@ public:
         reached = std::max (reached, until);
         if (on && offAt < until)
             release (sampleOf (offAt));
-        return events;
     }
-
-    [[nodiscard]] const Line& line() const noexcept { return notes; }
-    [[nodiscard]] hooks::Kind kind() const noexcept { return song.kind; }
-    // How far through the two bars it is, in quarter notes.
-    [[nodiscard]] double place() const noexcept { return isPlaying && ! begins ? (reached - start) - length * std::floor ((reached - start) / length) : 0.0; }
-    // The note a step sounds now, with Change, the key and the scale.
-    [[nodiscard]] int midi (const Step& step) const noexcept
-    {
-        auto at = step.place;
-        // Phrygian is Minor but for its second, so there the sixth goes up to the second over the octave. From MelodyMKR.
-        if (settings.style == riffs && settings.scale == phrygian && hooks::detail::inOctave (at) == 5)
-            at += 3;
-        at += wander[slotOf (step)];
-        return std::clamp (48 + settings.key + 12 * settings.octave + Scale::of (settings.scale).semitones (at), 0, 127);
-    }
-    [[nodiscard]] bool hasWandered (const Step& step) const noexcept { return wander[slotOf (step)] != 0; }
-
-private:
-    static constexpr int phrygian = 3;
-    static constexpr double longest = 0.75, lastLongest = 2.0;
-
-    static std::size_t slotOf (const Step& step) noexcept { return static_cast<std::size_t> (std::lround (step.beat * 8.0)) % slots; }
 
     // The first step at or after a beat of the song, and when it is due. When there are no more in that pass: notes.count, and its end.
     struct Next
@@ -533,6 +546,7 @@ private:
     int songPart = 0;
     bool hasSong = false, made = false;
 
+    Clock::Now now;
     Events events;
     double start = 0.0, reached = 0.0, offAt = 0.0;
     int sounding = 0, sinceStrike = 1 << 20;

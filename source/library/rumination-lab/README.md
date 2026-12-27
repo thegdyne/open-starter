@@ -99,6 +99,58 @@ Header-only C++, namespace `rumination`. Each has `prepare (sampleRate)` and can
 | `Scale.h` | Four scales, and `Quantiser`, which pulls any moving pitch onto one without chattering |
 | `Glide.h` | Shared small things: `Glide`, `turnBack` (modulation past an end turns back), `glideOver`, `isSane`, `tickSamples` |
 
+### Sockets: what goes in and what comes out
+
+Like the jacks on a module. There are four kinds:
+
+| Socket | Carries | In code |
+|---|---|---|
+| Sound | Audio | `Frame tick (Frame in)`, or `tick()` for one that only gives it |
+| Movement | Modulation: a number, -1 to 1 or 0 to 1 | A plain value, read every tick |
+| Notes | On and off, pitch, how hard | `Melody::Event`: `isOn`, `hz`, `force`, and `at`, how many samples in |
+| Clock | Where the song is, and its tempo | `time (now)`, with what `Clock::tick` gave |
+
+**The rule for a new part.** It has only the sockets it needs, and says which at the top of its file. It takes the clock by `time (now)`, before
+each `tick`, and never has a clock or a tempo of its own. A volume, a tone or a tempo that is only there for trying it out belongs to its page in
+`sketch/`, marked as a stand-in. Older parts stay as they are, as plugins use them.
+
+| Part | In | Out | Clock |
+|---|---|---|---|
+| **Sources** | | | |
+| `Hiss`, `Velvet`, `Crackle`, `Hum`, `Chip` | | Sound, movement | |
+| `Melody` | | Notes | Yes |
+| `Lfo` | | Movement | Yes |
+| `Lorenz`, `Rossler`, `Sloths`, `Wander` | | Movement | |
+| **Effects** | | | |
+| `Drive`, `Heat`, `Fold`, `Crush`, `Breakup` | Sound | Sound | |
+| `Echo`, `TapeEcho`, `Reverb` | Sound | Sound | |
+| `Filter` | Sound, movement | Sound | |
+| `DualFilter`, `Chorus`, `Flanger` | Sound | Sound | Yes |
+| `Isolator`, `Limiter`, `Slip`, `Input` | Sound | Sound | |
+| `Compressor` | Sound, and a second one to duck to | Sound | |
+| `Spectrum`, with `SpectralNodes`: `SpectralTilt`, `SpectralGate`, `SpectralFreeze` | Sound | Sound | |
+| **Recorders** | | | |
+| `Looper`, `Freeze` | Sound | Sound | |
+| `Buffer` | Sound | What it recorded, for `Window` | |
+| `Window` | A `Buffer` | Sound | |
+| `Deck` | Sound | Sound | Its own `Clock`, from the host |
+| `Capacitors` | Sound, a `Looper`'s heads | Sound, a push to `Lorenz` | |
+| **From one kind to another** | | | |
+| `LevelFollower` | How loud a sound is | Movement, a gate | |
+| `Onset` | How loud a sound is | A trigger | |
+| `RiseFall` | A trigger | Movement | |
+| `Trigger` | Movement | A trigger | |
+| `Quantiser` | Movement, as a pitch | A note's pitch, a trigger | |
+| **Patching** | | | |
+| `PatchGrid`, `Modulation` | Movement | Movement | |
+| `MatrixMixer` | Sound, movement | Sound, movement | |
+| **Time** | | | |
+| `Clock` | The host's time | The clock | |
+| `Division`, `Wheel`, `Phase`, `Timeline` | | For building parts that keep time | Yes |
+
+`Breath`, `Reed`, `Tube`, `Movement` and `Noise` are the insides of a blown instrument and plug into each other. `Biquad`, `Clicks`, `FineLine`,
+`FourTimes`, `Frame`, `Glide`, `Hooks`, `Random`, `Scale`, `Seed`, `Spaces` and `NoiseSource` are what the others are built from, and have no sockets.
+
 ### Standard on every pedal
 
 **Modulation.** Every knob and fader has an attenuverter, -1 to 1, except Input, Mix and Output and the
@@ -147,8 +199,9 @@ run the controls that often, counted from the start.
   96 kHz. Crackle and sparse Velvet are the exception: there a click keeps its size, so fewer are quieter.
 - `tests/NoiseSources.cpp` holds what each setting does, and fails a new file with one of the usual ways to make random numbers.
 - The older effects keep their own random lines, and the instrument parts keep `Chance`: their sounds were settled with them.
-- Seven of them roll the same in every copy until they are given a stream: `tape.start (random.stream ("tape"))`. Anything new
-  does that. `TapeEcho`, `Crush`, `Flanger`, `Filter`, `DualFilter`, `Capacitors` and `SpectralFreeze`.
+- Eight of them roll the same in every copy until they are given a stream: `tape.start (random.stream ("tape"))`. Anything new
+  does that. `TapeEcho`, `Crush`, `Flanger`, `Filter`, `DualFilter`, `Capacitors`, `SpectralFreeze`
+  and `Reverb`, for its Spring.
 - `sketch/noise-sources.html` is all of them to play, made by `sketch/build-noise.sh`.
 
 **Resets.** Each section with knobs has a Reset and a Reset Mod (`params/Resets.h`, `Lab.resets`).
@@ -171,7 +224,8 @@ cancels. Pitched up, grains don't alias. A slice turned off is never heard, cut 
 melody.prepare (random.stream ("melody"));
 melody.set ({ .seed = 1234, .key = 9, .scale = 2, .busy = 0.5 });
 melody.play (true);
-for (const auto& e : melody.tick (clock.tick (n), n))   // e.at samples into these n
+melody.time (now);                                 // what Clock::tick (n) gave
+for (const auto& e : melody.tick (n))              // e.at samples into these n
     e.isOn ? tone.strike (e.hz, e.force) : tone.release();
 ```
 

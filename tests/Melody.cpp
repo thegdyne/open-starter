@@ -51,7 +51,8 @@ struct Rig
             {
                 const auto n = std::min (rumination::tickSamples, count - done);
                 const auto now = clock.tick (n);
-                for (const auto& e : melody.tick (now, n))
+                melody.time (now);
+                for (const auto& e : melody.tick (n))
                 {
                     REQUIRE ((e.at >= 0 && e.at < n));
                     heard.push_back ({ samples + e.at, e.isOn, e.midi, e.force });
@@ -322,6 +323,19 @@ TEST_CASE ("Melody: starts, stops, and plays once with Repeat off", "[library][m
         rig.run (9.0);
         CHECK (rig.struck().size() == rig.melody.line().count * 2);
         CHECK (rig.isTidy());
+    }
+    SECTION ("with no time it is silent, and lets go of its note")
+    {
+        Rig rig ({ .seed = 21, .busy = 1.0 });
+        rig.melody.play (true);
+        while (rig.heard.empty() || ! rig.heard.back().isOn)
+            rig.run (0.01);
+        auto ons = 0, offs = 0;
+        for (int i = 0; i < 2000; ++i)
+            for (const auto& e : rig.melody.tick (32))
+                (e.isOn ? ons : offs) += 1;
+        CHECK (ons == 0);
+        CHECK (offs == 1);
     }
     SECTION ("nothing is left on: stopped, or the host stopped")
     {
