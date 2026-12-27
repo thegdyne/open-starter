@@ -3,6 +3,7 @@
 #include "FourTimes.h"
 #include "Frame.h"
 #include "Glide.h"
+#include "Random.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -183,6 +184,10 @@ public:
         bool steep = true;           // 24 dB an octave, or 12
         float mix = 1.0f;            // 0 to 1
     };
+
+    // Its own random numbers (Random.h), so two of these never move alike. Call it whenever they should begin again.
+    // Never called, it is as it always was: every one the same.
+    void start (Random from) noexcept { random = from.bits(); }
 
     void prepare (double newRate)
     {

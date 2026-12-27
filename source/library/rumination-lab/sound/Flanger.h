@@ -4,6 +4,7 @@
 #include "FineLine.h"
 #include "Frame.h"
 #include "Glide.h"
+#include "Random.h"
 #include "Wheel.h"
 #include <algorithm>
 #include <array>
@@ -59,6 +60,10 @@ public:
         bool wide = false;
         float bounceHz = 1.5f;        // 0.4 to 6: how fast it swings
     };
+
+    // Its own random numbers (Random.h), so two of these never move alike. Call it whenever they should begin again.
+    // Never called, it is as it always was: every one the same.
+    void start (Random from) noexcept { chaos = from.bits(); }
 
     void prepare (double newRate)
     {

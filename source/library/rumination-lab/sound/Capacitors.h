@@ -2,6 +2,7 @@
 
 #include "../../timelooper/TickMath.h"
 #include "Lorenz.h"
+#include "Random.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -30,6 +31,10 @@ public:
         bool reset = false;
         float mix = 1.0f;   // how much a burst does, to the sound, the head and the attractor. 0 is off
     };
+
+    // Its own random numbers (Random.h), so two of these never move alike. Call it whenever they should begin again.
+    // Never called, it is as it always was: every one the same.
+    void start (Random from) noexcept { seed = from.bits() | 1u; }
 
     void prepare (double rate)
     {
