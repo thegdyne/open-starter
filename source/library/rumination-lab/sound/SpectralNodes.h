@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Random.h"
 #include "Spectrum.h"
 #include <cstdint>
 
@@ -147,6 +148,10 @@ public:
         Motion motion = Motion::locked;
         bool bypass = false;
     };
+
+    // Its own random numbers (Random.h), so two of these never move alike. Call it whenever they should begin again.
+    // Never called, it is as it always was: every one the same.
+    void start (Random from) noexcept { seed = from.bits() | 1u; }
 
     // Prepared again the same way while it holds something, by a host's buffer change or restart: it goes on holding it.
     void prepare (int size, double rate)

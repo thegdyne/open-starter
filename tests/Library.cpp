@@ -40,6 +40,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <chrono>
 #include <cmath>
+#include <complex>
 #include <cstdint>
 #include <cstdio>
 #include <limits>
@@ -3560,4 +3561,112 @@ TEST_CASE ("Library: each seed has its own rolls and its own place on the Rossle
     CHECK (std::abs (a.outX() - again.outX()) < 1.0e-12);
     CHECK (std::hypot (a.outX() - b.outX(), a.outY() - b.outY()) > 0.05);
     CHECK (rumination::freshSeed() != rumination::freshSeed());
+}
+
+namespace
+{
+// Runs one of the older parts with its chances up where they are heard. Each gives what came out.
+std::vector<float> chancesOf (std::size_t which, const rumination::Random* random)
+{
+    using namespace rumination;
+    std::vector<float> out;
+    const auto run = [&] (auto& part, auto play, double seconds) {
+        if (random != nullptr)
+            part.start (*random);
+        for (int i = 0; i < static_cast<int> (seconds * second); ++i)
+            out.push_back (play (i));
+    };
+    const auto tone = [] (int i) { return 0.4f * std::sin (6.2831853f * 220.0f * static_cast<float> (i) / 48000.0f); };
+    const auto through = [&] (auto& part, auto settings, double seconds, bool quiet = false) {
+        part.set (settings);
+        part.prepare (rate);
+        run (part, [&] (int i) { const auto x = quiet ? 0.0f : tone (i); return part.tick ({ x, x }).left; }, seconds);
+    };
+    if (which == 0)
+    {
+        const auto part = std::make_unique<TapeEcho>();
+        TapeEcho::Settings s;
+        s.wow = s.flutter = s.wear = 1.0f;
+        through (*part, s, 2.0);
+    }
+    else if (which == 1)
+    {
+        Crush part;
+        Crush::Settings s;
+        s.hiss = 0.8f;
+        through (part, s, 0.5);
+    }
+    else if (which == 2)
+    {
+        const auto part = std::make_unique<Flanger>();
+        Flanger::Settings s;
+        s.shape = Flanger::random;
+        s.hz = 5.0f;
+        through (*part, s, 2.0);
+    }
+    else if (which == 3)
+    {
+        const auto part = std::make_unique<Filter>();
+        Filter::Settings s;
+        s.resonance = 1.0f;
+        through (*part, s, 2.0, true);
+    }
+    else if (which == 4)
+    {
+        const auto part = std::make_unique<DualFilter>();
+        DualFilter::Settings s;
+        s.resonance1 = s.resonance2 = 1.0f;
+        through (*part, s, 2.0, true);
+    }
+    else if (which == 5)
+    {
+        const auto part = std::make_unique<Capacitors>();
+        Lorenz lorenz;
+        Capacitors::Settings s;
+        part->prepare (rate);
+        run (*part, [&] (int i) {
+            s.fire[0] = i % 1000 < 500;
+            part->advance (32.0 / rate, s, lorenz);
+            return part->thrown (0).position + part->thrown (0).pan; }, 0.2);
+    }
+    else
+    {
+        SpectralFreeze part;
+        SpectralFreeze::Settings s;
+        s.motion = SpectralFreeze::Motion::jitter;
+        s.blend = 1.0f;
+        part.prepare (1024, rate);
+        std::vector<std::complex<float>> left (513, { 1.0f, 0.0f }), right = left;
+        run (part, [&] (int i) {
+            s.freeze = i > 3;
+            part.set (s);
+            std::fill (left.begin(), left.end(), std::complex<float> { 1.0f, 0.0f });
+            std::fill (right.begin(), right.end(), std::complex<float> { 1.0f, 0.0f });
+            part.apply (left, right);
+            return left[40].real(); }, 0.002);
+    }
+    return out;
+}
+}
+
+TEST_CASE ("Library: two of the same effect move apart once each has its own random numbers", "[library][random]")
+{
+    const rumination::Random random { 5u };
+    const auto one = random.stream ("one"), two = random.stream ("two");
+    for (std::size_t which = 0; which < 7; ++which)
+    {
+        CAPTURE (which);
+        const auto plain = chancesOf (which, nullptr), first = chancesOf (which, &one);
+        auto most = 0.0f, apart = 0.0f;
+        const auto other = chancesOf (which, &two);
+        for (std::size_t i = 0; i < first.size(); ++i)
+        {
+            most = std::max (most, std::abs (first[i]));
+            apart = std::max (apart, std::abs (first[i] - other[i]));
+        }
+        CHECK (plain == chancesOf (which, nullptr));   // as they always were
+        CHECK (first == chancesOf (which, &one));
+        CHECK (most > 0.01f);
+        CHECK (apart > 0.05f * most);
+    }
 }
