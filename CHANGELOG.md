@@ -5,6 +5,8 @@ The starter's releases: each heading is a tag, `starter-<version>`, on the merge
 
 ## Unreleased
 
+- Library: `OwnSong.h`, a clock for an instrument that runs with no DAW (Play, tempo and Tap), and `LinkedSong.h`, the same in time
+  with other apps by Ableton Link. Link is fetched only with `PLUGIN_LINK` on; it is off. No plugin uses either yet.
 - Library: a melody player any tone can be played by: `Melody.h`, with MelodyMKR's riffs (`Hooks.h`, every seed the same song), a second
   style that rolls round two chords, Busy, Change from Fence Wire, and bars of rest. `Scale.h` has the scales and a quantiser for any moving pitch.
   `sketch/melody.html` is it to play.

@@ -65,6 +65,8 @@ Header-only C++, namespace `rumination`. Each has `prepare (sampleRate)` and can
 | `Window.h` | A window into a frozen `Buffer`, played in grains: Position, Size (of what lies from Position to the newest sound, or with `keepLength` of all that is recorded, so Position slides it), Pitch, Speed (-2 to 2, backwards below 0, gliding) apart from Pitch, and a transport. Every grain is lined up on the waveform (WSOLA), so a held chord stays pure at any speed and grain size, and each hit plays once, on time and sharp. Pitched up, grains are read through a filter so they don't alias. Grains on: Grain's length, Cloud, Shimmer and Width, all clean at 0. Slices: up to 32 equal parts, each one on or off. A loop of exactly its length |
 | `Deck.h` | The slice deck, whole: a `Buffer` worked like a tape deck, one `Window` cut into slices, its Gain, Level, Pan and FX Send, the slices' sends, a Space (`Reverb`), Balance and the ceiling, in time with the host. Hold Music's sound; see The slice deck below |
 | `Clock.h` | The host's time made safe to build on: following or free, the beat, bar, unit and tempo every few samples, and when it started, stopped or jumped. See Time below |
+| `OwnSong.h` | The song of an instrument that runs with no DAW: Play, a tempo and Tap, told to `Clock` as a DAW would tell it |
+| `LinkedSong.h` | `OwnSong`, in time with other apps on this machine or the same network, Bitwig too, by Ableton Link. Only with `PLUGIN_LINK` on |
 | `Timeline.h` | Which beat each recorded sample fell on, beside a tape. Beats between two places, the sample of a beat, and Rec's loop on the grid |
 | `Phase.h` | Where a loop is, from the clock, and how fast to go through it to stay in time |
 | `Division.h` | The clock's tap: 8 bars to 1/128, dotted and triplet too. How long one is, and how far through it the song is, from the bar line |
@@ -179,6 +181,9 @@ down beside what is recorded, and `Phase::tick` says where the loop is. The rule
 - Anything that turns once every so many notes or bars (a sweep, an echo's time) takes its length and its place from
   `Division`, the clock's tap. On the page the lengths are `Lab.DIVISIONS`, in the same order.
 - An effect must not stop when the song does: give its clock a tempo with `Clock::alone`. A loop doesn't.
+- One clock for an instrument, and every part takes its time from it. A part has a `Division`, never a tempo of its own.
+- In a DAW the clock is the DAW's. With no DAW, `OwnSong` stands in for it, or `LinkedSong` to be in time with other apps. No part
+  knows the difference. Notes play while the song does (`now.following && ! now.own`); movement carries on when it stops.
 - Place is where the loop should be. A player cuts to it only when `jumped`; otherwise it eases there.
 
 **Instrument parts.** `Breath`, `Reed`, `Tube`, `Movement` and `Noise` make an instrument, and `tests/InstrumentParts.cpp` is
