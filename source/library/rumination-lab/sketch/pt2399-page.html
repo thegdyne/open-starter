@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PT2399 live test</title>
+<meta name="claude:search" content="A listening test for a model of the PT2399 delay chip. Pick one of three sounds, switch between three versions of the delay while it plays, and turn four knobs: how far the chip's clock drifts, how fast, its hiss, and how badly the clock goes wrong.">
+<style>
+:root{color-scheme:dark;--bg:#2b1a10;--pane:#432919;--dark:#1f140d;--ink:#f4e9d2;--on:#ffc766}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:20px/1.4 "Barlow Semi Condensed","Avenir Next Condensed","Segoe UI",sans-serif}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+header,main{max-width:1000px;margin:auto;padding:22px 18px 0}
+header{display:flex;flex-wrap:wrap;gap:10px 30px;align-items:center;justify-content:space-between}
+h1{font-size:38px;line-height:1.05;margin:0}h2{font-size:26px;line-height:1.1;margin:0}p{margin:0}
+main{display:grid;gap:16px;padding-bottom:40px}
+section{background:var(--pane);border-radius:10px;padding:18px 20px 20px;display:grid;gap:12px}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:10px}
+button{font:600 23px/1.1 "Barlow Semi Condensed","Avenir Next Condensed","Segoe UI",sans-serif;min-height:62px;border-radius:8px;border:2px solid #a98553;background:var(--dark);color:var(--ink);cursor:pointer;padding:6px 12px}
+button[aria-pressed=true]{background:var(--on);border-color:var(--on);color:#2a1605}
+button:focus-visible,input:focus-visible{outline:3px solid #fff;outline-offset:3px}
+label{display:grid;gap:2px;font-weight:600;font-size:23px}label span{display:flex;justify-content:space-between;gap:12px}
+input{width:100%;height:44px;margin:0;accent-color:var(--on)}
+header label{grid-template-columns:auto 200px;align-items:center;gap:14px;font-size:20px}
+#says,#which{min-height:1.4em}#bad{color:#ffb3a7}
+</style></head><body>
+<header><h1>PT2399 live test</h1><label for="volume">Volume <input id="volume" type="range" min="0" max="1" step="0.01" value="0.6"></label></header>
+<main>
+<p id="bad" role="status"></p>
+<section><h2>1. Play a sound</h2><div class="row" id="sounds"></div><p id="says"></p></section>
+<section><h2>2. Switch while it plays</h2><div class="row" id="versions"></div></section>
+<section><h2>3. Turn the New model's knobs</h2><p id="which"></p><div id="knobs" style="display:grid;gap:10px"></div></section>
+</main>
+<script>/*WASM*/</script>
+<script>
+{
+const $=i=>document.getElementById(i);
+const sounds=[['Clean delay time','One delay at 400 ms. Listen as the repeats die away.'],['Pushed past 1200 ms','One delay at 1500 ms. Listen to the dirt on the notes.'],['The ring, nothing plugged in','Three delays howling by themselves. Today\'s takes about ten seconds to start, the chip about five. From 8 seconds the times sweep.']];
+const versions=['Today','First model','New model'];
+// Drift: how far the clock mostly goes, either way, as Wander.h mostly stays within 0.4.
+const depth=x=>.12*x*x,hiss=x=>-93+60*x;
+const knobs=[['Drift',.325,x=>x<.01?'none':'clock moves about ±'+(40*depth(x)).toFixed(40*depth(x)<1?2:1)+'%'],['Drift Speed',.63,x=>Math.round(100*x)+'%'],['Hiss',.415,x=>x<.05?'none':Math.round(hiss(x))+' dB'],
+  ['Faults',0,x=>x<.01?'none':x>.5?'clock lurches and stops':'clock lurches']];
+const none=()=>0;   // it never writes a file, but its memory could complain to one
+let lib=null,failed=false,audio=null,gain=null,sound=-1,version=2;
+const k=knobs.map(x=>x[1]);
+$('sounds').innerHTML=sounds.map(([n],i)=>`<button id="sound${i}" aria-pressed="false">${n}</button>`).join('');
+$('versions').innerHTML=versions.map((n,i)=>`<button id="version${i}" aria-pressed="false">${n}</button>`).join('');
+$('knobs').innerHTML=knobs.map(([n,v],i)=>`<label for="k${i}"><span>${n}<output id="v${i}"></output></span><input id="k${i}" type="range" min="0" max="1" step="0.005" value="${v}"></label>`).join('');
+const show=()=>{sounds.forEach((_,i)=>$('sound'+i).setAttribute('aria-pressed',i===sound));versions.forEach((_,i)=>$('version'+i).setAttribute('aria-pressed',i===version));
+  $('says').textContent=sound<0?'Press one to play it, and again to stop.':sounds[sound][1];
+  $('which').textContent=version===2?'It opens at the settings you liked, with no faults. Turn Faults up slowly.':`You are hearing ${versions[version]}. These change only the New model.`;
+  knobs.forEach(([,,say],i)=>$('v'+i).textContent=say(k[i]))};
+const turn=()=>lib&&lib.loosen(k[0]<.01?0:depth(k[0]),k[1],k[2]<.05?-200:hiss(k[2]),k[3]<.01?0:k[3]);
+const loud=()=>gain&&gain.gain.setTargetAtTime(sound<0?0:1.6*$('volume').value**2,audio.currentTime,.015);
+const begin=()=>{turn();lib.hear(version);lib.prepare(audio.sampleRate,2399,sound)};
+function start(){
+  if(audio){audio.resume();return true}
+  if(failed)return false;
+  if(!lib){$('bad').textContent='Still loading. Press again in a moment.';return false}
+  $('bad').textContent='';
+  audio=new (window.AudioContext||window.webkitAudioContext)();
+  const n=2048,node=audio.createScriptProcessor(n,0,2);gain=audio.createGain();gain.gain.value=0;
+  node.onaudioprocess=e=>{const l=e.outputBuffer.getChannelData(0),r=e.outputBuffer.getChannelData(1);if(sound<0){l.fill(0);r.fill(0);return}lib.render(n);const m=lib.memory.buffer;l.set(new Float32Array(m,lib.lefts(),n));r.set(new Float32Array(m,lib.rights(),n))};
+  node.connect(gain).connect(audio.destination);window.keepNode=node;return true}
+sounds.forEach((_,i)=>$('sound'+i).onclick=()=>{if(!start())return;sound=sound===i?-1:i;if(sound>=0)begin();loud();show()});
+versions.forEach((_,i)=>$('version'+i).onclick=()=>{version=i;lib?.hear(i);show()});
+knobs.forEach((_,i)=>$('k'+i).oninput=e=>{k[i]=+e.target.value;turn();show()});
+$('volume').oninput=loud;show();
+WebAssembly.instantiate(Uint8Array.from(atob(window.CHIP),c=>c.charCodeAt(0)),{wasi_snapshot_preview1:{fd_close:none,fd_seek:none,fd_write:none}}).then(r=>{lib=r.instance.exports;lib._initialize?.();turn()}).catch(e=>{failed=true;$('bad').textContent='The sound could not start in this browser: '+e.message});
+}
+</script></body></html>

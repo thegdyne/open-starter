@@ -349,6 +349,20 @@ Lab.sketch = (() => {
         };
         return out;
       },
+      // The three delays, in a ring (delay-no-more-3.h). run (input, values): for each delay its ms, feedback, back, pass, in and level, then
+      // Grit, Width, Mix, Chip and Faults. ms is where each one's time has got to, loud how loud it is, and pace how fast its chip's clock runs.
+      delayNoMore3() {
+        const self = wasm.dnm3_new(sampleRate), out = pair();
+        out.run = (input, list) => {
+          list.forEach((v, i) => { at(5)[i] = number(v); });
+          at(0).set(input.left); at(1).set(input.right);
+          wasm.dnm3_run(self, 128);
+          out.left.set(at(2)); out.right.set(at(3));
+          out.ms = Array.from(at(5).slice(0, 3)); out.loud = Array.from(at(5).slice(3, 6)); out.pace = Array.from(at(5).slice(6, 9));
+          return out;
+        };
+        return out;
+      },
       breakup: () => new Block("breakup", { ms: 500 }),
       // The standard modulation: every control with an attenuverter (Lab.withMods), moved by one Lorenz,
       // each a different phase of it. const m = s.mod.run(c, speed 0.001-4, on); then m.value.time is where

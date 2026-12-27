@@ -44,6 +44,7 @@ scoped_lock (mutex&) -> scoped_lock<mutex>;
 #include "../sound/Sloths.h"
 #include "../sound/TapeEcho.h"
 #include "../sound/Window.h"
+#include "delay-no-more-3.h"
 #include "matrix-mixer.h"
 
 #define EXPORT(name) __attribute__ ((export_name (name)))
@@ -443,6 +444,28 @@ EXPORT ("breakup_run") void breakupRun (Breakups* b, int n)
     {
         outL[i] = static_cast<float> (b->left.tick (inL[i]));
         outR[i] = static_cast<float> (b->right.tick (inR[i]));
+    }
+}
+
+// delay-no-more-3.h: for each delay in turn its ms, feedback, back, pass, in and level, then Grit, Width, Mix, Chip and Faults. Back:
+// where each one's time has got to, how loud each is, and how fast its chip's clock runs.
+EXPORT ("dnm3_new") DelaysSketch* dnm3New (double rate) { auto* b = new DelaysSketch; b->prepare (rate); return b; }
+EXPORT ("dnm3_run") void dnm3Run (DelaysSketch* b, int n)
+{
+    DelaysSketch::Settings s;
+    const auto* v = values;
+    for (std::size_t k = 0; k < DelaysSketch::count; ++k)
+        for (auto* list : { &s.delays.ms, &s.delays.feedback, &s.delays.back, &s.delays.pass, &s.in, &s.level })
+            (*list)[k] = static_cast<double> (*v++);
+    for (auto* one : { &s.delays.grit, &s.width, &s.mix, &s.delays.chip, &s.delays.loose.faults })
+        *one = static_cast<double> (*v++);
+    b->set (s);
+    run (*b, n);
+    for (std::size_t k = 0; k < DelaysSketch::count; ++k)
+    {
+        values[k] = static_cast<float> (b->delays().ms (k));
+        values[DelaysSketch::count + k] = static_cast<float> (b->delays().loud (k));
+        values[2 * DelaysSketch::count + k] = static_cast<float> (b->delays().pace (k));
     }
 }
 
