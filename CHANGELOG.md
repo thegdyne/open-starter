@@ -5,6 +5,15 @@ The starter's releases: each heading is a tag, `starter-<version>`, on the merge
 
 ## Unreleased
 
+- Library: `Resonator.h`, a thing that rings when a sound or a note hits it: bars and bells, sympathetic strings, one string, FM, strings in
+  chords and a string in a room, with 1 to 4 notes. Written from Emilie Gillet's published engine (MIT licence) and held to it sample for sample.
+  `OneRate.h` runs it, or anything else made for 48 kHz, at any rate. `sketch/resonator.html` is it to play.
+- Library: `Grains.h`, a grain cloud: always recording the last 4 seconds, Freeze, and up to 32 grains over the live sound, with
+  Feedback and a reverb. Its engine is Emilie Gillet's own code, whole and unchanged in its sound (MIT licence, `sound/grains/`).
+  `sketch/grains.html` is it to play. It is the library's first part with a `.cpp`, which every plugin's build picks up by itself.
+- Library: `DelayNoMore3.h`, Sloth No More's three delays as a part of their own, wired as Nonlinearcircuits' Delay No More 3: each has its
+  own way in and out, and feeds itself, the one before and the next. `sketch/delay-no-more-3.html` is it to play. Its Chip brings in
+  `Pt2399.h`, a model of the delay chip itself, with its noise, a clock that drifts and faults. At 0 it is Sloth No More's sound.
 - Library: `OwnSong.h`, a clock for an instrument that runs with no DAW (Play, tempo and Tap), and `LinkedSong.h`, the same in time
   with other apps by Ableton Link. Link is fetched only with `PLUGIN_LINK` on; it is off. No plugin uses either yet.
 - Library: a melody player any tone can be played by: `Melody.h`, with MelodyMKR's riffs (`Hooks.h`, every seed the same song), a second

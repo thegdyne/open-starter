@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Resonator</title>
+<meta name="claude:search" content="A resonator to play and compare with a hardware module. Pluck it from a keyboard or feed it a voice, a drone, a riff or your own sound, choose one of six types and 1, 2 or 4 notes, and turn Frequency, Structure, Brightness, Damping and Position.">
+<!-- The sound engine in this page is Rumination Lab's Resonator.h, written from Emilie Gillet's, https://github.com/pichenettes/eurorack. Its chord table is by Bryan Noll.
+Copyright 2015 Emilie Gillet (emilie.o.gillet@gmail.com)
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"),
+to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense,
+and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS
+IN THE SOFTWARE. -->
+<style>
+:root{color-scheme:dark;--bg:#171419;--ink:#faf6ee;--dim:#c9c2cc;--cut:#29242d;--line:#6d6475;--a:#f2a65a;--b:#9ad8c6;--green:#3fcf8e;--amber:#ffc233;--red:#ff5d6c}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:18px/1.4 Outfit,"Avenir Next","Segoe UI",sans-serif;overflow-x:clip}
+header,main{max-width:1240px;margin:auto;padding:16px}
+header{display:flex;flex-wrap:wrap;gap:8px 32px;align-items:center;justify-content:space-between}
+h1{font-size:34px;line-height:1.05;margin:0}h2{font-size:21px;line-height:1.1;margin:0 0 10px}p{margin:0}
+main{display:grid;grid-template-columns:minmax(0,1fr);gap:22px;padding-top:0;padding-bottom:36px}
+button{font-family:inherit;font-size:19px;font-weight:600;line-height:1.1;min-height:52px;border-radius:10px;border:3px solid var(--ink);background:transparent;color:var(--ink);cursor:pointer;padding:0 8px;touch-action:manipulation}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+button:focus-visible,input:focus-visible,.dial:focus-visible{outline:4px solid var(--b);outline-offset:2px}
+.bar{display:flex;gap:10px}.bar button{flex:1}
+label{display:flex;align-items:center;gap:14px;font-weight:600;font-size:19px}input[type=range]{flex:1;max-width:220px;height:44px;margin:0;accent-color:var(--ink)}
+#panel{background:var(--cut);border-radius:14px;padding:16px;display:grid;gap:22px;align-content:start}
+#top{display:grid;grid-template-columns:3fr 7fr;gap:18px}
+#notes{display:grid;gap:8px}#types{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+#top h2{margin-bottom:8px}#top button{font-size:17px;min-height:58px;padding:4px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px}
+#notes{grid-template-columns:repeat(3,1fr)}#notes button{min-height:124px;font-size:24px;padding:0}
+.lamp{width:12px;height:12px;border-radius:50%;background:var(--c);box-shadow:0 0 0 2px var(--cut)}
+.lamp.pulse{animation:pulse 1s ease-in-out infinite alternate}@keyframes pulse{from{opacity:.25}}
+.two{display:grid;grid-template-columns:1fr 1fr}.three{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.one{text-align:center;line-height:1.15}.one b{display:block;font-size:20px;font-weight:600}
+.one span{display:block;font-size:18px}.one em{display:block;font-style:normal;font-size:16px;color:var(--dim)}
+.dial{display:block;margin:6px auto;touch-action:none;cursor:ns-resize;border-radius:50%;width:min(100%,104px)}.two .dial{width:min(100%,156px)}
+#sockets{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+#sockets button{border:0;padding:4px 0;display:flex;flex-direction:column;align-items:center;gap:7px;background:none;color:var(--ink);font-size:17px}
+#sockets i{width:46px;height:46px;border-radius:50%;border:6px solid var(--line);background:#0d0b0f}
+#sockets button[aria-pressed=true] i{background:var(--a);border-color:var(--ink)}
+#sockets small{font-size:15px;font-weight:400;color:var(--dim);line-height:1.15;min-height:2.3em}
+#sockets button.hit i{box-shadow:0 0 0 6px var(--b)}
+#keys{position:relative;height:150px;touch-action:none;user-select:none;-webkit-user-select:none}
+#keys div{position:absolute;top:0;border-radius:0 0 7px 7px;cursor:pointer}
+#keys .w{height:100%;background:#f4efe6;border:2px solid var(--bg)}#keys .k{height:60%;background:#171419;border:2px solid var(--bg);z-index:1}
+#keys .on{background:var(--a)}
+#now{min-height:2.8em;font-size:20px}
+.under{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px}.under button{flex:1}
+main small{font-size:15px;color:var(--dim)}main p+p{margin-top:8px}
+body.over::after{content:"Drop your sound anywhere";position:fixed;inset:0;display:grid;place-items:center;background:#171419e6;font-size:34px;font-weight:600;z-index:9}
+@media(max-width:430px){#panel{padding:12px 10px}#top{gap:12px}#top button{font-size:15px}#notes{gap:5px}#types{gap:5px}.one b{font-size:17px}#sockets small{font-size:14px}}
+@media(min-width:900px){main{grid-template-columns:minmax(0,580px) minmax(0,1fr);gap:22px 30px;grid-auto-rows:min-content}#panel{grid-row:1/span 6}main>:not(#panel){grid-column:2}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+</style></head><body>
+<header><h1>Resonator</h1><label>Volume <input id="volume" type="range" min="0" max="1" step="0.01" value="0.7"></label></header>
+<main>
+<div id="panel">
+<div id="top"><div><h2>Notes</h2><div id="notes" role="group" aria-label="Notes ringing at once"></div></div><div><h2>Type</h2><div id="types" role="group" aria-label="Type"></div></div></div>
+<div class="two" id="big"></div><div class="three" id="mid"></div>
+<div id="sockets" role="group" aria-label="Sockets. Press one to plug or unplug its cable"></div>
+</div>
+<p id="now" role="status"></p>
+<div><h2>Keys</h2><div id="keys" role="group" aria-label="Keyboard, two octaves"></div>
+<div class="under"><button id="again">Pluck</button><button id="keep" aria-pressed="false">Keep plucking</button></div></div>
+<div><h2>Sound going in</h2><div class="bar" role="group" aria-label="Sound going in"><button id="s0" aria-pressed="false">Voice</button><button id="s1" aria-pressed="false">Drone</button><button id="s2" aria-pressed="false">Riff</button><button id="s3" aria-pressed="false">Your own</button></div>
+<label style="margin-top:8px">Level going in <input id="level" type="range" min="0" max="1" step="0.01" value="0.6"></label><input id="file" type="file" accept="audio/*" hidden></div>
+<div><h2>To match your module</h2><p>Same light on Type and Notes, same cables, every big knob pointing the same way. Leave the row of five sockets under the small knobs empty: with nothing in them the small knobs do nothing, so they aren't here.</p>
+<p><small>Keys also play from the computer keyboard: A to K and the row above, Space to pluck. This is the library's own part, written from Emilie Gillet's engine (MIT licence), with chords by Bryan Noll. The voice is made by computer.</small></p></div>
+</main>
+<script>/*SOUND*/</script>
+<script>
+{
+const $=i=>document.getElementById(i);
+const G='var(--green)',Y='var(--amber)',R='var(--red)';
+// Name, light on the module, slow pulse or not, then what Structure and Position do in it.
+const types=[['Bars, bells',G,0,'spread of overtones','where it is hit'],['Strings',Y,0,'tuning of the other strings','where it is hit'],['One string',R,0,'bends its overtones','where it is hit'],
+['FM',G,1,'ratio','feedback'],['Chord strings',Y,1,'chord','where it is hit'],['String + reverb',R,1,'bends its overtones','where it is hit, and width']];
+const counts=[[1,G],[2,Y],[4,R]];
+const names=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+const noteName=m=>names[(m%12+12)%12]+(Math.floor(m/12)-1);
+const chordsMany=['Octaves','Fifth','Sus 4','Minor','Minor 7','Minor 9','Minor 11','6/9','Major 9','Major 7','Major'];
+const chordsFour=['Octave down','2 semitones','3 semitones','4 semitones','5 semitones','7 semitones','9 semitones','10 semitones','11 semitones','Octave up','Octave each way'];
+const percent=v=>Math.round(v*100)+'%';
+let type=0,count=1,strum=true,pitch=true,both=true,sound=-1,last=0,lastKey=0,keeping=false,played=false,ownName='',seen=null,strums=0;
+const frequency=v=>{const m=12+v*60;return pitch?noteName(seen?Math.round(seen[1]):12+Math.round(v*60))+(' to '+noteName((seen?Math.round(seen[1]):12+Math.round(v*60))+24)):Math.round(440*2**((m-69)/12))+' Hz'};
+const structure=v=>type===4?(count===4?chordsFour:chordsMany)[seen?seen[2]:Math.trunc(v*10+.4)]:(type===2||type===5)&&v>=.24&&v<=.26?'In tune':percent(v);
+const dials=[['Frequency',.6,frequency,()=>pitch?'lowest to highest key':'smooth, no steps'],['Structure',.25,structure,()=>types[type][3]],['Brightness',.5,percent,()=>'dull to bright'],['Damping',.6,percent,()=>'how long it rings'],['Position',.3,percent,()=>types[type][4]]];
+const value=dials.map(d=>d[1]);
+let audio=null,gain=null,join=null,starting=null,post=()=>{};
+
+// Runs in the audio thread where the browser allows it, on the page where it doesn't.
+const makeEngine=(bytes,seed,first,show)=>{
+  const lib=new WebAssembly.Instance(new WebAssembly.Module(bytes),{}).exports;lib._initialize?.();
+  first.forEach((v,k)=>lib.set(k,v));lib.prepare(seed);let since=0;
+  return{take(m){if(m.tape){const n=Math.min(m.tape.length,lib.room());new Float32Array(lib.memory.buffer,lib.tape(m.to),n).set(m.tape.subarray(0,n));lib.taped(m.to,n)}else lib[m.do](...m.with)},
+    fill(l,r){lib.render(l.length);l.set(new Float32Array(lib.memory.buffer,lib.lefts(),l.length));r.set(new Float32Array(lib.memory.buffer,lib.rights(),l.length));
+      if((since+=l.length)>=1024){since=0;show(new Float32Array(lib.memory.buffer,lib.look(),3).slice())}}}};
+const unpack=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+const show=v=>{const moved=!seen||v[1]!==seen[1],other=!seen||v[2]!==seen[2];seen=v;if(v[0]!==strums){strums=v[0];const s=$('strum');s.classList.add('hit');clearTimeout(s.t);s.t=setTimeout(()=>s.classList.remove('hit'),110)}if(moved)draw(0);if(other)draw(1)};
+
+async function begin(){
+  audio=new (window.AudioContext||window.webkitAudioContext)({sampleRate:48000});audio.resume();
+  gain=audio.createGain();loud();gain.connect(audio.destination);
+  const bytes=unpack(window.RESONATOR),seed=crypto.getRandomValues(new Uint32Array(1))[0];
+  const voice=(await audio.decodeAudioData(unpack(window.VOICE).buffer)).getChannelData(0).slice();
+  let node;
+  try{
+    const code=`const makeEngine=${makeEngine};registerProcessor('resonator',class extends AudioWorkletProcessor{constructor(o){super();const p=o.processorOptions;this.e=makeEngine(p.bytes,p.seed,p.first,v=>this.port.postMessage(v,[v.buffer]));this.port.onmessage=m=>this.e.take(m.data);this.port.postMessage('ready')}process(_,[o]){this.e.fill(o[0],o[1]);return true}})`;
+    // Opened as a file, some browsers take only the second kind of address, and on a site only the first.
+    try{await audio.audioWorklet.addModule(URL.createObjectURL(new Blob([code],{type:'text/javascript'})))}
+    catch{await audio.audioWorklet.addModule('data:text/javascript,'+encodeURIComponent(code))}
+    node=new AudioWorkletNode(audio,'resonator',{numberOfInputs:0,outputChannelCount:[2],processorOptions:{bytes,seed,first:value}});
+    await new Promise((ok,no)=>{node.port.onmessage=ok;node.onprocessorerror=()=>no(new Error('audio thread'));setTimeout(()=>no(new Error('audio thread')),6000)});
+    node.port.onmessage=m=>{if(m.data!=='ready')show(m.data)};
+    post=m=>node.port.postMessage(m);
+  }catch{
+    const e=makeEngine(bytes,seed,value,show);node=audio.createScriptProcessor(1024,0,2);
+    node.onaudioprocess=o=>e.fill(o.outputBuffer.getChannelData(0),o.outputBuffer.getChannelData(1));
+    post=m=>e.take(m);
+  }
+  window.keepNode=node;
+  // Two cables: Odd on the left, Even on the right. One cable: the module mixes the two, here at half each on both sides.
+  const split=audio.createChannelSplitter(2),merge=audio.createChannelMerger(2);node.connect(split);
+  join=[[0,0],[1,1],[0,1],[1,0]].map(([from,to])=>{const g=audio.createGain();split.connect(g,from);g.connect(merge,0,to);return g});
+  merge.connect(gain);outs();
+  post({tape:voice,to:0});value.forEach((v,k)=>post({do:'set',with:[k,v]}));
+  post({do:'type',with:[type]});post({do:'notes',with:[count]});post({do:'cables',with:[+strum,+pitch]});post({do:'loudness',with:[+$('level').value]});
+}
+const start=()=>{audio?.resume();return starting??=begin()};
+const loud=()=>gain?.gain.setTargetAtTime($('volume').value**2,audio.currentTime,.02);
+const outs=()=>join?.forEach((g,i)=>g.gain.setTargetAtTime(both?(i<2?1:0):.5,audio.currentTime,.01));
+$('volume').oninput=loud;$('level').oninput=()=>{post({do:'loudness',with:[+$('level').value]});tell()};
+const say=t=>{$('now').textContent=t};
+const soundName=()=>['voice','drone','riff','sound'][sound];
+
+// One line that is always true of what is heard.
+function tell(){
+  const on=count>1?' The last one rings on.':'';
+  if(keeping&&!strum)return say('Keep plucking does nothing: Strum has no cable in it.');
+  if(sound<0){
+    if(strum&&pitch)return say((played?'Each key plucks it.':'Press a key to pluck it, or pick a sound to go in.')+(played?on:''));
+    if(strum)return say('V/Oct is empty: every key plucks the same note. Frequency sets it.');
+    if(pitch)return say('Strum is empty: only a change of note plucks it, not the same key twice.');
+    return say('Nothing can pluck it. Press the Strum or V/Oct socket to put a cable back.');
+  }
+  if(+$('level').value<.01)return say('Level going in is at nothing, so the '+soundName()+' cannot set it ringing.');
+  if(strum&&pitch)return say(`The ${soundName()} sets it ringing. A key moves it to that note.${on}`);
+  if(strum)return say(`The ${soundName()} sets it ringing. V/Oct is empty: Frequency sets the note, not the keys.`);
+  if(pitch)return say(`The ${soundName()} sets it ringing. A change of note moves it.${on}`);
+  say(`The ${soundName()} sets it ringing, and each sharp start in it counts as a pluck. The keys do nothing.`);
+}
+const pressed=(id,on)=>$(id).setAttribute('aria-pressed',!!on);
+const fail=e=>{starting=null;audio?.close?.();audio=null;gain=null;join=null;post=()=>{};sound=-1;panel();say('The sound could not start in this browser: '+e.message)};
+const ready=async()=>{if(!starting)say('Starting...');try{await start();return true}catch(e){fail(e);return false}};
+
+counts.forEach(([n,c])=>$('notes').insertAdjacentHTML('beforeend',`<button id="n${n}"><i class="lamp" style="--c:${c}"></i>${n}</button>`));
+types.forEach(([n,c,p],i)=>$('types').insertAdjacentHTML('beforeend',`<button id="t${i}"><i class="lamp${p?' pulse':''}" style="--c:${c}"></i>${n}</button>`));
+[['strum','Strum'],['voct','V/Oct'],['in','In'],['odd','Odd'],['even','Even']].forEach(([id,n])=>$('sockets').insertAdjacentHTML('beforeend',`<button id="${id}">${n}<i></i><small></small></button>`));
+function panel(){
+  counts.forEach(([n])=>pressed('n'+n,n===count));types.forEach((_,i)=>pressed('t'+i,i===type));
+  const put=(id,on,t)=>{pressed(id,on);$(id).querySelector('small').textContent=t};
+  put('strum',strum,strum?'the keys':'empty');put('voct',pitch,pitch?'the keys':'empty');
+  put('in',sound>=0,sound>=0?['Voice','Drone','Riff','Your own'][sound]:'empty');
+  put('odd',true,both?'left':'both mixed');put('even',both,both?'right':'empty');
+  [0,1,2,3].forEach(i=>pressed('s'+i,i===sound));pressed('keep',keeping);
+  dials.forEach((_,i)=>draw(i));tell();
+}
+counts.forEach(([n])=>$('n'+n).onclick=()=>{count=n;post({do:'notes',with:[n]});panel()});
+types.forEach((_,i)=>$('t'+i).onclick=()=>{type=i;post({do:'type',with:[i]});panel()});
+const cables=()=>{post({do:'cables',with:[+strum,+pitch]});panel()};
+$('strum').onclick=()=>{strum=!strum;cables()};$('voct').onclick=()=>{pitch=!pitch;cables()};
+$('even').onclick=()=>{both=!both;outs();panel()};
+$('odd').onclick=()=>say('Odd stays in: with no cable there would be nothing to hear. Press Even to hear both mixed out of one.');
+async function feed(i){
+  if(i===3&&!ownName){$('file').click();return}
+  sound=i;if(i>=0)last=i;panel();if(!await ready())return;post({do:'play',with:[sound]});tell()}
+[0,1,2].forEach(i=>$('s'+i).onclick=()=>feed(sound===i?-1:i));
+$('s3').onclick=()=>sound===3?feed(-1):$('file').click();
+$('in').onclick=()=>feed(sound>=0?-1:last);
+async function take(file){
+  if(!file||!await ready())return;
+  try{
+    const b=await audio.decodeAudioData(await file.arrayBuffer()),mono=new Float32Array(b.length);
+    for(let c=0;c<b.numberOfChannels;c++){const d=b.getChannelData(c);for(let i=0;i<d.length;i++)mono[i]+=d[i]/b.numberOfChannels}
+    ownName=file.name;const cut=b.duration>60;post({tape:mono,to:3});await feed(3);if(cut)say('Your own sound is going in. Only its first minute is used.');
+  }catch{say('This browser cannot read '+file.name+' as sound. Try a WAV, MP3 or M4A.')}}
+$('file').onchange=e=>{take(e.target.files[0]);e.target.value=''};
+let over=0;
+addEventListener('dragenter',e=>{e.preventDefault();over++;document.body.classList.add('over')});
+addEventListener('dragleave',()=>{if(--over<=0){over=0;document.body.classList.remove('over')}});
+addEventListener('dragover',e=>e.preventDefault());
+addEventListener('drop',e=>{e.preventDefault();over=0;document.body.classList.remove('over');take(e.dataTransfer.files[0])});
+
+// The keys.
+const keyAt=[],white=[0,2,4,5,7,9,11];
+{let w=0;for(let n=0;n<=24;n++){const isWhite=white.includes(n%12),wide=100/15,d=document.createElement('div');d.className=isWhite?'w':'k';d.dataset.n=n;
+  d.style.left=(isWhite?w*wide:w*wide-wide*.32)+'%';d.style.width=(isWhite?wide:wide*.64)+'%';if(isWhite)w++;$('keys').append(d);keyAt[n]=d}}
+const light=()=>keyAt.forEach((d,n)=>d.classList.toggle('on',n===lastKey&&played));
+async function press(n){lastKey=n;played=true;light();if(!await ready())return;post({do:'key',with:[n]});tell()}
+let sliding=null;
+$('keys').onpointerdown=e=>{const n=e.target.dataset.n;if(n===undefined)return;$('keys').setPointerCapture(e.pointerId);sliding=+n;press(+n)};
+$('keys').onpointermove=e=>{if(sliding===null)return;const n=document.elementFromPoint(e.clientX,e.clientY)?.dataset?.n;if(n!==undefined&&+n!==sliding){sliding=+n;press(+n)}};
+$('keys').onpointerup=$('keys').onpointercancel=()=>{sliding=null};
+$('again').onclick=()=>press(lastKey);
+$('keep').onclick=async()=>{keeping=!keeping;panel();if(!await ready())return;played=true;light();post({do:'repeat',with:[keeping?.8:0]});tell()};
+const computer={KeyA:0,KeyW:1,KeyS:2,KeyE:3,KeyD:4,KeyF:5,KeyT:6,KeyG:7,KeyY:8,KeyH:9,KeyU:10,KeyJ:11,KeyK:12,KeyO:13,KeyL:14,KeyP:15};
+addEventListener('keydown',e=>{if(e.repeat||e.metaKey||e.ctrlKey||e.altKey)return;if(e.code in computer){e.preventDefault();press(computer[e.code])}else if(e.code==='Space'){e.preventDefault();press(lastKey)}});
+addEventListener('keyup',e=>{if(e.code==='Space')e.preventDefault()});
+
+const at=(deg,r)=>{const a=(deg-90)*Math.PI/180;return `${(60+r*Math.cos(a)).toFixed(2)} ${(60+r*Math.sin(a)).toFixed(2)}`};
+dials.forEach(([name,first],i)=>{
+  $(i<2?'big':'mid').insertAdjacentHTML('beforeend',`<div class="one"><b>${name}</b><svg class="dial" id="d${i}" viewBox="0 0 120 120" role="slider" tabindex="0" aria-label="${name}" aria-valuemin="0" aria-valuemax="1"></svg><span id="v${i}"></span><em id="w${i}"></em></div>`);
+  const d=$('d'+i);let y0=null,v0;
+  d.onpointerdown=e=>{d.setPointerCapture(e.pointerId);y0=e.clientY-e.clientX;v0=value[i]};
+  d.onpointermove=e=>{if(y0!==null)turn(i,v0+(y0-e.clientY+e.clientX)/(e.shiftKey?1200:240))};
+  d.onpointerup=d.onpointercancel=()=>{y0=null};
+  d.ondblclick=()=>turn(i,first);
+  d.onkeydown=e=>{const s={ArrowUp:.01,ArrowRight:.01,ArrowDown:-.01,ArrowLeft:-.01,PageUp:.1,PageDown:-.1}[e.key];if(s){e.preventDefault();turn(i,value[i]+s)}}});
+function draw(i){const v=value[i],to=v*300-150,c=i<2?'var(--a)':'var(--b)',says=dials[i][2](v);
+  $('d'+i).innerHTML=`<path d="M${at(-150,54)}A54 54 0 1 1 ${at(150,54)}" fill="none" stroke="#6d6475" stroke-width="8"/>${v>.002?`<path d="M${at(-150,54)}A54 54 0 ${v>.6?1:0} 1 ${at(to,54)}" fill="none" stroke="${c}" stroke-width="8"/>`:''}<circle cx="60" cy="60" r="43" fill="${c}"/><path d="M${at(to,10)}L${at(to,39)}" stroke="#171419" stroke-width="9" stroke-linecap="round"/>`;
+  $('d'+i).setAttribute('aria-valuenow',v.toFixed(3));$('d'+i).setAttribute('aria-valuetext',says);$('v'+i).textContent=says;$('w'+i).textContent=dials[i][3]()}
+function turn(i,v){value[i]=Math.min(1,Math.max(0,v));draw(i);post({do:'set',with:[i,value[i]]})}
+panel();
+}
+</script></body></html>

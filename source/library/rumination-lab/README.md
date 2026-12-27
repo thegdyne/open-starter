@@ -31,7 +31,7 @@ A panel must never take the processor from the music. On Linux nothing but the p
 
 ## Sound (`sound/`)
 
-Header-only C++, namespace `rumination`. Each has `prepare (sampleRate)` and can be used alone.
+Header-only C++ (`Grains` has a `.cpp` too), namespace `rumination`. Each has `prepare (sampleRate)` and can be used alone.
 
 | File | What it is |
 |---|---|
@@ -64,6 +64,7 @@ Header-only C++, namespace `rumination`. Each has `prepare (sampleRate)` and can
 | `Buffer.h` | Always recording up to 10 minutes, mono or stereo (16-bit); frozen, holds what it had and carries on recording. `clear()`, `peaks()` for a close-up drawn from the sound itself, and `saved()` / `restore()` so a frozen buffer comes back with its project |
 | `Window.h` | A window into a frozen `Buffer`, played in grains: Position, Size (of what lies from Position to the newest sound, or with `keepLength` of all that is recorded, so Position slides it), Pitch, Speed (-2 to 2, backwards below 0, gliding) apart from Pitch, and a transport. Every grain is lined up on the waveform (WSOLA), so a held chord stays pure at any speed and grain size, and each hit plays once, on time and sharp. Pitched up, grains are read through a filter so they don't alias. Grains on: Grain's length, Cloud, Shimmer and Width, all clean at 0. Slices: up to 32 equal parts, each one on or off. A loop of exactly its length |
 | `Deck.h` | The slice deck, whole: a `Buffer` worked like a tape deck, one `Window` cut into slices, its Gain, Level, Pan and FX Send, the slices' sends, a Space (`Reverb`), Balance and the ceiling, in time with the host. Hold Music's sound; see The slice deck below |
+| `Grains.h` | A grain cloud: always recording the last 4 seconds, and playing them back as up to 32 grains over the live sound. Density, Time, Size, Shape and Pitch, a Random for each of the last four, Feedback into the recording, Mix, a reverb last, and frozen. `look()` is the recording and every grain, to draw. Settings are knob positions. The engine is Emilie Gillet's own code, MIT licence, in `grains/`: leave it as it is. It has a `Grains.cpp`, which a plugin's build finds by itself and a sketch has to compile too. 12 samples late at 48 kHz, under 2 ms at other rates |
 | `Clock.h` | The host's time made safe to build on: following or free, the beat, bar, unit and tempo every few samples, and when it started, stopped or jumped. See Time below |
 | `OwnSong.h` | The song of an instrument that runs with no DAW: Play, a tempo and Tap, told to `Clock` as a DAW would tell it |
 | `LinkedSong.h` | `OwnSong`, in time with other apps on this machine or the same network, Bitwig too, by Ableton Link. Only with `PLUGIN_LINK` on |
@@ -72,6 +73,8 @@ Header-only C++, namespace `rumination`. Each has `prepare (sampleRate)` and can
 | `Division.h` | The clock's tap: 8 bars to 1/128, dotted and triplet too. How long one is, and how far through it the song is, from the bar line |
 | `Sloths.h` | Three slow chaotic double scrolls, each seen from three sides, seeded so two copies differ |
 | `Breakup.h` | A PT2399 pushed too far: clean up to 1200 ms of delay, then a 1-bit coder whose clock falls away |
+| `DelayNoMore3.h` | Three PT2399 delays in a ring, each with its own way in and out: back into itself, back into the one before, and on into the next. All at 0 they are three plain delays; at `wiredPass` it is the module's ring, and howls. The wiring is that of Delay No More 3 by Andrew Fitch of Nonlinearcircuits, the sound Sloth No More's, sample for sample. `together` works all three from two knobs. `sketch/delay-no-more-3.html` is it to play, and `sketch/delay-no-more-3.h` the example of loading it. Chip, 0 as it starts, brings in the chip itself from `Pt2399.h`. Its name is for the library only: not for a panel or a release |
+| `Pt2399.h` | The PT2399 delay chip, as a model of how it works: 45,056 single bits going round, so its noise grows with the delay time. Its clock can be driven, and stopped. `Pt2399Loose` gives three of them their drift, hiss and faults. Fitted to published measurements; what is a guess is said at its top. `sketch/pt2399.html` is the page it was judged on, from `sketch/build-pt2399.sh` |
 | `Onset.h` | Hears hits (a drum, a plucked note, a syllable): a fast envelope jumping clear above a slow one |
 | `Rossler.h` | A smooth chaotic modulation source: one loop, no jumps between wings |
 | `Lfo.h` | An LFO: sine, triangle, ramp, square, hump and random, free (down to once in twenty minutes) or once every `Division` of the song. Skew pushes the middle of any wave to one side. `LfoPair` is two, each with Step: its own sine, caught as the other comes round. Any column can read one from its own place in the turn |
@@ -84,6 +87,8 @@ Header-only C++, namespace `rumination`. Each has `prepare (sampleRate)` and can
 | `Breath.h` | Lungs and the pressure they make: they empty as they are blown, and breaths are taken between notes. For anything blown |
 | `Reed.h` | An exciter: a moving reed with the tongue, its bite as it catches, and a slipping lip. A duduk's, or with other numbers a clarinet's |
 | `Tube.h` | A resonator: a straight tube open at the far end, with a vent. Slides or leaps to a new length |
+| `Resonator.h` | Rings when something hits it: a sound going in, or a note plucking it. Six types (bars and bells, sympathetic strings, one string, FM, strings in chords, a string in a room), 1 to 4 notes, Frequency, Structure, Brightness, Damping and Position. Written from Emilie Gillet's own engine (MIT licence, kept in the file) and identical to it: `sketch/check-resonator.sh` plays both and compares. Chords by Bryan Noll. The module's name isn't for a panel or a release. 24 samples late at 48 kHz. See The resonator below |
+| `OneRate.h` | Runs something that only works at 48 kHz in a plugin at any rate, so it sounds the same at all of them |
 | `Movement.h` | What moves a note: slurs, leaps, vibrato in surges, leaning in and giving way |
 | `Noise.h` | Air that isn't note: hiss in bursts with the reed, a puff, what is left at the end, and the breath in |
 | `Random.h` | Where every random thing starts: one seed for a plugin, a stream of its own for each part by name, and every shape of chance. See Random and noise below |
@@ -126,15 +131,19 @@ each `tick`, and never has a clock or a tempo of its own. A volume, a tone or a 
 | **Effects** | | | |
 | `Drive`, `Heat`, `Fold`, `Crush`, `Breakup` | Sound | Sound | |
 | `Echo`, `TapeEcho`, `Reverb` | Sound | Sound | |
+| `DelayNoMore3` | Three sounds | Three sounds | |
+| `Pt2399` | Sound, and how fast its clock runs | Sound | |
 | `Filter` | Sound, movement | Sound | |
 | `DualFilter`, `Chorus`, `Flanger` | Sound | Sound | Yes |
 | `Isolator`, `Limiter`, `Slip`, `Input` | Sound | Sound | |
 | `Compressor` | Sound, and a second one to duck to | Sound | |
+| `Resonator` | Sound, notes, movement | Sound | |
 | `Spectrum`, with `SpectralNodes`: `SpectralTilt`, `SpectralGate`, `SpectralFreeze` | Sound | Sound | |
 | **Recorders** | | | |
 | `Looper`, `Freeze` | Sound | Sound | |
 | `Buffer` | Sound | What it recorded, for `Window` | |
 | `Window` | A `Buffer` | Sound | |
+| `Grains` | Sound, movement | Sound | |
 | `Deck` | Sound | Sound | Its own `Clock`, from the host |
 | `Capacitors` | Sound, a `Looper`'s heads | Sound, a push to `Lorenz` | |
 | **From one kind to another** | | | |
@@ -151,7 +160,7 @@ each `tick`, and never has a clock or a tempo of its own. A volume, a tone or a 
 | `Division`, `Wheel`, `Phase`, `Timeline` | | For building parts that keep time | Yes |
 
 `Breath`, `Reed`, `Tube`, `Movement` and `Noise` are the insides of a blown instrument and plug into each other. `Biquad`, `Clicks`, `FineLine`,
-`FourTimes`, `Frame`, `Glide`, `Hooks`, `Random`, `Scale`, `Seed`, `Spaces` and `NoiseSource` are what the others are built from, and have no sockets.
+`FourTimes`, `Frame`, `Glide`, `Hooks`, `OneRate`, `Random`, `Scale`, `Seed`, `Spaces` and `NoiseSource` are what the others are built from, and have no sockets.
 
 ### Standard on every pedal
 
@@ -240,6 +249,25 @@ for (const auto& e : melody.tick (n))              // e.at samples into these n
 - A panel's Reset puts Change at 0 and Busy at 0.5, where they start. The rest stays.
 - Bars and Rest let it come and go: 1 bar on and 7 off, say. `restsFor()` is how many bars until it is back: show it, or silence looks like a fault.
 - `sketch/melody.html` is it to play, made by `sketch/build-melody.sh`. `tests/Melody.cpp` holds what each setting does.
+
+### The resonator
+
+```cpp
+resonator.prepare (rate, random.stream ("resonator"));
+resonator.set ({ .type = Resonator::Type::bars, .notes = 2, .fed = false });
+resonator.move ({ .bend = semitones });            // movement, added to the settings
+resonator.strike (hz, force);                      // from Melody, or keys
+out = resonator.tick (in);
+```
+
+- `fed` is the cable in the module's In. Off, a strike plucks it. On, the sound sets it ringing and a strike only moves it to a note.
+- `hearsStarts`, when fed: a sharp start in the sound goes on to the next note, so what was ringing rings on.
+- There is no release: Damping says how long it rings. With 2 to 4 notes, each takes the next place and the oldest is let go.
+- Notes struck together follow each other 10 ms apart, as a quick strum.
+- Out comes a pair: with one note two halves of the sound, with more the notes in turn. For mono, add both and halve it.
+- The type and the number of notes start it afresh, so they are not for modulation. The rest is.
+- It is big (about 220 KB). Keep it as a member of the plugin.
+- `sketch/resonator.html` is it to play, made by `sketch/build-resonator.sh`. `tests/Resonator.cpp` holds it to a take of the original.
 
 ## Panel (`page/`)
 
