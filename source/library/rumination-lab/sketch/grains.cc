@@ -1,18 +1,28 @@
 // The original grain engine, unchanged, for grains.html: a page to play next to the module, before the library gets a part of its own.
 // The engine is Emilie Gillet's (MIT licence, https://github.com/pichenettes/eurorack, folder beads). build-grains.sh fetches it.
 // Only this file is ours: it turns knob positions into the engine's settings as beads.cc and cv_reader.h do on the module, and feeds it.
-#include "beads/dsp/processor.h"
-#include "stmlib/utils/random.h"
-
 #include <algorithm>
+#include <cassert>
 #include <cmath>
+#include <cstdint>
+#include <cstring>
+#include <type_traits>
+
+// Lets this file look inside the engine, to draw what it holds. It changes nothing in there.
+#define private public
+#define protected public
+#include "beads/dsp/processor.h"
+#undef private
+#undef protected
+#include "stmlib/utils/random.h"
 
 namespace
 {
 constexpr int rate = 48000, blockSize = 12, mostFrames = 4096, longest = rate * 20;
-enum Knob { density, timeBack, size, pitch, shape, wander, knobs };
+enum Knob { density, timeBack, size, pitch, shape, timeRandom, sizeRandom, shapeRandom, pitchRandom, feedback, dryWet, reverb, knobs };
 enum Sound { voice, drone, riff, sounds };
 
+constexpr int bufferFrames = 192000, columns = 480, perColumn = bufferFrames / columns, mostGrains = 32;
 uint8_t memoryA[512 * 1024], memoryB[256 * 1024];
 uint16_t reverbMemory[32768];
 beads::Processor engine;
@@ -21,6 +31,9 @@ int lengths[sounds], playing = -1, place = 0, held = blockSize;
 float fade = 0, knob[knobs], smooth[knobs];
 bool frozen = false, cloudHeard = true;
 float heard = 1, left[mostFrames], right[mostFrames], waiting[blockSize][2];
+// The picture: the loudest of each column of the buffer, where recording has got to, then three numbers for each grain.
+float picture[columns + 1 + mostGrains * 3];
+int seen = 0;
 
 // cv_reader.h, LAW_DETUNE: the Pitch knob rests on 0, 1, 3, 4, 7, 12 and 24 semitones.
 float semitonesFor (float v)
@@ -31,14 +44,19 @@ float semitonesFor (float v)
     return stmlib::Crossfade (steps[i], steps[i + 1], stmlib::SmoothStep (std::max ((at - float (i) - 0.33333333f) * 1.5f, 0.0f))) * sign;
 }
 
-// cv_reader.h, LAW_ATTENUVERTER: the small knob beside Time.
+// cv_reader.h, LAW_ATTENUVERTER: the small knobs.
 float smallKnob (float v)
 {
     const float x = v - 0.5f;
     return (2.0f / 0.47f) * x * std::max (std::fabs (x) - 0.03f, 0.0f);
 }
 
-float aim (int k) { return k == pitch ? semitonesFor (knob[k]) : k == wander ? smallKnob (knob[k]) : knob[k]; }
+float aim (int k)
+{
+    if (k == pitch) return semitonesFor (knob[k]);
+    if (k >= timeRandom && k <= pitchRandom) return smallKnob (knob[k]);
+    return k >= feedback ? std::min (knob[k] * 1.005f, 1.0f) : knob[k]; // beads.cc: the last three reach the top just before the end.
+ }
 
 // The module turns its input up until it peaks near 0.9, so that is where each sound is put.
 void level (int s)
@@ -142,13 +160,13 @@ void block()
     for (int k = 0; k < knobs; ++k) smooth[k] += 0.05f * (aim (k) - smooth[k]);
 
     beads::Parameters p;
-    p.time = { smooth[timeBack], smooth[wander], 0.0f, false };
-    p.size = { smooth[size], 0.0f, 0.0f, false };
-    p.shape = { smooth[shape], 0.0f, 0.0f, false };
-    p.pitch = { smooth[pitch], 0.0f, 0.0f, false };
+    p.time = { smooth[timeBack], smooth[timeRandom], 0.0f, false };
+    p.size = { smooth[size], smooth[sizeRandom], 0.0f, false };
+    p.shape = { smooth[shape], smooth[shapeRandom], 0.0f, false };
+    p.pitch = { smooth[pitch], smooth[pitchRandom], 0.0f, false };
     p.monophonic_mode = false;
     const beads::ModulatedParameter d { smooth[density], 0.0f };
-    const beads::Processor::MixParameters mix { 0.0f, 1.0f, 0.0f, false }; // No feedback, all wet, no reverb.
+    const beads::Processor::MixParameters mix { smooth[feedback], smooth[dryWet], smooth[reverb], false };
     engine.Process (beads::SEED_BUTTON_STATE_LOCKED, nullptr, freeze, d, p, mix, in, out, blockSize);
     for (int i = 0; i < blockSize; ++i)
     {
@@ -160,6 +178,50 @@ void block()
         waiting[i][1] = in[i].r + (out[i].r - in[i].r) * heard;
     }
     held = 0;
+}
+
+float loudnessOf (const beads::DelayGrain& g)
+{
+    using Shape = beads::GrainEnvelope;
+    const auto& e = g.envelope_;
+    if (g.done()) return 0.0f;
+    float v = 1.0f;
+    if (e.stage_ != Shape::STAGE_SUSTAIN)
+    {
+        const float t = e.stage_ == Shape::STAGE_ATTACK ? e.phase_ : 1.0f - e.phase_;
+        const float base = e.stage_ == Shape::STAGE_ATTACK ? t : t * t * t * t;
+        v = base + (stmlib::SmoothStep (t) - base) * e.smoothness_;
+    }
+    return std::max (0.0f, v * std::max (0.0f, g.voice_stealing_envelope_.value_));
+}
+
+void lookInside()
+{
+    const auto& tape = engine.processor_digital_.stereo_delay_line_;
+    static_assert (std::remove_reference_t<decltype (tape)>::MAX_DELAY == bufferFrames);
+    // Recording runs down through the memory, so only what it has passed since last time has changed.
+    const int now = tape.write_ptr_, passed = (seen - now + bufferFrames) % bufferFrames;
+    for (int c = 0; c <= passed / perColumn + 1; ++c)
+    {
+        const int column = (now / perColumn + c) % columns;
+        float peak = 0;
+        for (int i = column * perColumn; i < (column + 1) * perColumn; i += 2)
+        {
+            const auto x = tape.Load (i);
+            peak = std::max (peak, std::max (std::fabs (x.l), std::fabs (x.r)));
+        }
+        picture[column] = peak;
+    }
+    seen = now;
+    picture[columns] = float (now) / bufferFrames;
+    for (int g = 0; g < mostGrains; ++g)
+    {
+        const auto& grain = engine.processor_digital_.granular_player_.grain_[g];
+        float* out = picture + columns + 1 + g * 3;
+        out[0] = float (grain.delay_) / 1024.0f / bufferFrames;
+        out[1] = loudnessOf (grain);
+        out[2] = float (grain.speed_) / 1024.0f;
+    }
 }
 }
 
@@ -194,6 +256,12 @@ OUT (taped) void taped (int frames)
     lengths[voice] = std::min (frames, longest);
     level (voice);
 }
+OUT (look) float* look()
+{
+    lookInside();
+    return picture;
+}
+OUT (looks) int looks() { return sizeof (picture) / sizeof (float); }
 OUT (lefts) float* lefts() { return left; }
 OUT (rights) float* rights() { return right; }
 OUT (render) void render (int n)
