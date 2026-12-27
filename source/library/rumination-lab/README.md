@@ -122,44 +122,55 @@ Like the jacks on a module. There are four kinds:
 each `tick`, and never has a clock or a tempo of its own. A volume, a tone or a tempo that is only there for trying it out belongs to its page in
 `sketch/`, marked as a stand-in. Older parts stay as they are, as plugins use them.
 
-| Part | In | Out | Clock |
+Sync says whether a part can keep time with the song: with the DAW's tempo, or the instrument's own when there is no DAW.
+
+| Sync | What it means |
+|---|---|
+| Free or in time | You choose. Free is in ms or Hz and takes no notice of the tempo. In time is in note lengths and goes with it |
+| In time only | Always in note lengths |
+| Free only | It has a time or a speed of its own, but can't go with the tempo |
+| No time | There is nothing in it to go with a tempo |
+
+| Part | In | Out | Sync |
 |---|---|---|---|
 | **Sources** | | | |
-| `Hiss`, `Velvet`, `Crackle`, `Hum`, `Chip` | | Sound, movement | |
-| `Melody` | | Notes | Yes |
-| `Lfo` | | Movement | Yes |
-| `Lorenz`, `Rossler`, `Sloths`, `Wander` | | Movement | |
+| `Hiss`, `Velvet`, `Crackle`, `Hum`, `Chip` |  | Sound, movement | No time |
+| `Melody` |  | Notes | In time only |
+| `Lfo` |  | Movement | Free or in time |
+| `Lorenz`, `Rossler`, `Sloths`, `Wander` |  | Movement | Free only |
 | **Effects** | | | |
-| `Drive`, `Heat`, `Fold`, `Crush`, `Breakup` | Sound | Sound | |
-| `Echo`, `TapeEcho` | Sound | Sound | Yes |
-| `Reverb` | Sound | Sound | |
-| `DelayNoMore3` | Three sounds | Three sounds | |
-| `Pt2399` | Sound, and how fast its clock runs | Sound | |
-| `Filter` | Sound, movement | Sound | |
-| `DualFilter`, `Chorus`, `Flanger` | Sound | Sound | Yes |
-| `Isolator`, `Limiter`, `Slip`, `Input` | Sound | Sound | |
-| `Compressor` | Sound, and a second one to duck to | Sound | |
-| `Resonator` | Sound, notes, movement | Sound | |
-| `Spectrum`, with `SpectralNodes`: `SpectralTilt`, `SpectralGate`, `SpectralFreeze` | Sound | Sound | |
+| `Drive`, `Heat`, `Fold`, `Crush`, `Breakup` | Sound | Sound | No time |
+| `Echo`, `TapeEcho` | Sound | Sound | Free or in time |
+| `Reverb` | Sound | Sound | No time |
+| `DelayNoMore3` | Three sounds | Three sounds | Free only |
+| `Pt2399` | Sound, and how fast its clock runs | Sound | Free only: its clock is what drives it |
+| `Filter` | Sound, movement | Sound | No time |
+| `DualFilter` | Sound | Sound | In time only: its sweeps |
+| `Chorus`, `Flanger` | Sound | Sound | Free or in time |
+| `Isolator`, `Limiter`, `Input` | Sound | Sound | No time |
+| `Slip` | Sound | Sound | Free only |
+| `Compressor` | Sound, and a second one to duck to | Sound | No time |
+| `Resonator` | Sound, notes, movement | Sound | No time |
+| `Spectrum`, with `SpectralNodes`: `SpectralTilt`, `SpectralGate`, `SpectralFreeze` | Sound | Sound | No time |
 | **Recorders** | | | |
-| `Looper`, `Freeze` | Sound | Sound | |
-| `Buffer` | Sound | What it recorded, for `Window` | |
-| `Window` | A `Buffer` | Sound | |
-| `Grains` | Sound, movement | Sound | |
-| `Deck` | Sound | Sound | Its own `Clock`, from the host |
-| `Capacitors` | Sound, a `Looper`'s heads | Sound, a push to `Lorenz` | |
+| `Looper`, `Freeze` | Sound | Sound | Free only |
+| `Buffer` | Sound | What it recorded, for `Window` | No time |
+| `Window` | A `Buffer` | Sound | Whatever plays it says |
+| `Grains` | Sound, movement | Sound | Free only |
+| `Deck` | Sound | Sound | Free or in time: its own `Clock`, from the host |
+| `Capacitors` | Sound, a `Looper`'s heads | Sound, a push to `Lorenz` | Free only |
 | **From one kind to another** | | | |
-| `LevelFollower` | How loud a sound is | Movement, a gate | |
-| `Onset` | How loud a sound is | A trigger | |
-| `RiseFall` | A trigger | Movement | |
-| `Trigger` | Movement | A trigger | |
-| `Quantiser` | Movement, as a pitch | A note's pitch, a trigger | |
+| `LevelFollower` | How loud a sound is | Movement, a gate | No time |
+| `Onset` | How loud a sound is | A trigger | No time |
+| `RiseFall` | A trigger | Movement | Its trigger can be in time. On Cycle, free only |
+| `Trigger` | Movement | A trigger | No time |
+| `Quantiser` | Movement, as a pitch | A note's pitch, a trigger | No time |
 | **Patching** | | | |
-| `PatchGrid`, `Modulation` | Movement | Movement | |
-| `MatrixMixer` | Sound, movement | Sound, movement | |
+| `PatchGrid`, `Modulation` | Movement | Movement | No time |
+| `MatrixMixer` | Sound, movement | Sound, movement | No time |
 | **Time** | | | |
-| `Clock` | The host's time | The clock | |
-| `Division`, `Wheel`, `Phase`, `Timeline` | | For building parts that keep time | Yes |
+| `Clock` | The host's time | The clock |  |
+| `Division`, `Wheel`, `Phase`, `Timeline` |  |  | For building parts that keep time |
 
 `Breath`, `Reed`, `Tube`, `Movement` and `Noise` are the insides of a blown instrument and plug into each other. `Biquad`, `Clicks`, `FineLine`,
 `EchoTime`, `FourTimes`, `Frame`, `Glide`, `Hooks`, `OneRate`, `Random`, `Scale`, `Seed`, `Spaces` and `NoiseSource` are what the others are built from, and have no sockets.
@@ -175,6 +186,12 @@ Its attenuverter scales that across the control's own 0 to 1 travel, and past an
 sends its normalised values as "moved", and the page calls `Lab.showMoved (c, live.moved)`. `Lorenz` is
 the default source; `planeOf` takes `Rossler` and `Sloths` too (the sketch's `lab.modulation("rossler")`), and
 any new source only needs a `planeOf`.
+
+**Free or in time.** Anything that can keep time with the song looks and works the same: `Lab.timed`. One knob, with what it is set to in
+words under it, and a Free / In time switch. Free, the knob is smooth, in ms or Hz. In time, it steps through note lengths, so it is never dead,
+and the words say both (`1/4 = 600 ms`). Turned up, a time gets longer and a speed quicker, either way. Each remembers where it was, and only the
+one in use hears its CC. A part that can't be free has the same knob and says In time only. `Lab.timedControls` makes its controls, and in a
+sketch's SOUND `lab.every (c, id)` is the part's `every`. Call it Free and In time, never Sync, Every or Clock. `sketch/in-time.html` has all of them.
 
 **Input.** `input_level` (-24 to 12 dB) and `input_mute`, through `Input.h` before anything else. Bypass
 takes the sound as it came. The page has `Lab.input (c)` in its header.
