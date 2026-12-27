@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en">
+<!-- Three bodies in a dish, slinging each other about and turning their own knobs. A sketch to play, not a plugin. The movement is
+     ../sound/ThreeBody.h, and what it does to the riff is three-body.h. -->
+<head>
+<meta charset="UTF-8">
+<title>Three bodies</title>
+<link rel="stylesheet" href="../page/lab.css">
+<link rel="stylesheet" href="sketch.css">
+<link rel="stylesheet" href="../vintage/vintage.css">
+<script src="../page/parts/strips.js"></script>
+<script src="../page/lab.js"></script>
+<script src="../vintage/strips.js"></script>
+<script src="../vintage/vintage.js"></script>
+<script src="sound.js"></script>
+<script src="lab-sketch.js"></script>
+<style>
+  body { padding-top: 40px; box-sizing: border-box; }   /* clear of the test sounds */
+  .panel { padding: 12px 40px 18px; gap: 12px; }
+  #input, .panel-header > :last-child { zoom: 1.2; }
+  .big { height: 690px; position: relative; }
+  .big canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; cursor: pointer; }
+  .pane { padding: 10px 16px 12px; gap: 0; }
+  .pane h2 { font-size: 21px; line-height: 24px; margin-left: 10px; text-align: left; display: flex; align-items: center; gap: 18px; }
+  .pane-row { gap: 4px; justify-content: space-evenly; margin-top: 2px; }
+  .panes { display: grid; grid-template-columns: 1fr 560px; gap: 12px; }
+  .panes .ctrl-main { width: 124px !important; }
+  .panes .att-wrap { width: 62px; margin: 0 0 40px; }
+  .panes .att-num { font-size: 23px; }
+  .reading { font: 600 23px/25px "Barlow Semi Condensed", sans-serif; font-variant-numeric: tabular-nums; color: #ffd9a0; white-space: nowrap; }
+  .panes .ctrl-label { font-size: 23px; }
+</style>
+</head>
+<body>
+
+<!-- ===== PANEL ===== -->
+<div class="panel" id="panel" style="width: 1880px;">
+  <div class="panel-header">
+    <div id="input"></div>
+    <div class="nameplate">Three bodies</div>
+    <div style="gap:28px;"><div id="ccs"></div><div id="fineButton"></div><div id="output"></div></div>
+  </div>
+  <div class="display big"><canvas id="view" width="3580" height="1358" title="Click a body to knock it"></canvas></div>
+  <div class="panes">
+    <section class="pane dark"><h2>The bodies turn their own knobs <span id="resets"></span></h2><div class="pane-row" id="own"></div></section>
+    <section class="pane brown"><h2>What it does to the sound</h2><div class="pane-row" id="does"></div></section>
+  </div>
+</div>
+
+<!-- ===== CONTROLS ===== -->
+<script>
+const OWN = ["gravity", "uneven", "edge", "lively", "speed", "hits"], DOES = ["filter", "harp", "swell", "echo"], LISTENS = [0, 1, 2, 1, 2, 0];   // which body each knob follows, as in ThreeBody.h
+const c = Lab.controls(Lab.withMods([
+  { id: "input_level", name: "Input", min: -24, max: 12, def: 0, unit: "dB", cc: 77 },
+  { id: "input_mute", name: "Mute", kind: "toggle", cc: 86, help: "Silences what comes in. It carries on" },
+  { id: "gravity", name: "Gravity", def: 0.5, unit: "%", cc: 21, help: "How hard they pull on each other" },
+  { id: "uneven", name: "Uneven", def: 0.5, unit: "%", cc: 22, help: "At 0 they weigh the same. Turned up, one is heavy and one is light and gets thrown" },
+  { id: "edge", name: "Edge", def: 0.5, unit: "%", cc: 23, help: "How hard the rim throws them back" },
+  { id: "lively", name: "Lively", def: 0.5, unit: "%", cc: 24, help: "How much it keeps going, so how far apart they are flung" },
+  { id: "speed", name: "Speed", def: 0.55, unit: "%", cc: 25, help: "How fast it all goes" },
+  { id: "hits", name: "Hits push", def: 0.25, unit: "%", cc: 26, help: "How hard each note that comes in knocks one of them. At 0 only your clicks do" },
+  { id: "filter", name: "Filter", def: 0.7, unit: "%", cc: 27, help: "Folds the riff, sweeps a filter over it and leans it from side to side. At 0 the riff is as it came" },
+  { id: "harp", name: "Harp", def: 0.7, unit: "%", cc: 28, help: "Plucks a note whenever a movement has gone far enough, in time with the riff and in its key. Higher up the graph is a higher note" },
+  { id: "swell", name: "Swell", def: 0.5, unit: "%", cc: 41, help: "Four held notes, A E G and C, each as loud as its movement is high" },
+  { id: "echo", name: "Echo", def: 0.6, unit: "%", cc: 42, help: "Throws the riff and the harp into an echo as the small one goes out" },
+  { id: "still", name: "All to 0", kind: "trigger", help: "Turns the small knobs to 0, so the big knobs stay where you set them" },
+  { id: "clicks", name: "Clicks", min: 0, max: 100000, def: 0 }, { id: "across", name: "Across", min: -2, max: 2, def: 0 }, { id: "upward", name: "Upward", min: -2, max: 2, def: 0 },   // for the sound
+  { id: "fine", name: "Fine", kind: "toggle", cc: 99, help: "While it is on, or Shift is held, knobs move in small steps" }
+], { except: [...DOES, "clicks", "across", "upward"] }));
+</script>
+
+<!-- ===== WIRING ===== -->
+<script>
+Lab.look({ readable: "large", headers: "inline" });
+const at = id => document.getElementById(id), put = (id, part) => { at(id).append(part.el); return part; };
+put("input", Lab.input(c));
+put("fineButton", Lab.fineButton(c.fine));
+put("ccs", Lab.ccSwitch());
+const out = put("output", Lab.output());
+const HUES = ["#ff9a3c", "#5fd0ea", "#c5de8a", "#f0a3c4"], WHO = ["the big one", "the middle one", "the small one"];
+
+// The library's knob with its attenuverter. The ring is the colour of the body it follows.
+Lab.look({ knob: "vintage_knob_bar", knobSize: 86, amountSize: 46 });
+const readings = {};
+function knob(row, id) {
+  const state = c[id], colour = state.mod ? HUES[LISTENS[OWN.indexOf(id)]] : "#ffd9a0";
+  if (state.mod) state.mod.help = `How far ${WHO[LISTENS[OWN.indexOf(id)]]} turns ${state.name}, and which way. At 0 it stays where you set it`;
+  const part = put(row, Lab.knob(state, { colour, mark: "#ffffff" })), value = document.createElement("output");
+  value.className = "reading";
+  part.el.querySelector(".ctrl-main").append(value);
+  const say = travel => { const hz = 0.05 * 2 ** (7.32 * travel); value.textContent = id === "speed" ? (hz < 1 ? `${(1 / hz).toFixed(hz < 0.1 ? 0 : 1)} s` : `${hz.toFixed(1)} Hz`) : `${Math.round(100 * travel)}%`; };
+  readings[id] = say;
+  state.valueChangedEvent.addListener(() => say(state.getNormalisedValue()));
+  say(state.getNormalisedValue());
+}
+OWN.forEach(id => knob("own", id));
+DOES.forEach(id => knob("does", id));
+Lab.look({ knob: null, knobSize: undefined, amountSize: undefined });
+at("resets").append(Lab.resets(c, [{ id: "still", knobs: OWN.map(id => id + "_mod"), toZero: true }]).el);
+// It opens with the feedback on, to be heard at once. A double-click takes any of them to 0.
+[0.6, 0.5, -0.6, 0.45, 0.35, 0.4].forEach((v, k) => c[OWN[k] + "_mod"].setScaledValue(v));
+document.querySelectorAll(".pane").forEach(pane => Vintage.screws(pane, { size: 15 }));
+
+// The dish, seen from above and to one side: a sheet that sinks under each body by how hard it pulls.
+const view = at("view"), g = view.getContext("2d"), ROLES = ["sweeps the filter", "folds the riff", "throws the echo", "leans it left or right"], FOUR = ["Big one", "Middle one", "Small one", "Close pass"];
+const X = 910, Y = 540, U = 480, WALL = 1.22, TILT = 0.66, DEEP = 300, HALF = 760, REACH = 460, LEFT = 1990, WIDTH = 1530, READINGS = 1500, TRAIL = 260, NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
+const past = HUES.map(() => []), trail = [], plucks = [];
+// Where they start, to look at until the sound is on.
+let now = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.55, 0.1, 1.47, -0.5, 0.35, 1, -0.1, -0.6, 0.57, ...OWN.map(id => c[id].getNormalisedValue()), 0, 0, 0, 0, 0, 0, 0.81], before = null, flash = 0, begun = false, count = 0, pushedAt = null;
+const pulls = () => 0.35 + 0.65 * now[21];   // deeper with more gravity
+const height = (x, y) => {
+  const out = x * x + y * y, over = Math.max(0, Math.sqrt(out) - 0.9);
+  let z = 0.18 * out + 1.3 * over;
+  for (let i = 0; i < 3; i++) { const dx = x - now[12 + 3 * i], dy = y - now[13 + 3 * i]; z -= pulls() * 0.23 * now[14 + 3 * i] / Math.sqrt(dx * dx + dy * dy + 0.035); }
+  return z;
+};
+const spot = (x, y, z = height(x, y)) => [X + x * U, Y - y * U * TILT - z * DEEP * 0.75];
+const line = (points, colour, wide) => { g.strokeStyle = colour; g.lineWidth = wide; g.lineJoin = g.lineCap = "round"; g.beginPath(); points.forEach(p => g.lineTo(...p)); g.stroke(); };
+const disc = (x, y, r, colour, edge = "rgba(0,0,0,0.55)") => { g.fillStyle = colour; g.beginPath(); g.arc(x, y, Math.max(0, r), 0, 7); g.fill(); g.lineWidth = 5; g.strokeStyle = edge; g.stroke(); };
+const say = (text, x, y, colour, size = 44, side = "center") => { g.fillStyle = colour; g.font = `600 ${size}px "Barlow Semi Condensed", sans-serif`; g.textAlign = side; g.fillText(text, x, y); };
+const RINGS = 13, SPOKES = 36;
+function sheet() {
+  const shades = Array.from({ length: 6 }, () => new Path2D()), grid = [];
+  for (let r = 0; r <= RINGS * 3; r++) { const row = []; for (let a = 0; a <= SPOKES * 2; a++) { const t = Math.PI * a / SPOKES, f = WALL * r / RINGS / 3; row.push([...spot(f * Math.cos(t), f * Math.sin(t)), height(f * Math.cos(t), f * Math.sin(t))]); } grid.push(row); }
+  const bit = (p, q) => { const k = Math.max(0, Math.min(5, Math.floor(-(p[2] + q[2]) * 1.9 + 0.8))); shades[k].moveTo(p[0], p[1]); shades[k].lineTo(q[0], q[1]); };
+  for (let r = 3; r <= RINGS * 3; r += 3) for (let a = 0; a < SPOKES * 2; a++) bit(grid[r][a], grid[r][a + 1]);
+  for (let a = 0; a < SPOKES * 2; a += 2) for (let r = a % 4 ? 9 : 3; r < RINGS * 3; r++) bit(grid[r][a], grid[r + 1][a]);
+  g.lineCap = "round";
+  shades.forEach((path, k) => { g.lineWidth = 2.5 + 0.5 * k; g.strokeStyle = ["#3a3b32", "#555443", "#7d7452", "#a98f59", "#d3ac62", "#ffd58a"][k]; g.stroke(path); });
+  line(grid.at(-1), "#8a7a5c", 7 + 13 * now[23]);   // the rim, as thick as Edge
+}
+// Round the rim, each knob in the direction it listens in. Its dot fills as its body goes that way.
+function listeners(lines) {
+  OWN.forEach((id, k) => {
+    const turn = Math.PI * k / 3, who = LISTENS[k], amount = c[id].mod.getScaledValue(), heard = now[27 + k], up = amount * heard;
+    const [x, y] = [X + 1.42 * U * Math.cos(turn), Y - 1.42 * U * TILT * Math.sin(turn) + (k > 3 ? 200 : -60)], side = [1, 0, 0, -1, 0, 0][k];
+    if (lines && Math.abs(amount) > 0.005) { g.globalAlpha = 0.12 + 0.6 * Math.abs(up); g.setLineDash([4, 22]); line([spot(now[12 + 3 * who], now[13 + 3 * who]), [x, y]], HUES[who], 8); g.setLineDash([]); g.globalAlpha = 1; }
+    if (lines) return;
+    disc(x, y, 34, "#11120e", HUES[who]);
+    if (Math.abs(up) > 0.02) { g.fillStyle = HUES[who]; g.beginPath(); g.moveTo(x, y); g.arc(x, y, 28, -Math.PI / 2, -Math.PI / 2 + 2 * Math.PI * up, up < 0); g.fill(); }
+    const low = k > 3, text = c[id].name;
+    if (side) { say(text, x, y - 88, HUES[who], 46); say(`${Math.round(100 * now[21 + k])}%`, x, y - 48, "#f2ebd9", 40); }
+    else { const way = [0, 1, -1, 0, -1, 1][k]; say(text, x + way * 52, y + (low ? 4 : -4), HUES[who], 46, way > 0 ? "left" : "right"); say(k === 4 ? speedText() : `${Math.round(100 * now[21 + k])}%`, x + way * 52, y + (low ? 46 : 38), "#f2ebd9", 40, way > 0 ? "left" : "right"); }
+  });
+}
+const speedText = () => now[33] < 1 ? `${(1 / now[33]).toFixed(1)} s` : `${now[33].toFixed(1)} Hz`;
+function bodies() {
+  for (let i = 0; i < 3; i++) for (let k = 1; k < trail.length; k++) {
+    const a = trail[k - 1], b = trail[k], part = k / trail.length;
+    g.globalAlpha = 0.85 * part * part; g.strokeStyle = HUES[i]; g.lineWidth = 3 + 11 * part; g.lineCap = "butt"; g.beginPath(); g.moveTo(...spot(a[3 * i], a[3 * i + 1])); g.lineTo(...spot(b[3 * i], b[3 * i + 1])); g.stroke();
+  }
+  g.globalAlpha = 1;
+  const where = [0, 1, 2].map(i => [now[12 + 3 * i], now[13 + 3 * i], now[14 + 3 * i]]);
+  for (let i = 0; i < 3; i++) for (let j = 0; j < i; j++) {
+    const near = 1 - Math.hypot(where[i][0] - where[j][0], where[i][1] - where[j][1]) / 0.6;
+    if (near > 0) { g.globalAlpha = near; line([spot(where[i][0], where[i][1]), spot(where[j][0], where[j][1])], HUES[3], 16 * near); g.globalAlpha = 1; }
+  }
+  [0, 1, 2].sort((a, b) => where[b][1] - where[a][1]).forEach(i => {   // the furthest first
+    const [x, y] = spot(where[i][0], where[i][1]), r = 48 * Math.cbrt(where[i][2]), light = g.createRadialGradient(x - r * 0.35, y - r * 1.05, r * 0.1, x, y - r * 0.6, r * 1.15);
+    light.addColorStop(0, "#fffbe9"); light.addColorStop(0.3, HUES[i]); light.addColorStop(1, "#2a1a10");
+    g.fillStyle = "rgba(0,0,0,0.4)"; g.beginPath(); g.ellipse(x + 8, y + r * 0.2, r * 1.05, r * 0.5, 0, 0, 7); g.fill();
+    g.fillStyle = light; g.beginPath(); g.arc(x, y - r * 0.6, r, 0, 7); g.fill();
+  });
+}
+function draw() {
+  g.fillStyle = "#11120e"; g.fillRect(0, 0, 3580, 1358);
+  {
+    g.save(); g.beginPath(); g.rect(0, 0, 1900, 1358); g.clip();
+    sheet(); listeners(true); bodies(); listeners(false);
+    if (flash > 0.02 && pushedAt) { g.lineWidth = 14 * flash; g.strokeStyle = `rgba(255,255,255,${flash})`; g.beginPath(); g.arc(...pushedAt, 30 + 90 * (1 - flash), 0, 7); g.stroke(); }
+    flash *= 0.88;
+    g.restore();
+  }
+  // the four movements, and each note where it was plucked
+  g.fillStyle = "rgba(242,235,217,0.16)"; g.fillRect(LEFT, HALF - REACH - 1, WIDTH, 2); g.fillRect(LEFT, HALF + REACH - 1, WIDTH, 2);
+  g.fillStyle = "rgba(242,235,217,0.4)"; g.fillRect(LEFT, HALF - 1, WIDTH, 2);
+  past.forEach((points, i) => line(points.map((v, k) => [LEFT + WIDTH * (1 - (points.length - 1 - k) / (READINGS - 1)), HALF - v * REACH]), HUES[i], 5));
+  const harp = c.harp.getScaledValue() > 0.005;
+  for (const n of plucks) { const x = LEFT + WIDTH * (1 - (count - n.when) / READINGS), y = HALF - n.level * REACH; if (harp && x > LEFT) { disc(x, y, 31, HUES[n.i]); say(n.note, x, y + 14, "#15110c", 40); } }
+  HUES.forEach((hue, i) => { const x = LEFT + (i % 2) * 790, y = 72 + 66 * (i >> 1); disc(x + 16, y - 14, 14, hue); say(FOUR[i], x + 48, y, hue, 46, "left"); const wide = g.measureText(FOUR[i]).width; say(ROLES[i], x + 64 + wide, y, "rgba(242,235,217,0.7)", 40, "left"); });
+  say(harp ? "Dots are notes the harp has plucked" : "The harp is at 0, so no notes are plucked", LEFT + WIDTH, 1320, "rgba(242,235,217,0.7)", 40, "right");
+  say(begun ? "Click a body to knock it" : "Click anywhere to start the riff", 40, 1320, "rgba(242,235,217,0.85)", 44, "left");
+}
+view.addEventListener("pointerdown", e => {
+  const box = view.getBoundingClientRect(), x = (e.clientX - box.left) / box.width * 3580, y = (e.clientY - box.top) / box.height * 1358;
+  if (x > 1900) return;
+  // the body nearest the click as drawn, wells and all
+  const near = [0, 1, 2].map(i => { const p = spot(now[12 + 3 * i], now[13 + 3 * i]); return Math.hypot(p[0] - x, p[1] - y); }), i = near.indexOf(Math.min(...near));
+  c.across.setScaledValue(now[12 + 3 * i]); c.upward.setScaledValue(now[13 + 3 * i]); c.clicks.setScaledValue(c.clicks.getScaledValue() + 1);
+  pushedAt = [x, y]; flash = 1;
+});
+Lab.eachFrame(draw);
+Lab.fit(at("panel"), 24, 54);
+Lab.sketch(c, (shown, peak) => {
+  out.hit(peak.out);
+  if (!shown.at) return;
+  now = shown.at.at(-1);
+  Lab.showMoved(c, now.slice(21, 27));
+  for (const one of shown.at) {
+    count++;
+    past.forEach((list, i) => list.push(one[i]));
+    trail.push(one.slice(12, 21));
+    if (before) for (let i = 0; i < 4; i++) if (one[4 + i] !== before[4 + i]) plucks.push({ when: count, i, level: one[i], note: NAMES[Math.round(one[8 + i]) % 12] });
+    before = one;
+  }
+  past.forEach(list => list.splice(0, Math.max(0, list.length - READINGS)));
+  trail.splice(0, Math.max(0, trail.length - TRAIL));
+  while (plucks.length && plucks[0].when < count - READINGS) plucks.shift();
+}, { test: ["riff", "drums", "voice"] });
+window.addEventListener("pointerdown", e => {
+  begun = true;
+  if (!e.target.closest?.(".sketch-bar")) document.querySelector('[data-do="test-riff"]').click();
+}, { capture: true, once: true });
+</script>
+
+<!-- ===== SOUND ===== -->
+<script type="text/sound" id="sound">
+function setup(lab) { return { lab, three: lab.threeBody(), count: 0 }; }
+
+function process(s, c, input, output, n) {
+  const own = ["gravity", "uneven", "edge", "lively", "speed", "hits"];
+  const { left, right, at } = s.three.run(input, [...own.map(id => c[id]), ...own.map(id => c[id + "_mod"]), c.filter, c.harp, c.swell, c.echo, c.clicks, c.across, c.upward]);
+  output.left.set(left); output.right.set(right);
+  if (s.count++ % 2) s.lab.add("at", at);
+}
+</script>
+</body>
+</html>

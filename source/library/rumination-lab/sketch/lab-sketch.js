@@ -362,6 +362,19 @@ Lab.sketch = (() => {
         };
         return out;
       },
+      // sketch/three-body.h, for three-body.html: settings in its order. out.at is what sound.cc's three_run sends back.
+      threeBody() {
+        const self = wasm.three_new(sampleRate), out = pair();
+        out.run = (input, settings) => {
+          settings.forEach((x, i) => { at(5)[i] = number(x); });
+          at(0).set(input.left); at(1).set(input.right);
+          wasm.three_run(self, 128);
+          out.left.set(at(2)); out.right.set(at(3));
+          out.at = [...at(5).subarray(0, 34)];
+          return out;
+        };
+        return out;
+      },
       // sketch/wonky.h, for wonky.html: settings in its order. out.at is the four elastics, which are slack, the hub, the bar and the knocks.
       wonky() {
         const self = wasm.wonky_new(sampleRate), out = pair();

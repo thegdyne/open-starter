@@ -46,6 +46,7 @@ scoped_lock (mutex&) -> scoped_lock<mutex>;
 #include "../sound/Window.h"
 #include "matrix-mixer.h"
 #include "systems-sound.h"
+#include "three-body.h"
 #include "wonky.h"
 
 #define EXPORT(name) __attribute__ ((export_name (name)))
@@ -520,6 +521,48 @@ EXPORT ("systems_run") void systemsRun (SystemsSketch* b, int n)
     values[13] = static_cast<float> (many);
     for (std::size_t i = 0; i < picture.size(); ++i)
         values[14 + i] = static_cast<float> (picture[i]);
+}
+
+// three-body.h: the six knobs in their own travel, their attenuverters, Filter, Harp, Swell, Echo, then how often it was clicked and where.
+// Back: the four movements, how many notes each has played and which was the last, where each body is and its weight, where the feedback has
+// taken each knob, what each hears, and the speed.
+EXPORT ("three_new") ThreeBodySketch* threeNew (double rate) { auto* b = new ThreeBodySketch; b->prepare (rate); return b; }
+EXPORT ("three_run") void threeRun (ThreeBodySketch* b, int n)
+{
+    ThreeBodySketch::Settings s;
+    for (std::size_t k = 0; k < ThreeBody::knobs; ++k)
+    {
+        s.bodies.knob[k] = std::clamp<double> (value (k), 0.0, 1.0);
+        s.bodies.amount[k] = std::abs (value (6 + k)) < 0.005 ? 0.0 : std::clamp<double> (value (6 + k), -1.0, 1.0);
+    }
+    s.filter = value (12);
+    s.harp = value (13);
+    s.swell = value (14);
+    s.echo = value (15);
+    s.clicks = whole (16);
+    s.x = value (17);
+    s.y = value (18);
+    b->set (s);
+    run (*b, n);
+    const auto& three = b->bodies();
+    for (std::size_t i = 0; i < 4; ++i)
+    {
+        values[i] = static_cast<float> (three.level (i));
+        values[4 + i] = static_cast<float> (b->all().plucked (i));
+        values[8 + i] = static_cast<float> (b->all().note (i));
+    }
+    for (std::size_t i = 0; i < 3; ++i)
+    {
+        values[12 + 3 * i] = static_cast<float> (three.where()[i].x);
+        values[13 + 3 * i] = static_cast<float> (three.where()[i].y);
+        values[14 + 3 * i] = static_cast<float> (three.weight (i));
+    }
+    for (std::size_t k = 0; k < ThreeBody::knobs; ++k)
+    {
+        values[21 + k] = static_cast<float> (three.moved (k));
+        values[27 + k] = static_cast<float> (three.heardBy (k));
+    }
+    values[33] = static_cast<float> (three.hz());
 }
 
 // wonky.h: Speed, the four tensions, Load, Gravity, Swing, Restless, how hard sounds hit, Depth, whether sounds hit at all, then how often it

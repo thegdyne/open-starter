@@ -83,6 +83,11 @@ public:
         double x = 0.0, y = 0.0;                                     // where it was clicked
     };
 
+    SystemsSketch() = default;
+    explicit SystemsSketch (System& only) { all.fill (&only); }   // for a page about one thing
+    SystemsSketch (const SystemsSketch&) = delete;
+    SystemsSketch& operator= (const SystemsSketch&) = delete;
+
     void prepare (double newRate)
     {
         rate = newRate;
