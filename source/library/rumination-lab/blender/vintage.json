@@ -17,7 +17,8 @@
     "meter_face": "#e0d8a4",
     "pin_amber": "#e89a1c",
     "plate_grey": "#73767a",
-    "plate_dull": "#3d3f42"
+    "plate_dull": "#3d3f42",
+    "pointer_white": "#f2f0e9"
   },
   "parts": [
     { "id": "vintage_screw", "type": "vintage_screw", "frames": 4, "tile": 256 },
@@ -35,6 +36,7 @@
     { "id": "vintage_dial_black", "type": "vintage_dial_black", "frames": 1, "tile": 640 },
     { "id": "vintage_knob_amp", "type": "vintage_knob_amp", "frames": 64, "tile": 256 },
     { "id": "vintage_knob_mini", "type": "vintage_knob_mini", "frames": 64, "tile": 128 },
+    { "id": "vintage_knob_pointer", "type": "vintage_knob_pointer", "frames": 64, "tile": 256 },
     { "id": "vintage_socket", "type": "vintage_socket", "colour": "amber", "frames": 2, "tile": 192 },
     { "id": "vintage_toggle", "type": "vintage_toggle", "frames": 3, "tile": 256 },
     { "id": "vintage_meter", "type": "vintage_meter", "frames": 63, "tile": 256 },
