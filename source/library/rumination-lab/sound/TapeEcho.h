@@ -1,6 +1,7 @@
 #pragma once
 
 #include "../../timelooper/TickMath.h"
+#include "EchoTime.h"
 #include "FourTimes.h"
 #include "Frame.h"
 #include "Glide.h"
@@ -25,11 +26,12 @@ namespace rumination
 // Spring is the library's own, fed by the repeats.
 //
 // It gives only the repeats, never the sound that went in. Wow, Flutter and Wear at 0 are a perfect machine.
+// Time can be a note length, `every`, by the clock given to time (now): then it follows the song's tempo, sliding as the motor does.
 // Stereo in, each side its own. All that moves is one motor and one tape, so both sides move together.
 class TapeEcho
 {
 public:
-    static constexpr double shortest = 0.01, longest = 3.0;
+    static constexpr double shortest = 0.01, longest = 3.0;   // seconds
 
     struct Settings
     {
@@ -40,6 +42,8 @@ public:
         float wow = 0.35f, flutter = 0.4f, wear = 0.35f;
         float spring = 0.0f;
         int heads = 4;                                     // 1 to 7
+        int every = Wheel::isFree;     // into Division, or free, at `seconds`
+        float bend = 0.0f;             // octaves off that time: 0 is exact, 1 twice as long
     };
 
     // Its own random numbers (Random.h), so two of these never move alike. Call it whenever they should begin again.
@@ -53,9 +57,10 @@ public:
     void prepare (double newRate)
     {
         rate = newRate;
-        const auto length = static_cast<int> ((longest + 0.05) * rate);
+        const auto size = static_cast<int> ((longest + 0.05) * rate);
         for (auto& s : sides)
-            s = Side { timelooper::TickLine (length) };
+            s = Side { timelooper::TickLine (size) };
+        length.prepare (rate, shortest, longest);
         motor = 1.0 / (0.08 * rate);
         ease = glideOver (0.01, rate);
         easeTick = glideOver (0.015, rate / tickSamples);
@@ -70,7 +75,7 @@ public:
         tank.set (real.midRt, 1.0, false, 6500.0, 1.0f);
         tankLevel = real.level;
         tankLeft = 0;
-        delay = wanted * rate;
+        delay = length.samples();
         worn = patch = 1.0;
         untilPatch = 0;
         at = 0;
@@ -80,7 +85,7 @@ public:
     void set (const Settings& s) noexcept
     {
         const auto part = [] (float v) { return std::clamp (static_cast<double> (v), 0.0, 1.0); };
-        wanted = std::clamp (static_cast<double> (s.seconds), shortest, longest);
+        length.set (static_cast<double> (s.seconds), s.every, static_cast<double> (s.bend));
         feedback.to = std::clamp (static_cast<double> (s.feedback), 0.0, 1.1);
         tone.to = part (s.tone);
         lows.to = part (s.lows);
@@ -94,6 +99,18 @@ public:
             heads[h].to = (picked >> h) & 1 ? 1.0 : 0.0;
     }
 
+    // What Clock::tick gave, every tickSamples, for `every`.
+    void time (const Clock::Now& now) noexcept
+    {
+        length.time (now);
+        if (length.startsHere())
+            delay = length.samples();
+    }
+
+    // How long it should be now, and the length it is really playing (EchoTime::playing): one too long is halved until it fits.
+    double seconds() const noexcept { return length.samples() / rate; }
+    int playing() const noexcept { return length.playing(); }
+
     Frame tick (Frame in) noexcept
     {
         if (at == 0)
@@ -101,7 +118,8 @@ public:
         at = at + 1 == tickSamples ? 0 : at + 1;
 
         // The motor takes a moment to change speed, so turning Time bends the repeats.
-        delay += std::clamp ((wanted * rate - delay) * motor, -0.5, 0.5);
+        delay += std::clamp ((length.samples() - delay) * motor, -0.5, 0.5);
+        length.hear (in.left, in.right);
         sway += (swayTo - sway) * ease;
         level.tick (ease);
         push.tick (ease);
@@ -235,7 +253,7 @@ private:
     }
 
     double rate = 48000.0, motor = 0.0003, ease = 0.002, easeTick = 0.04, patchStep = 0.001, shade = 0.1;
-    double wanted = 0.3, delay = 14400.0, sway = 0.0, swayTo = 0.0, wander = 0.0, drift = 0.0, swing = 0.0, shake = 0.0;
+    double delay = 14400.0, sway = 0.0, swayTo = 0.0, wander = 0.0, drift = 0.0, swing = 0.0, shake = 0.0;
     double worn = 1.0, patch = 1.0, top = 0.4, bottom = 0.02;
     Glide tone { 0.8, 0.8 }, lows { 0.55, 0.55 }, wow { 0.35, 0.35 }, flutter { 0.4, 0.4 }, wear { 0.35, 0.35 };
     Glide feedback { 0.5, 0.5 }, drive { 0.15, 0.15 }, spring, push { 1.2, 1.2 }, level { 1.0, 1.0 }, returned;
@@ -243,6 +261,7 @@ private:
     int untilPatch = 0, at = 0, tankLeft = 0;
     bool started = false;
     std::uint32_t random = 7;
+    EchoTime length;
     FourTimes four;
     std::array<Side, 2> sides;
     spaces::Springs tank;
