@@ -6,12 +6,12 @@
 <meta charset="UTF-8">
 <title>In time</title>
 <meta name="claude:search" content="Every effect and movement that can keep time with a song, side by side: an LFO, a delay, a chorus, a flanger and a filter sweep. Each has the same knob and the same switch between free and in time. Press Play, pick one to hear, and watch it against four bars. A walnut and brass panel, like hardware.">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@62266f1b79098862d89e86eb8950aa417ddf2090/source/library/rumination-lab/page/lab.css">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@62266f1b79098862d89e86eb8950aa417ddf2090/source/library/rumination-lab/sketch/sketch.css">
-<script src="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@62266f1b79098862d89e86eb8950aa417ddf2090/source/library/rumination-lab/page/parts/strips.js"></script>
-<script src="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@62266f1b79098862d89e86eb8950aa417ddf2090/source/library/rumination-lab/page/lab.js"></script>
-<script src="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@62266f1b79098862d89e86eb8950aa417ddf2090/source/library/rumination-lab/sketch/sound.js"></script>
-<script src="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@62266f1b79098862d89e86eb8950aa417ddf2090/source/library/rumination-lab/sketch/lab-sketch.js"></script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@2226ace98602c5b952756fdcb006d208bff35ce5/source/library/rumination-lab/page/lab.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@2226ace98602c5b952756fdcb006d208bff35ce5/source/library/rumination-lab/sketch/sketch.css">
+<script src="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@2226ace98602c5b952756fdcb006d208bff35ce5/source/library/rumination-lab/page/parts/strips.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@2226ace98602c5b952756fdcb006d208bff35ce5/source/library/rumination-lab/page/lab.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@2226ace98602c5b952756fdcb006d208bff35ce5/source/library/rumination-lab/sketch/sound.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@2226ace98602c5b952756fdcb006d208bff35ce5/source/library/rumination-lab/sketch/lab-sketch.js"></script>
 <style>
 .it-row { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; }
 .it-row .plate { min-width: 0; padding-left: 10px; padding-right: 10px; display: flex; flex-direction: column; align-items: center; gap: 8px; }
@@ -75,7 +75,7 @@ const bpm = () => c.tempo.getScaledValue(), parts = {}, plates = {};
 for (const [id, name] of PARTS) {
   const plate = plates[id] = document.createElement("div");
   plate.className = "plate";
-  plate.innerHTML = `<div class="section-label"><span>${name}</span></div>`;
+  plate.append(Lab.signals(id, name, id === "lfo" ? { out: "movement" } : { into: "sound", out: "sound" }).el);
   parts[id] = Lab.timed(c, id, { bpm, colour: "var(--coral)", ...(id === "delay" ? { most: 3 } : {}) });
   plate.append(parts[id].el, Lab.button(c[id + "_hear"]).el);
   at("parts").append(plate);
@@ -197,6 +197,8 @@ function process(s, c, input, output, n) {
     s.sweep.set({ hz1: 300, hz2: 300, resonance1: 0.45, resonance2: 0.2, rate1: every("sweep"), rate2: every("sweep"), sweep1: 0.8, sweep2: 0.8, mix: 1, bpm }).run(feed(4))];
   // The chorus's own wheel can't be seen from here, so another one on the same setting stands in: the library keeps the two in the same place.
   s.wheel.set({ kind: 1, hz: c.chorus, every: every("chorus"), bpm, depth: 1, place: 0.5 }).run(s.none);
+  s.lab.signal("lfo", "out", moved);
+  IDS.slice(1).forEach((id, k) => { s.lab.signal(id, "in", feed(k + 1)); s.lab.signal(id, "out", wet[k + 1]); });
   let loudest = 0;
   for (let i = 0; i < n; i++) {
     for (let k = 0; k < 5; k++) s.now[k] += ((k === which ? 1 : 0) - s.now[k]) * s.ease;
