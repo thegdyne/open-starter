@@ -1,7 +1,7 @@
-==> melodymkr 8d95558, 26 Dec 16:07
+==> melodymkr 8d95558, 27 Dec 20:00
 HEAD is now at 8d95558 CC 21 to 28 are the panel's eight knobs, Time among them [skip ci]
 ==> Building the test host
-HEAD is now at dcc5c59 Library: Tape Echo and Crush, from Noise Engine [skip ci]
+HEAD is now at 69da81f auto-test.sh: an installed plugin keeps its own play tests' exceptions; the random number test passes over folders [skip ci]
 -- Configuring juceaide
 -- Building juceaide
 -- Exporting juceaide
@@ -35,18 +35,18 @@ HEAD is now at 8d95558 CC 21 to 28 are the panel's eight knobs, Time among them 
 -- Setting "Always split block" to OFF
 -- Setting "Use JUCE parameter ranges" to OFF
 -- Copy After Build
--- Configuring done (1.7s)
+-- Configuring done (1.8s)
 -- Generating done (0.2s)
 -- Build files have been written to: ~/src/melodymkr-auto/Builds/local
 [0/2] Re-checking globbed directories...
 ninja: no work to do.
 ==> Unit tests
-Randomness seeded to: 3692474604
+Randomness seeded to: 825603417
 ===============================================================================
 All tests passed (18624727 assertions in 188 test cases)
 
 Filters: [.write-controls-doc] [.write-controls-doc]
-Randomness seeded to: 1093655161
+Randomness seeded to: 1650248308
 ===============================================================================
 All tests passed (2 assertions in 1 test case)
 
@@ -129,7 +129,7 @@ How the signal path works: [ARCHITECTURE.md](ARCHITECTURE.md). Default MIDI CCs:
 -- Setting "Always split block" to OFF
 -- Setting "Use JUCE parameter ranges" to OFF
 -- Copy After Build
--- Configuring done (1.6s)
+-- Configuring done (1.7s)
 -- Generating done (0.2s)
 -- Build files have been written to: ~/src/melodymkr-auto/Builds/local
 [0/2] Re-checking globbed directories...
@@ -147,7 +147,7 @@ ninja: no work to do.
 [0/2] Re-checking globbed directories...
 ninja: no work to do.
 ==> Playing MelodyMKR, installed 25 Dec 22:37, 1 script(s) of its own
-MelodyMKR 0.1.0, AudioUnit, 26 Dec 2026 4:07:39pm
+MelodyMKR 0.1.0, AudioUnit, 27 Dec 2026 8:01:09pm
       Every plugin: opens, and drums come through
 PASS  Every plugin: opens, and drums come through
       Every plugin: any sample rate and block size
