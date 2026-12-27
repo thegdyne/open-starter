@@ -7,6 +7,9 @@ The starter's releases: each heading is a tag, `starter-<version>`, on the merge
 
 - Library: `DelayNoMore3.h`, Sloth No More's three delays as a part of their own, wired as Nonlinearcircuits' Delay No More 3: each has its
   own way in and out, and feeds itself, the one before and the next. `sketch/delay-no-more-3.html` is it to play.
+- Library: one place for everything random, `Random.h`: one seed for a plugin and a stream by name for each part. On it, noise
+  sources any instrument or effect can load as sound or movement: `Hiss.h`, `Velvet.h`, `Crackle.h`, `Hum.h` and `Chip.h`, with `Wander.h`
+  for drift. Nothing already in the library changed. `sketch/noise-sources.html` is all of them to play.
 - Library: every effect in Noise Engine, made again as parts of their own: `Heat.h`, `Fold.h`, `TapeEcho.h`, `Crush.h`, `Filter.h`,
   `DualFilter.h`, `Isolator.h`, `Compressor.h`, `Limiter.h` and `Chorus.h`, with a new `Flanger.h`. Its reverb and plain echo were left:
   the library's are better. Each is tested in `tests/Library.cpp`, which also prints what each takes of a processor core.
