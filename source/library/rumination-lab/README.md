@@ -84,6 +84,15 @@ Header-only C++, namespace `rumination`. Each has `prepare (sampleRate)` and can
 | `Tube.h` | A resonator: a straight tube open at the far end, with a vent. Slides or leaps to a new length |
 | `Movement.h` | What moves a note: slurs, leaps, vibrato in surges, leaning in and giving way |
 | `Noise.h` | Air that isn't note: hiss in bursts with the reed, a puff, what is left at the end, and the breath in |
+| `Random.h` | Where every random thing starts: one seed for a plugin, a stream of its own for each part by name, and every shape of chance. See Random and noise below |
+| `NoiseSource.h` | What every noise source is, so any of them can be loaded the same way, as a sound, a movement or both |
+| `Hiss.h` | Brown, pink and white, and every slope between. Uneven, it swells like worn tape, then jumps like a bad transistor |
+| `Velvet.h` | Velvet noise: even clicks, up or down by chance, from ticks to something smoother than white. Width makes it darker |
+| `Crackle.h` | Pops and dust in flurries, from one every 2 seconds to 2,000 a second. Size takes it from dust to scratches with a thump |
+| `Hum.h` | Mains hum at 50 or 60 Hz, up to a rectifier's hard buzz, never quite still |
+| `Chip.h` | A delay chip's clock run far too slow: its whine, then clunks, zipper and stalls. `pace()` drives another clock with its faults |
+| `Wander.h` | Slow drift with no cycle and no sides, and Shake for quick flicker. A movement, not a sound |
+| `Clicks.h` | Clicks placed between the samples, the same at any rate. `underOne` keeps rare peaks in |
 | `Seed.h` | `freshSeed()`: a new seed for each copy of a plugin, for `Sloths`, `Rossler::start`, `Window` and `Deck`. `Chance`: the same chances from the same seed, for the instrument parts |
 | `Glide.h` | Shared small things: `Glide`, `turnBack` (modulation past an end turns back), `glideOver`, `isSane`, `tickSamples` |
 
@@ -125,6 +134,16 @@ run the controls that often, counted from the start.
   what it adds, and the resonator puts that in. A bow or another tube uses the same three calls.
 - Enhancing never changes what is already made: a new behaviour is a new setting whose starting value is exactly the old
   sound, and the take in the test holds it there.
+
+**Random and noise.** Anything new that needs chance, noise or drift takes it from `Random.h`, and never writes its own.
+- A plugin has one seed: `Random random { freshSeed() }`. A test gives a fixed one.
+- Each part gets a stream by name: `random.stream ("hiss").stream ("left")`. It depends on the seed and the names alone, so
+  adding a part or drawing more in one never changes another. Two with the same name are the same: give each its own.
+- For noise, load a noise source. For slow movement that never repeats, `Wander`. For an event now and then, `Random::wait`.
+- A new noise source meets `NoiseSource`, is equally loud across its settings (about -22 LUFS), and sounds the same at 44.1, 48
+  and 96 kHz. `tests/NoiseSources.cpp` holds all of it, and fails a new file that makes random numbers its own way.
+- The older effects keep their own random lines, and the instrument parts keep `Chance`: their sounds were settled with them.
+- `sketch/noise-sources.html` is all of them to play, made by `sketch/build-noise.sh`.
 
 **Resets.** Each section with knobs has a Reset and a Reset Mod (`params/Resets.h`, `Lab.resets`).
 
