@@ -1,13 +1,13 @@
-==> sine-of-our-times 5ed1e7f, 27 Dec 20:01
+==> sine-of-our-times 5ed1e7f, 27 Dec 20:25
 HEAD is now at 5ed1e7f Sine of Our Times 0.2.0: smoother on Linux [package]
 ==> Building the test host
-HEAD is now at 69da81f auto-test.sh: an installed plugin keeps its own play tests' exceptions; the random number test passes over folders [skip ci]
+HEAD is now at 0f6bc63 auto-test.sh: a plugin's exceptions come from the commit that was tested, and started from open-starter it takes over from itself [skip ci]
 -- Configuring juceaide
 -- Building juceaide
 -- Exporting juceaide
 -- Testing juceaide
 -- Finished setting up juceaide
--- Configuring done (0.4s)
+-- Configuring done (0.5s)
 -- Generating done (0.0s)
 -- Build files have been written to: ~/src/open-starter-auto/Builds/play-test
 [0/2] Re-checking globbed directories...
@@ -41,12 +41,12 @@ HEAD is now at 5ed1e7f Sine of Our Times 0.2.0: smoother on Linux [package]
 [0/2] Re-checking globbed directories...
 ninja: no work to do.
 ==> Unit tests
-Randomness seeded to: 3013149092
+Randomness seeded to: 199646055
 ===============================================================================
 All tests passed (203869 assertions in 182 test cases)
 
 Filters: [.write-controls-doc] [.write-controls-doc]
-Randomness seeded to: 2662531616
+Randomness seeded to: 1113603603
 ===============================================================================
 All tests passed (2 assertions in 1 test case)
 
@@ -92,7 +92,7 @@ ninja: no work to do.
 [0/2] Re-checking globbed directories...
 ninja: no work to do.
 ==> Playing Sine of Our Times, installed 27 Dec 10:11, 1 script(s) of its own
-Sine of Our Times 0.2.0, AudioUnit, 27 Dec 2026 8:01:50pm
+Sine of Our Times 0.2.0, AudioUnit, 27 Dec 2026 8:26:00pm
       Every plugin: opens, and drums come through
 PASS  Every plugin: opens, and drums come through
       Every plugin: any sample rate and block size
@@ -153,5 +153,5 @@ ninja: no work to do.
 Builds/package/zip/AU/Sine of Our Times.component: replacing existing signature
 Builds/package/zip/VST3/Sine of Our Times.vst3: replacing existing signature
 Builds/package/zip/Standalone/Sine of Our Times.app: replacing existing signature
-PACKAGED: ~/Desktop/Sine of Our Times-0.2.0-macOS.zip, 240M, 389185d94ecb421bd5ad6bcf5cc85731ab273f999d51d0cc3ac48a02a013538f
+PACKAGED: ~/Desktop/Sine of Our Times-0.2.0-macOS.zip, 240M, 777d31c45c0ea2fc54d4abdebcabfa353bc7eced6919bcb7de92ad8afbeb45dd
 ==> ALL PASSED: 5ed1e7f Sine of Our Times 0.2.0: smoother on Linux [package]
