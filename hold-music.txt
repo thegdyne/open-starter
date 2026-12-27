@@ -1,13 +1,13 @@
-==> hold-music 8c56cf2, 26 Dec 16:04
+==> hold-music 8c56cf2, 27 Dec 19:58
 HEAD is now at 8c56cf2 0.1.1: its version everywhere a release has it, and the Mac zip's script [package]
 ==> Building the test host
-HEAD is now at dcc5c59 Library: Tape Echo and Crush, from Noise Engine [skip ci]
+HEAD is now at 69da81f auto-test.sh: an installed plugin keeps its own play tests' exceptions; the random number test passes over folders [skip ci]
 -- Configuring juceaide
 -- Building juceaide
 -- Exporting juceaide
 -- Testing juceaide
 -- Finished setting up juceaide
--- Configuring done (0.5s)
+-- Configuring done (0.4s)
 -- Generating done (0.0s)
 -- Build files have been written to: ~/src/open-starter-auto/Builds/play-test
 [0/2] Re-checking globbed directories...
@@ -35,18 +35,18 @@ HEAD is now at 8c56cf2 0.1.1: its version everywhere a release has it, and the M
 -- Setting "Always split block" to OFF
 -- Setting "Use JUCE parameter ranges" to OFF
 -- Copy After Build
--- Configuring done (2.0s)
+-- Configuring done (1.8s)
 -- Generating done (0.2s)
 -- Build files have been written to: ~/src/hold-music-auto/Builds/local
 [0/2] Re-checking globbed directories...
 ninja: no work to do.
 ==> Unit tests
-Randomness seeded to: 2023677532
+Randomness seeded to: 374644933
 ===============================================================================
 All tests passed (234203 assertions in 189 test cases)
 
 Filters: [.write-controls-doc] [.write-controls-doc]
-Randomness seeded to: 1799923741
+Randomness seeded to: 2702153893
 ===============================================================================
 All tests passed (2 assertions in 1 test case)
 
@@ -92,7 +92,7 @@ ninja: no work to do.
 [0/2] Re-checking globbed directories...
 ninja: no work to do.
 ==> Playing Hold Music, installed 24 Dec 18:32, 4 script(s) of its own
-Hold Music 0.1.1, AudioUnit, 26 Dec 2026 4:05:54pm
+Hold Music 0.1.1, AudioUnit, 27 Dec 2026 7:59:25pm
       Every plugin: opens, and drums come through
 PASS  Every plugin: opens, and drums come through
       Every plugin: any sample rate and block size
@@ -193,7 +193,7 @@ PASS  Speed 0.5: every beat heard is on a beat
 -- Setting "Use JUCE parameter ranges" to OFF
 -- Copy After Build
 -- INTEL IPP FOUND at ~/src/hold-music-auto/Builds/package/_deps/ipp_include-src
--- Configuring done (1.9s)
+-- Configuring done (2.0s)
 -- Generating done (0.2s)
 -- Build files have been written to: ~/src/hold-music-auto/Builds/package
 [0/2] Re-checking globbed directories...
@@ -205,5 +205,5 @@ ninja: no work to do.
 Builds/package/zip/AU/Hold Music.component: replacing existing signature
 Builds/package/zip/VST3/Hold Music.vst3: replacing existing signature
 Builds/package/zip/Standalone/Hold Music.app: replacing existing signature
-PACKAGED: ~/Desktop/Hold Music-0.1.1-macOS.zip, 128M, cc5222fc7c7e9361f284c14fec0a5dd7e4cf448c885a5d76caef14f89640a046
+PACKAGED: ~/Desktop/Hold Music-0.1.1-macOS.zip, 129M, e36f3786e437c35a76c4792f686f7b1e91e185eb13ecedad276cd65fa76e175c
 ==> ALL PASSED: 8c56cf2 0.1.1: its version everywhere a release has it, and the Mac zip's script [package]
