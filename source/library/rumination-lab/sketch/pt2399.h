@@ -1,5 +1,6 @@
 #pragma once
 
+#include "../sound/Chip.h"
 #include "../sound/Glide.h"
 #include "../sound/Hiss.h"
 #include "../sound/Random.h"
@@ -141,7 +142,7 @@ private:
     Three out {}, low {}, lastLow {};
 };
 
-// What is loose in each chip: a clock that drifts, and its hiss. Each has its own.
+// What is loose in each chip: a clock that drifts and goes wrong, and its hiss. Each has its own.
 class Pt2399Loose
 {
 public:
@@ -153,6 +154,7 @@ public:
         double drift = 0.0;        // how far the clock goes, as a part of itself: Wander's depth
         double speed = 0.7;        // 0 to 1
         double hiss = usualHiss;   // dB. Under -90 is none
+        double faults = 0.0;       // 0 is none. Then the clock lurches, and past a half it stops too, as Chip.h's does
     };
 
     void prepare (double rate, const Random& random) noexcept
@@ -168,6 +170,8 @@ public:
             hisses[k].prepare (rate, own.stream ("hiss"));
             wanders[k].set ({ settings.speed, 0.5 });
             wanders[k].start (own.stream ("clock"));
+            faulty[k].set ({ 0.0, breakage() });
+            faulty[k].prepare (rate, own.stream ("faults"));
         }
         depth.jump();
         level.jump();
@@ -181,6 +185,8 @@ public:
         aim (level, s.hiss < -90.0 ? 0.0 : std::pow (10.0, (s.hiss - whiteIs) / 20.0), 0.0, 1.0);
         for (auto& wander : wanders)
             wander.set ({ s.speed, 0.5 });
+        for (auto& chip : faulty)
+            chip.set ({ 0.0, breakage() });
     }
 
     void tick() noexcept
@@ -192,7 +198,8 @@ public:
         const auto d = depth.tick (ease), l = level.tick (ease);
         for (std::size_t k = 0; k < count; ++k)
         {
-            pace[k] = 1.0 + d * wanders[k].now();
+            faulty[k].tick();   // only its clock is used. It runs all the time, so none is never a stall left half way
+            pace[k] = (1.0 + d * wanders[k].now()) * (settings.faults > 0.0 ? faulty[k].pace() : 1.0);
             hiss[k] = l * hisses[k].tick();
         }
     }
@@ -204,10 +211,14 @@ public:
 private:
     static constexpr double whiteIs = -25.1;   // dB, Hiss.h at white
 
+    // Where Chip.h's clock starts to go wrong, up to its worst.
+    double breakage() const noexcept { return 0.2 + 0.8 * std::clamp (settings.faults, 0.0, 1.0); }
+
     Settings settings;
     std::array<Random, count> comparators;
     std::array<Hiss, count> hisses;
     std::array<Wander, count> wanders;
+    std::array<Chip, count> faulty;
     Glide depth, level;
     double advanceBy = 0.0, ease = 1.0;
     int ticks = 0;

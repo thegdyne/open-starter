@@ -55,7 +55,7 @@ EXPORT ("hear") void hear (int which)
     for (int k = 0; k < engines; ++k)
         wanted[k] = k == which ? 1.0 : 0.0;
 }
-EXPORT ("loosen") void loosen (double drift, double speed, double hiss) { some.set ({ drift, speed, hiss }); }
+EXPORT ("loosen") void loosen (double drift, double speed, double hiss, double faults) { some.set ({ drift, speed, hiss, faults }); }
 EXPORT ("prepare") void prepare (double newRate, unsigned seed, int which)
 {
     rate = newRate;

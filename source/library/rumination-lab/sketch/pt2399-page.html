@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>PT2399 live test</title>
-<meta name="claude:search" content="A listening test for a model of the PT2399 delay chip. Pick one of three sounds, switch between three versions of the delay while it plays, and turn three knobs: how far the chip's clock drifts, how fast, and its hiss.">
+<meta name="claude:search" content="A listening test for a model of the PT2399 delay chip. Pick one of three sounds, switch between three versions of the delay while it plays, and turn four knobs: how far the chip's clock drifts, how fast, its hiss, and how badly the clock goes wrong.">
 <style>
 :root{color-scheme:dark;--bg:#2b1a10;--pane:#432919;--dark:#1f140d;--ink:#f4e9d2;--on:#ffc766}
 *{box-sizing:border-box;min-width:0}
@@ -36,7 +36,8 @@ const sounds=[['Clean delay time','One delay at 400 ms. Listen as the repeats di
 const versions=['Today','First model','New model'];
 // Drift: how far the clock mostly goes, either way, as Wander.h mostly stays within 0.4.
 const depth=x=>.12*x*x,hiss=x=>-93+60*x;
-const knobs=[['Drift',.26,x=>x<.01?'none':'clock moves about ±'+(40*depth(x)).toFixed(40*depth(x)<1?2:1)+'%'],['Drift Speed',.7,x=>Math.round(100*x)+'%'],['Hiss',.4,x=>x<.05?'none':Math.round(hiss(x))+' dB']];
+const knobs=[['Drift',.325,x=>x<.01?'none':'clock moves about ±'+(40*depth(x)).toFixed(40*depth(x)<1?2:1)+'%'],['Drift Speed',.63,x=>Math.round(100*x)+'%'],['Hiss',.415,x=>x<.05?'none':Math.round(hiss(x))+' dB'],
+  ['Faults',0,x=>x<.01?'none':x>.5?'clock lurches and stops':'clock lurches']];
 const none=()=>0;   // it never writes a file, but its memory could complain to one
 let lib=null,failed=false,audio=null,gain=null,sound=-1,version=2;
 const k=knobs.map(x=>x[1]);
@@ -45,9 +46,9 @@ $('versions').innerHTML=versions.map((n,i)=>`<button id="version${i}" aria-press
 $('knobs').innerHTML=knobs.map(([n,v],i)=>`<label for="k${i}"><span>${n}<output id="v${i}"></output></span><input id="k${i}" type="range" min="0" max="1" step="0.005" value="${v}"></label>`).join('');
 const show=()=>{sounds.forEach((_,i)=>$('sound'+i).setAttribute('aria-pressed',i===sound));versions.forEach((_,i)=>$('version'+i).setAttribute('aria-pressed',i===version));
   $('says').textContent=sound<0?'Press one to play it, and again to stop.':sounds[sound][1];
-  $('which').textContent=version===2?'With Drift at none and Hiss at -69 dB, it is exactly the First model.':`You are hearing ${versions[version]}. These change only the New model.`;
+  $('which').textContent=version===2?'It opens at the settings you liked, with no faults. Turn Faults up slowly.':`You are hearing ${versions[version]}. These change only the New model.`;
   knobs.forEach(([,,say],i)=>$('v'+i).textContent=say(k[i]))};
-const turn=()=>lib&&lib.loosen(k[0]<.01?0:depth(k[0]),k[1],k[2]<.05?-200:hiss(k[2]));
+const turn=()=>lib&&lib.loosen(k[0]<.01?0:depth(k[0]),k[1],k[2]<.05?-200:hiss(k[2]),k[3]<.01?0:k[3]);
 const loud=()=>gain&&gain.gain.setTargetAtTime(sound<0?0:1.6*$('volume').value**2,audio.currentTime,.015);
 const begin=()=>{turn();lib.hear(version);lib.prepare(audio.sampleRate,2399,sound)};
 function start(){
