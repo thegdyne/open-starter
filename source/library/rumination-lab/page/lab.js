@@ -1072,10 +1072,12 @@ window.Lab = (() => {
 
   // The part. bpm() is the song's tempo; call show() when that changes. most is the longest it can be, in seconds: a longer
   // length is halved until it fits, as EchoTime.h does, and the words say so. by is a control for its attenuverter, the same one either
-  // way. words(state) says a free value another way, and make(state) gives another kind of knob, as { el }. The rest is as Lab.knob's.
-  function timed(c, id, { bpm = () => 120, most = Infinity, bar = 4, by = null, words = state => state.text(), make: another = null, ...options } = {}) {
+  // way. words(state) says a free value another way, and make(state) gives another kind of knob, as { el }. beside puts
+  // the switch at the knob's right, for a panel with no height to spare. knobs is the box both knobs share: give it to a grid as the
+  // target, so it can be picked either way. along(seconds) is where that is on the note knob, 0 to 1. The rest is as Lab.knob's.
+  function timed(c, id, { bpm = () => 120, most = Infinity, bar = 4, by = null, words = state => state.text(), make: another = null, beside = false, ...options } = {}) {
     const free = c[id], note = c[id + "_note"], sync = c[id + "_sync"], cc = note.cc;
-    const el = make("timed", `<div class="timed-knobs"></div><div class="timed-says" data-value></div>`), box = el.firstChild, says = el.lastChild;
+    const el = make("timed" + (beside ? " timed-beside" : ""), `<div class="timed-knobs"></div><div class="timed-says" data-value></div>`), box = el.firstChild, says = el.lastChild;
     const one = state => another ? another(state) : by ? moved(state, by, { ...options, steady: true }) : knob(state, { ...options, steady: true });
     const parts = { free: free && one(free), note: one(note) };
     for (const part of [parts.free, parts.note]) if (part) { part.el.classList.add("timed-knob"); box.append(part.el); }
@@ -1104,7 +1106,14 @@ window.Lab = (() => {
     };
     for (const s of [free, note, sync]) s?.valueChangedEvent.addListener(show);
     show();
-    return { el, show, inTime, playing, parts };
+    const length = k => barBeats[note.places[k]] * (note.places[k] < 4 ? bar / 4 : 1);
+    const along = seconds => {
+      const beats = seconds * bpm() / 60, last = note.places.length - 1, up = length(last) > length(0);
+      let k = 1;
+      while (k < last && (up ? length(k) < beats : length(k) > beats)) k++;
+      return unit01((k - 1 + (beats - length(k - 1)) / (length(k) - length(k - 1))) / last);
+    };
+    return { el, show, inTime, playing, parts, along, knobs: box };
   }
 
   // ---- in and out: a lamp each side of a box's name ----

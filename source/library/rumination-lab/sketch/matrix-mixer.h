@@ -27,6 +27,7 @@ public:
         Mixer::Settings grid;
         int filterType = 0;
         bool frozen = false;
+        int echoEvery = Wheel::isFree;   // into Division, or free, at echoTime
         std::array<int, 2> waveEvery { Lfo::isFree, Lfo::isFree }, waveShape { Lfo::sine, Lfo::sine };
         int triggerFrom = gate;        // what triggers the envelope: any movement but itself
         int followerFrom = input;      // which sound the follower follows
@@ -52,7 +53,15 @@ public:
         for (int i = 0; i < 60000; ++i)   // swinging already: near its start it hardly moves
             chaos.advance (0.001, 1.0);
     }
-    void set (const Settings& s) noexcept { settings = s; }
+    void set (const Settings& s) noexcept
+    {
+        settings = s;
+        // In time, what the grid does to Time bends it off the beat, by as many octaves as it would have moved it.
+        if (s.echoEvery != Wheel::isFree)
+            settings.grid.set[echoTime] = middle;
+    }
+    // The middle of Time's travel, in ms: as far from either end.
+    static constexpr double middle = 173.0;
 
     Frame tick (Frame in) noexcept
     {
@@ -110,7 +119,8 @@ private:
         chaos.advance (tickSamples / rate, where (speed));
         lfos.one.set ({ where (waveRate1), settings.waveEvery[0], settings.waveShape[0], where (waveSkew1) });
         lfos.two.set ({ where (waveRate2), settings.waveEvery[1], settings.waveShape[1], where (waveSkew2) });
-        lfos.time (clock.tick (tickSamples));
+        const auto now = clock.tick (tickSamples);
+        lfos.time (now);
         slopes.set ({ where (rise), where (fall), where (curve), settings.cycle });
         loudness.set ({ where (followRise), where (followFall), where (gateAt) });
         const auto turned = chaos.sources();
@@ -146,7 +156,13 @@ private:
         t.seconds = at (echoTime) / 1000.0f;
         t.feedback = at (echoRepeats);
         t.spring = at (echoSpring);
+        if (settings.echoEvery != Wheel::isFree)
+        {
+            t.every = settings.echoEvery;
+            t.bend = static_cast<float> (std::log2 (mixer.value (echoTime) / middle));
+        }
         tape.set (t);
+        tape.time (now);
         Filter::Settings f;
         f.type = settings.filterType;
         f.hz = at (cutoff);

@@ -543,6 +543,7 @@ EXPORT ("mixer_run") void mixerRun (MixerSketch* b, int n)
     s.followerFrom = static_cast<int> (*v++);
     for (auto& from : s.adjustFrom)
         from = static_cast<int> (*v++);
+    s.echoEvery = static_cast<int> (std::lround (*v++));
     b->set (s);
     run (*b, n);
     // Back: how loud the four sounds are, what the columns send, where the controls are, what the movements send, and for each LFO

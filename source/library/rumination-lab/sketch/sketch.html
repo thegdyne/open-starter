@@ -85,7 +85,8 @@
     Lab.button(c.x)  toggle, trigger, or step through labels    Lab.choice(c.x)  a button for each label
     Lab.timed(c, "time", { bpm })  for anything that can keep time with the song: one knob, what it is set to, and a Free / In time switch.
                   Put ...Lab.timedControls({ id: "time", name: "Time", min, max, def, unit, cc, syncCc }) in the list, outside withMods.
-                  bpm is () => the tempo; call its show() when that changes. most: the longest it can be, in seconds (3 for an echo).
+                  bpm is () => the tempo; call its show() when that changes. most: the longest it can be, in seconds (3 for an echo). beside: true puts the
+                  switch at the knob's right, for a full panel.
                   In SOUND, every: lab.every(c, "time") goes with hz or seconds: c.time, and bpm.
     Lab.signals("delay", "Delay", { into: "sound", out: "sound" })  a box's heading, with a lamp for what goes in and one for what comes out, in
                   place of its section-label. "movement" is blue; leave a side out if there is none. In SOUND, once a block:
