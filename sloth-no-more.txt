@@ -1,7 +1,7 @@
-==> sloth-no-more da1cdcb, 27 Dec 20:02
+==> sloth-no-more da1cdcb, 27 Dec 20:26
 HEAD is now at da1cdcb 0.1.1: its version everywhere a release has it, and the Mac zip's script [package]
 ==> Building the test host
-HEAD is now at 69da81f auto-test.sh: an installed plugin keeps its own play tests' exceptions; the random number test passes over folders [skip ci]
+HEAD is now at 0f6bc63 auto-test.sh: a plugin's exceptions come from the commit that was tested, and started from open-starter it takes over from itself [skip ci]
 -- Configuring juceaide
 -- Building juceaide
 -- Exporting juceaide
@@ -35,19 +35,19 @@ HEAD is now at da1cdcb 0.1.1: its version everywhere a release has it, and the M
 -- Setting "Always split block" to OFF
 -- Setting "Use JUCE parameter ranges" to OFF
 -- Copy After Build
--- Configuring done (1.7s)
+-- Configuring done (1.8s)
 -- Generating done (0.2s)
 -- Build files have been written to: ~/src/sloth-no-more-auto/Builds/local
 ninja: warning: premature end of file; recovering
 [0/2] Re-checking globbed directories...
 ninja: no work to do.
 ==> Unit tests
-Randomness seeded to: 3311179067
+Randomness seeded to: 1560757951
 ===============================================================================
 All tests passed (13626 assertions in 78 test cases)
 
 Filters: [.write-controls-doc] [.write-controls-doc]
-Randomness seeded to: 3764438764
+Randomness seeded to: 1581491855
 ===============================================================================
 All tests passed (2 assertions in 1 test case)
 
@@ -75,7 +75,7 @@ All tests passed (2 assertions in 1 test case)
 -- Setting "Always split block" to OFF
 -- Setting "Use JUCE parameter ranges" to OFF
 -- Copy After Build
--- Configuring done (1.8s)
+-- Configuring done (1.7s)
 -- Generating done (0.2s)
 -- Build files have been written to: ~/src/sloth-no-more-auto/Builds/local
 ninja: warning: premature end of file; recovering
@@ -110,22 +110,22 @@ ninja: no work to do.
 [24/48] Building CXX object CMakeFiles/Pamplejuce_AU.dir/JUCE/modules/juce_audio_plugin_client/juce_audio_plugin_client_AAX_utils.cpp.o
 [25/48] Building CXX object CMakeFiles/Pamplejuce_AU.dir/JUCE/modules/juce_audio_plugin_client/juce_audio_plugin_client_ARA.cpp.o
 [26/48] Building CXX object CMakeFiles/Pamplejuce_AU.dir/JUCE/modules/juce_audio_plugin_client/juce_audio_plugin_client_Unity.cpp.o
-[27/48] Building CXX object CMakeFiles/Pamplejuce_AU.dir/JUCE/modules/juce_audio_plugin_client/juce_audio_plugin_client_AAX.mm.o
+[27/48] Building CXX object CMakeFiles/Pamplejuce_AU.dir/JUCE/modules/juce_audio_plugin_client/juce_audio_plugin_client_VST3.mm.o
 [28/48] Building CXX object CMakeFiles/Pamplejuce_AU.dir/JUCE/modules/juce_audio_plugin_client/juce_audio_plugin_client_AUv3.mm.o
-[29/48] Building CXX object CMakeFiles/Pamplejuce_AU.dir/JUCE/modules/juce_audio_plugin_client/juce_audio_plugin_client_Standalone.cpp.o
-[30/48] Building CXX object CMakeFiles/Pamplejuce_AU.dir/JUCE/modules/juce_audio_plugin_client/juce_audio_plugin_client_VST3.mm.o
+[29/48] Building CXX object CMakeFiles/Pamplejuce_AU.dir/JUCE/modules/juce_audio_plugin_client/juce_audio_plugin_client_LV2.mm.o
+[30/48] Building CXX object CMakeFiles/Pamplejuce_AU.dir/JUCE/modules/juce_audio_plugin_client/juce_audio_plugin_client_VST2.mm.o
 [31/48] Building CXX object CMakeFiles/Pamplejuce_VST3.dir/JUCE/modules/juce_audio_plugin_client/juce_audio_plugin_client_AAX_utils.cpp.o
-[32/48] Building CXX object CMakeFiles/Pamplejuce_AU.dir/JUCE/modules/juce_audio_plugin_client/juce_audio_plugin_client_LV2.mm.o
-[33/48] Building CXX object CMakeFiles/Pamplejuce_VST3.dir/JUCE/modules/juce_audio_plugin_client/juce_audio_plugin_client_ARA.cpp.o
-[34/48] Building CXX object CMakeFiles/Pamplejuce_VST3.dir/JUCE/modules/juce_audio_plugin_client/juce_audio_plugin_client_Standalone.cpp.o
-[35/48] Building CXX object CMakeFiles/Pamplejuce_VST3.dir/JUCE/modules/juce_audio_plugin_client/juce_audio_plugin_client_Unity.cpp.o
+[32/48] Building CXX object CMakeFiles/Pamplejuce_AU.dir/JUCE/modules/juce_audio_plugin_client/juce_audio_plugin_client_AAX.mm.o
+[33/48] Building CXX object CMakeFiles/Pamplejuce_VST3.dir/JUCE/modules/juce_audio_plugin_client/juce_audio_plugin_client_Standalone.cpp.o
+[34/48] Building CXX object CMakeFiles/Pamplejuce_VST3.dir/JUCE/modules/juce_audio_plugin_client/juce_audio_plugin_client_ARA.cpp.o
+[35/48] Building CXX object CMakeFiles/Pamplejuce_AU.dir/JUCE/modules/juce_audio_plugin_client/juce_audio_plugin_client_Standalone.cpp.o
 [36/48] Building CXX object CMakeFiles/Pamplejuce_VST3.dir/JUCE/modules/juce_audio_plugin_client/juce_audio_plugin_client_AAX.mm.o
 [37/48] Building CXX object CMakeFiles/Pamplejuce_VST3.dir/JUCE/modules/juce_audio_plugin_client/juce_audio_plugin_client_AU_1.mm.o
-[38/48] Building CXX object CMakeFiles/Pamplejuce_VST3.dir/JUCE/modules/juce_audio_plugin_client/juce_audio_plugin_client_AUv3.mm.o
-[39/48] Building CXX object CMakeFiles/Pamplejuce_AU.dir/JUCE/modules/juce_audio_plugin_client/juce_audio_plugin_client_VST2.mm.o
-[40/48] Building CXX object CMakeFiles/Pamplejuce_VST3.dir/JUCE/modules/juce_audio_plugin_client/juce_audio_plugin_client_LV2.mm.o
-[41/48] Building CXX object CMakeFiles/Pamplejuce_VST3.dir/JUCE/modules/juce_audio_plugin_client/juce_audio_plugin_client_AU_2.mm.o
-[42/48] Building CXX object CMakeFiles/Pamplejuce_VST3.dir/JUCE/modules/juce_audio_plugin_client/juce_audio_plugin_client_VST2.mm.o
+[38/48] Building CXX object CMakeFiles/Pamplejuce_VST3.dir/JUCE/modules/juce_audio_plugin_client/juce_audio_plugin_client_Unity.cpp.o
+[39/48] Building CXX object CMakeFiles/Pamplejuce_VST3.dir/JUCE/modules/juce_audio_plugin_client/juce_audio_plugin_client_AUv3.mm.o
+[40/48] Building CXX object CMakeFiles/Pamplejuce_VST3.dir/JUCE/modules/juce_audio_plugin_client/juce_audio_plugin_client_AU_2.mm.o
+[41/48] Building CXX object CMakeFiles/Pamplejuce_VST3.dir/JUCE/modules/juce_audio_plugin_client/juce_audio_plugin_client_VST2.mm.o
+[42/48] Building CXX object CMakeFiles/Pamplejuce_VST3.dir/JUCE/modules/juce_audio_plugin_client/juce_audio_plugin_client_LV2.mm.o
 [43/48] Building CXX object CMakeFiles/Pamplejuce_AU.dir/JUCE/modules/juce_audio_plugin_client/juce_audio_plugin_client_AU_2.mm.o
 [44/48] Building CXX object CMakeFiles/Pamplejuce_AU.dir/JUCE/modules/juce_audio_plugin_client/juce_audio_plugin_client_AU_1.mm.o
 [45/48] Building CXX object CMakeFiles/Pamplejuce_VST3.dir/JUCE/modules/juce_audio_plugin_client/juce_audio_plugin_client_VST3.mm.o
@@ -170,8 +170,8 @@ creating ~/src/sloth-no-more-auto/Builds/local/Pamplejuce_artefacts/Release/VST3
 ==> Building the test host
 [0/2] Re-checking globbed directories...
 ninja: no work to do.
-==> Playing Sloth No More, installed 27 Dec 20:03, 0 script(s) of its own
-Sloth No More 0.1.1, AudioUnit, 27 Dec 2026 8:03:31pm
+==> Playing Sloth No More, installed 27 Dec 20:27, 0 script(s) of its own
+Sloth No More 0.1.1, AudioUnit, 27 Dec 2026 8:27:29pm
       Every plugin: opens, and drums come through
 PASS  Every plugin: opens, and drums come through
       Every plugin: any sample rate and block size
@@ -214,7 +214,7 @@ PASS  Every plugin: a project loaded while it is playing
 -- Setting "Use JUCE parameter ranges" to OFF
 -- Copy After Build
 -- INTEL IPP FOUND at ~/src/sloth-no-more-auto/Builds/package/_deps/ipp_include-src
--- Configuring done (2.7s)
+-- Configuring done (1.9s)
 -- Generating done (0.2s)
 -- Build files have been written to: ~/src/sloth-no-more-auto/Builds/package
 [0/2] Re-checking globbed directories...
@@ -226,5 +226,5 @@ ninja: no work to do.
 Builds/package/zip/AU/Sloth No More.component: replacing existing signature
 Builds/package/zip/VST3/Sloth No More.vst3: replacing existing signature
 Builds/package/zip/Standalone/Sloth No More.app: replacing existing signature
-PACKAGED: ~/Desktop/Sloth No More-0.1.1-macOS.zip,  96M, ad447da401f92f7e9f1e6f658ef724d9fb915fb85bf7d5ff0e9a6d8641caa7db
+PACKAGED: ~/Desktop/Sloth No More-0.1.1-macOS.zip,  96M, 73787ebb858c7ac112f4e63ee950c5a94c5e7779b01ac057f7cdd864ff233ddf
 ==> ALL PASSED: da1cdcb 0.1.1: its version everywhere a release has it, and the Mac zip's script [package]
