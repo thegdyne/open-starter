@@ -297,12 +297,13 @@ window.Lab = (() => {
   let settling = 0;
   function stripOf(file) {
     return strips[file] ??= new Promise(done => {
+      const at = new URL(file, here).href;   // the vintage set gives whole addresses, as it can be somewhere else
       let tries = 0;
       const img = new Image();
       img.onload = () => done(img);
       // From the web, one now and then doesn't arrive: it is asked for again, three times.
-      img.onerror = () => { if (tries++ < 3) setTimeout(() => { img.src = here + file + "?again=" + tries; }, 400 * tries); };
-      img.src = here + file;
+      img.onerror = () => { if (tries++ < 3) setTimeout(() => { img.src = at + "?again=" + tries; }, 400 * tries); };
+      img.src = at;
     });
   }
   let resizing = 0;
