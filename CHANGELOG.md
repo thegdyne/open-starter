@@ -5,6 +5,7 @@ The starter's releases: each heading is a tag, `starter-<version>`, on the merge
 
 ## Unreleased
 
+- Library: a sketch can be played by the melody player: `lab.melody()`. `Melody.h` and `Hooks.h` are untouched.
 - `scripts/auto-test.sh`: a plugin played as installed keeps the exceptions its own play tests name (not saved, loudest), read from
   the commit that was tested, so it no longer fails there for what it is meant to do. Started from open-starter, the script now takes over from itself too. The library's random number test passes over folders, which failed it on Linux.
 - Library: `Resonator.h`, a thing that rings when a sound or a note hits it: bars and bells, sympathetic strings, one string, FM, strings in

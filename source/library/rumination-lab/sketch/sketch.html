@@ -190,6 +190,8 @@
     lab.sloths(seed)  three slow chaotic double scrolls: const m = s.sloths.run(speed 0.1-5); m.x[k], m.y[k], m.z[k]
                   are -1 to 1 for k 0 to 2; s.sloths.kick() throws them to the other side. For modulating many
                   controls, give each kind of control all three in a different order and from a different side.
+    lab.melody()  notes, not a sound: m.set({ seed, style, part, key, scale, octave, busy, change, repeat, bars, rest, bpm }).play(on);
+                  m.run().events are its notes on and off, for anything with a pitch and an envelope. lab-sketch.js says it all.
     lab.breakup() set({ ms }) what a PT2399 does to a delay ms long: clean up to 1200 ms, then rougher and noisier.
 
   In process(), n is always 128. Keep anything that lasts between calls in the object setup() returns.

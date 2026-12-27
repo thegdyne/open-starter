@@ -37,6 +37,7 @@ scoped_lock (mutex&) -> scoped_lock<mutex>;
 #include "../sound/Limiter.h"
 #include "../sound/Looper.h"
 #include "../sound/Lorenz.h"
+#include "../sound/Melody.h"
 #include "../sound/Modulation.h"
 #include "../sound/Reverb.h"
 #include "../sound/Rossler.h"
@@ -111,6 +112,15 @@ void runClocked (Clocked<Block>& b, int n)
 using DualSketch = Clocked<DualFilter>;
 using ChorusSketch = Clocked<Chorus>;
 using FlangerSketch = Clocked<Flanger>;
+
+// The melody player, with a clock of its own to stand in for the host's.
+struct MelodySketch
+{
+    Melody melody;
+    Clock clock;
+    hooks::Thrower thrower { 1 };
+    double rate = 48000.0;
+};
 }
 
 extern "C"
@@ -449,6 +459,69 @@ EXPORT ("breakup_run") void breakupRun (Breakups* b, int n)
 
 // delay-no-more-3.h: for each delay in turn its ms, feedback, back, pass, in and level, then Grit, Width, Mix, Chip and Faults. Back:
 // where each one's time has got to, how loud each is, and how fast its chip's clock runs.
+EXPORT ("melody_new") MelodySketch* melodyNew (double rate, std::uint32_t seed)
+{
+    auto* b = new MelodySketch;
+    b->rate = rate;
+    b->clock.prepare (rate);
+    b->melody.prepare (Random { seed }.stream ("melody"));
+    b->thrower = hooks::Thrower { seed };
+    return b;
+}
+EXPORT ("melody_set") void melodySet (MelodySketch* b, std::uint32_t seed)
+{
+    b->melody.set ({ .seed = seed, .style = whole (0), .part = whole (1), .key = whole (2), .scale = whole (3), .octave = whole (4), .busy = value (5), .change = value (6), .repeat = isOn (7), .bars = whole (8), .rest = whole (9) });
+    b->clock.alone (static_cast<double> (value (10)));
+}
+EXPORT ("melody_throw") std::uint32_t melodyThrow (MelodySketch* b) { return b->thrower.next(); }
+// Starting it starts the song from its top.
+EXPORT ("melody_play") void melodyPlay (MelodySketch* b, int on)
+{
+    if (on != 0 && ! b->melody.playing())
+        b->clock.prepare (b->rate);
+    b->melody.play (on != 0);
+}
+// One block. values: where the song is in quarter notes, whether it plays, how far through its two bars it is, bars until it is back, how
+// many events, then for each on or off, samples into the block, note and force.
+EXPORT ("melody_run") void melodyRun (MelodySketch* b, int n)
+{
+    b->clock.block ({}, true);
+    auto count = 0;
+    for (int done = 0; done < n;)
+    {
+        const auto some = std::min (tickSamples, n - done);
+        const auto now = b->clock.tick (some);
+        if (done == 0)
+            values[0] = static_cast<float> (now.beat);
+        b->melody.time (now);
+        for (const auto& e : b->melody.tick (some))
+        {
+            auto* v = values + 5 + 4 * count++;
+            v[0] = e.isOn ? 1.0f : 0.0f;
+            v[1] = static_cast<float> (done + e.at);
+            v[2] = static_cast<float> (e.midi);
+            v[3] = static_cast<float> (e.force);
+        }
+        done += some;
+    }
+    values[1] = b->melody.playing() ? 1.0f : 0.0f;
+    values[2] = static_cast<float> (b->melody.place());
+    values[3] = static_cast<float> (b->melody.restsFor());
+    values[4] = static_cast<float> (count);
+}
+// Its notes as they stand, for drawing: how many, and in values for each its beat, note, and whether it is the riff's own.
+EXPORT ("melody_line") int melodyLine (MelodySketch* b)
+{
+    auto* v = values;
+    for (const auto& step : b->melody.line())
+    {
+        *v++ = static_cast<float> (step.beat);
+        *v++ = static_cast<float> (b->melody.midi (step));
+        *v++ = step.isOwn ? 1.0f : 0.0f;
+    }
+    return static_cast<int> (b->melody.line().count);
+}
+
 EXPORT ("dnm3_new") DelaysSketch* dnm3New (double rate) { auto* b = new DelaysSketch; b->prepare (rate); return b; }
 EXPORT ("dnm3_run") void dnm3Run (DelaysSketch* b, int n)
 {
