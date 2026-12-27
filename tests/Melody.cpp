@@ -359,6 +359,99 @@ TEST_CASE ("Melody: starts, stops, and plays once with Repeat off", "[library][m
     }
 }
 
+TEST_CASE ("Melody: Bars and Rest come and go in whole bars, and the riff carries on", "[library][melody]")
+{
+    const auto bars = GENERATE (1, 2);
+    const auto rest = GENERATE (0, 1, 2, 3, 7);
+    const auto block = GENERATE (512, 37);
+    const Melody::Settings with { .seed = 247, .style = Melody::rolling, .key = 9, .octave = -1, .busy = 1.0 };
+    Rig whole (with, true, block);
+    whole.melody.play (true);
+    whole.run (31.9);   // short of the next bar's first note
+    const auto all = whole.struck();
+
+    auto some = with;
+    some.bars = bars;
+    some.rest = rest;
+    Rig rig (some, true, block);
+    rig.melody.play (true);
+    rig.run (32.0 * (bars + rest) / bars - 0.1);
+    const auto heard = rig.struck();
+    CHECK (rig.isTidy());
+    REQUIRE (heard.size() == all.size());   // the same notes, with the rests let in between
+    for (std::size_t i = 0; i < all.size(); ++i)
+    {
+        const auto turns = static_cast<long> (i / static_cast<std::size_t> (8 * bars));   // eight notes in a bar
+        CHECK (heard[i].midi == all[i].midi);
+        CHECK (std::abs (heard[i].at - all[i].at - turns * rest * 4 * 24000) <= 2);
+    }
+    CHECK (rig.melody.playing());
+}
+
+TEST_CASE ("Melody: a rest says how long is left, can be changed as it plays, and ends when it plays once", "[library][melody]")
+{
+    const Melody::Settings with { .seed = 247, .style = Melody::rolling, .key = 9, .octave = -1, .busy = 1.0, .bars = 1, .rest = 3 };
+    SECTION ("how long is left")
+    {
+        Rig rig (with);
+        rig.melody.play (true);
+        rig.run (0.1);
+        for (const auto left : { 0, 3, 2, 1, 0, 3, 2, 1, 0 })
+        {
+            CHECK (rig.melody.restsFor() == left);
+            rig.run (4.0);
+        }
+    }
+    SECTION ("once: both its bars, then it stops")
+    {
+        auto once = with;
+        once.repeat = false;
+        Rig rig (once);
+        rig.melody.play (true);
+        rig.run (19.0);
+        CHECK (rig.melody.playing());
+        rig.run (1.1);
+        CHECK (! rig.melody.playing());
+        rig.run (40.0);
+        CHECK (rig.struck().size() == 16);
+        CHECK (rig.isTidy());
+    }
+    SECTION ("changed as it plays: the bar it is in stays the bar it is")
+    {
+        for (int wasBars = 1; wasBars <= 2; ++wasBars)
+            for (int wasRest = 0; wasRest < 4; ++wasRest)
+                for (int bars = 1; bars <= 2; ++bars)
+                    for (int rest = 0; rest < 4; ++rest)
+                        for (int in = 0; in < 10; ++in)
+                        {
+                            auto now = with;
+                            now.bars = wasBars;
+                            now.rest = wasRest;
+                            Rig rig (now);
+                            rig.melody.play (true);
+                            rig.run (in * 4.0 + 1.3);
+                            const auto resting = rig.melody.restsFor();
+                            const auto place = rig.melody.place();
+                            const auto had = rig.heard.size();
+                            now.bars = bars;
+                            now.rest = rest;
+                            rig.melody.set (now);
+                            CHECK (rig.heard.size() == had);
+                            if (resting == 0)
+                            {
+                                CHECK (rig.melody.restsFor() == 0);
+                                CHECK (std::abs (rig.melody.place() - place) < 1e-6);
+                            }
+                            else
+                                CHECK (rig.melody.restsFor() == std::max (0, rest - (wasRest - resting)));
+                            rig.run (40.0);
+                            CHECK (rig.isTidy());
+                            const auto most = 40 / 4 / (bars + rest) + 2;   // it goes on coming and going
+                            CHECK (rig.struck().size() >= static_cast<std::size_t> ((most - 3) * bars * 8));
+                        }
+    }
+}
+
 TEST_CASE ("Melody: a cycle and a jump in the song lose nothing and double nothing", "[library][melody]")
 {
     // Riffs that start on the beat, so there is a note right where the cycle turns round.

@@ -94,7 +94,7 @@ Header-only C++, namespace `rumination`. Each has `prepare (sampleRate)` and can
 | `Wander.h` | Slow drift with no cycle and no sides, and Shake for quick flicker. A movement, not a sound |
 | `Clicks.h` | Clicks placed between the samples, the same at any rate. `underOne` keeps rare peaks in |
 | `Seed.h` | `freshSeed()`: a new seed for each copy of a plugin, for `Sloths`, `Rossler::start`, `Window` and `Deck`. `Chance`: the same chances from the same seed, for the instrument parts |
-| `Melody.h` | A melody player for any tone: two styles of riff (hooks, or rolling round two chords) from a seed, in a key and scale, in time with the song. Busy fills it in, Change makes it wander, Repeat goes round. It makes no sound: it gives notes on and off, with pitch and force. See The melody player below |
+| `Melody.h` | A melody player for any tone: two styles of riff (hooks, or rolling round two chords) from a seed, in a key and scale, in time with the song. Busy fills it in, Change makes it wander, Repeat goes round, Bars and Rest make it come and go. It makes no sound: it gives notes on and off, with pitch and force. See The melody player below |
 | `Hooks.h` | The riffs themselves, MelodyMKR's own: a seed is the same song in both, so it never changes. `Thrower` is its Dice |
 | `Scale.h` | Four scales, and `Quantiser`, which pulls any moving pitch onto one without chattering |
 | `Glide.h` | Shared small things: `Glide`, `turnBack` (modulation past an end turns back), `glideOver`, `isSane`, `tickSamples` |
@@ -232,7 +232,8 @@ for (const auto& e : melody.tick (n))              // e.at samples into these n
 - One note at a time, and each is let go before the next. A drone needs its level opened by an envelope, or it only slides about.
 - The settings are all a project has to save. Change isn't saved: it starts from the riff again.
 - No setting strikes a note. A new one is heard from the next note that is due.
-- Its Reset puts Change at 0, and Busy at 0 in Riffs or 1 in Rolling: each style as it was made. The rest stays.
+- A panel's Reset puts Change at 0 and Busy at 0.5, where they start. The rest stays.
+- Bars and Rest let it come and go: 1 bar on and 7 off, say. `restsFor()` is how many bars until it is back: show it, or silence looks like a fault.
 - `sketch/melody.html` is it to play, made by `sketch/build-melody.sh`. `tests/Melody.cpp` holds what each setting does.
 
 ## Panel (`page/`)

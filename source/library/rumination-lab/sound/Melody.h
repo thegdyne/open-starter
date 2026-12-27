@@ -35,6 +35,8 @@
 //   Change  0 is exact. Up, notes wander from their own along the scale and stay where they went, as in a Turing machine.
 //           Back at 0 the riff returns. From Fence Wire.
 //   Repeat  Off, it plays once and stops.
+//   Bars    How many it plays before it rests, 1 or 2, and Rest how many it is silent for, 0 to 7. It carries on from where it left off:
+//           with 1 on, the first bar of the riff, a rest, then the second. A change of either is taken up in the bar it is in.
 //
 // A change of any setting is heard from the next note that is due. It never strikes one. A new seed forgets where Change had got to.
 //
@@ -58,6 +60,7 @@ public:
         int key = 0, scale = 2, octave = 0;   // C, Minor. Octave 0 has the root from C at 131 Hz up
         double busy = 0.0, change = 0.0;
         bool repeat = true;
+        int bars = 2, rest = 0;
     };
 
     struct Event
@@ -81,6 +84,7 @@ public:
     using Line = hooks::List<Step, 40>;
 
     static constexpr double length = 8.0;   // quarter notes: two bars of 4/4
+    static constexpr int mostRest = 7;
 
     void prepare (Random stream) noexcept
     {
@@ -101,6 +105,10 @@ public:
         next.octave = std::clamp (next.octave, -4, 5);
         next.busy = isSane (next.busy) ? std::clamp (next.busy, 0.0, 1.0) : settings.busy;
         next.change = isSane (next.change) ? std::clamp (next.change, 0.0, 1.0) : settings.change;
+        next.bars = std::clamp (next.bars, 1, 2);
+        next.rest = std::clamp (next.rest, 0, mostRest);
+        if (isPlaying && ! begins && (next.bars != settings.bars || next.rest != settings.rest))
+            carryOn (next.bars, next.rest);
         const auto isNew = next.seed != settings.seed;
         made = made && ! isNew && next.style == settings.style && next.part == settings.part && next.scale == settings.scale && next.busy == settings.busy;
         if (isNew || next.change <= 0.0)
@@ -132,7 +140,19 @@ public:
     [[nodiscard]] const Line& line() const noexcept { return notes; }
     [[nodiscard]] hooks::Kind kind() const noexcept { return song.kind; }
     // How far through the two bars it is, in quarter notes.
-    [[nodiscard]] double place() const noexcept { return isPlaying && ! begins ? (reached - start) - length * std::floor ((reached - start) / length) : 0.0; }
+    [[nodiscard]] double place() const noexcept
+    {
+        const auto in = isPlaying && ! begins ? riffAt (reached) : 0.0;
+        return in - length * std::floor (in / length);
+    }
+    // How many bars until it plays again, counting the one it is in. 0 while it plays.
+    [[nodiscard]] int restsFor() const noexcept
+    {
+        if (! isPlaying || begins || settings.rest == 0)
+            return 0;
+        const auto in = inTurn (reached);
+        return in < onFor() - 1e-9 ? 0 : static_cast<int> (std::ceil ((turnFor() - in) / bar - 1e-9));
+    }
     // The note a step sounds now, with Change, the key and the scale.
     [[nodiscard]] int midi (const Step& step) const noexcept
     {
@@ -147,7 +167,7 @@ public:
 
 private:
     static constexpr int phrygian = 3;
-    static constexpr double longest = 0.75, lastLongest = 2.0;
+    static constexpr double bar = 4.0, longest = 0.75, lastLongest = 2.0;
 
     static std::size_t slotOf (const Step& step) noexcept { return static_cast<std::size_t> (std::lround (step.beat * 8.0)) % slots; }
 
@@ -192,10 +212,9 @@ private:
         while (reached < until)
         {
             // The next note at or after where it has got to.
-            const auto pass = std::floor ((reached - start) / length + 1e-9);
-            if (! settings.repeat && pass >= 1.0)
+            if (! settings.repeat && riffAt (reached) >= length - 1e-9)
             {
-                release (sampleOf (start + pass * length));
+                release (sampleOf (reached));
                 isPlaying = false;
                 break;
             }
@@ -224,11 +243,44 @@ private:
     };
     [[nodiscard]] Next nextFrom (double beat) const noexcept
     {
-        const auto from = start + length * std::floor ((beat - start) / length + 1e-9);
+        const auto riff = riffAt (beat), from = length * std::floor (riff / length + 1e-9);
         std::size_t next = 0;
-        while (next < notes.count && from + notes[next].beat < beat - 1e-9)
+        while (next < notes.count && from + notes[next].beat < riff - 1e-9)
             ++next;
-        return { next, from + (next < notes.count ? notes[next].beat : length) };
+        if (next < notes.count)
+            return { next, songAt (from + notes[next].beat) };
+        return { next, songAt (from + length - bar) + bar };   // as its last bar ends, not after the rest
+    }
+
+    // A turn is the bars it plays and the bars it rests. riffAt: how much of the riff has gone by at a beat of the song, all the times
+    // round, and in a rest what comes after it. songAt is the way back.
+    [[nodiscard]] double onFor() const noexcept { return bar * settings.bars; }
+    [[nodiscard]] double turnFor() const noexcept { return bar * (settings.bars + settings.rest); }
+    [[nodiscard]] double inTurn (double beat) const noexcept { return (beat - start) - turnFor() * std::floor ((beat - start) / turnFor() + 1e-10); }
+    [[nodiscard]] double riffAt (double beat) const noexcept
+    {
+        if (settings.rest == 0)
+            return beat - start;
+        return onFor() * std::floor ((beat - start) / turnFor() + 1e-10) + std::min (inTurn (beat), onFor());
+    }
+    [[nodiscard]] double songAt (double riff) const noexcept
+    {
+        return start + riff + (settings.rest == 0 ? 0.0 : bar * settings.rest * std::floor (riff / onFor() + 1e-9));
+    }
+    // Bars or Rest is about to change: the bar it is in stays what it is, the same bar of the riff or as far into its rest, if the new
+    // rest is that long. If it isn't, it comes in.
+    void carryOn (int bars, int rest) noexcept
+    {
+        const auto here = start + bar * std::floor ((reached - start) / bar + 1e-9);
+        const auto in = inTurn (here + 1e-6);
+        const auto rested = settings.rest > 0 && in >= onFor() ? static_cast<int> ((in - onFor()) / bar) : -1;
+        const auto riff = riffAt (here + 1e-6);
+        const auto second = static_cast<int> (std::floor (riff / bar + 1e-6)) % 2 != 0 ? 1 : 0;   // the bar of the riff it is on, or that comes next
+        const auto turn = bar * (bars + rest);
+        if (rested >= 0 && rested < rest)
+            start = here - bar * (bars + rested) - (bars == 1 && second == 0 ? turn : 0.0);
+        else
+            start = here - (bars == 1 ? turn : bar) * second;
     }
     // How long a step sounds, in quarter notes. The last one is left to hang longer.
     [[nodiscard]] double held (std::size_t i) const noexcept

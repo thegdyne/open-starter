@@ -36,15 +36,16 @@ EXPORT ("prepare") void prepare (double newRate, unsigned seed)
 }
 EXPORT ("dice") void dice (unsigned seed) { thrower = hooks::Thrower { seed }; }
 EXPORT ("throwAgain") unsigned throwAgain() { return thrower.next(); }
-EXPORT ("set") void set (unsigned seed, int style, int part, int key, int scale, int octave, double busy, double change, int repeat, double newBpm)
+EXPORT ("set") void set (unsigned seed, int style, int part, int key, int scale, int octave, double busy, double change, int repeat, int bars, int rest, double newBpm)
 {
-    settings = { .seed = seed, .style = style, .part = part, .key = key, .scale = scale, .octave = octave, .busy = busy, .change = change, .repeat = repeat != 0 };
+    settings = { .seed = seed, .style = style, .part = part, .key = key, .scale = scale, .octave = octave, .busy = busy, .change = change, .repeat = repeat != 0, .bars = bars, .rest = rest };
     bpm = newBpm;
     clock.alone (bpm);
     melody.set (settings);
 }
 EXPORT ("play") void play (int isOn) { melody.play (isOn != 0); }
 EXPORT ("playing") int playing() { return melody.playing() ? 1 : 0; }
+EXPORT ("restsFor") int restsFor() { return melody.restsFor(); }
 EXPORT ("place") double place() { return melody.place(); }
 EXPORT ("steps") int steps() { return static_cast<int> (melody.line().count); }
 EXPORT ("stepBeat") double stepBeat (int i) { return melody.line()[static_cast<std::size_t> (i)].beat; }
