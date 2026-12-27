@@ -1,6 +1,6 @@
-==> open-starter 58206aa, 27 Dec 17:30
-Previous HEAD position was d19f9d3 Library: Grains, a grain cloud on Emilie Gillet's own engine, unchanged in its sound
-HEAD is now at 58206aa Merge main, with the grain cloud, into library-resonator [skip ci]
+==> open-starter 69da81f, 27 Dec 18:13
+Previous HEAD position was 58206aa Merge main, with the grain cloud, into library-resonator [skip ci]
+HEAD is now at 69da81f auto-test.sh: an installed plugin keeps its own play tests' exceptions; the random number test passes over folders [skip ci]
 ==> Building the library's unit tests
 -- Version: 0.2.0
 -- CMake version: 4.5.1
@@ -23,29 +23,29 @@ HEAD is now at 58206aa Merge main, with the grain cloud, into library-resonator 
 -- Setting "Always split block" to OFF
 -- Setting "Use JUCE parameter ranges" to OFF
 -- Copy After Build
--- Configuring done (1.7s)
+-- Configuring done (1.8s)
 -- Generating done (0.2s)
 -- Build files have been written to: ~/src/open-starter-next-auto/Builds/local
 [0/2] Re-checking globbed directories...
-[1/4] Building CXX object CMakeFiles/Tests.dir/tests/Resonator.cpp.o
+[1/4] Building CXX object CMakeFiles/Tests.dir/tests/NoiseSources.cpp.o
 [2/4] Building CXX object CMakeFiles/Tests.dir/source/PluginEditor.cpp.o
 [3/4] Linking CXX executable Tests
 ==> Unit tests
-Randomness seeded to: 932333710
-LOAD Heat, Tape            1.40% of a core
-LOAD Heat, Tube            2.20% of a core
+Randomness seeded to: 160252645
+LOAD Heat, Tape            1.41% of a core
+LOAD Heat, Tube            2.23% of a core
 LOAD Heat, Crunch          1.13% of a core
-LOAD Heat, Fuzz            1.17% of a core
+LOAD Heat, Fuzz            1.16% of a core
 LOAD Fold                  1.20% of a core
 LOAD Crush                 0.08% of a core
-LOAD Tape Echo             1.41% of a core
-LOAD Tape Echo, Spring     5.70% of a core
-LOAD Filter                1.89% of a core
-LOAD Dual Filter           5.12% of a core
+LOAD Tape Echo             1.43% of a core
+LOAD Tape Echo, Spring     5.75% of a core
+LOAD Filter                1.90% of a core
+LOAD Dual Filter           5.15% of a core
 LOAD Isolator              0.12% of a core
 LOAD Compressor            0.10% of a core
 LOAD Limiter               0.10% of a core
-LOAD Chorus, 4 voices      0.93% of a core
+LOAD Chorus, 4 voices      0.94% of a core
 LOAD Flanger, Tape         0.51% of a core
 LOAD Flanger, Jet          0.72% of a core
 LOAD Matrix Mixer          0.09% of a core
@@ -60,13 +60,13 @@ strings           1 0.5% of a core, 0.5% when it has died away
 strings           4 0.6% of a core, 0.6% when it has died away
 string            1 0.2% of a core, 0.2% when it has died away
 string            4 0.7% of a core, 0.7% when it has died away
-fm                1 0.2% of a core, 0.2% when it has died away
+fm                1 0.1% of a core, 0.2% when it has died away
 fm                4 0.4% of a core, 0.4% when it has died away
 chords            1 0.5% of a core, 0.5% when it has died away
 chords            4 0.6% of a core, 0.6% when it has died away
 string in a room  1 0.3% of a core, 0.3% when it has died away
 string in a room  4 0.7% of a core, 0.7% when it has died away
 ===============================================================================
-All tests passed (11634963 assertions in 309 test cases)
+All tests passed (11634962 assertions in 309 test cases)
 
-==> ALL PASSED: 58206aa Merge main, with the grain cloud, into library-resonator [skip ci]
+==> ALL PASSED: 69da81f auto-test.sh: an installed plugin keeps its own play tests' exceptions; the random number test passes over folders [skip ci]
