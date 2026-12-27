@@ -1072,10 +1072,12 @@ window.Lab = (() => {
 
   // The part. bpm() is the song's tempo; call show() when that changes. most is the longest it can be, in seconds: a longer
   // length is halved until it fits, as EchoTime.h does, and the words say so. by is a control for its attenuverter, the same one either
-  // way. words(state) says a free value another way, and make(state) gives another kind of knob, as { el }. The rest is as Lab.knob's.
-  function timed(c, id, { bpm = () => 120, most = Infinity, bar = 4, by = null, words = state => state.text(), make: another = null, ...options } = {}) {
+  // way. words(state) says a free value another way, and make(state) gives another kind of knob, as { el }. beside puts
+  // the switch at the knob's right, for a panel with no height to spare. knobs is the box both knobs share: give it to a grid as the
+  // target, so it can be picked either way. along(seconds) is where that is on the note knob, 0 to 1. The rest is as Lab.knob's.
+  function timed(c, id, { bpm = () => 120, most = Infinity, bar = 4, by = null, words = state => state.text(), make: another = null, beside = false, ...options } = {}) {
     const free = c[id], note = c[id + "_note"], sync = c[id + "_sync"], cc = note.cc;
-    const el = make("timed", `<div class="timed-knobs"></div><div class="timed-says" data-value></div>`), box = el.firstChild, says = el.lastChild;
+    const el = make("timed" + (beside ? " timed-beside" : ""), `<div class="timed-knobs"></div><div class="timed-says" data-value></div>`), box = el.firstChild, says = el.lastChild;
     const one = state => another ? another(state) : by ? moved(state, by, { ...options, steady: true }) : knob(state, { ...options, steady: true });
     const parts = { free: free && one(free), note: one(note) };
     for (const part of [parts.free, parts.note]) if (part) { part.el.classList.add("timed-knob"); box.append(part.el); }
@@ -1104,7 +1106,14 @@ window.Lab = (() => {
     };
     for (const s of [free, note, sync]) s?.valueChangedEvent.addListener(show);
     show();
-    return { el, show, inTime, playing, parts };
+    const length = k => barBeats[note.places[k]] * (note.places[k] < 4 ? bar / 4 : 1);
+    const along = seconds => {
+      const beats = seconds * bpm() / 60, last = note.places.length - 1, up = length(last) > length(0);
+      let k = 1;
+      while (k < last && (up ? length(k) < beats : length(k) > beats)) k++;
+      return unit01((k - 1 + (beats - length(k - 1)) / (length(k) - length(k - 1))) / last);
+    };
+    return { el, show, inTime, playing, parts, along, knobs: box };
   }
 
   // ---- in and out: a lamp each side of a box's name ----
@@ -1115,15 +1124,15 @@ window.Lab = (() => {
   const carried = { sound: ["sound", "amber"], movement: ["movement", "blue"] };
   // The heading: into and out are "sound", "movement" or null. It goes where a section-label does. In SOUND, call
   // lab.signal(id, "in", input) and lab.signal(id, "out", output), or give it a number for a movement, once a block.
-  function signals(id, name, { into = null, out = null } = {}) {
-    const el = make("section-label signals", `<div class="signal"></div><span>${name}</span><div class="signal"></div>`), [left, right] = el.querySelectorAll(".signal");
+  // inline puts the words beside the lamps, for a panel with no height to spare. size is a lamp's.
+  function signals(id, name, { into = null, out = null, inline = false, size = look.readable === "large" ? 26 : 14 } = {}) {
+    const el = make("section-label signals" + (inline ? " signals-line" : ""), `<div class="signal"></div><span>${name}</span><div class="signal"></div>`), [left, right] = el.querySelectorAll(".signal");
     for (const [box, way, carries] of [[left, "in", into], [right, "out", out]]) {
       if (!carries) continue;
       const word = way === "in" ? "In" : "Out", lamp = make("signal-lamp " + carried[carries][1]), light = make("signal-light", `<div class="signal-glow"></div><div class="signal-glass"></div>`), glass = light.lastChild, brass = make("signal-brass");
       lamp.append(brass, light);
       box.append(lamp, make("", word, "span"));
       box.title = way === "in" ? `Lit by the ${carried[carries][0]} going into ${name}. Dark, nothing reaches it` : `Lit by the ${carried[carries][0]} coming out of ${name}. Dark, nothing does`;
-      const size = look.readable === "large" ? 26 : 14;
       lamp.style.width = lamp.style.height = size + "px";
       picture(brass, "led", size, size);
       picture(glass, "led", size, size)(1);

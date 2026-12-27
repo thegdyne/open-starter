@@ -59,10 +59,12 @@ Lab.sketch = (() => {
     const lab = {
       // For a control made with Lab.timedControls: the part's every, a place in Lab.DIVISIONS, or -1 when it is free.
       every: (c, id) => id + "_sync" in c && c[id + "_sync"] < 0.5 ? -1 : places[id + "_note"][Math.round(c[id + "_note"])],
-      // A box's lamps (Lab.signals), once a block: way is "in" or "out", and what goes that way { left, right }, or a number, -1 to 1.
-      signal: (id, way, what) => {
+      // A box's lamps (Lab.signals), once a block: way is "in" or "out", and what goes that way { left, right }; or a number, a
+      // movement from low to 1 (low 0 is one that rests at 0, and is dark there); or { level }, how bright, 0 to 1, for one already known.
+      signal: (id, way, what, low = -1) => {
         const key = id + "_" + way;
-        if (typeof what === "number") { signals[key] = 0.15 + 0.425 * (1 + Math.max(-1, Math.min(1, what))); return; }
+        if (typeof what === "number") { const v = (Math.max(low, Math.min(1, what)) - low) / (1 - low); signals[key] = low === 0 && v < 0.01 ? 0 : 0.15 + 0.85 * v; return; }
+        if ("level" in what) { signals[key] = what.level; return; }
         let most = 0;
         for (let i = 0; i < 128; i++) most = Math.max(most, Math.abs(what.left[i]), Math.abs(what.right[i]));
         signals[key] = Math.max((signals[key] ?? 0) * 0.985, most < 1e-4 ? 0 : 1 + 20 * Math.log10(most) / 48);
@@ -376,6 +378,7 @@ Lab.sketch = (() => {
           out.lfos = [0, 1].map(() => { const [place, hz] = next(2); return { place, hz, picture: next(128) }; });
           const [place, hears] = next(2);
           out.envelope = { place, hears, picture: next(128) };
+          out.entering = next(4);
           return out;
         };
         return out;
