@@ -1,12 +1,13 @@
-==> test-host 69da81f, 27 Dec 20:04
+==> test-host 0f6bc63, 27 Dec 20:15
 ==> Building the test host
-HEAD is now at 69da81f auto-test.sh: an installed plugin keeps its own play tests' exceptions; the random number test passes over folders [skip ci]
+Previous HEAD position was 69da81f auto-test.sh: an installed plugin keeps its own play tests' exceptions; the random number test passes over folders [skip ci]
+HEAD is now at 0f6bc63 auto-test.sh: a plugin's exceptions come from the commit that was tested, and started from open-starter it takes over from itself [skip ci]
 -- Configuring juceaide
 -- Building juceaide
 -- Exporting juceaide
 -- Testing juceaide
 -- Finished setting up juceaide
--- Configuring done (0.5s)
+-- Configuring done (0.4s)
 -- Generating done (0.0s)
 -- Build files have been written to: ~/src/open-starter-auto/Builds/play-test
 [0/2] Re-checking globbed directories...
@@ -35,7 +36,7 @@ PROVED  expect nothing between beats: hears one 28 dB under the tone
           sound between beats, up to -34 dB of them, at bar 1 beat 4 (1.480 s)
 ALL PROVED
 ==> Playing Bad Channel as installed
-Bad Channel 0.1.1, AudioUnit, 27 Dec 2026 8:04:32pm
+Bad Channel 0.1.1, AudioUnit, 27 Dec 2026 8:15:36pm
       Every plugin: opens, and drums come through
 PASS  Every plugin: opens, and drums come through
       Every plugin: any sample rate and block size
@@ -56,7 +57,7 @@ PASS  Every plugin: a project loaded while it is playing
 
 6 passed, 1 failed
 ==> Playing ForeHead Looper as installed
-ForeHead Looper 1.2.1, AudioUnit, 27 Dec 2026 8:04:39pm
+ForeHead Looper 1.2.1, AudioUnit, 27 Dec 2026 8:15:42pm
       Every plugin: opens, and drums come through
 PASS  Every plugin: opens, and drums come through
       Every plugin: any sample rate and block size
@@ -76,7 +77,7 @@ PASS  Every plugin: a project loaded while it is playing
 
 7 passed, 0 failed
 ==> Playing Hold Music as installed
-Hold Music 0.1.1, AudioUnit, 27 Dec 2026 8:04:46pm
+Hold Music 0.1.1, AudioUnit, 27 Dec 2026 8:15:50pm
       Every plugin: opens, and drums come through
 PASS  Every plugin: opens, and drums come through
       Every plugin: any sample rate and block size
@@ -96,7 +97,7 @@ PASS  Every plugin: a project loaded while it is playing
 
 7 passed, 0 failed
 ==> Playing MelodyMKR as installed
-MelodyMKR 0.1.0, AudioUnit, 27 Dec 2026 8:04:58pm
+MelodyMKR 0.1.0, AudioUnit, 27 Dec 2026 8:16:02pm
       Every plugin: opens, and drums come through
 PASS  Every plugin: opens, and drums come through
       Every plugin: any sample rate and block size
@@ -116,7 +117,7 @@ PASS  Every plugin: a project loaded while it is playing
 
 7 passed, 0 failed
 ==> Playing Sine of Our Times as installed
-Sine of Our Times 0.2.0, AudioUnit, 27 Dec 2026 8:05:05pm
+Sine of Our Times 0.2.0, AudioUnit, 27 Dec 2026 8:16:09pm
       Every plugin: opens, and drums come through
 PASS  Every plugin: opens, and drums come through
       Every plugin: any sample rate and block size
@@ -136,7 +137,7 @@ PASS  Every plugin: a project loaded while it is playing
 
 7 passed, 0 failed
 ==> Playing Sloth No More as installed
-Sloth No More 0.1.1, AudioUnit, 27 Dec 2026 8:05:15pm
+Sloth No More 0.1.1, AudioUnit, 27 Dec 2026 8:16:19pm
       Every plugin: opens, and drums come through
 PASS  Every plugin: opens, and drums come through
       Every plugin: any sample rate and block size
@@ -156,7 +157,7 @@ PASS  Every plugin: a project loaded while it is playing
 
 7 passed, 0 failed
 ==> Playing Spectral Five as installed
-Spectral Five 0.2.1, AudioUnit, 27 Dec 2026 8:05:22pm
+Spectral Five 0.2.1, AudioUnit, 27 Dec 2026 8:16:26pm
       Every plugin: opens, and drums come through
 PASS  Every plugin: opens, and drums come through
       Every plugin: any sample rate and block size
@@ -176,4 +177,4 @@ PASS  Every plugin: a project loaded while it is playing
         note: turned off: nothing; the project is 1 KB
 
 6 passed, 1 failed
-==> ALL PASSED: 69da81f auto-test.sh: an installed plugin keeps its own play tests' exceptions; the random number test passes over folders [skip ci]
+==> ALL PASSED: 0f6bc63 auto-test.sh: a plugin's exceptions come from the commit that was tested, and started from open-starter it takes over from itself [skip ci]
