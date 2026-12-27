@@ -32,10 +32,10 @@
   </div>
 </main>
 <script>
-  const names = { spun: "Spun cap", scallop: "Scalloped", split: "Split top", mini: "Mini", amp: "Amplifier", bar: "Bar on a dial", "": "Burgundy" };
-  const sizes = { mini: 44, amp: 122, split: 78 };
+  const names = { spun: "Spun cap", scallop: "Scalloped", split: "Split top", mini: "Mini", pointer: "Pointer", amp: "Amplifier", bar: "Bar on a dial", "": "Burgundy" };
+  const sizes = { mini: 44, pointer: 60, amp: 122, split: 78 };
   for (const row of document.querySelectorAll("[data-knobs]")) {
-    const kinds = row.dataset.knobs ? row.dataset.knobs.split(" ") : ["spun", "scallop", "split", "bar", "amp", "mini", ""];
+    const kinds = row.dataset.knobs ? row.dataset.knobs.split(" ") : ["spun", "scallop", "split", "bar", "amp", "mini", "pointer", ""];
     for (const kind of kinds) {
       const state = Lab.control({ id: kind, name: names[kind], def: 0.6, help: "Drag up or down to turn it" });
       row.append((kind === "bar" ? Vintage.dial(state, { kind, size: 132 }) : Vintage.knob(state, { kind, size: sizes[kind] ?? 92 })).el);
@@ -44,7 +44,7 @@
   const ins = ["Voice", "Lines", "Delay", "Reverb"], outs = ["Out", "Delay", "Reverb", "Drone"];
   const start = [[0.7, 0, 0.3, 0], [0.6, 0.5, 0, 0], [0.4, 0, 0, 0], [0, 0, 0, 0]];
   const sends = ins.map((from, i) => outs.map((to, o) => Lab.control({ id: from + to, name: from + " to " + to, def: start[i][o], help: "How much " + from + " goes to " + to })));
-  document.getElementById("matrix").append(Vintage.matrix(sends, { ins, outs }).el);
+  document.getElementById("matrix").append(Vintage.matrix(sends, { ins, outs, size: 50, kind: "pointer" }).el);
   document.getElementById("switches").append(
     Vintage.toggle(Lab.control({ id: "signal", name: "Signal", labels: ["Normal", "Off", "Invert"], help: "The input as it is, off, or upside down" })).el,
     Vintage.toggle(Lab.control({ id: "power", name: "Power", labels: ["On", "Off"], help: "On and off" })).el,

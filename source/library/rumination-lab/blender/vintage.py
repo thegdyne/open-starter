@@ -425,6 +425,28 @@ def knob_mini(theme, at, comp):
             lib.disc(0.095, 0.50, 0.93, lib.plain(theme["dial"], 0.5, glow=0.35), at=(0, 0.52))]
 
 
+def knob_pointer(theme, at, comp):
+    # Matt black and plain, a tapered body flaring into a skirt, with a fat white pointer from the middle of its flat top,
+    # over the edge and down to the skirt. The easiest to read when it is small, so for grids. After a photo of
+    # Gareth's of a common potentiometer knob.
+    plastic = black(theme, 17, polish=0.22)
+    body = lathe(rounded([(0, 1.0), (0.735, 1.0), (0.80, 0.34), (0.87, 0.20), (0.985, 0.15), (1.0, 0.0), (0, 0.0)], 0.05), plastic, sides=240)
+    # Twelve soft flats down its side, gone by the top's edge and by the skirt.
+    for v in body.data.vertices:
+        x, y, z = v.co
+        flat = 0.03 * max(0.0, min(1.0, (z - 0.30) / 0.12, (0.97 - z) / 0.10)) * math.cos(6 * math.atan2(y, x)) ** 2
+        v.co.x, v.co.y = x * (1 - flat), y * (1 - flat)
+    body.data.update()
+    # Its side view, (y, z), a little proud of the knob all the way down. It widens from the middle to the edge.
+    side = [(0.03, 0.90), (0.68, 0.90), (0.76, 0.32), (0.85, 0.12), (0.93, 0.10), (0.955, 0.185), (0.892, 0.232), (0.825, 0.36), (0.758, 1.022), (0.03, 1.022)]
+    pointer = extruded(side, 1.0, lib.plain(theme["pointer_white"], 0.42, glow=0.12))
+    for v in pointer.data.vertices:
+        v.co.x *= 0.13 + 0.09 * min(1.0, max(0.0, (v.co.y - 0.03) / 0.70))
+    pointer.data.update()
+    pointer.modifiers.clear()
+    return [body, lib.smooth(pointer, None, 0.012)]
+
+
 def socket(theme, at, comp):
     # A jack socket with a ring of light round it, for the ends of a matrix's rows and columns: off, and with sound there.
     ring = [(math.cos(2 * math.pi * k / 96), math.sin(2 * math.pi * k / 96)) for k in range(96)]
@@ -742,7 +764,7 @@ PARTS = {"vintage_screw": screw, "vintage_knob": knob, "vintage_dial": dial, "vi
          "vintage_slide": slide,
          "vintage_knob_spun": knob_spun, "vintage_knob_scallop": knob_scallop, "vintage_knob_split": knob_split,
          "vintage_knob_bar": knob_bar, "vintage_dial_black": dial_black, "vintage_knob_amp": knob_amp,
-         "vintage_knob_mini": knob_mini, "vintage_socket": socket, "vintage_toggle": toggle,
+         "vintage_knob_mini": knob_mini, "vintage_knob_pointer": knob_pointer, "vintage_socket": socket, "vintage_toggle": toggle,
          "vintage_meter": meter, "vintage_neon_bar": neon_bar, "vintage_eye": eye, "vintage_pin": pin, "vintage_valve": clear_valve}
 TURNS = tuple(kind for kind in PARTS if kind.startswith("vintage_knob"))
 ROUND = TURNS + ("vintage_screw", "vintage_dial", "vintage_dial_black", "vintage_socket", "vintage_eye", "vintage_pin")
