@@ -1,6 +1,6 @@
-==> open-starter 5b1ff69, 27 Dec 16:43
-Previous HEAD position was 2690f75 OwnSong and LinkedSong: a clock with no DAW, and one shared with other apps [skip ci]
-HEAD is now at 5b1ff69 Delay No More 3 page: the Start from buttons fit on any Mac, and no clipped text over the picture
+==> open-starter d19f9d3, 27 Dec 17:20
+Previous HEAD position was 5b1ff69 Delay No More 3 page: the Start from buttons fit on any Mac, and no clipped text over the picture
+HEAD is now at d19f9d3 Library: Grains, a grain cloud on Emilie Gillet's own engine, unchanged in its sound
 ==> Building the library's unit tests
 -- Version: 0.2.0
 -- CMake version: 4.5.1
@@ -27,34 +27,35 @@ HEAD is now at 5b1ff69 Delay No More 3 page: the Start from buttons fit on any M
 -- Generating done (0.2s)
 -- Build files have been written to: ~/src/open-starter-next-auto/Builds/local
 [0/2] Re-checking globbed directories...
-[1/4] Building CXX object CMakeFiles/Tests.dir/tests/DelayNoMore3.cpp.o
-[2/4] Building CXX object CMakeFiles/Tests.dir/source/PluginEditor.cpp.o
-[3/4] Linking CXX executable Tests
+[1/5] Building CXX object CMakeFiles/Tests.dir/tests/Grains.cpp.o
+[2/5] Building CXX object CMakeFiles/Tests.dir/source/library/rumination-lab/sound/Grains.cpp.o
+[3/5] Building CXX object CMakeFiles/Tests.dir/source/PluginEditor.cpp.o
+[4/5] Linking CXX executable Tests
 ==> Unit tests
-Randomness seeded to: 3137685987
-LOAD Heat, Tape            1.41% of a core
-LOAD Heat, Tube            2.18% of a core
+Randomness seeded to: 3387488048
+LOAD Heat, Tape            1.40% of a core
+LOAD Heat, Tube            2.21% of a core
 LOAD Heat, Crunch          1.11% of a core
-LOAD Heat, Fuzz            1.14% of a core
+LOAD Heat, Fuzz            1.15% of a core
 LOAD Fold                  1.17% of a core
-LOAD Crush                 0.08% of a core
-LOAD Tape Echo             1.39% of a core
-LOAD Tape Echo, Spring     5.58% of a core
-LOAD Filter                1.85% of a core
-LOAD Dual Filter           5.05% of a core
+LOAD Crush                 0.07% of a core
+LOAD Tape Echo             1.40% of a core
+LOAD Tape Echo, Spring     6.15% of a core
+LOAD Filter                1.96% of a core
+LOAD Dual Filter           5.32% of a core
 LOAD Isolator              0.12% of a core
-LOAD Compressor            0.09% of a core
+LOAD Compressor            0.10% of a core
 LOAD Limiter               0.10% of a core
-LOAD Chorus, 4 voices      0.93% of a core
-LOAD Flanger, Tape         0.50% of a core
-LOAD Flanger, Jet          0.71% of a core
+LOAD Chorus, 4 voices      0.97% of a core
+LOAD Flanger, Tape         0.52% of a core
+LOAD Flanger, Jet          0.75% of a core
 LOAD Matrix Mixer          0.09% of a core
 Hiss     0.09% of a core
-Velvet   0.06% of a core
+Velvet   0.07% of a core
 Crackle  0.08% of a core
 Hum      0.05% of a core
-Chip     0.08% of a core
+Chip     0.09% of a core
 ===============================================================================
-All tests passed (11634161 assertions in 290 test cases)
+All tests passed (11634705 assertions in 299 test cases)
 
-==> ALL PASSED: 5b1ff69 Delay No More 3 page: the Start from buttons fit on any Mac, and no clipped text over the picture
+==> ALL PASSED: d19f9d3 Library: Grains, a grain cloud on Emilie Gillet's own engine, unchanged in its sound
