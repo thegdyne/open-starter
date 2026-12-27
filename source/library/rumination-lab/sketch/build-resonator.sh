@@ -8,6 +8,6 @@ python3 -I - << 'PY'
 import base64, pathlib
 b64 = lambda f: base64.b64encode(pathlib.Path(f).read_bytes()).decode()
 page = pathlib.Path("resonator-page.html").read_text()
-pathlib.Path("resonator.html").write_text(page.replace("/*SOUND*/", f'window.RESONATOR="{b64("resonator.wasm")}";window.VOICE="{b64("resonator-voice.wav")}"'))
+pathlib.Path("resonator.html").write_text(page.replace("/*SOUND*/", f'window.RESONATOR="{b64("resonator.wasm")}";window.VOICE="{b64("grains-voice.wav")}"'))
 PY
 rm resonator.wasm

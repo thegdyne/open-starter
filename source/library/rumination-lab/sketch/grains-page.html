@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Grain cloud test</title>
+<meta name="claude:search" content="A grain cloud to play and compare with a hardware granular module. Pick a voice, a drone or a riff, watch the last four seconds being recorded, then freeze them and drill in with Density, Time, Size, Pitch and Shape, with Feedback, Dry/wet and Reverb. A dark panel of yellow, blue and white dials beside a moving picture of the recording.">
+<!-- The sound engine in this page is by Emilie Gillet, unchanged, from https://github.com/pichenettes/eurorack
+Copyright 2017 Emilie Gillet (emilie.o.gillet@gmail.com)
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"),
+to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense,
+and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS
+IN THE SOFTWARE. -->
+<style>
+:root{color-scheme:dark;--bg:#14181d;--ink:#fbf9f2;--a:#ffd23f;--b:#7cc8ff;--rec:#ff6b57;--cut:#232a32}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:18px/1.4 Outfit,"Avenir Next","Segoe UI",sans-serif;overflow-x:clip}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+header,main{max-width:1240px;margin:auto;padding:16px}
+header{display:flex;flex-wrap:wrap;gap:8px 32px;align-items:center;justify-content:space-between}
+h1{font-size:34px;line-height:1.05;margin:0}h2{font-size:22px;line-height:1.1;margin:0 0 10px}p{margin:0}
+main{display:grid;grid-template-columns:minmax(0,1fr);gap:18px;padding-top:0;padding-bottom:36px}
+button{font-family:inherit;font-size:20px;font-weight:600;line-height:1.1;min-height:54px;border-radius:10px;border:3px solid var(--ink);background:transparent;color:var(--ink);cursor:pointer;padding:0 12px}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+button:focus-visible,input:focus-visible,.dial:focus-visible{outline:4px solid var(--b);outline-offset:2px}
+.bar{display:flex;gap:10px}.bar button{flex:1}
+label{display:flex;align-items:center;gap:14px;font-weight:600;font-size:20px}input{width:180px;height:44px;margin:0;accent-color:var(--ink)}
+canvas{display:block;width:100%;height:210px;background:#0b0e11;border-radius:10px}
+.ends{display:flex;justify-content:space-between;gap:12px;font-weight:600}
+#now{min-height:2.8em;font-size:20px}
+#panel{container-type:inline-size;width:100%;max-width:600px;margin:0 auto}
+#in{position:relative;height:134cqw;background:var(--cut);border-radius:14px}
+.one{position:absolute;transform:translateX(-50%);text-align:center;line-height:1.1;white-space:nowrap}
+.one b{display:block;font-size:clamp(14px,3.9cqw,23px);font-weight:600}
+.one span{display:block;font-size:clamp(13px,3.3cqw,19px);white-space:pre-line}
+.dial{display:block;width:var(--w);height:var(--w);margin:1cqw auto;touch-action:none;cursor:ns-resize;border-radius:50%}
+#small{position:absolute;left:18%;right:18.6%;top:96.5cqw;border-top:2px solid #6a7682;text-align:center;font-size:clamp(13px,3.3cqw,19px);line-height:1}#small i{font-style:normal;background:var(--cut);padding:0 2cqw;position:relative;top:-.55em}
+#freeze{position:absolute;left:3.5%;top:6cqw;width:27cqw;height:14cqw;min-height:0;font-size:clamp(17px,4.4cqw,26px)}
+#freeze[aria-pressed=true]{background:var(--b);border-color:var(--b)}
+small{font-size:15px;color:#c3ccd4}
+@media(min-width:900px){main{grid-template-columns:minmax(0,560px) minmax(0,1fr);gap:28px}#panel{grid-row:1/span 5;grid-column:1}main>:not(#panel){grid-column:2}main{align-content:start;grid-auto-rows:min-content}canvas{height:240px}}
+</style></head><body>
+<header><h1>Grain cloud test</h1><label>Volume <input id="volume" type="range" min="0" max="1" step="0.01" value="0.7"></label></header>
+<main>
+<div class="bar" role="group" aria-label="Sound going in"><button id="s0" aria-pressed="false">Voice</button><button id="s1" aria-pressed="false">Drone</button><button id="s2" aria-pressed="false">Riff</button></div>
+<div><canvas id="tape" role="img" aria-label="The last four seconds recorded, newest on the left, with a bright line for each grain playing"></canvas><div class="ends"><span>Now</span><span>4 seconds ago</span></div></div>
+<p id="now" role="status"></p>
+<div id="panel"><div id="in"><button id="freeze" aria-pressed="false">Freeze</button><div id="small"><i>Random for each</i></div></div></div>
+<div><h2>Hear</h2><div class="bar" role="group" aria-label="Hear"><button id="cloud" aria-pressed="true">This page</button><button id="plain" aria-pressed="false">Only the sound going in</button></div></div>
+<div><h2>To match your module</h2><p>Patch both inputs, use the cleanest quality, and leave Seed latched. Then point every knob the same way as here.</p><p style="margin-top:8px"><small>Sound engine by Emilie Gillet, unchanged, MIT licence. The voice is made by computer.</small></p></div>
+</main>
+<script>/*SOUND*/</script>
+<script>
+{
+const $=i=>document.getElementById(i);
+const several=n=>n<1?`1 every ${(1/n).toFixed(1)} s`:`${n<10?n.toFixed(1):Math.round(n)} a second`;
+// What each knob position means, worked out as the engine does it.
+const density=v=>v<.48?several(130.81*2**(-16*v))+'\nsteady':v>.52?several(65.4*2**(-16*(1-v))/.883)+'\nrandom':'No grains';
+const size=v=>{const back=v<1/3,x=Math.min(1,1.025*(back?v*3*(2-v*3):1-1.5*(v-1/3))),s=4*2**(-9*x);return (s<1?Math.round(s*1000)+' ms':s.toFixed(1)+' s')+(back?'\nbackwards':'')};
+const pitch=v=>{const t=2*v-1,a=Math.min(6,Math.abs(t)*6),i=Math.floor(a),st=[0,1,3,4,7,12,24,24],f=Math.max(0,(a-i-1/3)*1.5),n=(st[i]+(st[i+1]-st[i])*f*f*(3-2*f))*Math.sign(t);return Math.abs(n)<.005?'No change':(n>0?'+':'\u2212')+Math.abs(n).toFixed(1).replace(/\.0$/,'')+(Math.abs(n)===1?' semitone':' semitones')};
+const shape=v=>{const n=['Square','Quick decay','Bell','Reversed'],x=v*3,i=Math.round(x);return Math.abs(x-i)<.12?n[i]:n[Math.floor(x)]+' to\n'+n[Math.floor(x)+1].toLowerCase()};
+const percent=v=>Math.round(v*100)+'%';
+// The module's small knobs: right scatters evenly, left scatters round the big knob's setting.
+const small=v=>{const x=v-.5;return 2/.47*x*Math.max(Math.abs(x)-.03,0)};
+const random=v=>{const x=Math.min(1,Math.abs(small(v)));return x<.005?'Off':percent(x)+(v>.5?'\nanywhere':'\nnearby')};
+// Name, start, top, says, then where it is on the module's own board: across, down, width, colour. Order is Knob in grains.cc.
+// Size stops just short of the top, where the module turns into a delay.
+const Y='var(--a)',B='var(--b)',W='var(--ink)';
+const dials=[['Density',.8,1,density,50,2.5,22,Y],['Time',.25,1,v=>(v*3.99).toFixed(1)+' s ago',15.6,25,22,Y],['Size',.75,.985,size,34.4,60,22,Y],['Pitch',.5,1,pitch,84.4,25,22,Y],['Shape',2/3,1,shape,65.8,60,22,Y],
+['Time',.5,1,random,25.2,101,12,B],['Size',.5,1,random,41.7,101,12,B],['Shape',.5,1,random,58.2,101,12,B],['Pitch',.5,1,random,74.7,101,12,B],
+['Feedback',0,1,percent,10.5,64,14,W],['Dry/wet',.5,1,percent,90.5,64,14,W],['Reverb',0,1,percent,90.5,98.5,14,W]];
+const [DENSITY,TIME,,,,TIMERANDOM,,,,FEEDBACK,DRYWET]=dials.map((_,i)=>i),middled=[0,3,5,6,7,8];
+const value=dials.map(d=>d[1]);
+let audio=null,gain=null,starting=null,post=()=>{},sound=-1,frozen=false,cloud=true,fed=false,picture=null;
+
+// Runs in the audio thread where the browser allows it, on the page where it doesn't.
+const makeEngine=(bytes,seed,first,show)=>{
+  const lib=new WebAssembly.Instance(new WebAssembly.Module(bytes),{wasi_snapshot_preview1:{fd_close:()=>0,fd_seek:()=>0,fd_write:()=>0}}).exports;lib._initialize?.();
+  first.forEach((v,k)=>lib.set(k,v));lib.prepare(seed);let since=0;
+  return{take(m){if(m.voice){const n=m.voice.length;for(const side of[0,1])new Float32Array(lib.memory.buffer,lib.tape(side),n).set(m.voice);lib.taped(n)}else lib[m.do](...m.with)},
+    fill(l,r){lib.render(l.length);l.set(new Float32Array(lib.memory.buffer,lib.lefts(),l.length));r.set(new Float32Array(lib.memory.buffer,lib.rights(),l.length));
+      if((since+=l.length)>=1536){since=0;show(new Float32Array(lib.memory.buffer,lib.look(),lib.looks()).slice())}}}};
+const unpack=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+
+async function begin(){
+  audio=new (window.AudioContext||window.webkitAudioContext)({sampleRate:48000});audio.resume();
+  gain=audio.createGain();loud();gain.connect(audio.destination);
+  const bytes=unpack(window.GRAINS),seed=crypto.getRandomValues(new Uint32Array(1))[0],show=v=>{picture=v};
+  const voice=(await audio.decodeAudioData(unpack(window.VOICE).buffer)).getChannelData(0).slice();
+  try{
+    const code=`const makeEngine=${makeEngine};registerProcessor('grains',class extends AudioWorkletProcessor{constructor(o){super();const p=o.processorOptions;this.e=makeEngine(p.bytes,p.seed,p.first,v=>this.port.postMessage(v,[v.buffer]));this.port.onmessage=m=>this.e.take(m.data);this.port.postMessage('ready')}process(_,[o]){this.e.fill(o[0],o[1]);return true}})`;
+    // Opened as a file, some browsers take only the second kind of address, and on a site only the first.
+    try{await audio.audioWorklet.addModule(URL.createObjectURL(new Blob([code],{type:'text/javascript'})))}
+    catch{await audio.audioWorklet.addModule('data:text/javascript,'+encodeURIComponent(code))}
+    const node=new AudioWorkletNode(audio,'grains',{numberOfInputs:0,outputChannelCount:[2],processorOptions:{bytes,seed,first:value}});
+    await new Promise((ok,no)=>{node.port.onmessage=ok;node.onprocessorerror=()=>no(new Error('audio thread'));setTimeout(()=>no(new Error('audio thread')),6000)});
+    node.port.onmessage=m=>{if(m.data!=='ready')show(m.data)};
+    post=m=>node.port.postMessage(m);node.connect(gain);window.keepNode=node;
+  }catch{
+    const e=makeEngine(bytes,seed,value,show),node=audio.createScriptProcessor(2048,0,2);
+    node.onaudioprocess=o=>e.fill(o.outputBuffer.getChannelData(0),o.outputBuffer.getChannelData(1));
+    post=m=>e.take(m);node.connect(gain);window.keepNode=node;
+  }
+  post({voice});value.forEach((v,k)=>post({do:'set',with:[k,v]}));post({do:'listen',with:[+cloud]});
+}
+const start=()=>{audio?.resume();return starting??=begin()};
+const loud=()=>gain?.gain.setTargetAtTime($('volume').value**2,audio.currentTime,.02);
+$('volume').oninput=loud;
+
+const say=t=>{$('now').textContent=t};
+// One line that is always true of what is heard, the most surprising thing first.
+function tell(){
+  const wet=value[DRYWET],back=value[FEEDBACK]>.01,none=value[DENSITY]>=.48&&value[DENSITY]<=.52;
+  if(!fed)return say('Press Voice, Drone or Riff to start recording.');
+  if(!cloud)return say('You are hearing only the sound going in. The knobs are not heard until you press This page.');
+  if(wet<.005)return say('Dry/wet is fully left: only the live sound is heard, no grains.');
+  if(none)return say('No grains: Density is in the middle. Turn it either way.');
+  if(frozen)return say('Frozen: grains play from this recording. '+(back?'Feedback does nothing until you unfreeze.':sound<0?'Nothing live going in.':wet>.995?'The live sound is not heard: Dry/wet is fully right.':'The live sound carries on over the top.'));
+  if(sound<0)return say(back?'Nothing going in. Feedback keeps recording the grains again.':picture&&picture.subarray(0,480).every(v=>v<.003)?'Nothing going in, and nothing left in the recording.':'Nothing going in. The recording is running out.');
+  say(back?'Recording the live sound, with the grains fed back into it.':'Recording the live sound all the time.');
+}
+const pressed=(id,on)=>$(id).setAttribute('aria-pressed',!!on);
+const fail=e=>{starting=null;audio?.close?.();audio=null;sound=-1;[0,1,2].forEach(i=>pressed('s'+i,false));say('The sound could not start in this browser: '+e.message)};
+[0,1,2].forEach(i=>$('s'+i).onclick=async()=>{
+  sound=sound===i?-1:i;[0,1,2].forEach(j=>pressed('s'+j,j===sound));if(!starting)say('Starting...');
+  try{await start()}catch(e){return fail(e)}
+  if(sound>=0)fed=true;post({do:'play',with:[sound]});tell()});
+$('freeze').onclick=()=>{if(!fed)return say('Nothing recorded yet. Press Voice, Drone or Riff first, then Freeze.');frozen=!frozen;pressed('freeze',frozen);post({do:'freeze',with:[+frozen]});tell()};
+const hear=on=>{cloud=on;pressed('cloud',on);pressed('plain',!on);post({do:'listen',with:[+on]});tell()};
+$('cloud').onclick=()=>hear(true);$('plain').onclick=()=>hear(false);
+
+const at=(deg,r)=>{const a=(deg-90)*Math.PI/180;return `${(60+r*Math.cos(a)).toFixed(2)} ${(60+r*Math.sin(a)).toFixed(2)}`};
+const draw=i=>{const d=dials[i],v=value[i],from=middled.includes(i)?0:-150,to=v*300-150,c=d[7],says=d[3](v);
+  const [x,y]=from<to?[from,to]:[to,from];
+  $('d'+i).innerHTML=`<path d="M${at(-150,54)}A54 54 0 1 1 ${at(150,54)}" fill="none" stroke="#5a6672" stroke-width="8"/>${y-x>.5?`<path d="M${at(x,54)}A54 54 0 ${y-x>180?1:0} 1 ${at(y,54)}" fill="none" stroke="${c}" stroke-width="8"/>`:''}<circle cx="60" cy="60" r="43" fill="${c}"/><path d="M${at(to,10)}L${at(to,39)}" stroke="#14181d" stroke-width="9" stroke-linecap="round"/>`;
+  $('d'+i).setAttribute('aria-valuenow',v.toFixed(3));$('d'+i).setAttribute('aria-valuetext',says.replace('\n',' '));$('v'+i).textContent=says};
+const turn=(i,v)=>{value[i]=Math.min(dials[i][2],Math.max(0,v));draw(i);post({do:'set',with:[i,value[i]]});tell()};
+dials.forEach(([name,first,top,,x,y,w],i)=>{
+  $('in').insertAdjacentHTML('beforeend',`<div class="one" style="left:${x}%;top:${y}cqw;--w:${w}cqw"><b>${name}</b><svg class="dial" id="d${i}" viewBox="0 0 120 120" role="slider" tabindex="0" aria-label="${name}${i>=5&&i<=8?' random':''}" aria-valuemin="0" aria-valuemax="${top}"></svg><span id="v${i}"></span></div>`);
+  const d=$('d'+i);let y0=null,v0;
+  d.onpointerdown=e=>{d.setPointerCapture(e.pointerId);y0=e.clientY-e.clientX;v0=value[i]};
+  d.onpointermove=e=>{if(y0!==null)turn(i,v0+(y0-e.clientY+e.clientX)/(e.shiftKey?1200:240))};
+  d.onpointerup=d.onpointercancel=()=>{y0=null};
+  d.ondblclick=()=>turn(i,first);
+  d.onkeydown=e=>{const s={ArrowUp:.01,ArrowRight:.01,ArrowDown:-.01,ArrowLeft:-.01,PageUp:.1,PageDown:-.1}[e.key];if(s){e.preventDefault();turn(i,value[i]+s)}};
+  draw(i)});
+
+// The recording itself, read from the engine's own memory. Newest on the left, so the Time knob and its marker turn the same way.
+const COLUMNS=480;
+function see(){
+  const el=$('tape'),k=devicePixelRatio,w=el.clientWidth*k|0,h=el.clientHeight*k|0;if(el.width!==w||el.height!==h){el.width=w;el.height=h}
+  const g=el.getContext('2d'),mid=h*.54,tall=h*.4;g.clearRect(0,0,w,h);
+  const t=value[TIME],r=small(value[TIMERANDOM]),b=Math.min(1,r<0?-3*r:r);
+  // Where new grains may start: the marker, and how far Random can throw it.
+  g.fillStyle='#ffd23f2e';if(b>.005)g.fillRect(t*(1-b)*w,0,b*w,h);
+  g.fillStyle=frozen?'#7cc8ff':'#aeb8c1';
+  if(picture){const head=picture[COLUMNS],cw=w/COLUMNS;
+    for(let c=0;c<COLUMNS;c++){let x=(c+.5)/COLUMNS-head;x-=Math.floor(x);const a=Math.max(k,Math.min(1,picture[c])*tall);g.fillRect(x*w-cw/2,mid-a,cw+.6,a*2)}
+    g.fillStyle='#fff';for(let i=COLUMNS+1;i<picture.length;i+=3){const lit=picture[i+1];if(lit<=.01)continue;g.globalAlpha=.25+.75*lit;const a=(.25+.75*lit)*h*.46;g.fillRect(picture[i]*w-1.5*k,mid-a,3*k,a*2)}g.globalAlpha=1}
+  else g.fillRect(0,mid-k,w,2*k);
+  g.fillStyle='#ffd23f';const x=Math.min(w-2*k,Math.max(2*k,t*w));g.fillRect(x-2*k,0,4*k,h);
+  g.font=`600 ${17*k}px Outfit,"Avenir Next","Segoe UI",sans-serif`;g.textBaseline='top';
+  const tag=(text,x0,fill)=>{const m=g.measureText(text).width+16*k;x0=Math.min(w-m,Math.max(0,x0));g.fillStyle=fill;g.fillRect(x0,0,m,26*k);g.fillStyle='#14181d';g.fillText(text,x0+8*k,4*k);return m};
+  const state=frozen?'Frozen':fed?'Recording':'Empty';g.textAlign='left';
+  tag('Time',x-2*k,'#ffd23f');
+  const sw=g.measureText(state).width+16*k;tag(state,x<w/2?w:0,frozen?'#7cc8ff':fed?'#ff6b57':'#aeb8c1');
+  requestAnimationFrame(see)}
+see();tell();
+// With nothing going in, the line has to follow the recording as it empties.
+setInterval(()=>{if(fed&&sound<0&&!frozen)tell()},500);
+}
+</script></body></html>
