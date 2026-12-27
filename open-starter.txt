@@ -1,6 +1,6 @@
-==> open-starter f1b6efd, 27 Dec 14:05
-Previous HEAD position was 1f08c1e Noise sources: the review's faults, and tests that hold what each setting does [skip ci]
-HEAD is now at f1b6efd Chip: lurches and stalls come in small and grow [skip ci]
+==> open-starter 36c5d15, 27 Dec 14:15
+Previous HEAD position was f1b6efd Chip: lurches and stalls come in small and grow [skip ci]
+HEAD is now at 36c5d15 Seven older parts can be given their own random numbers [skip ci]
 ==> Building the library's unit tests
 -- Version: 0.2.0
 -- CMake version: 4.5.1
@@ -28,33 +28,33 @@ HEAD is now at f1b6efd Chip: lurches and stalls come in small and grow [skip ci]
 -- Build files have been written to: ~/src/open-starter-next-auto/Builds/local
 [0/2] Re-checking globbed directories...
 [1/4] Building CXX object CMakeFiles/Tests.dir/source/PluginEditor.cpp.o
-[2/4] Building CXX object CMakeFiles/Tests.dir/tests/NoiseSources.cpp.o
+[2/4] Building CXX object CMakeFiles/Tests.dir/tests/Library.cpp.o
 [3/4] Linking CXX executable Tests
 ==> Unit tests
-Randomness seeded to: 44358418
-LOAD Heat, Tape            1.46% of a core
-LOAD Heat, Tube            2.24% of a core
-LOAD Heat, Crunch          1.14% of a core
-LOAD Heat, Fuzz            1.17% of a core
-LOAD Fold                  1.20% of a core
+Randomness seeded to: 822154001
+LOAD Heat, Tape            1.53% of a core
+LOAD Heat, Tube            2.38% of a core
+LOAD Heat, Crunch          1.23% of a core
+LOAD Heat, Fuzz            1.30% of a core
+LOAD Fold                  1.31% of a core
 LOAD Crush                 0.08% of a core
-LOAD Tape Echo             1.43% of a core
-LOAD Tape Echo, Spring     5.78% of a core
-LOAD Filter                1.90% of a core
-LOAD Dual Filter           5.19% of a core
-LOAD Isolator              0.12% of a core
-LOAD Compressor            0.10% of a core
-LOAD Limiter               0.10% of a core
-LOAD Chorus, 4 voices      0.95% of a core
-LOAD Flanger, Tape         0.52% of a core
-LOAD Flanger, Jet          0.73% of a core
-LOAD Matrix Mixer          0.10% of a core
-Hiss     0.11% of a core
+LOAD Tape Echo             1.54% of a core
+LOAD Tape Echo, Spring     6.23% of a core
+LOAD Filter                2.09% of a core
+LOAD Dual Filter           5.62% of a core
+LOAD Isolator              0.13% of a core
+LOAD Compressor            0.12% of a core
+LOAD Limiter               0.12% of a core
+LOAD Chorus, 4 voices      1.02% of a core
+LOAD Flanger, Tape         0.55% of a core
+LOAD Flanger, Jet          0.79% of a core
+LOAD Matrix Mixer          0.11% of a core
+Hiss     0.09% of a core
 Velvet   0.07% of a core
-Crackle  0.11% of a core
+Crackle  0.08% of a core
 Hum      0.06% of a core
 Chip     0.09% of a core
 ===============================================================================
-All tests passed (11170743 assertions in 266 test cases)
+All tests passed (11170771 assertions in 267 test cases)
 
-==> ALL PASSED: f1b6efd Chip: lurches and stalls come in small and grow [skip ci]
+==> ALL PASSED: 36c5d15 Seven older parts can be given their own random numbers [skip ci]
