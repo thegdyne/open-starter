@@ -1,6 +1,6 @@
-==> open-starter 36c5d15, 27 Dec 14:15
-Previous HEAD position was f1b6efd Chip: lurches and stalls come in small and grow [skip ci]
-HEAD is now at 36c5d15 Seven older parts can be given their own random numbers [skip ci]
+==> open-starter 14b8db0, 27 Dec 14:26
+Previous HEAD position was 36c5d15 Seven older parts can be given their own random numbers [skip ci]
+HEAD is now at 14b8db0 Two spring reverbs can wobble apart [skip ci]
 ==> Building the library's unit tests
 -- Version: 0.2.0
 -- CMake version: 4.5.1
@@ -23,38 +23,39 @@ HEAD is now at 36c5d15 Seven older parts can be given their own random numbers [
 -- Setting "Always split block" to OFF
 -- Setting "Use JUCE parameter ranges" to OFF
 -- Copy After Build
--- Configuring done (1.9s)
+-- Configuring done (1.6s)
 -- Generating done (0.2s)
 -- Build files have been written to: ~/src/open-starter-next-auto/Builds/local
 [0/2] Re-checking globbed directories...
-[1/4] Building CXX object CMakeFiles/Tests.dir/source/PluginEditor.cpp.o
-[2/4] Building CXX object CMakeFiles/Tests.dir/tests/Library.cpp.o
-[3/4] Linking CXX executable Tests
+[1/5] Building CXX object CMakeFiles/Tests.dir/tests/DeckClock.cpp.o
+[2/5] Building CXX object CMakeFiles/Tests.dir/source/PluginEditor.cpp.o
+[3/5] Building CXX object CMakeFiles/Tests.dir/tests/Library.cpp.o
+[4/5] Linking CXX executable Tests
 ==> Unit tests
-Randomness seeded to: 822154001
-LOAD Heat, Tape            1.53% of a core
-LOAD Heat, Tube            2.38% of a core
-LOAD Heat, Crunch          1.23% of a core
-LOAD Heat, Fuzz            1.30% of a core
-LOAD Fold                  1.31% of a core
+Randomness seeded to: 2668192448
+LOAD Heat, Tape            1.38% of a core
+LOAD Heat, Tube            2.19% of a core
+LOAD Heat, Crunch          1.11% of a core
+LOAD Heat, Fuzz            1.14% of a core
+LOAD Fold                  1.16% of a core
 LOAD Crush                 0.08% of a core
-LOAD Tape Echo             1.54% of a core
-LOAD Tape Echo, Spring     6.23% of a core
-LOAD Filter                2.09% of a core
-LOAD Dual Filter           5.62% of a core
-LOAD Isolator              0.13% of a core
-LOAD Compressor            0.12% of a core
-LOAD Limiter               0.12% of a core
-LOAD Chorus, 4 voices      1.02% of a core
-LOAD Flanger, Tape         0.55% of a core
-LOAD Flanger, Jet          0.79% of a core
-LOAD Matrix Mixer          0.11% of a core
-Hiss     0.09% of a core
-Velvet   0.07% of a core
+LOAD Tape Echo             1.38% of a core
+LOAD Tape Echo, Spring     5.59% of a core
+LOAD Filter                1.82% of a core
+LOAD Dual Filter           5.01% of a core
+LOAD Isolator              0.12% of a core
+LOAD Compressor            0.10% of a core
+LOAD Limiter               0.10% of a core
+LOAD Chorus, 4 voices      0.94% of a core
+LOAD Flanger, Tape         0.50% of a core
+LOAD Flanger, Jet          0.72% of a core
+LOAD Matrix Mixer          0.09% of a core
+Hiss     0.08% of a core
+Velvet   0.06% of a core
 Crackle  0.08% of a core
-Hum      0.06% of a core
-Chip     0.09% of a core
+Hum      0.05% of a core
+Chip     0.08% of a core
 ===============================================================================
-All tests passed (11170771 assertions in 267 test cases)
+All tests passed (11170777 assertions in 268 test cases)
 
-==> ALL PASSED: 36c5d15 Seven older parts can be given their own random numbers [skip ci]
+==> ALL PASSED: 14b8db0 Two spring reverbs can wobble apart [skip ci]
