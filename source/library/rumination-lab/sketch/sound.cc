@@ -500,8 +500,8 @@ EXPORT ("mixer_run") void mixerRun (MixerSketch* b, int n)
     b->envelopePicture (v);
 }
 
-// weights.h: the five settings, how hard sounds hit, Depth, whether sounds hit at all, and how often each weight was clicked. Back: where
-// the four are, the hub, and how often each has been hit.
+// weights.h: the five settings, how hard sounds hit, Depth, whether sounds hit at all, how often each weight and the hub was clicked,
+// and which way. Back: how far out the four are, how often each and the hub has been hit, and where they all are, the hub last.
 EXPORT ("weights_new") WeightsSketch* weightsNew (double rate) { auto* b = new WeightsSketch; b->prepare (rate); return b; }
 EXPORT ("weights_run") void weightsRun (WeightsSketch* b, int n)
 {
@@ -510,16 +510,20 @@ EXPORT ("weights_run") void weightsRun (WeightsSketch* b, int n)
     s.hits = value (5);
     s.depth = value (6);
     s.fromSound = isOn (7);
-    for (int i = 0; i < 4; ++i)
+    for (int i = 0; i < 5; ++i)
         s.struck[static_cast<std::size_t> (i)] = whole (8 + i);
+    s.aim = value (13);
     b->set (s);
     run (*b, n);
-    for (std::size_t i = 0; i < 4; ++i)
+    for (std::size_t i = 0; i < 5; ++i)
     {
-        values[i] = static_cast<float> (b->level (i));
-        values[5 + i] = static_cast<float> (b->hitsOn (i));
+        const auto place = i < 4 ? b->all().where (i) : b->all().middle();
+        if (i < 4)
+            values[i] = static_cast<float> (b->level (i));
+        values[4 + i] = static_cast<float> (b->hitsOn (i));
+        values[9 + 2 * i] = static_cast<float> (place.x);
+        values[10 + 2 * i] = static_cast<float> (place.y);
     }
-    values[4] = static_cast<float> (b->middle());
 }
 
 EXPORT ("input_new") Input* inputNew (double rate) { auto* b = new Input; b->prepare (rate); return b; }

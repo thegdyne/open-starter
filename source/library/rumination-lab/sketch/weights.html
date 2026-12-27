@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en">
-<!-- Four weights on springs, to look at and hit. A sketch to play, not a plugin. The movement is sound/Weights.h, the rest weights.h. -->
+<!-- Four weights on springs round a heavy hub, to look at and hit. A sketch to play, not a plugin. The movement is sound/Weights.h, the rest weights.h. -->
 <head>
 <meta charset="UTF-8">
 <title>Four weights on springs</title>
@@ -40,7 +40,7 @@
     <div class="nameplate">Weights on springs</div>
     <div style="gap:28px;"><div id="ccs"></div><div id="fineButton"></div><div id="output"></div></div>
   </div>
-  <div class="display big"><canvas id="view" width="2836" height="920" title="Click a weight to hit it"></canvas></div>
+  <div class="display big"><canvas id="view" width="2836" height="920" title="Click a weight, or the middle, to knock it away from where you click"></canvas></div>
   <div class="panes">
     <section class="pane dark"><h2>Weights</h2><div class="pane-row" id="weights"></div></section>
     <section class="pane brown"><h2>Hits and sound</h2><div class="pane-row" id="hits"></div></section>
@@ -53,9 +53,9 @@ const c = Lab.controls([
   { id: "input_level", name: "Input", min: -24, max: 12, def: 0, unit: "dB", cc: 77 },
   { id: "input_mute", name: "Mute", kind: "toggle", cc: 86, help: "Silences what comes in. The weights carry on" },
   { id: "speed", name: "Speed", min: 0.02, max: 20, def: 1, unit: "Hz", cc: 21, skew: 0.3, help: "About how often a weight swings" },
-  { id: "ties", name: "Ties", def: 0.4, unit: "%", cc: 22, help: "How strongly they pull on each other. At 0 each swings by itself. At the top, hit one and they all go" },
+  { id: "springs", name: "Springs", def: 0.4, unit: "%", cc: 22, help: "How stiff the springs to the middle are. At 0 there are none and each swings by itself. At the top, knock one and they all go" },
   { id: "swing", name: "Swing", def: 0.5, unit: "%", cc: 23, help: "How long they go on after a hit: from a thud to nearly a minute" },
-  { id: "uneven", name: "Uneven", def: 0.5, unit: "%", cc: 24, help: "At 0 the four weigh the same. Turned up, some are light and quick and some heavy and slow" },
+  { id: "uneven", name: "Uneven", def: 0.5, unit: "%", cc: 24, help: "At 0 the four weigh the same. Turned up, 1 is light and quick and 4 heavy and slow" },
   { id: "restless", name: "Restless", def: 0, unit: "%", cc: 25, help: "Small knocks at random, so they wander with nothing hitting them" },
   { id: "hit_by", name: "Hit by", labels: ["Clicks", "Sound"], def: 1, cc: 81, help: "Sound: each hit in what comes in knocks the next weight along. Clicks: only you do" },
   { id: "hard", name: "How hard", def: 0.8, unit: "%", cc: 26, help: "How hard each hit in the sound knocks a weight" },
@@ -63,6 +63,7 @@ const c = Lab.controls([
   ...[1, 2, 3, 4].flatMap(n => [
     { id: `hit${n}`, name: `Hit ${n}`, kind: "trigger", cc: 100 + n, help: `Hits weight ${n}` },
     { id: `struck${n}`, name: `Struck ${n}`, min: 0, max: 100000, def: 0 }]),   // counts them, for the sound
+  { id: "struck5", name: "Struck middle", min: 0, max: 100000, def: 0 }, { id: "aim", name: "Aim", min: -4, max: 9, def: 9 },   // and which way
   { id: "fine", name: "Fine", kind: "toggle", cc: 99, help: "While it is on, or Shift is held, knobs move in small steps" }
 ]);
 </script>
@@ -101,82 +102,83 @@ function ringed(row, id) {
   state.valueChangedEvent.addListener(show);
   show();
 }
-for (const id of ["speed", "ties", "swing", "uneven", "restless"]) ringed("weights", id);
+for (const id of ["speed", "springs", "swing", "uneven", "restless"]) ringed("weights", id);
 put("hits", Vintage.toggle(c.hit_by, { width: 54 })).el.dataset.param = "hit_by";
 for (const id of ["hard", "depth"]) ringed("hits", id);
 document.querySelectorAll(".pane").forEach(pane => Vintage.screws(pane, { size: 15 }));
-const strike = n => c["struck" + n].setScaledValue(c["struck" + n].getScaledValue() + 1);
+const strike = (n, aim = 9) => { c.aim.setScaledValue(aim); c["struck" + n].setScaledValue(c["struck" + n].getScaledValue() + 1); };
 for (const n of [1, 2, 3, 4]) c["hit" + n].valueChangedEvent.addListener(() => { if (c["hit" + n].isOn()) strike(n); });
 
-// On the left the weights, their springs and the hub. On the right where each has been for the last few seconds.
-const view = at("view"), g = view.getContext("2d"), HUES = ["#ff9a3c", "#5fd0ea", "#c5de8a", "#f0a3c4"], MOVES = ["Cutoff", "Resonance", "Echo", "Pan"];
-const HALF = 460, REACH = 330, FIRST = 230, APART = 270, LEFT = 1330, WIDTH = 1420, READINGS = 1500;
-const past = HUES.map(() => new Array(READINGS).fill(0)), flash = [0, 0, 0, 0], size = [0, 1, 2, 3].map(() => 0), knocks = [];
-let now = [0, 0, 0, 0, 0, 0, 0, 0, 0], begun = false, count = 0, was = null;
-const placeOf = i => [FIRST + i * APART, HALF - now[i] * REACH];
-function spring(x1, y1, x2, y2, turns, wide, colour) {
-  const far = Math.hypot(x2 - x1, y2 - y1), ax = (x2 - x1) / far, ay = (y2 - y1) / far;
-  g.strokeStyle = colour; g.lineWidth = 4; g.lineJoin = "round"; g.beginPath(); g.moveTo(x1, y1);
-  for (let i = 0; i <= 2 * turns; i++) { const t = 0.12 + 0.76 * i / (2 * turns), side = i === 0 || i === 2 * turns ? 0 : i % 2 ? wide : -wide; g.lineTo(x1 + ax * far * t - ay * side, y1 + ay * far * t + ax * side); }
-  g.lineTo(x2, y2); g.stroke();
+// On the left the weights round their hub. On the right how far out from its place each has been for the last few seconds.
+const view = at("view"), g = view.getContext("2d"), HUES = ["#ff9a3c", "#5fd0ea", "#c5de8a", "#f0a3c4"], HUB = "#d8c49a", MOVES = ["Cutoff", "Resonance", "Echo", "Pan"];
+const X = 640, Y = 470, UNIT = 152, HALF = 470, REACH = 330, LEFT = 1390, WIDTH = 1380, READINGS = 1500;
+const past = HUES.map(() => new Array(READINGS).fill(0)), flash = [0, 0, 0, 0, 0], knocks = [];
+let now = null, begun = false, count = 0;
+const HOME = [[-1.414, 1.414], [1.414, 1.414], [-1.414, -1.414], [1.414, -1.414], [0, 0]];
+const placeOf = i => { const [x, y] = now ? [now[9 + 2 * i], now[10 + 2 * i]] : HOME[i]; return [X + x * UNIT, Y - y * UNIT]; };
+const sizeOf = i => i === 4 ? 88 : 56 * 2 ** (c.uneven.getScaledValue() * [-1.1, -0.45, 0.35, 1.2][i] / 2.2);
+function spring(x1, y1, x2, y2, r1, r2) {
+  const far = Math.max(1, Math.hypot(x2 - x1, y2 - y1)), ax = (x2 - x1) / far, ay = (y2 - y1) / far, from = r1 - 4, long = far - r1 - r2 + 8, how = c.springs.getScaledValue();
+  if (long < 4 || how < 0.005) return;
+  g.strokeStyle = `rgba(242,235,217,${0.25 + 0.65 * how})`; g.lineWidth = 4 + 5 * how; g.lineJoin = "round"; g.beginPath(); g.moveTo(x1 + ax * from, y1 + ay * from);
+  for (let i = 0; i <= 12; i++) { const t = from + long * (0.1 + 0.8 * i / 12), side = i === 0 || i === 12 ? 0 : i % 2 ? 24 : -24; g.lineTo(x1 + ax * t - ay * side, y1 + ay * t + ax * side); }
+  g.lineTo(x1 + ax * (from + long), y1 + ay * (from + long)); g.stroke();
 }
 function draw() {
   g.fillStyle = "#11120e"; g.fillRect(0, 0, 2836, 920);
-  const ties = c.ties.getScaledValue(), tie = `rgba(242,235,217,${0.08 + 0.75 * ties})`, hub = HALF - now[4] * REACH;
-  for (const [x, wide] of [[60, 1200], [LEFT, WIDTH]]) {
-    g.fillStyle = "rgba(242,235,217,0.16)"; g.fillRect(x, HALF - REACH - 1, wide, 2); g.fillRect(x, HALF + REACH - 1, wide, 2);
-    g.fillStyle = "rgba(242,235,217,0.4)"; g.fillRect(x, HALF - 1, wide, 2);
+  g.fillStyle = "rgba(242,235,217,0.16)"; g.fillRect(LEFT, HALF - REACH - 1, WIDTH, 2); g.fillRect(LEFT, HALF + REACH - 1, WIDTH, 2);
+  g.fillStyle = "rgba(242,235,217,0.4)"; g.fillRect(LEFT, HALF - 1, WIDTH, 2);
+  g.font = '600 38px "Barlow Semi Condensed", sans-serif'; g.textAlign = "right"; g.fillStyle = "rgba(242,235,217,0.75)";
+  g.fillText("Out", LEFT - 16, HALF - REACH + 13); g.fillText("0", LEFT - 16, HALF + 13); g.fillText("In", LEFT - 16, HALF + REACH + 13);
+  const [hx, hy] = placeOf(4);
+  for (let i = 0; i < 4; i++) {   // a small cross where each belongs, then its spring
+    const [ox, oy] = [X + HOME[i][0] * UNIT, Y - HOME[i][1] * UNIT], [x, y] = placeOf(i);
+    g.fillStyle = "rgba(242,235,217,0.28)"; g.fillRect(ox - 14, oy - 1.5, 28, 3); g.fillRect(ox - 1.5, oy - 14, 3, 28);
+    spring(hx, hy, x, y, sizeOf(4), sizeOf(i));
   }
-  g.font = '600 34px "Barlow Semi Condensed", sans-serif'; g.textAlign = "center"; g.fillStyle = "rgba(242,235,217,0.7)";
-  g.fillText("+", 38, HALF - REACH + 11); g.fillText("0", 38, HALF + 12); g.fillText("\u2212", 38, HALF + REACH + 11);
-  // the hub: a bar they all drag about, once they are tied
-  if (ties > 0.01) { g.fillStyle = `rgba(200,170,110,${0.2 + 0.6 * ties})`; g.fillRect(110, hub - 7, 1050, 14); }
-  for (let i = 0; i < 4; i++) {
-    const [x, y] = placeOf(i);
-    if (ties > 0.01) {
-      if (Math.abs(y - hub) > 6) spring(x, hub, x, y, 6, 15, tie);
-      if (i < 3) { const [x2, y2] = placeOf(i + 1); spring(x, y, x2, y2, 7, 13, tie); }
-    }
-  }
-  const octaves = [-1.0, 0.45, -0.35, 1.1], uneven = c.uneven.getScaledValue();
-  for (let i = 0; i < 4; i++) {
-    const [x, y] = placeOf(i), r = size[i] = 50 * 2 ** (uneven * octaves[i] / 2.2);
-    g.fillStyle = HUES[i]; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
+  for (const i of [4, 0, 1, 2, 3]) {
+    const [x, y] = placeOf(i), r = sizeOf(i), hue = HUES[i] ?? HUB;
+    g.fillStyle = hue; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
     g.lineWidth = 5; g.strokeStyle = "rgba(0,0,0,0.55)"; g.stroke();
     if (flash[i] > 0.02) { g.lineWidth = 12 * flash[i]; g.strokeStyle = `rgba(255,255,255,${flash[i]})`; g.beginPath(); g.arc(x, y, r + 10 + 50 * (1 - flash[i]), 0, 7); g.stroke(); flash[i] *= 0.88; }
-    g.fillStyle = "#15110c"; g.font = '700 46px "Barlow Semi Condensed", sans-serif'; g.fillText(i + 1, x, y + 16);
-    g.fillStyle = HUES[i]; g.font = '600 38px "Barlow Semi Condensed", sans-serif'; g.fillText(MOVES[i], x, 895);
+    if (i === 4) continue;
+    g.fillStyle = "#15110c"; g.font = '700 50px "Barlow Semi Condensed", sans-serif'; g.textAlign = "center"; g.fillText(i + 1, x, y + 17);
+    g.fillStyle = hue; g.font = '600 40px "Barlow Semi Condensed", sans-serif'; g.textAlign = i % 2 ? "right" : "left"; g.fillText(MOVES[i], i % 2 ? 1240 : 36, i < 2 ? 130 : 890);
   }
-  for (const [when, i] of knocks) { const x = LEFT + WIDTH * (1 - (count - when) / READINGS); if (x < LEFT) continue; g.fillStyle = HUES[i]; g.globalAlpha = 0.85; g.beginPath(); g.moveTo(x - 11, 62); g.lineTo(x + 11, 62); g.lineTo(x, 88); g.fill(); g.globalAlpha = 1; }
+  for (const [when, i] of knocks) { const x = LEFT + WIDTH * (1 - (count - when) / READINGS); if (x < LEFT) continue; g.fillStyle = HUES[i] ?? HUB; g.globalAlpha = 0.85; g.beginPath(); g.moveTo(x - 11, 68); g.lineTo(x + 11, 68); g.lineTo(x, 94); g.fill(); g.globalAlpha = 1; }
   past.forEach((points, i) => {
     g.strokeStyle = HUES[i]; g.lineWidth = 5; g.lineJoin = "round"; g.beginPath();
     points.forEach((v, k) => g.lineTo(LEFT + k * WIDTH / (READINGS - 1), HALF - v * REACH));
     g.stroke();
   });
-  g.fillStyle = "rgba(242,235,217,0.85)"; g.font = '600 38px "Barlow Semi Condensed", sans-serif'; g.textAlign = "right";
-  g.fillText(begun ? "Click a weight to hit it" : "Click anywhere to start the drums", 1220, 48);
-  g.fillText("The last 8 seconds. Arrows are hits", 2750, 48);
+  g.fillStyle = "rgba(242,235,217,0.85)"; g.font = '600 38px "Barlow Semi Condensed", sans-serif'; g.textAlign = "left";
+  g.fillText(begun ? "Click a weight, or the middle, to knock it" : "Click anywhere to start the drums", 36, 50);
+  g.textAlign = "right"; g.fillText("The last 8 seconds. Arrows are hits", 2770, 50);
 }
+// A click knocks the nearest one, away from where it was clicked. Dead centre, outwards.
 view.addEventListener("pointerdown", e => {
-  const box = view.getBoundingClientRect(), x = (e.clientX - box.left) / box.width * 2836;
-  if (x > 1260) return;
-  strike(1 + Math.max(0, Math.min(3, Math.round((x - FIRST) / APART))));   // the nearest one, as they are moving
+  const box = view.getBoundingClientRect(), x = (e.clientX - box.left) / box.width * 2836, y = (e.clientY - box.top) / box.height * 920;
+  if (x > 1290) return;
+  const away = [0, 1, 2, 3, 4].map(i => { const [px, py] = placeOf(i); return Math.hypot(x - px, y - py) - sizeOf(i); }), i = away.indexOf(Math.min(...away));
+  if (away[i] > 70) return;
+  const [px, py] = placeOf(i), dx = px - x, dy = y - py;
+  strike(i + 1, Math.hypot(dx, dy) > 12 ? Math.atan2(dy, dx) : i === 4 ? 0.9 : 9);
 });
-const idle = { hard: () => c.hit_by.getScaledValue() ? "" : "Hit by is on Clicks, so the sound hits nothing", uneven: () => "" };
-let said = Lab.working(c, { idle, say: () => {} });
+const idle = { hard: () => c.hit_by.getScaledValue() ? "" : "Hit by is on Clicks, so the sound hits nothing" };
+const said = Lab.working(c, { idle, say: () => {} });
 c.hit_by.valueChangedEvent.addListener(said.show);
 Lab.eachFrame(draw);
 Lab.fit(at("panel"), 24, 54);
 Lab.sketch(c, (shown, peak) => {
   out.hit(peak.out);
   if (!shown.at) return;
+  const was = now;
   now = shown.at.at(-1);
   shown.at.forEach(one => past.forEach((list, i) => list.push(one[i])));
   past.forEach(list => list.splice(0, list.length - READINGS));
   count += shown.at.length;
-  if (was) for (let i = 0; i < 4; i++) if (now[5 + i] !== was[5 + i]) { flash[i] = 1; knocks.push([count, i]); }
+  if (was) for (let i = 0; i < 5; i++) if (now[4 + i] !== was[4 + i]) { flash[i] = 1; knocks.push([count, i]); }
   if (knocks.length > 80) knocks.splice(0, 20);
-  was = now;
 }, { test: ["drums", "riff", "voice"] });
 window.addEventListener("pointerdown", e => {
   begun = true;
@@ -189,7 +191,7 @@ window.addEventListener("pointerdown", e => {
 function setup(lab) { return { lab, all: lab.weights(), count: 0 }; }
 
 function process(s, c, input, output, n) {
-  const { left, right, at } = s.all.run(input, [c.speed, c.ties, c.swing, c.uneven, c.restless, c.hard, c.depth, c.hit_by, c.struck1, c.struck2, c.struck3, c.struck4]);
+  const { left, right, at } = s.all.run(input, [c.speed, c.springs, c.swing, c.uneven, c.restless, c.hard, c.depth, c.hit_by, c.struck1, c.struck2, c.struck3, c.struck4, c.struck5, c.aim]);
   output.left.set(left); output.right.set(right);
   if (s.count++ % 2) s.lab.add("at", at);
 }
