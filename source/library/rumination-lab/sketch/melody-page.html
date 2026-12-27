@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Melody</title>
+<meta name="claude:search" content="A riff maker to play: Play, Dice for a new riff, two styles (Riffs and Rolling), Busy and Change, key, scale and octave, under a picture of the notes. Three boxes: a clock feeds Melody, and Melody plays a test tone. Dark page, yellow and violet.">
+<style>
+:root{color-scheme:dark;--ground:#19141f;--ink:#fbf7ff;--riff:#ffd84a;--fill:#8f6fd0}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--ground);color:var(--ink);font:18px/1.35 Outfit,"Avenir Next","Segoe UI",sans-serif}
+main{max-width:1100px;margin:auto;padding:20px 16px 40px;display:grid;gap:10px}
+h1{font-size:40px;line-height:1;margin:0 0 8px}h2{font-size:26px;line-height:1;margin:0}h2 small{font-size:18px;font-weight:500;color:#cbbfd8;margin-left:8px}p{margin:0}
+section{border:2px solid var(--riff);border-radius:14px;padding:16px;display:grid;gap:16px}.spare{border:2px dashed #6a5d78}
+.wire{justify-self:center;font-weight:600;color:#cbbfd8}.wire::after{content:" \2193"}
+.grow{flex:1 1 240px}.says{font-size:20px;font-weight:600}#rests button{padding:0 13px}@media(max-width:600px){.off{flex-basis:100%}}#melodyBox .line .line{flex-wrap:nowrap;gap:0}#melodyBox .line .line button{border-radius:0;margin-left:-2px}#melodyBox .line .line button:first-child{border-radius:10px 0 0 10px;margin-left:0}#melodyBox .line .line button:last-child{border-radius:0 10px 10px 0}#play{min-width:150px}
+.top,.line{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.top{justify-content:space-between}
+canvas{width:100%;height:270px;display:block;background:#0f0b14;border-radius:12px}
+button,select,input[type=number]{font-family:inherit;font-size:20px;font-weight:600;line-height:1;min-height:52px;border-radius:10px;border:2px solid #6a5d78;background:#2a2233;color:var(--ink);padding:0 18px}
+button{cursor:pointer}
+button[aria-pressed=true]{background:var(--riff);border-color:var(--riff);color:#19141f}
+:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+.pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:18px 28px}
+label{font-weight:600;font-size:20px;display:grid;gap:4px}label span{display:flex;justify-content:space-between}label b{font-weight:500}
+input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--riff)}
+.pick{grid-template-columns:auto 1fr;align-items:center;gap:12px}
+input[type=number]{width:100%}
+.key i{display:inline-block;width:18px;height:12px;border-radius:3px;margin-right:8px}.key{display:flex;gap:22px;font-size:18px}
+.out{flex:3 1 420px;display:flex;gap:16px;align-items:center;font-size:20px;font-weight:600;min-height:56px}.out{flex-wrap:nowrap}#says{flex:1 1 auto}#meter{flex:0 1 260px;height:16px;border-radius:8px;background:#0f0b14;overflow:hidden}#meter i{display:block;height:100%;background:var(--riff);transform-origin:left;transform:scaleX(0)}
+#bad{color:#ffb3a7}#bad:empty{display:none}
+</style></head><body><main>
+<h1>Melody</h1>
+<p id="bad" role="status"></p>
+<section class="spare" id="clockBox"><h2>Clock <small>stand-in</small></h2>
+<div class="line"><button id="play" aria-pressed="false">Play</button><label class="grow"><span>Tempo <b id="tempoIs"></b></span><input id="tempo" type="range" min="60" max="170" step="1" value="120"></label></div></section>
+<p class="wire">clock</p>
+<section id="melodyBox"><div class="top"><h2>Melody</h2><div class="key"><span><i style="background:var(--riff)"></i>the riff</span><span><i style="background:var(--fill)"></i>added by Busy</span></div></div>
+<canvas id="see" role="img" aria-label="The notes of the riff over two bars"></canvas>
+<div class="line"><button id="dice">Dice</button><div class="line" id="styles"><button data-style="0">Riffs</button><button data-style="1">Rolling</button></div><div class="line" id="parts"><button data-part="0">Question</button><button data-part="1">Answer</button><button data-part="2">Both</button></div></div>
+<div class="line"><b class="says">Bars on</b><div class="line" id="bars"><button data-bars="1">1</button><button data-bars="2">2</button></div><b class="says off">Bars off</b><div class="line" id="rests"></div><button id="repeat" aria-pressed="true">Repeat</button></div>
+<div class="line" style="gap:12px 28px">
+<label class="grow"><span>Busy <b id="busyIs"></b></span><input id="busy" type="range" min="0" max="1" step="0.01" value="0.5"></label>
+<label class="grow"><span>Change <b id="changeIs"></b></span><input id="change" type="range" min="0" max="1" step="0.01" value="0"></label>
+<button id="reset">Reset</button>
+</div>
+<div class="pair">
+<label class="pick">Key <select id="key"></select></label>
+<label class="pick">Scale <select id="scale"><option>Mixolydian<option>Dorian<option selected>Minor<option>Phrygian</select></label>
+<label class="pick">Octave <select id="octave"><option value="-2">2 down<option value="-1" selected>1 down<option value="0">Middle<option value="1">1 up</select></label>
+<label class="pick">Seed <input id="seed" type="number" min="0" max="1048575" step="1"></label>
+</div></section>
+<p class="wire">notes</p>
+<section class="spare" id="toneBox"><h2>Test tone <small>stand-in</small></h2>
+<div class="line"><div class="out"><span id="says" role="status">Stopped. Press Play.</span><div id="meter" role="img" aria-label="How loud the sound going out is"><i></i></div></div><label class="grow"><span>Volume <b id="volumeIs"></b></span><input id="volume" type="range" min="0" max="1" step="0.01" value="0.8"></label></div></section>
+</main>
+<script>/*WASM*/</script>
+<script>
+{
+const $=id=>document.getElementById(id),names=['C','C#','D','Eb','E','F','F#','G','Ab','A','Bb','B'];
+$('key').innerHTML=names.map((n,i)=>`<option value="${i}"${i===9?' selected':''}>${n}`).join('');
+$('rests').innerHTML=[0,1,2,3,4,5,6,7].map(n=>`<button data-rest="${n}">${n}</button>`).join('');
+let lib=null,audio=null,gain=null,ear=null,level=0,since=0,style=0,part=0,repeat=true,bars=2,rest=0,on=false,failed='';
+const random=()=>crypto.getRandomValues(new Uint32Array(1))[0],percent=id=>Math.round($(id).value*100)+'%';
+function send(){
+  if(!lib)return;
+  const seed=Math.min(1048575,Math.max(0,Math.round(+$('seed').value)||0));
+  lib.set(seed,style,part,+$('key').value,$('scale').selectedIndex,+$('octave').value,+$('busy').value,+$('change').value,repeat?1:0,bars,rest,+$('tempo').value);
+  $('busyIs').textContent=percent('busy');$('changeIs').textContent=percent('change');$('tempoIs').textContent=$('tempo').value+' BPM';$('volumeIs').textContent=percent('volume');
+  for(const b of document.querySelectorAll('[data-part]'))b.setAttribute('aria-pressed',+b.dataset.part===part);
+  for(const b of document.querySelectorAll('[data-style]'))b.setAttribute('aria-pressed',+b.dataset.style===style);
+  for(const b of document.querySelectorAll('[data-bars]'))b.setAttribute('aria-pressed',+b.dataset.bars===bars);
+  for(const b of document.querySelectorAll('[data-rest]'))b.setAttribute('aria-pressed',+b.dataset.rest===rest);
+  $('repeat').setAttribute('aria-pressed',repeat);
+  if(gain)gain.gain.setTargetAtTime(2.2*$('volume').value**2,audio.currentTime,.02);
+}
+function start(){
+  if(audio){audio.resume();return true}
+  if(!lib){$('bad').textContent=failed||'Still loading. Press Play again in a moment.';return false}
+  $('bad').textContent='';
+  try{navigator.audioSession.type='playback'}catch{}   // an iPhone's silent switch would mute it
+  audio=new (window.AudioContext||window.webkitAudioContext)();
+  lib.prepare(audio.sampleRate,random());
+  const n=1024,node=audio.createScriptProcessor(n,0,1);gain=audio.createGain();gain.gain.value=0;
+  node.onaudioprocess=e=>{lib.render(n);e.outputBuffer.getChannelData(0).set(new Float32Array(lib.memory.buffer,lib.outs(),n))};
+  const stop=audio.createDynamicsCompressor();stop.threshold.value=-3;stop.knee.value=0;stop.ratio.value=20;stop.attack.value=.001;
+  ear=audio.createAnalyser();node.connect(gain).connect(stop).connect(ear).connect(audio.destination);window.keepNode=node;audio.resume();send();return true;
+}
+const show=()=>{$('play').setAttribute('aria-pressed',on);$('play').textContent=on?'Stop':'Play'};
+$('play').onclick=()=>{if(!on&&!start())return;on=!on;since=performance.now();lib.play(on?1:0);show()};
+$('dice').onclick=()=>{if(!lib)return;$('seed').value=lib.throwAgain();send()};
+// Back to where they start.
+$('reset').onclick=()=>{$('change').value=0;$('busy').value=.5;send()};
+$('repeat').onclick=()=>{repeat=!repeat;send()};
+$('styles').onclick=e=>{if(e.target.dataset.style){style=+e.target.dataset.style;send()}};
+$('bars').onclick=e=>{if(e.target.dataset.bars){bars=+e.target.dataset.bars;send()}};
+$('rests').onclick=e=>{if(e.target.dataset.rest){rest=+e.target.dataset.rest;send()}};
+$('parts').onclick=e=>{if(e.target.dataset.part){part=+e.target.dataset.part;send()}};
+for(const id of ['busy','change','tempo','volume','key','scale','octave','seed'])$(id).oninput=send;
+function draw(){
+  requestAnimationFrame(draw);
+  if(!lib)return;
+  if(on&&!lib.playing()){on=false;show()}
+  let peak=0;
+  if(ear){const d=new Float32Array(ear.fftSize);ear.getFloatTimeDomainData(d);for(const v of d)peak=Math.max(peak,Math.abs(v))}
+  level=Math.max(peak,level*.9);$('meter').firstChild.style.transform=`scaleX(${Math.min(1,level).toFixed(3)})`;
+  const away=on?lib.restsFor():0;
+  const words=!on?'Stopped. Press Play.':audio.state!=='running'&&performance.now()-since>600?'No sound yet. Press Stop, then Play.':+$('volume').value===0?'Volume is at 0.':away?'Resting.':'Playing.';
+  if($('says').textContent!==words)$('says').textContent=words;
+  const el=$('see'),k=devicePixelRatio,w=Math.round(el.clientWidth*k),h=Math.round(el.clientHeight*k),g=el.getContext('2d');
+  if(el.width!==w||el.height!==h){el.width=w;el.height=h}
+  g.clearRect(0,0,w,h);
+  const left=58*k,wide=w-left-10*k,steps=[...Array(lib.steps()).keys()].map(i=>({beat:lib.stepBeat(i),midi:lib.stepMidi(i),own:lib.stepOwn(i)}));
+  const all=steps.map(s=>s.midi),low=Math.min(...all)-1,high=Math.max(...all,low+13)+1,row=h/(high-low+1),y=m=>(high-m)*row,x=b=>left+b/8*wide;
+  for(let b=0;b<=8;b++){g.fillStyle=b%4?'#2a2233':'#6a5d78';g.fillRect(x(b),0,k*(b%4?1:2),h)}
+  const at=lib.place();g.globalAlpha=away?.3:1;
+  g.font=`600 ${Math.min(17*k,row*1.5)}px Outfit,"Avenir Next","Segoe UI",sans-serif`;g.textBaseline='middle';
+  let last=-9;
+  for(const m of [...new Set(all)].sort((a,b)=>a-b)){const mid=y(m)+row/2;if(last>0&&last-mid<17*k)continue;last=mid;g.fillStyle='#cbbfd8';g.fillText(names[m%12]+(Math.floor(m/12)-1),10*k,mid)}
+  steps.forEach((s,i)=>{const next=steps[i+1]?.beat??8,long=Math.min(i+1<steps.length?.75:2,next-s.beat),is=on&&!away&&at>=s.beat&&at<s.beat+long;
+    g.fillStyle=is?'#fbf7ff':s.own?'#ffd84a':'#8f6fd0';g.beginPath();g.roundRect(x(s.beat)+2*k,y(s.midi)+1,Math.max(5*k,long/8*wide-4*k),Math.max(4*k,row-2),4*k);g.fill()});
+  g.globalAlpha=1;
+  if(on&&!away){g.fillStyle='#fbf7ff';g.fillRect(x(at),0,2*k,h)}
+  if(away){g.fillStyle='#fbf7ff';g.font=`600 ${34*k}px Outfit,"Avenir Next","Segoe UI",sans-serif`;g.textAlign='center';g.fillText(away===1?'Back next bar':`Back in ${away} bars`,left+wide/2,h/2);g.textAlign='left'}
+}
+WebAssembly.instantiate(Uint8Array.from(atob(window.MELODY),c=>c.charCodeAt(0)),{}).then(r=>{lib=r.instance.exports;lib._initialize?.();lib.dice(random());$('seed').value=lib.throwAgain();send();draw()}).catch(e=>{failed='The sound could not start in this browser: '+e.message;$('bad').textContent=failed});
+}
+</script></body></html>

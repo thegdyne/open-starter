@@ -7,6 +7,7 @@
 #include "Frame.h"
 #include "Glide.h"
 #include "Heat.h"
+#include "Random.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -57,6 +58,10 @@ public:
         float mix = 1.0f;                              // 0 to 1
         float grain = 0.0f, shake = 0.0f, ring = 0.0f; // 0 to 1
     };
+
+    // Its own random numbers (Random.h), so two of these never move alike. Call it whenever they should begin again.
+    // Never called, it is as it always was: every one the same.
+    void start (Random from) noexcept { random = from.bits(); }
 
     void prepare (double newRate)
     {

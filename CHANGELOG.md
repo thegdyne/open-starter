@@ -7,6 +7,14 @@ The starter's releases: each heading is a tag, `starter-<version>`, on the merge
 
 - Library: `DelayNoMore3.h`, Sloth No More's three delays as a part of their own, wired as Nonlinearcircuits' Delay No More 3: each has its
   own way in and out, and feeds itself, the one before and the next. `sketch/delay-no-more-3.html` is it to play.
+- Library: `OwnSong.h`, a clock for an instrument that runs with no DAW (Play, tempo and Tap), and `LinkedSong.h`, the same in time
+  with other apps by Ableton Link. Link is fetched only with `PLUGIN_LINK` on; it is off. No plugin uses either yet.
+- Library: a melody player any tone can be played by: `Melody.h`, with MelodyMKR's riffs (`Hooks.h`, every seed the same song), a second
+  style that rolls round two chords, Busy, Change from Fence Wire, and bars of rest. `Scale.h` has the scales and a quantiser for any moving pitch.
+  `sketch/melody.html` is it to play.
+- Library: what goes into and comes out of every part is listed (its README, Sockets), with one rule for new ones. Nothing older changed.
+- Library: `TapeEcho.h`, `Crush.h`, `Flanger.h`, `Filter.h`, `DualFilter.h`, `Capacitors.h`, `SpectralFreeze` and `Reverb.h`'s Spring can be given their own random
+  numbers with `start`, so two of one no longer move alike. Without it they are exactly as they were.
 - Library: one place for everything random, `Random.h`: one seed for a plugin and a stream by name for each part. On it, noise
   sources any instrument or effect can load as sound or movement: `Hiss.h`, `Velvet.h`, `Crackle.h`, `Hum.h` and `Chip.h`, with `Wander.h`
   for drift. Nothing already in the library changed. `sketch/noise-sources.html` is all of them to play.

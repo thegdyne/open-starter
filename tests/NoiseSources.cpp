@@ -198,8 +198,9 @@ TEST_CASE ("Random: every shape is the shape it says", "[random]")
 TEST_CASE ("Random: nothing in the library makes random numbers its own way", "[random]")
 {
     // These did before Random.h, and their sounds were settled with it. Don't add to the list: use Random.
+    // Hooks.h is MelodyMKR's melody maker: other dice would give every saved seed another tune.
     const std::set<std::string> settled { "Breakup.h", "Capacitors.h", "Crush.h", "DualFilter.h", "Filter.h", "Flanger.h", "Lfo.h", "Seed.h",
-        "Sloths.h", "Spaces.h", "SpectralNodes.h", "TapeEcho.h", "Window.h", "Breath.h", "Reed.h", "Movement.h", "Noise.h" };
+        "Sloths.h", "Spaces.h", "SpectralNodes.h", "TapeEcho.h", "Window.h", "Hooks.h", "Breath.h", "Reed.h", "Movement.h", "Noise.h" };
     // The usual ways: the C++ library's and JUCE's, Chance, a multiply and an add of big whole numbers, and shifts mixed with xor.
     const std::regex comment { "//[^\n]*" }, own { "\\b(rand|srand|drand48|arc4random|random_device|mt19937(_64)?|minstd_rand0?|default_random_engine|"
                                                   "uniform_\\w+_distribution|normal_distribution|juce::Random|Chance)\\b|<random>|"

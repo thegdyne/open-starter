@@ -3,6 +3,7 @@
 #include "../../timelooper/TickMath.h"
 #include "../../timelooper/reverbs/SlotStages.h"
 #include "Frame.h"
+#include "Random.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -745,6 +746,8 @@ public:
         lengthGlide = 1.0 - std::exp (-1.0 / (0.1 * rate));
         clear();
     }
+    // Where its wobble's random numbers carry on from.
+    void start (std::uint32_t seed) noexcept { random = seed; }
     void clear() noexcept
     {
         loop.clear();
@@ -852,12 +855,23 @@ private:
 class Springs
 {
 public:
+    // Its own random numbers (Random.h) for the coils' wobble, so two tanks never wobble alike. Before or after prepare.
+    // Never called, it is as it always was: every one the same.
+    void start (Random from) noexcept
+    {
+        for (std::size_t k = 0; k < springs.size(); ++k)
+        {
+            seeds[k] = from.bits();
+            springs[k].start (seeds[k]);
+        }
+    }
+
     void prepare (double newRate)
     {
         rate = newRate;
-        springs[0].prepare (rate, 0.0331, 11u);
-        springs[1].prepare (rate, 0.0373, 23u);
-        springs[2].prepare (rate, 0.0413, 37u);
+        springs[0].prepare (rate, 0.0331, seeds[0]);
+        springs[1].prepare (rate, 0.0373, seeds[1]);
+        springs[2].prepare (rate, 0.0413, seeds[2]);
         lowCut = onePole (150.0, rate);
         topCut = onePole (6500.0, rate);
         clear();
@@ -894,6 +908,7 @@ public:
 
 private:
     std::array<Spring, 3> springs;
+    std::array<std::uint32_t, 3> seeds { 11u, 23u, 37u };
     double rate = 48000.0;
     float lowCut = 0.01f, topCut = 0.5f, lowL = 0.0f, lowR = 0.0f, low2L = 0.0f, low2R = 0.0f, topL = 0.0f, topR = 0.0f, top2L = 0.0f, top2R = 0.0f;
 };
@@ -912,6 +927,9 @@ public:
         int type = 3;
         bool freeze = false;
     };
+
+    // Its own random numbers (Random.h), for the Spring. The other spaces have none that move.
+    void start (Random from) noexcept { springs.start (from); }
 
     void prepare (double newRate)
     {

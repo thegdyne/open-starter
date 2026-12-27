@@ -65,6 +65,8 @@ Header-only C++, namespace `rumination`. Each has `prepare (sampleRate)` and can
 | `Window.h` | A window into a frozen `Buffer`, played in grains: Position, Size (of what lies from Position to the newest sound, or with `keepLength` of all that is recorded, so Position slides it), Pitch, Speed (-2 to 2, backwards below 0, gliding) apart from Pitch, and a transport. Every grain is lined up on the waveform (WSOLA), so a held chord stays pure at any speed and grain size, and each hit plays once, on time and sharp. Pitched up, grains are read through a filter so they don't alias. Grains on: Grain's length, Cloud, Shimmer and Width, all clean at 0. Slices: up to 32 equal parts, each one on or off. A loop of exactly its length |
 | `Deck.h` | The slice deck, whole: a `Buffer` worked like a tape deck, one `Window` cut into slices, its Gain, Level, Pan and FX Send, the slices' sends, a Space (`Reverb`), Balance and the ceiling, in time with the host. Hold Music's sound; see The slice deck below |
 | `Clock.h` | The host's time made safe to build on: following or free, the beat, bar, unit and tempo every few samples, and when it started, stopped or jumped. See Time below |
+| `OwnSong.h` | The song of an instrument that runs with no DAW: Play, a tempo and Tap, told to `Clock` as a DAW would tell it |
+| `LinkedSong.h` | `OwnSong`, in time with other apps on this machine or the same network, Bitwig too, by Ableton Link. Only with `PLUGIN_LINK` on |
 | `Timeline.h` | Which beat each recorded sample fell on, beside a tape. Beats between two places, the sample of a beat, and Rec's loop on the grid |
 | `Phase.h` | Where a loop is, from the clock, and how fast to go through it to stay in time |
 | `Division.h` | The clock's tap: 8 bars to 1/128, dotted and triplet too. How long one is, and how far through it the song is, from the bar line |
@@ -95,7 +97,62 @@ Header-only C++, namespace `rumination`. Each has `prepare (sampleRate)` and can
 | `Wander.h` | Slow drift with no cycle and no sides, and Shake for quick flicker. A movement, not a sound |
 | `Clicks.h` | Clicks placed between the samples, the same at any rate. `underOne` keeps rare peaks in |
 | `Seed.h` | `freshSeed()`: a new seed for each copy of a plugin, for `Sloths`, `Rossler::start`, `Window` and `Deck`. `Chance`: the same chances from the same seed, for the instrument parts |
+| `Melody.h` | A melody player for any tone: two styles of riff (hooks, or rolling round two chords) from a seed, in a key and scale, in time with the song. Busy fills it in, Change makes it wander, Repeat goes round, Bars and Rest make it come and go. It makes no sound: it gives notes on and off, with pitch and force. See The melody player below |
+| `Hooks.h` | The riffs themselves, MelodyMKR's own: a seed is the same song in both, so it never changes. `Thrower` is its Dice |
+| `Scale.h` | Four scales, and `Quantiser`, which pulls any moving pitch onto one without chattering |
 | `Glide.h` | Shared small things: `Glide`, `turnBack` (modulation past an end turns back), `glideOver`, `isSane`, `tickSamples` |
+
+### Sockets: what goes in and what comes out
+
+Like the jacks on a module. There are four kinds:
+
+| Socket | Carries | In code |
+|---|---|---|
+| Sound | Audio | `Frame tick (Frame in)`, or `tick()` for one that only gives it |
+| Movement | Modulation: a number, -1 to 1 or 0 to 1 | A plain value, read every tick |
+| Notes | On and off, pitch, how hard | `Melody::Event`: `isOn`, `hz`, `force`, and `at`, how many samples in |
+| Clock | Where the song is, and its tempo | `time (now)`, with what `Clock::tick` gave |
+
+**The rule for a new part.** It has only the sockets it needs, and says which at the top of its file. It takes the clock by `time (now)`, before
+each `tick`, and never has a clock or a tempo of its own. A volume, a tone or a tempo that is only there for trying it out belongs to its page in
+`sketch/`, marked as a stand-in. Older parts stay as they are, as plugins use them.
+
+| Part | In | Out | Clock |
+|---|---|---|---|
+| **Sources** | | | |
+| `Hiss`, `Velvet`, `Crackle`, `Hum`, `Chip` | | Sound, movement | |
+| `Melody` | | Notes | Yes |
+| `Lfo` | | Movement | Yes |
+| `Lorenz`, `Rossler`, `Sloths`, `Wander` | | Movement | |
+| **Effects** | | | |
+| `Drive`, `Heat`, `Fold`, `Crush`, `Breakup` | Sound | Sound | |
+| `Echo`, `TapeEcho`, `Reverb` | Sound | Sound | |
+| `Filter` | Sound, movement | Sound | |
+| `DualFilter`, `Chorus`, `Flanger` | Sound | Sound | Yes |
+| `Isolator`, `Limiter`, `Slip`, `Input` | Sound | Sound | |
+| `Compressor` | Sound, and a second one to duck to | Sound | |
+| `Spectrum`, with `SpectralNodes`: `SpectralTilt`, `SpectralGate`, `SpectralFreeze` | Sound | Sound | |
+| **Recorders** | | | |
+| `Looper`, `Freeze` | Sound | Sound | |
+| `Buffer` | Sound | What it recorded, for `Window` | |
+| `Window` | A `Buffer` | Sound | |
+| `Deck` | Sound | Sound | Its own `Clock`, from the host |
+| `Capacitors` | Sound, a `Looper`'s heads | Sound, a push to `Lorenz` | |
+| **From one kind to another** | | | |
+| `LevelFollower` | How loud a sound is | Movement, a gate | |
+| `Onset` | How loud a sound is | A trigger | |
+| `RiseFall` | A trigger | Movement | |
+| `Trigger` | Movement | A trigger | |
+| `Quantiser` | Movement, as a pitch | A note's pitch, a trigger | |
+| **Patching** | | | |
+| `PatchGrid`, `Modulation` | Movement | Movement | |
+| `MatrixMixer` | Sound, movement | Sound, movement | |
+| **Time** | | | |
+| `Clock` | The host's time | The clock | |
+| `Division`, `Wheel`, `Phase`, `Timeline` | | For building parts that keep time | Yes |
+
+`Breath`, `Reed`, `Tube`, `Movement` and `Noise` are the insides of a blown instrument and plug into each other. `Biquad`, `Clicks`, `FineLine`,
+`FourTimes`, `Frame`, `Glide`, `Hooks`, `Random`, `Scale`, `Seed`, `Spaces` and `NoiseSource` are what the others are built from, and have no sockets.
 
 ### Standard on every pedal
 
@@ -125,6 +182,9 @@ down beside what is recorded, and `Phase::tick` says where the loop is. The rule
 - Anything that turns once every so many notes or bars (a sweep, an echo's time) takes its length and its place from
   `Division`, the clock's tap. On the page the lengths are `Lab.DIVISIONS`, in the same order.
 - An effect must not stop when the song does: give its clock a tempo with `Clock::alone`. A loop doesn't.
+- One clock for an instrument, and every part takes its time from it. A part has a `Division`, never a tempo of its own.
+- In a DAW the clock is the DAW's. With no DAW, `OwnSong` stands in for it, or `LinkedSong` to be in time with other apps. No part
+  knows the difference. Notes play while the song does (`now.following && ! now.own`); movement carries on when it stops.
 - Place is where the loop should be. A player cuts to it only when `jumped`; otherwise it eases there.
 
 **Instrument parts.** `Breath`, `Reed`, `Tube`, `Movement` and `Noise` make an instrument, and `tests/InstrumentParts.cpp` is
@@ -145,6 +205,9 @@ run the controls that often, counted from the start.
   96 kHz. Crackle and sparse Velvet are the exception: there a click keeps its size, so fewer are quieter.
 - `tests/NoiseSources.cpp` holds what each setting does, and fails a new file with one of the usual ways to make random numbers.
 - The older effects keep their own random lines, and the instrument parts keep `Chance`: their sounds were settled with them.
+- Eight of them roll the same in every copy until they are given a stream: `tape.start (random.stream ("tape"))`. Anything new
+  does that. `TapeEcho`, `Crush`, `Flanger`, `Filter`, `DualFilter`, `Capacitors`, `SpectralFreeze`
+  and `Reverb`, for its Spring.
 - `sketch/noise-sources.html` is all of them to play, made by `sketch/build-noise.sh`.
 
 **Resets.** Each section with knobs has a Reset and a Reset Mod (`params/Resets.h`, `Lab.resets`).
@@ -158,6 +221,26 @@ one before, so at Speed 1 and Pitch 0 they add up to the sound itself and away f
 cancels. Pitched up, grains don't alias. A slice turned off is never heard, cut where it is in the sound.
 `Window.h` does all of this: a new buffer player uses it, or does the same and has the same test
 (`tests/Library.cpp`, "a window is a loop of exactly its length").
+
+### The melody player
+
+`Melody.h` goes between a `Clock` and anything with a pitch and an envelope:
+
+```cpp
+melody.prepare (random.stream ("melody"));
+melody.set ({ .seed = 1234, .key = 9, .scale = 2, .busy = 0.5 });
+melody.play (true);
+melody.time (now);                                 // what Clock::tick (n) gave
+for (const auto& e : melody.tick (n))              // e.at samples into these n
+    e.isOn ? tone.strike (e.hz, e.force) : tone.release();
+```
+
+- One note at a time, and each is let go before the next. A drone needs its level opened by an envelope, or it only slides about.
+- The settings are all a project has to save. Change isn't saved: it starts from the riff again.
+- No setting strikes a note. A new one is heard from the next note that is due.
+- A panel's Reset puts Change at 0 and Busy at 0.5, where they start. The rest stays.
+- Bars and Rest let it come and go: 1 bar on and 7 off, say. `restsFor()` is how many bars until it is back: show it, or silence looks like a fault.
+- `sketch/melody.html` is it to play, made by `sketch/build-melody.sh`. `tests/Melody.cpp` holds what each setting does.
 
 ## Panel (`page/`)
 

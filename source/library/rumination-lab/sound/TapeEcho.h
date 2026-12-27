@@ -4,6 +4,7 @@
 #include "FourTimes.h"
 #include "Frame.h"
 #include "Glide.h"
+#include "Random.h"
 #include "Spaces.h"
 #include <algorithm>
 #include <array>
@@ -40,6 +41,14 @@ public:
         float spring = 0.0f;
         int heads = 4;                                     // 1 to 7
     };
+
+    // Its own random numbers (Random.h), so two of these never move alike. Call it whenever they should begin again.
+    // Never called, it is as it always was: every one the same.
+    void start (Random from) noexcept
+    {
+        random = from.bits();
+        tank.start (from.stream ("spring"));
+    }
 
     void prepare (double newRate)
     {
