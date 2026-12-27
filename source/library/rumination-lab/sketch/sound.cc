@@ -516,7 +516,8 @@ EXPORT ("dnm3_run") void dnm3Run (DelaysSketch* b, int n)
 }
 
 // matrix-mixer.h: 16 sends a column at a time, 4 sources, 4 targets, the controls in Target's order, the filter's type, Freeze,
-// each LFO's length and shape, what triggers the envelope, its Cycle, what the follower follows, and what each Adjust takes in.
+// each LFO's length and shape, what triggers the envelope, its Cycle, what the follower follows, what each Adjust takes in, and the echo's length.
+// Then the small knobs, in Target's order: all their amounts, then what moves each, into Source.
 EXPORT ("mixer_new") MixerSketch* mixerNew (double rate) { auto* b = new MixerSketch; b->prepare (rate); return b; }
 EXPORT ("mixer_run") void mixerRun (MixerSketch* b, int n)
 {
@@ -544,6 +545,10 @@ EXPORT ("mixer_run") void mixerRun (MixerSketch* b, int n)
     for (auto& from : s.adjustFrom)
         from = static_cast<int> (*v++);
     s.echoEvery = static_cast<int> (std::lround (*v++));
+    for (auto& one : s.grid.direct)
+        one.amount = static_cast<double> (*v++);
+    for (auto& one : s.grid.direct)
+        one.source = static_cast<std::size_t> (*v++);
     b->set (s);
     run (*b, n);
     // Back: how loud the four sounds are, what the columns send, where the controls are, what the movements send, and for each LFO

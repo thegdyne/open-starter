@@ -187,6 +187,10 @@ sends its normalised values as "moved", and the page calls `Lab.showMoved (c, li
 the default source; `planeOf` takes `Rossler` and `Sloths` too (the sketch's `lab.modulation("rossler")`), and
 any new source only needs a `planeOf`.
 
+**More than one thing that moves.** On a panel with several movers (LFOs, an envelope, a follower), every dial has a small knob beside it, whether or not
+there is a grid as well. Press a mover's Out, then turn the small knob: right pushes the dial up, left pulls it down, the middle is off. One
+mover to a small knob, and it adds to what the grid does. See The small knobs below. An effect with one mover keeps the standard modulation above.
+
 **Free or in time.** Anything that can keep time with the song looks and works the same: `Lab.timed`. One knob, with what it is set to in
 words under it, and a Free / In time switch. Free, the knob is smooth, in ms or Hz. In time, it steps through note lengths, so it is never dead,
 and the words say both (`1/4 = 600 ms`). Turned up, a time gets longer and a speed quicker, either way. Each remembers where it was, and only the
@@ -408,8 +412,8 @@ Length; Conditions.
 ## The patchable grid
 
 Sine of Our Times' modulation, kept here so any instrument can have it: a modular patch for movement, with no sound going
-through it. Use it instead of the attenuverters when an instrument has several things that move by themselves and patching
-them is part of playing it. A plain effect keeps the standard modulation (`Modulation.h`).
+through it. Use it when an instrument has several things that move by themselves and patching
+them is part of playing it, with a small knob beside every dial as well (below). A plain effect keeps the standard modulation (`Modulation.h`).
 
 | File | What it does |
 |---|---|
@@ -430,6 +434,29 @@ The rules, all from Gareth playing it:
 A pushed target stops at the end of its `Travel`; it doesn't turn back, as the standard modulation does.
 
 Sine of Our Times still has its own copy, from before this one.
+
+## The small knobs
+
+Moving a dial with no column or row used up, from Times of Our Sines. The standard for any panel with more than one mover.
+`sketch/matrix-mixer.html` has one on all 27 of its dials.
+
+| File | What it does |
+|---|---|
+| `sound/PatchGrid.h` | `Settings::direct`, one to a target: how far, -1 to 1, and which source. `MatrixMixer.h` has it too. At 0 the sound is exactly what it was |
+| `vintage/small-knobs.js`, `small-knobs.css` | `Vintage.smallKnobs.controls (spec)` its controls, `<id>_amt` and `<id>_by`; `Vintage.smallKnobs (c, spec)` the small knobs and the Outs that are pressed |
+
+The rules, from Gareth playing it:
+- Press an Out, then turn. The Out is the lamp in the box's name (`Lab.signals`) and its word, so it takes no room. Press it again, or Escape, to stop.
+- Every mover has a colour of its own, worn by its Out and by the ring of every small knob it moves, which glows as it moves. The colours are
+  `Vintage.smallKnobs.colours`. None is near green, amber or orange.
+- While an Out is pressed, green is where it goes, through the grid as well, and amber is where it could.
+- Turned to the middle, it lets go of its mover. Turned right through the middle in one go, it keeps it.
+- Turned with no Out pressed, it goes back and says to press one.
+- A click on one that is set shows what moves it and where else that goes. With another Out pressed, turning gives it to that one.
+- A dial that can't be moved just now (a rate that is in time) shows a dotted ring and says why (`held`).
+- Its lit ring stays clear of the dial's own. `beside` puts it there, and gives the room it takes.
+- The grid's Reset lets go of all of them (`also`). In a plugin, give the capsule's Reset the same list.
+- With Coupling, they go as far as it is set. A mover can move another: each is moved by where the others were a moment before, and all stop at -1 and 1.
 
 ## The matrix mixer
 
