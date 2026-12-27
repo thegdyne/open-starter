@@ -1,7 +1,7 @@
-==> sine-of-our-times 5ed1e7f, 26 Dec 16:07
+==> sine-of-our-times 5ed1e7f, 27 Dec 20:01
 HEAD is now at 5ed1e7f Sine of Our Times 0.2.0: smoother on Linux [package]
 ==> Building the test host
-HEAD is now at dcc5c59 Library: Tape Echo and Crush, from Noise Engine [skip ci]
+HEAD is now at 69da81f auto-test.sh: an installed plugin keeps its own play tests' exceptions; the random number test passes over folders [skip ci]
 -- Configuring juceaide
 -- Building juceaide
 -- Exporting juceaide
@@ -41,12 +41,12 @@ HEAD is now at 5ed1e7f Sine of Our Times 0.2.0: smoother on Linux [package]
 [0/2] Re-checking globbed directories...
 ninja: no work to do.
 ==> Unit tests
-Randomness seeded to: 3986600772
+Randomness seeded to: 3013149092
 ===============================================================================
 All tests passed (203869 assertions in 182 test cases)
 
 Filters: [.write-controls-doc] [.write-controls-doc]
-Randomness seeded to: 3810976555
+Randomness seeded to: 2662531616
 ===============================================================================
 All tests passed (2 assertions in 1 test case)
 
@@ -74,7 +74,7 @@ All tests passed (2 assertions in 1 test case)
 -- Setting "Always split block" to OFF
 -- Setting "Use JUCE parameter ranges" to OFF
 -- Copy After Build
--- Configuring done (1.6s)
+-- Configuring done (1.7s)
 -- Generating done (0.2s)
 -- Build files have been written to: ~/src/sine-of-our-times-auto/Builds/local
 [0/2] Re-checking globbed directories...
@@ -91,8 +91,8 @@ ninja: no work to do.
 ==> Building the test host
 [0/2] Re-checking globbed directories...
 ninja: no work to do.
-==> Playing Sine of Our Times, installed 24 Dec 20:31, 1 script(s) of its own
-Sine of Our Times 0.2.0, AudioUnit, 26 Dec 2026 4:08:22pm
+==> Playing Sine of Our Times, installed 27 Dec 10:11, 1 script(s) of its own
+Sine of Our Times 0.2.0, AudioUnit, 27 Dec 2026 8:01:50pm
       Every plugin: opens, and drums come through
 PASS  Every plugin: opens, and drums come through
       Every plugin: any sample rate and block size
@@ -141,7 +141,7 @@ PASS  What the grid is patched to comes back with the project
 -- Setting "Use JUCE parameter ranges" to OFF
 -- Copy After Build
 -- INTEL IPP FOUND at ~/src/sine-of-our-times-auto/Builds/package/_deps/ipp_include-src
--- Configuring done (1.8s)
+-- Configuring done (1.9s)
 -- Generating done (0.2s)
 -- Build files have been written to: ~/src/sine-of-our-times-auto/Builds/package
 [0/2] Re-checking globbed directories...
@@ -153,5 +153,5 @@ ninja: no work to do.
 Builds/package/zip/AU/Sine of Our Times.component: replacing existing signature
 Builds/package/zip/VST3/Sine of Our Times.vst3: replacing existing signature
 Builds/package/zip/Standalone/Sine of Our Times.app: replacing existing signature
-PACKAGED: ~/Desktop/Sine of Our Times-0.2.0-macOS.zip, 241M, 8d2a4e82336766cbb3951f7de383d79e15d16beec9a3e389d2173af0fd99525c
+PACKAGED: ~/Desktop/Sine of Our Times-0.2.0-macOS.zip, 240M, 389185d94ecb421bd5ad6bcf5cc85731ab273f999d51d0cc3ac48a02a013538f
 ==> ALL PASSED: 5ed1e7f Sine of Our Times 0.2.0: smoother on Linux [package]
