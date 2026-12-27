@@ -75,14 +75,19 @@ private:
                 push (i, 1.3 * knocks * (2.0 * random.next() - 1.0));
             speed[i] = (speed[i] + force[i] / heavy (i) * dt) * dies;
             at[i] += speed[i] * dt;
-            if (std::abs (at[i]) > 1.0)   // it bounces off its ends
-            {
-                at[i] = std::copysign (2.0 - std::min (2.0, std::abs (at[i])), at[i]);
-                speed[i] *= -0.6;
-            }
+            bounce (at[i], speed[i]);
         }
         hubSpeed = (hubSpeed + onHub / 5.0 * dt) * dies;
         hub += hubSpeed * dt;
+        bounce (hub, hubSpeed);
+    }
+    // Off the ends, at -1 and 1.
+    static void bounce (double& where, double& moving) noexcept
+    {
+        if (std::abs (where) <= 1.0)
+            return;
+        where = std::copysign (2.0 - std::min (2.0, std::abs (where)), where);
+        moving *= -0.6;
     }
     // The same knock swings a light one and a heavy one as far.
     void push (std::size_t i, double much) noexcept { speed[i] += much / std::sqrt (heavy (i)); }
