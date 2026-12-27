@@ -49,9 +49,11 @@ EXPORT ("knob") void knob (int k, int which, double value)
 EXPORT ("play") void play (int k, int isOn, int moves)
 {
     on[k] = isOn;
-    moving[k] = moves != 0;
+    if (isOn != 0)
+        moving[k] = moves != 0;   // left alone as it stops, or the noise itself is heard on the way out
 }
-EXPORT ("whine") double whine (double clock) { return Chip::whineHz (clock); }
+// What a slider stands for, from the library itself.
+EXPORT ("means") double means (int k, double value) { return k == 1 ? Crackle::perSecond (value) : k == 3 ? Chip::whineHz (value) : Velvet::perSecond (value); }
 EXPORT ("prepare") void prepare (double newRate, unsigned seed)
 {
     rate = newRate;

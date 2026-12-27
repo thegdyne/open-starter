@@ -19,7 +19,8 @@
 // sizes vary greatly, a bad record has about 2,000 a second of which only the biggest are heard singly, and a deep scratch is a
 // jolt with a low tail over 50 ms long that falls in pitch. How they gather into flurries, and how sizes are shared out, is by ear.
 //
-// Mono. A NoiseSource (NoiseSource.h): moves() jumps up with each pop, as far as the pop is big, and falls back.
+// Mono. A NoiseSource (NoiseSource.h): moves() jumps up with each pop, as far as the pop is big, and falls back. In a
+// thick bed it goes by what stands out from the rest, so it never sticks at the top.
 namespace rumination
 {
 class Crackle
@@ -41,8 +42,9 @@ public:
         falls = std::exp (-tickSamples / (0.12 * rate));
         for (std::size_t k = 0; k < bodies.size(); ++k)
             bodies[k].prepare (rate, lengths[k]);
-        thumpSize = thumpHeard = movedBy = 0.0;
+        thumpSize = thumpHeard = movedBy = usual = 0.0;
         thumpTurn = 0.0;
+        thumpHz = 80.0;
         thumpFades = std::exp (-1.0 / (0.075 * rate));
         thumpOn = glideOver (0.002, rate);
         ticks = 0;
@@ -54,8 +56,8 @@ public:
 
     void set (const Settings& s) noexcept
     {
-        density.to = std::clamp (s.density, 0.0, 1.0);
-        size.to = std::clamp (s.size, 0.0, 1.0);
+        aim (density, s.density, 0.0, 1.0);
+        aim (size, s.size, 0.0, 1.0);
     }
 
     float tick() noexcept
@@ -64,13 +66,13 @@ public:
             control();
         ticks = (ticks + 1) % tickSamples;
 
-        const auto sample = 1.0 / rate;
-        while (until < sample)
+        // It waits in pops, not seconds, so a new Density is heard at once.
+        while (until < step)
         {
-            pop (std::clamp (until * rate, 0.0, 1.0));
+            pop (std::clamp (until / step, 0.0, 1.0));
             until += gap();
         }
-        until -= sample;
+        until -= step;
 
         auto x = 0.0;
         for (auto& body : bodies)
@@ -90,7 +92,7 @@ public:
     }
 
     // 0 to 1.
-    double moves() const noexcept { return movedBy; }
+    double moves() const noexcept { return std::clamp (movedBy - usual, 0.0, 1.0); }
 
 private:
     // A pop of one length: a click, ringing for less than a turn.
@@ -121,12 +123,13 @@ private:
         }
     };
 
+    // To the next pop, where 1 is the average.
     double gap() noexcept
     {
         // Two in five follow close on the last. The rest wait longer, so there are as many in all.
         constexpr auto close = 0.4;
-        const auto average = 1.0 / perSecond (density.now), near = std::min (0.25 * average, 0.018);
-        return random.chance (close) ? random.wait (near) : random.wait ((average - close * near) / (1.0 - close));
+        const auto near = std::min (0.25, 0.018 * perSecond (density.now));
+        return random.chance (close) ? random.wait (near) : random.wait ((1.0 - close * near) / (1.0 - close));
     }
 
     void pop (double part) noexcept
@@ -142,11 +145,13 @@ private:
         bodies[shorter + 1].clicks.add (part, way * longer);
         movedBy = std::max (movedBy, std::min (1.0, 1.6 * loud));
 
+        // Drawn for every pop, thump or not, so that what has gone before never changes what is drawn next.
+        const auto hz = random.between (70.0, 110.0);
         const auto deep = std::max (0.0, 2.0 * size.now - 1.0);
         if (deep > 0.0 && big > 2.6 && thumpSize < 0.1)
         {
             thumpSize = std::min (0.6, 0.9 * deep * loud);
-            thumpHz = random.between (70.0, 110.0);
+            thumpHz = hz;
             thumpTurn = 0.0;
         }
     }
@@ -156,6 +161,8 @@ private:
         density.tick (ease);
         size.tick (ease);
         movedBy *= falls;
+        usual += (movedBy - usual) * glideOver (0.5, rate / tickSamples);
+        step = perSecond (density.now) / rate;
         thumpDrops = glideOver (0.06, rate);
         // The ceiling: past about 600 a second, a bed grows more slowly, then not at all.
         level = 1.0 / std::sqrt (1.0 + perSecond (density.now) / 600.0);
@@ -166,7 +173,7 @@ private:
     Random random;
     std::array<Body, 5> bodies;
     Glide density { 0.45, 0.45 }, size { 0.4, 0.4 };
-    double rate = 48000.0, ease = 1.0, falls = 0.0, until = 0.0, level = 1.0, movedBy = 0.0;
+    double rate = 48000.0, ease = 1.0, falls = 0.0, until = 0.0, step = 0.01, level = 1.0, movedBy = 0.0, usual = 0.0;
     double thumpSize = 0.0, thumpHeard = 0.0, thumpHz = 80.0, thumpTurn = 0.0, thumpFades = 0.0, thumpDrops = 0.0, thumpOn = 1.0;
     int ticks = 0;
 };

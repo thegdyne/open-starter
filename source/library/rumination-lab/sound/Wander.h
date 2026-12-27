@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Glide.h"
 #include "Random.h"
 #include <algorithm>
 #include <array>
@@ -14,14 +15,14 @@
 //   Shake   quick flicker on top, 5 to 30 times a second. 0 is none
 //
 // It goes about 0.4 either way most of the time and never passes 1. How far that moves something is for what it moves.
-// Drift in real oscillators is fast and slow at once, each slower part as strong as the quicker ones (1/f). It is made that
-// way: a few random walks, each three times quicker than the last. The balance between them is by ear, not measured.
+// Drift in real oscillators is fast and slow at once, and the slow part goes further. So this is a few random walks, each three
+// times quicker than the last and not as wide. The balance between them is by ear, not measured.
 //
+//   wander.set ({ speed, shake });                 // first, as start puts it already drifting at that speed
 //   wander.start (random.stream ("drift"));
-//   wander.set ({ speed, shake });
 //   every tick:  wander.advance (seconds);     // then wander.now(). In a grid: Signal { wander.now() }
 //
-// The same seed drifts the same way at any sample rate, buffer size or length of tick.
+// The same seed drifts the same way at any sample rate, buffer size or length of tick up to a second.
 namespace rumination
 {
 class Wander
@@ -45,7 +46,7 @@ public:
 
     void set (const Settings& s) noexcept
     {
-        const Settings to { std::clamp (s.speed, 0.0, 1.0), std::clamp (s.shake, 0.0, 1.0) };
+        const Settings to { isSane (s.speed) ? std::clamp (s.speed, 0.0, 1.0) : settings.speed, isSane (s.shake) ? std::clamp (s.shake, 0.0, 1.0) : settings.shake };
         if (std::abs (to.speed - settings.speed) + std::abs (to.shake - settings.shake) < 1.0e-9)
             return;
         settings = to;

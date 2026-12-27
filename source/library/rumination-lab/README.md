@@ -140,8 +140,9 @@ run the controls that often, counted from the start.
 - Each part gets a stream by name: `random.stream ("hiss").stream ("left")`. It depends on the seed and the names alone, so
   adding a part or drawing more in one never changes another. Two with the same name are the same: give each its own.
 - For noise, load a noise source. For slow movement that never repeats, `Wander`. For an event now and then, `Random::wait`.
-- A new noise source meets `NoiseSource`, is equally loud across its settings (about -22 LUFS), and sounds the same at 44.1, 48
-  and 96 kHz. `tests/NoiseSources.cpp` holds all of it, and fails a new file that makes random numbers its own way.
+- A new noise source meets `NoiseSource`, is about as loud across its settings (-22 LUFS), and sounds the same at 44.1, 48 and
+  96 kHz. Crackle and sparse Velvet are the exception: there a click keeps its size, so fewer are quieter.
+- `tests/NoiseSources.cpp` holds what each setting does, and fails a new file with one of the usual ways to make random numbers.
 - The older effects keep their own random lines, and the instrument parts keep `Chance`: their sounds were settled with them.
 - `sketch/noise-sources.html` is all of them to play, made by `sketch/build-noise.sh`.
 

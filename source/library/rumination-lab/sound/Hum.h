@@ -17,7 +17,7 @@
 // Buzz comes twice for each turn of the mains, as a rectifier lets a short gulp of current through at the top of each half: so
 // its overtones are 100, 200, 300 Hz and up. The two halves are never quite alike, which puts a little of 50, 150 and 250 back.
 // The mains itself drifts as Britain's does: 0.04 to 0.075 Hz (a month's standard deviation, 2014 to 2018, Homan and others). That is
-// under 3 cents, too little to hear. What is heard to be alive is the edge and the balance of the halves shifting, by ear.
+// about 2 cents and rarely past 4, too little to hear. What is heard to be alive is the edge and the balance of the halves shifting, by ear.
 //
 // Mono: hum is the same everywhere. A NoiseSource (NoiseSource.h): moves() is its slow sway, not the 50 Hz.
 namespace rumination
@@ -35,10 +35,10 @@ public:
     {
         rate = newRate;
         random = newRandom;
-        drift.start (random.stream ("mains"));
         drift.set ({ 0.1, 0.0 });
-        sway.start (random.stream ("sway"));
+        drift.start (random.stream ("mains"));
         sway.set ({ 0.62, 0.35 });
+        sway.start (random.stream ("sway"));
         ease = glideOver (0.02, rate / tickSamples);
         centre = filterAt (10.0, rate);
         turn = middle = 0.0;
@@ -52,8 +52,8 @@ public:
 
     void set (const Settings& s) noexcept
     {
-        mains.to = std::clamp (s.mains, 40.0, 70.0);
-        buzz.to = std::clamp (s.buzz, 0.0, 1.0);
+        aim (mains, s.mains, 40.0, 70.0);
+        aim (buzz, s.buzz, 0.0, 1.0);
     }
 
     float tick() noexcept

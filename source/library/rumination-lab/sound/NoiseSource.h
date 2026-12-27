@@ -13,10 +13,11 @@
 //
 // So one can be a sound, a movement or both in a MatrixMixer or a PatchGrid:
 //
-//   as a sound:      mixer.arrives (hiss, { left.tick(), right.tick() });
+//   as a sound:      mixer.arrives (hiss, { left.tick(), right.tick() });     // one of the mixer's sounds, its lateness Mixer::ownTime
 //   as a movement:   signals[pops] = { crackle.moves() };       // in PatchGrid, or a MatrixMixer source after soundCount
 //
 // Use moves() for movement. A MatrixMixer reads a sound as a movement by how loud it is, and a steady hiss is always as loud.
+// In a MatrixMixer each sound has a way in at the same place. A noise has no use for one: leave it off the page.
 // Wander.h is movement only, so it isn't one of these.
 namespace rumination
 {

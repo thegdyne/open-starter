@@ -18,7 +18,8 @@
 //   wander.start (random.stream ("drift"));
 //
 //   - The same seed gives the same numbers on every machine. What is worked out from them can differ in its last digits.
-//   - Two streams never sound alike, however close their seeds or names are.
+//   - Streams have nothing to do with each other, however close their seeds or names are. For two names to clash is a chance
+//     of 1 in 4 billion.
 //   - A stream comes from the seed and the names on the way to it, not from what has been drawn. So adding a part, or drawing
 //     more in one, never changes another: a sound that is settled stays settled.
 //   - Two with the same name are the same stream. Give each its own.
@@ -46,7 +47,8 @@ public:
     }
     Random stream (std::size_t number) const noexcept
     {
-        return Random (root, mixed (path + 2u * golden) ^ mixed (static_cast<std::uint32_t> (number) * golden + 3u));
+        const auto high = static_cast<std::uint32_t> (static_cast<std::uint64_t> (number) >> 32);
+        return Random (root, mixed (path + 2u * golden) ^ mixed (static_cast<std::uint32_t> (number) * golden + 3u) ^ (high == 0 ? 0u : mixed (high + 5u)));
     }
 
     // Back to its beginning.
@@ -72,7 +74,7 @@ public:
     double between (double low, double high) noexcept { return low + (high - low) * next(); }
     // -1 to 1, evenly. As sound it is flat white noise, 4.8 dB under its peaks.
     double swing() noexcept { return 2.0 * next() - 1.0; }
-    // Most near 0 and a few far out, as in nature: a bell curve, 1 on average (RMS). Never past 6.7.
+    // Most near 0 and a few far out, as in nature: a bell curve, 1 on average (RMS). Never past 10.
     double bell() noexcept
     {
         if (spared)
@@ -95,13 +97,13 @@ public:
 
     // True this much of the time: never at 0, always at 1.
     bool chance (double part) noexcept { return next() < part; }
-    // One of so many, 0 up to count - 1.
+    // One of so many, 0 up to count - 1, for a count of up to 4 billion.
     std::size_t pick (std::size_t count) noexcept
     {
         return static_cast<std::size_t> ((static_cast<std::uint64_t> (bits()) * std::max<std::uint64_t> (1, count)) >> 32);
     }
     // How long until the next, when they come by chance this long apart on average: pops, faults, drops of rain.
-    double wait (double average) noexcept { return -average * std::log (1.0 - next()); }
+    double wait (double average) noexcept { return -std::max (0.0, average) * std::log (1.0 - next()); }
     // Mostly about middle, now and then many times it. spread: 0 is always middle, 1 is wild. Sizes of pops, lengths, gaps.
     double around (double middle, double spread) noexcept { return middle * std::exp (spread * bell()); }
 

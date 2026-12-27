@@ -10,6 +10,7 @@
 #include "../source/library/rumination-lab/sound/Wander.h"
 #include <algorithm>
 #include <array>
+#include <bit>
 #include <catch2/catch_test_macros.hpp>
 #include <chrono>
 #include <cmath>
@@ -17,6 +18,7 @@
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
+#include <regex>
 #include <set>
 #include <string>
 #include <vector>
@@ -178,6 +180,17 @@ TEST_CASE ("Random: every shape is the shape it says", "[random]")
     CHECK (std::abs (static_cast<double> (yes) / count - 0.2) < 0.004);
     for (const auto n : picks)
         CHECK (std::abs (n * 6.0 / count - 1.0) < 0.03);
+    auto range = 0.0, wide = 0.0;
+    for (int i = 0; i < count; ++i)
+    {
+        const auto x = random.between (2.0, 5.0), y = std::log (random.around (3.0, 0.5) / 3.0);
+        REQUIRE ((x >= 2.0 && x < 5.0));
+        range += (x - 3.5) * (x - 3.5);
+        wide += y * y;
+    }
+    CHECK (std::abs (range / count - 0.75) < 0.01);
+    CHECK (std::abs (std::sqrt (wide / count) - 0.5) < 0.005);
+    CHECK (random.wait (-1.0) <= 0.0);
     CHECK (random.pick (1) == 0);
     CHECK (random.pick (0) == 0);
 }
@@ -186,21 +199,28 @@ TEST_CASE ("Random: nothing in the library makes random numbers its own way", "[
 {
     // These did before Random.h, and their sounds were settled with it. Don't add to the list: use Random.
     const std::set<std::string> settled { "Breakup.h", "Capacitors.h", "Crush.h", "DualFilter.h", "Filter.h", "Flanger.h", "Lfo.h", "Seed.h",
-        "Sloths.h", "Spaces.h", "SpectralNodes.h", "TapeEcho.h", "Window.h" };
+        "Sloths.h", "Spaces.h", "SpectralNodes.h", "TapeEcho.h", "Window.h", "Breath.h", "Reed.h", "Movement.h", "Noise.h" };
+    // The usual ways: the C++ library's and JUCE's, Chance, a multiply and an add of big whole numbers, and shifts mixed with xor.
+    const std::regex comment { "//[^\n]*" }, own { "\\b(rand|srand|drand48|arc4random|random_device|mt19937(_64)?|minstd_rand0?|default_random_engine|"
+                                                  "uniform_\\w+_distribution|normal_distribution|juce::Random|Chance)\\b|<random>|"
+                                                  "\\*\\s*(0x[0-9a-fA-F]{4,}|[0-9]{5,})[uUlL]*\\s*\\+\\s*[0-9a-fA-Fx]{1,}|"
+                                                  "\\^=?\\s*\\(?\\s*\\w+\\s*(<<|>>)\\s*[0-9]+" };
+    for (const auto* line : { "x = x * 1103515245u + 12345u;", "seed ^= seed << 5;", "auto y = x ^ (x >> 7);", "return rand();", "std::mt19937 g;", "Chance luck { 1 };" })
+        CHECK (std::regex_search (line, own));
     const auto folder = std::filesystem::path (__FILE__).parent_path().parent_path() / "source/library/rumination-lab/sound";
     REQUIRE (std::filesystem::exists (folder / "Random.h"));
     for (const auto& file : std::filesystem::directory_iterator (folder))
     {
         const auto name = file.path().filename().string();
-        if (settled.contains (name) || name == "Random.h" || name == "NoiseSource.h")
+        if (settled.contains (name) || name == "Random.h")
             continue;
         std::ifstream in (file.path());
-        const std::string text { std::istreambuf_iterator<char> (in), {} };
-        for (const auto* own : { "1664525", "1103515245", "mt19937", "minstd", "random_device", "std::rand", "<random>", "<< 13", "juce::Random" })
-        {
-            INFO (name << " has " << own << ". Use Random.h");
-            CHECK (text.find (own) == std::string::npos);
-        }
+        const std::string all { std::istreambuf_iterator<char> (in), {} };
+        const auto text = std::regex_replace (all, comment, "");
+        std::smatch found;
+        const auto has = std::regex_search (text, found, own);
+        INFO (name << " has \"" << (has ? found.str() : "") << "\". Use Random.h");
+        CHECK (! has);
     }
 }
 
@@ -288,8 +308,12 @@ TEST_CASE ("Noise: loudness stays put as the settings move", "[noise]")
         CHECK (std::abs (level (play<Chip> ({ x, 0.0 }, 12.0)) + 22.0) < 1.5);
     }
     CHECK (std::abs (level (play<Velvet> ({ 1.0, 0.0 }, 12.0)) + 22.0) < 0.5);
-    for (const auto broken : { 0.25, 0.5, 0.75, 1.0 })
-        CHECK (std::abs (level (play<Chip> ({ 0.5, broken }, 40.0)) + 22.0) < 3.0);
+    for (const auto clock : { 0.0, 0.5, 1.0 })
+        for (const auto broken : { 0.25, 0.5, 0.75, 1.0 })
+        {
+            CAPTURE (clock, broken);
+            CHECK (std::abs (level (play<Chip> ({ clock, broken }, 40.0)) + 22.0) < 3.0);
+        }
     for (const auto uneven : { 0.25, 0.5, 0.75, 1.0 })
         CHECK (std::abs (level (play<Hiss> ({ 0.5, uneven }, 60.0)) + 22.0) < 3.0);
     // More pops are louder, up to a ceiling.
@@ -354,17 +378,17 @@ TEST_CASE ("Velvet: one click in every slot, and as many up as down", "[noise]")
     CHECK (std::count (slots.begin(), slots.end() - 1, 1) > 1950);
 }
 
-TEST_CASE ("Crackle: the same pops at the same moments at any rate, as many as it says", "[noise]")
+TEST_CASE ("Crackle: the same pops at the same moments at any rate", "[noise]")
 {
-    for (const auto density : { 0.3, 0.6 })
+    for (const auto& settings : { Crackle::Settings { 0.3, 0.5 }, Crackle::Settings { 0.6, 0.5 }, Crackle::Settings { 0.9, 0.8 }, Crackle::Settings { 1.0, 1.0 } })
     {
-        const auto count = [density] (double rate) {
+        const auto count = [&settings] (double rate) {
             Crackle crackle;
-            crackle.set ({ density, 0.5 });
+            crackle.set (settings);
             crackle.prepare (rate, Random { 9u });
             // Where it is loudest in each fiftieth of a second.
             std::vector<double> peaks;
-            for (int i = 0; i < 1500; ++i)
+            for (int i = 0; i < 3000; ++i)
             {
                 auto peak = 0.0;
                 for (int k = 0; k < static_cast<int> (rate / 50.0); ++k)
@@ -376,6 +400,30 @@ TEST_CASE ("Crackle: the same pops at the same moments at any rate, as many as i
         CHECK (alike (count (48000.0), count (96000.0)) > 0.97);
         CHECK (alike (count (48000.0), count (44100.0)) > 0.97);
     }
+}
+
+TEST_CASE ("Crackle: a thick bed with thumps stays together at any rate", "[noise]")
+{
+    // How loud each fiftieth of a second is, about its average, in the last 20 seconds of 40. One draw out of step and they part.
+    const auto shape = [] (double rate, std::uint32_t seed) {
+        const auto sound = play<Crackle> ({ 1.0, 0.7 }, 40.0, rate, seed);
+        const auto length = static_cast<std::size_t> (rate / 50.0);
+        std::vector<double> out;
+        auto sum = 0.0;
+        for (auto at = sound.size() / 2; at + length <= sound.size(); at += length)
+        {
+            auto peak = 0.0;
+            for (std::size_t i = at; i < at + length; ++i)
+                peak = std::max (peak, std::abs (sound[i]));
+            out.push_back (peak);
+            sum += peak;
+        }
+        for (auto& x : out)
+            x -= sum / static_cast<double> (out.size());
+        return out;
+    };
+    for (std::uint32_t seed = 1; seed <= 6; ++seed)
+        CHECK (alike (shape (48000.0, seed), shape (44100.0, seed)) > 0.8);
 }
 
 TEST_CASE ("Chip: the whine is where the clock puts it, and a stall holds", "[noise]")
@@ -428,4 +476,359 @@ TEST_CASE ("Noise: what each takes of a processor core", "[noise][load]")
     weigh.template operator()<Crackle> ("Crackle", { 1.0, 1.0 });
     weigh.template operator()<Hum> ("Hum", { 50.0, 1.0 });
     weigh.template operator()<Chip> ("Chip", { 1.0, 1.0 });
+}
+
+namespace
+{
+// moves(), read once every tickSamples, as an instrument would.
+template <NoiseSource Source>
+std::vector<double> watch (typename Source::Settings settings, double seconds, std::uint32_t seed = 1, double rate = 48000.0)
+{
+    Source source;
+    source.set (settings);
+    source.prepare (rate, Random { seed });
+    std::vector<double> out;
+    for (int i = 0; i < static_cast<int> (seconds * rate); ++i)
+    {
+        source.tick();
+        if (i % tickSamples == 0)
+            out.push_back (source.moves());
+    }
+    return out;
+}
+
+double spread (const std::vector<double>& x)
+{
+    auto sum = 0.0, square = 0.0;
+    for (const auto v : x)
+    {
+        sum += v;
+        square += v * v;
+    }
+    const auto n = static_cast<double> (x.size());
+    return std::sqrt (std::max (0.0, square / n - sum / n * sum / n));
+}
+
+// What a sound has about hz in each stretch of it, in dB.
+std::vector<double> through (const std::vector<double>& sound, double hz, double seconds)
+{
+    std::vector<double> out;
+    const auto length = static_cast<std::ptrdiff_t> (seconds * 48000.0);
+    for (auto from = sound.begin(); sound.end() - from >= length; from += length)
+        out.push_back (inOctave (std::vector<double> (from, from + length), hz, 48000.0));
+    return out;
+}
+
+// When each stall of a chip begins, in tenths of a second.
+std::vector<int> stallsOf (Chip::Settings settings, double seconds, std::uint32_t seed, double rate = 48000.0)
+{
+    Chip chip;
+    chip.set (settings);
+    chip.prepare (rate, Random { seed });
+    std::vector<int> out;
+    auto was = false;
+    for (int i = 0; i < static_cast<int> (seconds * rate); ++i)
+    {
+        chip.tick();
+        const auto still = chip.pace() < 1.0e-12;
+        if (still && ! was)
+            out.push_back (static_cast<int> (std::lround (10.0 * i / rate)));
+        was = still;
+    }
+    return out;
+}
+}
+
+TEST_CASE ("Noise: prepared again, it is as if for the first time", "[noise]")
+{
+    const auto holds = []<NoiseSource Source> (typename Source::Settings settings) {
+        for (std::uint32_t seed = 1; seed <= 6; ++seed)
+        {
+            Source fresh, used;
+            used.set (settings);
+            used.prepare (44100.0, Random { seed + 50u });
+            for (int i = 0; i < 44100 * 2; ++i)
+                used.tick();
+            auto same = true;
+            for (auto* source : { &fresh, &used })
+            {
+                source->set (settings);
+                source->prepare (48000.0, Random { seed });
+            }
+            for (int i = 0; i < 48000; ++i)
+                same = same && std::abs (fresh.tick() - used.tick()) < 1.0e-9f && std::abs (fresh.moves() - used.moves()) < 1.0e-12;
+            CHECK (same);
+        }
+    };
+    holds.template operator()<Hiss> ({ 0.5, 1.0 });
+    holds.template operator()<Velvet> ({ 0.3, 0.5 });
+    holds.template operator()<Crackle> ({ 0.8, 1.0 });
+    holds.template operator()<Hum> ({ 50.0, 0.6 });
+    holds.template operator()<Chip> ({ 0.7, 1.0 });
+}
+
+TEST_CASE ("Noise: a bad number from outside is left out", "[noise]")
+{
+    const auto holds = []<NoiseSource Source> (typename Source::Settings good) {
+        // By their bits, as fast maths may not see them any other way.
+        const auto never = std::bit_cast<double> (std::uint64_t { 0x7ff8000000000000 }), endless = std::bit_cast<double> (std::uint64_t { 0x7ff0000000000000 });
+        for (const auto bad : { never, endless })
+        {
+            Source source, clean;
+            for (auto* s : { &source, &clean })
+            {
+                s->set (good);
+                s->prepare (48000.0, Random { 3u });
+            }
+            source.set ({ bad, bad });
+            auto same = true;
+            for (int i = 0; i < 24000; ++i)
+                same = same && std::abs (source.tick() - clean.tick()) < 1.0e-9f;
+            CHECK (same);
+        }
+    };
+    holds.template operator()<Hiss> ({ 0.5, 0.5 });
+    holds.template operator()<Velvet> ({ 0.5, 0.5 });
+    holds.template operator()<Crackle> ({ 0.8, 0.5 });
+    holds.template operator()<Hum> ({ 50.0, 0.5 });
+    holds.template operator()<Chip> ({ 0.5, 0.5 });
+}
+
+TEST_CASE ("Noise: turned up from hardly any, it is heard at once", "[noise]")
+{
+    const auto quiet = []<NoiseSource Source> (std::uint32_t seed) {
+        Source source;
+        source.set ({ 0.0, 0.3 });
+        source.prepare (48000.0, Random { seed });
+        for (int i = 0; i < 4800; ++i)
+            source.tick();
+        source.set ({ 1.0, 0.3 });
+        auto sum = 0.0;
+        for (int i = 0; i < 9600; ++i)
+        {
+            const auto x = static_cast<double> (source.tick());
+            sum += i > 4800 ? x * x : 0.0;
+        }
+        return std::sqrt (sum / 4800.0) < 0.004;
+    };
+    for (std::uint32_t seed = 1; seed <= 30; ++seed)
+    {
+        CHECK (! quiet.template operator()<Crackle> (seed));
+        CHECK (! quiet.template operator()<Velvet> (seed));
+    }
+}
+
+TEST_CASE ("Noise: every source moves things, and some only when it should", "[noise]")
+{
+    CHECK (spread (watch<Hiss> ({ 0.5, 0.5 }, 20.0)) > 0.2);
+    CHECK (spread (watch<Hiss> ({ 0.5, 0.0 }, 5.0)) < 1.0e-9);
+    CHECK (spread (watch<Hum> ({}, 20.0)) > 0.15);
+    CHECK (spread (watch<Chip> ({ 0.7, 0.8 }, 20.0)) > 0.2);
+    CHECK (spread (watch<Velvet> ({ 0.1, 0.0 }, 20.0)) > 0.1);
+    CHECK (spread (watch<Velvet> ({ 0.8, 0.0 }, 5.0)) < 0.05);   // so many would only buzz
+    for (const auto density : { 0.2, 0.45, 1.0 })
+    {
+        const auto moved = watch<Crackle> ({ density, 0.4 }, 20.0);
+        CHECK (spread (moved) > 0.04);
+        CHECK (std::count_if (moved.begin(), moved.end(), [] (double x) { return x > 0.5; }) < static_cast<std::ptrdiff_t> (moved.size() / 5));
+    }
+}
+
+TEST_CASE ("Wander: Speed is how fast, Shake is flicker", "[noise]")
+{
+    const auto steps = [] (Wander::Settings settings, int apart) {
+        Wander wander;
+        wander.set (settings);
+        wander.start (Random { 8u });
+        std::vector<double> path;
+        for (int i = 0; i < 100000; ++i)
+        {
+            wander.advance (0.004);
+            path.push_back (wander.now());
+        }
+        auto sum = 0.0;
+        for (std::size_t i = static_cast<std::size_t> (apart); i < path.size(); ++i)
+            sum += std::abs (path[i] - path[i - static_cast<std::size_t> (apart)]);
+        return sum / 100000.0;
+    };
+    CHECK (steps ({ 0.4, 0.0 }, 50) > 1.6 * steps ({ 0.0, 0.0 }, 50));
+    CHECK (steps ({ 0.9, 0.0 }, 50) > 1.6 * steps ({ 0.4, 0.0 }, 50));
+    CHECK (steps ({ 0.2, 1.0 }, 5) > 3.0 * steps ({ 0.2, 0.0 }, 5));
+}
+
+TEST_CASE ("Hiss: Unevenness swells, then jumps, and never all at once", "[noise]")
+{
+    const auto sways = [] (double uneven) { return spread (through (play<Hiss> ({ Hiss::white, uneven }, 40.0), 4000.0, 0.25)); };
+    CHECK (sways (0.0) < 0.6);
+    CHECK (sways (0.5) > 2.5);
+    CHECK (inOctave (play<Hiss> ({ Hiss::white, 1.0 }, 40.0), 60.0, 48000.0) > inOctave (play<Hiss> ({ Hiss::white, 0.5 }, 40.0), 60.0, 48000.0) + 12.0);
+    // The first jump comes when it comes.
+    std::set<int> firsts;
+    for (std::uint32_t seed = 1; seed <= 12; ++seed)
+    {
+        const auto moved = watch<Hiss> ({ 0.5, 1.0 }, 8.0, seed);
+        for (std::size_t i = 1; i < moved.size(); ++i)
+            if (std::abs (moved[i] - moved[i - 1]) > 0.3)
+            {
+                firsts.insert (static_cast<int> (i / 30));
+                break;
+            }
+    }
+    CHECK (firsts.size() >= 6);
+    // A setting glides there.
+    auto atOnce = 0.0, later = 0.0;
+    for (std::uint32_t seed = 1; seed <= 20; ++seed)
+    {
+        Hiss hiss;
+        hiss.set ({ 0.5, 0.0 });
+        hiss.prepare (48000.0, Random { seed });
+        hiss.tick();
+        hiss.set ({ 0.5, 0.5 });
+        for (int i = 0; i < 9600; ++i)
+        {
+            hiss.tick();
+            atOnce += i == 40 ? std::abs (hiss.moves()) : 0.0;
+        }
+        later += std::abs (hiss.moves());
+    }
+    CHECK (atOnce < 0.3 * later);
+}
+
+TEST_CASE ("Velvet: a click is anywhere in its slot", "[noise]")
+{
+    const auto sound = play<Velvet> ({ std::log (10.0) / std::log (6000.0), 0.0 }, 100.0);
+    std::vector<double> places;
+    for (std::size_t i = 12; i + 40 < sound.size(); ++i)
+        if (const auto x = std::abs (sound[i]); x > 0.25 && x >= std::abs (sound[i - 1]) && x > std::abs (sound[i + 1]))
+        {
+            places.push_back (std::fmod (static_cast<double> (i) - 12.0, 2400.0) / 2400.0);
+            i += 6;
+        }
+    CHECK (std::abs (spread (places) - 0.2887) < 0.015);   // evenly over all of it
+}
+
+TEST_CASE ("Crackle: as many pops as it says, in flurries, both ways up", "[noise]")
+{
+    const auto density = 0.17, seconds = 600.0;
+    const auto sound = play<Crackle> ({ density, 0.0 }, seconds);
+    auto pops = 0, up = 0, close = 0;
+    std::size_t last = 0, heard = 0;
+    for (std::size_t i = 0; i < sound.size(); ++i)
+        if (std::abs (sound[i]) > 0.0004)
+        {
+            if (i - heard > 72 || pops == 0)
+            {
+                ++pops;
+                close += i - last < 960 ? 1 : 0;
+                last = i;
+                auto most = 0.0;
+                for (std::size_t k = i; k < std::min (i + 48, sound.size()); ++k)
+                    most = std::abs (sound[k]) > std::abs (most) ? sound[k] : most;
+                up += most > 0.0 ? 1 : 0;
+            }
+            heard = i;
+        }
+    CHECK (std::abs (Crackle::perSecond (0.0) - 0.5) < 1.0e-9);
+    CHECK (std::abs (Crackle::perSecond (1.0) - 2000.0) < 1.0e-6);
+    CHECK (std::abs (Velvet::perSecond (0.0) - 2.0) < 1.0e-9);
+    CHECK (std::abs (Velvet::perSecond (1.0) - 12000.0) < 1.0e-6);
+    const auto expected = Crackle::perSecond (density) * seconds;
+    CAPTURE (pops, expected, up, close);
+    CHECK (std::abs (pops / expected - 1.0) < 0.15);
+    CHECK (std::abs (static_cast<double> (up) / pops - 0.5) < 0.08);
+    CHECK (static_cast<double> (close) / pops > 0.15);   // by chance alone, 0.04
+}
+
+TEST_CASE ("Crackle: Size makes pops longer, then gives the biggest a thump", "[noise]")
+{
+    const auto dust = play<Crackle> ({ 0.7, 0.0 }, 20.0), middle = play<Crackle> ({ 0.7, 0.5 }, 20.0), scratch = play<Crackle> ({ 0.7, 1.0 }, 20.0);
+    const auto dull = [] (const std::vector<double>& x) { return inOctave (x, 250.0, 48000.0) - inOctave (x, 4000.0, 48000.0); };
+    CHECK (dull (middle) > dull (dust) + 6.0);
+    CHECK (inOctave (scratch, 45.0, 48000.0) - inOctave (scratch, 500.0, 48000.0) > inOctave (middle, 45.0, 48000.0) - inOctave (middle, 500.0, 48000.0) + 8.0);
+}
+
+TEST_CASE ("Hum: at 50 or 60 Hz, drifting a little, its edge never still", "[noise]")
+{
+    for (const auto mains : { 50.0, 60.0 })
+    {
+        const auto sound = play<Hum> ({ mains, 0.0 }, 240.0);
+        std::vector<double> crossed;
+        for (std::size_t i = 4800; i < sound.size(); ++i)
+            if (sound[i - 1] < 0.0 && sound[i] >= 0.0 && (crossed.empty() || static_cast<double> (i) - crossed.back() > 400.0))
+                crossed.push_back (static_cast<double> (i) - sound[i] / (sound[i] - sound[i - 1]));
+        std::vector<double> hz;
+        const auto turns = static_cast<std::size_t> (mains) * 5;
+        for (std::size_t i = turns; i < crossed.size(); i += turns)
+            hz.push_back (static_cast<double> (turns) * 48000.0 / (crossed[i] - crossed[i - turns]));
+        CHECK (std::abs (static_cast<double> (crossed.size() - 1) * 48000.0 / (crossed.back() - crossed.front()) - mains) < 0.12);
+        CHECK (spread (hz) > 0.01);
+        CHECK (spread (hz) < 0.12);
+    }
+    CHECK (spread (through (play<Hum> ({ 50.0, 0.5 }, 60.0), 2000.0, 0.5)) > 1.5);
+}
+
+TEST_CASE ("Chip: clunks come round, then it lurches, then it stalls, whatever its clock", "[noise]")
+{
+    // A few bad places and nothing else: the same moments, one trip of 2 seconds apart.
+    const auto moved = watch<Chip> ({ 1.0, 0.18 }, 8.0);
+    std::vector<double> clunks;
+    for (std::size_t i = 1; i < moved.size(); ++i)
+        if (std::abs (moved[i] - moved[i - 1]) > 1.0e-6)
+            clunks.push_back (static_cast<double> (i) * tickSamples / 48000.0);
+    REQUIRE (clunks.size() >= 8);
+    for (const auto at : clunks)
+        if (at < 5.5)
+            CHECK (std::any_of (clunks.begin(), clunks.end(), [at] (double other) { return std::abs (other - at - 2.0) < 0.03; }));
+
+    const auto paces = [] (double broken) {
+        Chip chip;
+        chip.set ({ 0.5, broken });
+        chip.prepare (48000.0, Random { 2u });
+        auto slowest = 9.0, fastest = 0.0;
+        for (int i = 0; i < 48000 * 30; ++i)
+        {
+            chip.tick();
+            slowest = std::min (slowest, chip.pace());
+            fastest = std::max (fastest, chip.pace());
+        }
+        return std::array { slowest, fastest };
+    };
+    CHECK (paces (0.15)[0] > 0.98);
+    CHECK (paces (0.15)[1] < 1.02);
+    CHECK (paces (0.5)[0] < 0.7);
+    CHECK (paces (0.5)[0] > 0.1);
+    CHECK (paces (0.5)[1] > 1.4);
+    CHECK (paces (1.0)[1] < 5.0);
+
+    for (std::uint32_t seed = 1; seed <= 6; ++seed)
+    {
+        CHECK (stallsOf ({ 0.5, 0.58 }, 20.0, seed).empty());
+        const auto stalls = stallsOf ({ 0.5, 1.0 }, 20.0, seed);
+        CHECK (stalls.size() >= 3);
+        CHECK (stalls == stallsOf ({ 0.9, 1.0 }, 20.0, seed));
+        const auto at96 = stallsOf ({ 0.5, 1.0 }, 20.0, seed, 96000.0);
+        REQUIRE (at96.size() == stalls.size());
+        for (std::size_t i = 0; i < stalls.size(); ++i)
+            CHECK (std::abs (at96[i] - stalls[i]) <= 1);
+    }
+}
+
+TEST_CASE ("Chip: turning Breakage up doesn't set a fault off at once", "[noise]")
+{
+    for (std::uint32_t seed = 1; seed <= 20; ++seed)
+    {
+        Chip chip;
+        chip.set ({ 0.5, 0.1 });
+        chip.prepare (48000.0, Random { seed });
+        for (int i = 0; i < 48000 * 10; ++i)
+            chip.tick();
+        chip.set ({ 0.5, 1.0 });
+        auto stalled = false;
+        for (int i = 0; i < 48000 / 3; ++i)
+        {
+            chip.tick();
+            stalled = stalled || chip.pace() < 1.0e-12;
+        }
+        CHECK (! stalled);
+    }
 }

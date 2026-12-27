@@ -16,7 +16,7 @@
 //   Unevenness   0 is steady, the textbook noise. Up to a half it swells and dulls slowly, like worn tape. Past a half come
 //                jumps too: a bad transistor's, which sits at one level, then steps to another ("popcorn noise")
 //
-// White, pink and brown are within half a dB of the textbook. What a jump is comes from measurements: steps between a few levels, nothing in them above 1 kHz, from
+// White, pink and brown are within half a dB of the textbook from 63 Hz to 4 kHz, and a little under it past that. What a jump is comes from measurements: steps between a few levels, nothing in them above 1 kHz, from
 // several a second to one in many seconds (Texas Instruments, Art Kay). How far and how fast it swells is by ear.
 //
 // Mono. For stereo use two, with a stream each. A NoiseSource (NoiseSource.h): moves() is its swell and its jumps.
@@ -38,8 +38,8 @@ public:
         rate = newRate;
         random = newRandom;
         faults = random.stream ("faults");
-        wander.start (random.stream ("swell"));
         wander.set ({ 0.72, 0.1 });
+        wander.start (random.stream ("swell"));
         // White noise is spread over all the rate has. This keeps as much of it in what can be heard.
         density = std::sqrt (rate / 48000.0);
         ease = glideOver (0.02, rate / tickSamples);
@@ -52,7 +52,8 @@ public:
         inputs = outputs = {};
         middle = thud = thud2 = 0.0;
         level = levelNow = 1.0;
-        untilJump = 0.5;
+        held = movedBy = 0.0;
+        untilJump = faults.wait (1.0);
         ticks = 0;
         colour.jump();
         uneven.jump();
@@ -63,8 +64,8 @@ public:
 
     void set (const Settings& s) noexcept
     {
-        colour.to = std::clamp (s.colour, 0.0, 1.0);
-        uneven.to = std::clamp (s.unevenness, 0.0, 1.0);
+        aim (colour, s.colour, 0.0, 1.0);
+        aim (uneven, s.unevenness, 0.0, 1.0);
     }
 
     float tick() noexcept
@@ -124,7 +125,7 @@ private:
         const auto slope = std::clamp (1.0 - colour.now + 0.16 * swells * std::min (0.0, swell) * -1.0, 0.0, 1.0);
         if (std::abs (slope - slopeNow) > 1.0e-6)
             lean (slope);
-        const auto decibels = 15.0 * swells * swell - 1.6 * swells + 4.0 * jumps * held;
+        const auto decibels = 15.0 * swells * swell - 1.6 * swells - 2.0 * jumps + 4.0 * jumps * held;
         level = 0.1 * loudness * std::pow (10.0, decibels / 20.0);
         movedBy = 1.3 * swells * swell * (1.0 - 0.4 * jumps) + 0.6 * jumps * held;
     }

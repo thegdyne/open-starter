@@ -23,7 +23,7 @@
 // is by ear: players describe zipper, clunks and stalls, and nobody has published measurements.
 //
 // Mono. A NoiseSource (NoiseSource.h): moves() jumps with each clunk and holds, through a stall too. pace() is its clock alone,
-// 1 when all is well and 0 in a stall, to drive another clock with.
+// to drive another clock with: 1 when all is well, 0 in a stall, and from about 0.2 to 4.6 as it lurches.
 namespace rumination
 {
 class Chip
@@ -44,9 +44,12 @@ public:
     {
         rate = newRate;
         random = newRandom;
-        faults = random.stream ("faults");
-        wander.start (random.stream ("clock"));
+        // A stream each: how fast the clock goes must not change when it stalls.
+        clunks = random.stream ("clunks");
+        lurches = random.stream ("lurches");
+        stalls = random.stream ("stalls");
         wander.set ({ 0.6, 0.5 });
+        wander.start (random.stream ("clock"));
         ease = glideOver (0.02, rate / tickSamples);
         centre = filterAt (15.0, rate);
         leak = std::exp (-35.0 / (rate * times));
@@ -68,8 +71,9 @@ public:
         phase = volts = slope = lift = middle = held = 0.0;
         lurch = 0.0;
         lurchFor = stallFor = 0.0;
-        untilLurch = faults.wait (1.0);
-        untilStall = 0.5 + faults.wait (1.5);
+        lurchLasts = paceNow = 1.0;
+        untilLurch = lurches.wait (1.0);
+        untilStall = 0.5 + stalls.wait (1.5);
         ticks = 0;
         clock.jump();
         breakage.jump();
@@ -78,8 +82,8 @@ public:
 
     void set (const Settings& s) noexcept
     {
-        clock.to = std::clamp (s.clock, 0.0, 1.0);
-        breakage.to = std::clamp (s.breakage, 0.0, 1.0);
+        aim (clock, s.clock, 0.0, 1.0);
+        aim (breakage, s.breakage, 0.0, 1.0);
     }
 
     float tick() noexcept
@@ -131,7 +135,7 @@ private:
             if (const auto in = at - bad[k].from; in >= 0 && in < bad[k].length)
             {
                 if (in == 0)
-                    held = faults.swing();
+                    held = clunks.swing();
                 up = bad[k].stuck ? (k & 1) != 0 : random.chance (0.5);
             }
         if (random.chance (flips))
@@ -152,43 +156,42 @@ private:
         flips = 0.00002 + 0.02 * b * b * b;
         badCount = static_cast<std::size_t> (std::lround (b * static_cast<double> (bad.size())));
 
-        untilLurch -= seconds;
-        if (b > 0.2 && untilLurch <= 0.0)
+        // Each waits only while Breakage is up enough for it, so turning it up doesn't set one off at once.
+        if (b > 0.2 && (untilLurch -= seconds) <= 0.0)
         {
-            lurch = faults.between (0.6, 2.2) * (faults.chance (0.65) ? -1.0 : 1.0);
-            lurchFor = lurchLasts = faults.between (0.12, 0.6);
-            untilLurch = lurchFor + faults.wait (3.4 - 2.8 * b);
-            held = faults.swing();
+            lurch = lurches.between (0.6, 2.2) * (lurches.chance (0.65) ? -1.0 : 1.0);
+            lurchFor = lurchLasts = lurches.between (0.12, 0.6);
+            untilLurch = lurchFor + lurches.wait (3.4 - 2.8 * b);
+            held = lurches.swing();
         }
         lurchFor = std::max (0.0, lurchFor - seconds);
         // Back in steps, not a slide: that is the zipper.
-        const auto lurches = lurchFor > 0.0 ? lurch * std::ceil (12.0 * lurchFor / lurchLasts) / 12.0 : 0.0;
+        const auto octaves = lurchFor > 0.0 ? lurch * std::ceil (12.0 * lurchFor / lurchLasts) / 12.0 : 0.0;
 
-        untilStall -= seconds;
-        if (b > 0.6 && untilStall <= 0.0)
+        if (b > 0.6 && (untilStall -= seconds) <= 0.0)
         {
-            stallFor = std::min (2.5, faults.around (0.4, 0.7));
-            untilStall = stallFor + faults.wait (5.5 - 4.5 * b);
-            volts = faults.chance (0.5) ? 0.9 : -0.9;
-            held = faults.swing();
+            stallFor = std::min (2.5, stalls.around (0.4, 0.7));
+            untilStall = stallFor + stalls.wait (5.5 - 4.5 * b);
+            volts = stalls.chance (0.5) ? 0.9 : -0.9;
+            held = stalls.swing();
         }
         if (stallFor > 0.0 && (stallFor -= seconds) <= 0.0)
         {
             volts = volts > 0.0 ? -0.7 : 0.7;
-            held = faults.swing();
+            held = stalls.swing();
         }
 
-        paceNow = stallFor > 0.0 ? 0.0 : (1.0 + 0.006 * wander.now()) * std::exp2 (lurches);
+        paceNow = stallFor > 0.0 ? 0.0 : (1.0 + 0.006 * wander.now()) * std::exp2 (octaves);
         perStep = memory / tripSeconds (clock.now) * paceNow / (rate * times);
         const auto place = clock.now * static_cast<double> (evenly.size() - 1);
         const auto i = std::min (static_cast<std::size_t> (place), evenly.size() - 2);
-        level = std::lerp (evenly[i], evenly[i + 1], place - static_cast<double> (i)) * (1.0 - 0.4 * b);
+        level = std::lerp (evenly[i], evenly[i + 1], place - static_cast<double> (i)) * (1.0 - (0.24 + 0.32 * clock.now) * b);
     }
 
     // How loud each Clock is made so that all are equally loud (ITU-R BS.1770). tests/NoiseSources.cpp holds it.
     static constexpr std::array<double, 5> evenly { 1.867, 1.755, 1.294, 1.175, 1.178 };
 
-    Random random, faults;
+    Random random, clunks, lurches, stalls;
     Wander wander;
     std::array<Biquad, 3> tops;
     std::array<Place, 24> bad {};
