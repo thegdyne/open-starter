@@ -6,8 +6,11 @@ The starter's releases: each heading is a tag, `starter-<version>`, on the merge
 ## Unreleased
 
 - Library: a sketch can be played by the melody player: `lab.melody()`. `Melody.h` and `Hooks.h` are untouched.
+- Library: a sketch can use the playable reverb: `lab.wash()`. `Wash.h` is untouched.
 - `scripts/auto-test.sh`: a plugin played as installed keeps the exceptions its own play tests name (not saved, loudest), read from
   the commit that was tested, so it no longer fails there for what it is meant to do. Started from open-starter, the script now takes over from itself too. The library's random number test passes over folders, which failed it on Linux.
+- Library: `Wash.h`, a reverb to play like an instrument: Dense goes from separate echoes to a wash, Regen from one repeat through a tail that
+  never fades to one that runs away and howls, Size bends the pitch as it glides, and Hold grabs what is there. `sketch/wash.html` is it to play.
 - Library: `Resonator.h`, a thing that rings when a sound or a note hits it: bars and bells, sympathetic strings, one string, FM, strings in
   chords and a string in a room, with 1 to 4 notes. Written from Emilie Gillet's published engine (MIT licence) and held to it sample for sample.
   `OneRate.h` runs it, or anything else made for 48 kHz, at any rate. `sketch/resonator.html` is it to play.

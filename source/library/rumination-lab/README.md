@@ -37,6 +37,7 @@ Header-only C++ (`Grains` has a `.cpp` too), namespace `rumination`. Each has `p
 |---|---|
 | `Reverb.h` | The reverb: Pedal (Time Looper's plate as it was) and Rumination Lab's six spaces |
 | `Spaces.h` | Room, Chamber, Hall, Plate, Spring, Shimmer and Space, each voiced to measure like its space: Dattorro's tank with a decay set per band, the walls' early reflections, a dispersive two-spring tank (Välimäki, Parker and Abel), a dispersing steel sheet for the plate, a blooming cloud and an octave shimmer. Its targets are in the file; `tests/Library.cpp` measures them |
+| `Wash.h` | A reverb to play like an instrument, and not a room. Size, Dense (separate echoes to a wash), Regen (one repeat, 100% in the middle where the tail never fades, then up to 250%, where it runs away and howls), Tone, Move and Mix, a clean, dirty or octave-up tail, and Hold to grab. Size bends the pitch as it glides. `sketch/wash.html` is it to play, from `sketch/build-wash.sh`. It can go 8 dB over full scale: put a `Limiter` after it |
 | `Drive.h` | Level into a soft ceiling, 4 times oversampled; untouched at 0 dB |
 | `Heat.h` | Distortion, four circuits that each do something different: Tape, Tube, Crunch and Fuzz. Drive changes the sound, not the loudness; Low and High belong to the circuit. From Noise Engine |
 | `Fold.h` | A wavefolder: Amount, Offset for even overtones, Mix. From Noise Engine |
@@ -131,6 +132,7 @@ each `tick`, and never has a clock or a tempo of its own. A volume, a tone or a 
 | **Effects** | | | |
 | `Drive`, `Heat`, `Fold`, `Crush`, `Breakup` | Sound | Sound | |
 | `Echo`, `TapeEcho`, `Reverb` | Sound | Sound | |
+| `Wash` | Sound, movement | Sound | |
 | `DelayNoMore3` | Three sounds | Three sounds | |
 | `Pt2399` | Sound, and how fast its clock runs | Sound | |
 | `Filter` | Sound, movement | Sound | |

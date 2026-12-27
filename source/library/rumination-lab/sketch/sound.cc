@@ -44,6 +44,7 @@ scoped_lock (mutex&) -> scoped_lock<mutex>;
 #include "../sound/Slip.h"
 #include "../sound/Sloths.h"
 #include "../sound/TapeEcho.h"
+#include "../sound/Wash.h"
 #include "../sound/Window.h"
 #include "delay-no-more-3.h"
 #include "matrix-mixer.h"
@@ -134,6 +135,13 @@ EXPORT ("buffers") float* buffers (int which)
 EXPORT ("reverb_new") Reverb* reverbNew (double rate) { auto* b = new Reverb; b->prepare (rate); return b; }
 EXPORT ("reverb_set") void reverbSet (Reverb* b) { b->set ({ value (0), value (1), value (2), value (3), value (4), whole (5), isOn (6) }); }
 EXPORT ("reverb_run") void reverbRun (Reverb* b, int n) { run (*b, n); }
+
+EXPORT ("wash_new") Wash* washNew (double rate) { auto* b = new Wash; b->prepare (rate, Random { 1 }.stream ("wash")); return b; }
+EXPORT ("wash_set") void washSet (Wash* b)
+{
+    b->set ({ .size = value (0), .dense = value (1), .regen = value (2), .tone = value (3), .move = value (4), .mix = value (5), .tail = whole (6), .hold = isOn (7) });
+}
+EXPORT ("wash_run") void washRun (Wash* b, int n) { run (*b, n); }
 
 EXPORT ("echo_new") Echo* echoNew (double rate) { auto* b = new Echo; b->prepare (rate); return b; }
 EXPORT ("echo_set") void echoSet (Echo* b) { b->set ({ value (0), value (1), value (2), value (3), value (4), isOn (5) }); }
