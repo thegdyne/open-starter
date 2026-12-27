@@ -370,7 +370,7 @@ Lab.sketch = (() => {
           at(0).set(input.left); at(1).set(input.right);
           wasm.three_run(self, 128);
           out.left.set(at(2)); out.right.set(at(3));
-          out.at = [...at(5).subarray(0, 34)];
+          out.at = [...at(5).subarray(0, 27)];
           return out;
         };
         return out;

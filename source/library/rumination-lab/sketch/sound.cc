@@ -523,25 +523,22 @@ EXPORT ("systems_run") void systemsRun (SystemsSketch* b, int n)
         values[14 + i] = static_cast<float> (picture[i]);
 }
 
-// three-body.h: the six knobs in their own travel, their attenuverters, Filter, Harp, Swell, Echo, then how often it was clicked and where.
-// Back: the four movements, how many notes each has played and which was the last, where each body is and its weight, where the feedback has
-// taken each knob, what each hears, and the speed.
+// three-body.h: Speed, Gravity, Energy, Interact, then Filter, Harp, Swell, Echo and their attenuverters. Back: the four movements, how many
+// notes each has played and which was the last, where each body is, where Gravity and Energy have been taken and what each hears, the speed,
+// and where Filter, Harp, Swell and Echo have been taken.
 EXPORT ("three_new") ThreeBodySketch* threeNew (double rate) { auto* b = new ThreeBodySketch; b->prepare (rate); return b; }
 EXPORT ("three_run") void threeRun (ThreeBodySketch* b, int n)
 {
     ThreeBodySketch::Settings s;
+    const auto amount = [] (std::size_t i) { return std::abs (value (i)) < 0.005 ? 0.0 : std::clamp<double> (value (i), -1.0, 1.0); };
     for (std::size_t k = 0; k < ThreeBody::knobs; ++k)
-    {
         s.bodies.knob[k] = std::clamp<double> (value (k), 0.0, 1.0);
-        s.bodies.amount[k] = std::abs (value (6 + k)) < 0.005 ? 0.0 : std::clamp<double> (value (6 + k), -1.0, 1.0);
+    s.bodies.interact = amount (3);
+    for (std::size_t k = 0; k < 4; ++k)
+    {
+        s.does[k] = std::clamp<double> (value (4 + k), 0.0, 1.0);
+        s.amount[k] = amount (8 + k);
     }
-    s.filter = value (12);
-    s.harp = value (13);
-    s.swell = value (14);
-    s.echo = value (15);
-    s.clicks = whole (16);
-    s.x = value (17);
-    s.y = value (18);
     b->set (s);
     run (*b, n);
     const auto& three = b->bodies();
@@ -553,16 +550,16 @@ EXPORT ("three_run") void threeRun (ThreeBodySketch* b, int n)
     }
     for (std::size_t i = 0; i < 3; ++i)
     {
-        values[12 + 3 * i] = static_cast<float> (three.where()[i].x);
-        values[13 + 3 * i] = static_cast<float> (three.where()[i].y);
-        values[14 + 3 * i] = static_cast<float> (three.weight (i));
+        values[12 + 2 * i] = static_cast<float> (three.where()[i].x);
+        values[13 + 2 * i] = static_cast<float> (three.where()[i].y);
     }
-    for (std::size_t k = 0; k < ThreeBody::knobs; ++k)
-    {
-        values[21 + k] = static_cast<float> (three.moved (k));
-        values[27 + k] = static_cast<float> (three.heardBy (k));
-    }
-    values[33] = static_cast<float> (three.hz());
+    values[18] = static_cast<float> (three.moved (ThreeBody::gravity));
+    values[19] = static_cast<float> (three.moved (ThreeBody::energy));
+    values[20] = static_cast<float> (three.heardBy (ThreeBody::gravity));
+    values[21] = static_cast<float> (three.heardBy (ThreeBody::energy));
+    values[22] = static_cast<float> (three.hz());
+    for (std::size_t k = 0; k < 4; ++k)
+        values[23 + k] = static_cast<float> (b->moved (k));
 }
 
 // wonky.h: Speed, the four tensions, Load, Gravity, Swing, Restless, how hard sounds hit, Depth, whether sounds hit at all, then how often it
