@@ -87,6 +87,9 @@
                   Put ...Lab.timedControls({ id: "time", name: "Time", min, max, def, unit, cc, syncCc }) in the list, outside withMods.
                   bpm is () => the tempo; call its show() when that changes. most: the longest it can be, in seconds (3 for an echo).
                   In SOUND, every: lab.every(c, "time") goes with hz or seconds: c.time, and bpm.
+    Lab.signals("delay", "Delay", { into: "sound", out: "sound" })  a box's heading, with a lamp for what goes in and one for what comes out, in
+                  place of its section-label. "movement" is blue; leave a side out if there is none. In SOUND, once a block:
+                  lab.signal("delay", "in", input) and lab.signal("delay", "out", wet), or a number -1 to 1 for a movement.
     Lab.crossfader(element, c.x)    Lab.capacitor({ name, colour }) with show(charge, burst)
     Lab.lorenz(canvas) returns draw(x, z, stir)    Lab.reading(name, colour) with show(-1 to 1)
     Lab.meter(element, 2) returns hit([left, right])

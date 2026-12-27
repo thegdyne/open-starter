@@ -1070,13 +1070,14 @@ window.Lab = (() => {
   }
 
   // The part. bpm() is the song's tempo; call show() when that changes. most is the longest it can be, in seconds: a longer
-  // length is halved until it fits, as EchoTime.h does, and the words say so. The rest is as Lab.knob's.
-  function timed(c, id, { bpm = () => 120, most = Infinity, bar = 4, ...options } = {}) {
+  // length is halved until it fits, as EchoTime.h does, and the words say so. by is a control for its attenuverter, the same one either
+  // way. words(state) says a free value another way, and make(state) gives another kind of knob, as { el }. The rest is as Lab.knob's.
+  function timed(c, id, { bpm = () => 120, most = Infinity, bar = 4, by = null, words = state => state.text(), make: another = null, ...options } = {}) {
     const free = c[id], note = c[id + "_note"], sync = c[id + "_sync"], cc = note.cc;
     const el = make("timed", `<div class="timed-knobs"></div><div class="timed-says" data-value></div>`), box = el.firstChild, says = el.lastChild;
-    const parts = { free: free && knob(free, { ...options, steady: true }), note: knob(note, { ...options, steady: true }) };
-    if (free) box.append(parts.free.el);
-    box.append(parts.note.el);
+    const one = state => another ? another(state) : by ? moved(state, by, { ...options, steady: true }) : knob(state, { ...options, steady: true });
+    const parts = { free: free && one(free), note: one(note) };
+    for (const part of [parts.free, parts.note]) if (part) { part.el.classList.add("timed-knob"); box.append(part.el); }
     if (sync) el.append(choice(sync).el);
     else el.append(make("timed-only", "In time only"));
     const inTime = () => !sync || sync.getScaledValue() === 1;
@@ -1096,7 +1097,7 @@ window.Lab = (() => {
       }
       parts.note.el.classList.toggle("timed-away", !on);
       note.cc = on ? cc : null;
-      write(says, on ? `${DIVISIONS[now.place]} = ${inWords(now.seconds)}` : free.text());
+      write(says, on ? `${DIVISIONS[now.place]} = ${inWords(now.seconds)}` : words(free));
       says.title = on && now.place !== now.asked ? `${DIVISIONS[now.asked]} is over ${most} seconds at this tempo, so ${DIVISIONS[now.place]} plays` : "";
       says.classList.toggle("halved", on && now.place !== now.asked);
     };
@@ -1105,7 +1106,41 @@ window.Lab = (() => {
     return { el, show, inTime, playing, parts };
   }
 
-  return { DIVISIONS, timedControls, timed, eachFrame, write, working, look: parts => {
+  // ---- in and out: a lamp each side of a box's name ----
+  // As bright as what is going through: amber for sound, blue for movement. In lit and Out dark, the box is keeping it; both dark,
+  // nothing reaches it. A side the box hasn't got has no lamp, so they also say what kind of thing it is.
+
+  const lamps = {};
+  const carried = { sound: ["sound", "amber"], movement: ["movement", "blue"] };
+  // The heading: into and out are "sound", "movement" or null. It goes where a section-label does. In SOUND, call
+  // lab.signal(id, "in", input) and lab.signal(id, "out", output), or give it a number for a movement, once a block.
+  function signals(id, name, { into = null, out = null } = {}) {
+    const el = make("section-label signals", `<div class="signal"></div><span>${name}</span><div class="signal"></div>`), [left, right] = el.querySelectorAll(".signal");
+    for (const [box, way, carries] of [[left, "in", into], [right, "out", out]]) {
+      if (!carries) continue;
+      const word = way === "in" ? "In" : "Out", lamp = make("signal-lamp " + carried[carries][1]), light = make("signal-light", `<div class="signal-glow"></div><div class="signal-glass"></div>`), glass = light.lastChild, brass = make("signal-brass");
+      lamp.append(brass, light);
+      box.append(lamp, make("", word, "span"));
+      box.title = way === "in" ? `Lit by the ${carried[carries][0]} going into ${name}. Dark, nothing reaches it` : `Lit by the ${carried[carries][0]} coming out of ${name}. Dark, nothing does`;
+      const size = look.readable === "large" ? 26 : 14;
+      lamp.style.width = lamp.style.height = size + "px";
+      picture(brass, "led", size, size);
+      picture(glass, "led", size, size)(1);
+      let was = -1;
+      (lamps[`${id}_${way}`] ??= []).push(level => {
+        const step = Math.round(unit01(level) * 16);
+        if (step === was) return;
+        was = step;
+        inTurn(lamp, () => { light.style.opacity = Math.pow(step / 16, 0.6).toFixed(2); });
+      });
+      light.style.opacity = 0;
+    }
+    return { el };
+  }
+  // { <id>_in: 0 to 1, <id>_out: 0 to 1 }. A sketch does this by itself; a plugin's page gives it the levels it is sent.
+  function showSignals(levels) { for (const id in levels) lamps[id]?.forEach(show => show(levels[id])); }
+
+  return { DIVISIONS, timedControls, timed, signals, showSignals, eachFrame, write, working, look: parts => {
     Object.assign(look, parts);
     const root = document.documentElement.classList;
     root.toggle("lab-readable", !!look.readable);

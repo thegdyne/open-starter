@@ -193,6 +193,11 @@ and the words say both (`1/4 = 600 ms`). Turned up, a time gets longer and a spe
 one in use hears its CC. A part that can't be free has the same knob and says In time only. `Lab.timedControls` makes its controls, and in a
 sketch's SOUND `lab.every (c, id)` is the part's `every`. Call it Free and In time, never Sync, Every or Clock. `sketch/in-time.html` has all of them.
 
+**In and Out.** `Lab.signals (id, name, { into, out })` is a box's heading with a lamp each side, as bright as what goes in and what comes out: amber
+for sound, blue for movement. In lit and Out dark, the box is keeping it. Both dark, nothing reaches it. A side the box hasn't got has no lamp. A
+sketch's SOUND says `lab.signal (id, "in", input)` once a block; a plugin's page calls `Lab.showSignals` with the levels it is sent. They are lamps,
+not meters: they say that something is there, not how loud it is.
+
 **Input.** `input_level` (-24 to 12 dB) and `input_mute`, through `Input.h` before anything else. Bypass
 takes the sound as it came. The page has `Lab.input (c)` in its header.
 

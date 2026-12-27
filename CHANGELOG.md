@@ -8,6 +8,8 @@ The starter's releases: each heading is a tag, `starter-<version>`, on the merge
 - Library: one look for anything that can keep time with the song, `Lab.timed`: a knob, what it is set to in words, and a Free / In time switch.
   Its README says for every part whether it is free or in time, in time only, free only, or has no time in it. Nothing older changed.
   `sketch/in-time.html` is all of them side by side.
+  The Chorus and Flanger, Dual Filter, delay and matrix mixer pages have it.
+- Library: `Lab.signals`, a box's name with a lamp for what goes in and one for what comes out, amber for sound and blue for movement.
 - Library: `Echo.h` and `TapeEcho.h` can keep time with the song. `every` makes Time a note length, 8 bars to 1/128, by the clock given
   to `time (now)`, and `bend` pulls it off the beat, in octaves. Free, as both start, they sound exactly as they did.
   `sketch/delay-in-time.html` is them to play with drums.

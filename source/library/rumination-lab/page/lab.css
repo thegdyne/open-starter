@@ -297,12 +297,23 @@ input[type="range"]::-webkit-slider-thumb {
 /* Free or In time (Lab.timed): one knob in one place, what it is set to, and the switch. The knob not in use keeps its room, so
    nothing moves when it changes over. */
 .timed { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; width: 118px; }
+.controls:has(> .timed) { align-items: flex-start; }   /* its knob level with the others beside it */
 .timed-knobs { display: grid; }
-.timed-knobs > .ctrl { grid-area: 1 / 1; }
+.timed-knobs > .timed-knob { grid-area: 1 / 1; }
 .timed-away { visibility: hidden; pointer-events: none; }
 .timed-says { font: 600 12px/18px ui-monospace, SFMono-Regular, Menlo, monospace; color: #fbb040; white-space: nowrap; }
 .timed > .choice-row { width: 100%; }
 .timed-only { font: 500 10px/23px "Barlow Semi Condensed", var(--label); letter-spacing: 0.03em; text-transform: uppercase; color: var(--cream-dim, #b8a98a); }
+
+/* In and Out (Lab.signals): the brass lamp, unlit, and its glass alight over it, as bright as the signal. */
+.section-label.signals { align-self: stretch; justify-content: space-between !important; }
+.signal { display: flex; flex-direction: column; align-items: center; gap: 1px; width: 22px; }
+.signal-lamp { position: relative; flex: none; }
+.signal-brass, .signal-light, .signal-glass { position: absolute; inset: 0; }
+.signal-glass { clip-path: circle(33%); }
+.signal-glow { position: absolute; inset: -45%; border-radius: 50%; background: radial-gradient(circle, rgba(255,190,80,0.75) 25%, transparent 68%); }
+.signal-lamp.blue .signal-glow { background: radial-gradient(circle, rgba(90,205,240,0.75) 25%, transparent 68%); }
+.signal-lamp.blue .signal-glass { filter: hue-rotate(155deg) saturate(1.4) brightness(1.25); }
 
 /* Transport keys (Lab.key): the rendered key, its name under it, close together in a row. */
 .key-ctrl { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; }
@@ -362,6 +373,8 @@ input[type="range"]::-webkit-slider-thumb {
 .lab-large .choice-row .pill-btn { font-size: 20.5px; height: 34px; }
 .lab-large .timed { width: 230px; gap: 6px; }
 .lab-large .timed-says { font-size: 23px; line-height: 30px; }
+.lab-large .signal { width: 40px; }
+.lab-large .signal span { line-height: 22px; }
 .lab-large .timed-only { font-size: 20.5px; line-height: 34px; }
 .lab-large .input-strip, .lab-large .input-strip span, .lab-large .output-strip, .lab-large .subbrand { font-size: 20.5px; }
 .lab-large .nameplate { font-size: 20px; }
