@@ -22,18 +22,20 @@ input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--riff)}
 .pick{grid-template-columns:auto 1fr;align-items:center;gap:12px}
 input[type=number]{width:100%}
 .key i{display:inline-block;width:18px;height:12px;border-radius:3px;margin-right:8px}.key{display:flex;gap:22px;font-size:18px}
+.out{display:flex;gap:16px;align-items:center;font-size:20px;font-weight:600;min-height:28px}#says{flex:1 1 auto}#meter{flex:0 1 260px;height:16px;border-radius:8px;background:#0f0b14;overflow:hidden}#meter i{display:block;height:100%;background:var(--riff);transform-origin:left;transform:scaleX(0)}
 #bad{color:#ffb3a7}#bad:empty{display:none}
 </style></head><body><main>
 <div class="top"><h1>Melody</h1><div class="key"><span><i style="background:var(--riff)"></i>the riff</span><span><i style="background:var(--fill)"></i>added by Busy</span></div></div>
 <p id="bad" role="status"></p>
 <canvas id="see" role="img" aria-label="The notes of the riff over two bars"></canvas>
 <div class="line big"><button id="play" aria-pressed="false">Play</button><button id="dice">Dice</button></div>
+<div class="out"><span id="says" role="status">Stopped. Press Play to hear it.</span><div id="meter" role="img" aria-label="How loud the sound leaving the page is"><i></i></div></div>
 <div class="line" id="parts"><button data-part="0">Question</button><button data-part="1">Answer</button><button data-part="2">Both</button><button id="repeat" aria-pressed="true" style="margin-left:auto">Repeat</button></div>
 <div class="pair">
 <label><span>Busy <b id="busyIs"></b></span><input id="busy" type="range" min="0" max="1" step="0.01" value="0.5"></label>
 <label><span>Change <b id="changeIs"></b></span><input id="change" type="range" min="0" max="1" step="0.01" value="0"></label>
 <label><span>Tempo <b id="tempoIs"></b></span><input id="tempo" type="range" min="60" max="170" step="1" value="120"></label>
-<label><span>Volume <b id="volumeIs"></b></span><input id="volume" type="range" min="0" max="1" step="0.01" value="0.7"></label>
+<label><span>Volume <b id="volumeIs"></b></span><input id="volume" type="range" min="0" max="1" step="0.01" value="0.8"></label>
 </div>
 <div class="pair">
 <label class="pick">Key <select id="key"></select></label>
@@ -47,7 +49,7 @@ input[type=number]{width:100%}
 {
 const $=id=>document.getElementById(id),names=['C','C#','D','Eb','E','F','F#','G','Ab','A','Bb','B'];
 $('key').innerHTML=names.map((n,i)=>`<option value="${i}"${i===9?' selected':''}>${n}`).join('');
-let lib=null,audio=null,gain=null,part=0,repeat=true,on=false,failed='';
+let lib=null,audio=null,gain=null,ear=null,level=0,since=0,part=0,repeat=true,on=false,failed='';
 const random=()=>crypto.getRandomValues(new Uint32Array(1))[0],percent=id=>Math.round($(id).value*100)+'%';
 function send(){
   if(!lib)return;
@@ -56,20 +58,22 @@ function send(){
   $('busyIs').textContent=percent('busy');$('changeIs').textContent=percent('change');$('tempoIs').textContent=$('tempo').value+' BPM';$('volumeIs').textContent=percent('volume');
   for(const b of document.querySelectorAll('[data-part]'))b.setAttribute('aria-pressed',+b.dataset.part===part);
   $('repeat').setAttribute('aria-pressed',repeat);
-  if(gain)gain.gain.setTargetAtTime(1.4*$('volume').value**2,audio.currentTime,.02);
+  if(gain)gain.gain.setTargetAtTime(2.2*$('volume').value**2,audio.currentTime,.02);
 }
 function start(){
   if(audio){audio.resume();return true}
   if(!lib){$('bad').textContent=failed||'Still loading. Press Play again in a moment.';return false}
   $('bad').textContent='';
+  try{navigator.audioSession.type='playback'}catch{}   // an iPhone's silent switch would mute it
   audio=new (window.AudioContext||window.webkitAudioContext)();
   lib.prepare(audio.sampleRate,random());
   const n=1024,node=audio.createScriptProcessor(n,0,1);gain=audio.createGain();gain.gain.value=0;
   node.onaudioprocess=e=>{lib.render(n);e.outputBuffer.getChannelData(0).set(new Float32Array(lib.memory.buffer,lib.outs(),n))};
-  node.connect(gain).connect(audio.destination);window.keepNode=node;send();return true;
+  const stop=audio.createDynamicsCompressor();stop.threshold.value=-3;stop.knee.value=0;stop.ratio.value=20;stop.attack.value=.001;
+  ear=audio.createAnalyser();node.connect(gain).connect(stop).connect(ear).connect(audio.destination);window.keepNode=node;audio.resume();send();return true;
 }
 const show=()=>{$('play').setAttribute('aria-pressed',on);$('play').textContent=on?'Stop':'Play'};
-$('play').onclick=()=>{if(!on&&!start())return;on=!on;lib.play(on?1:0);show()};
+$('play').onclick=()=>{if(!on&&!start())return;on=!on;since=performance.now();lib.play(on?1:0);show()};
 $('dice').onclick=()=>{if(!lib)return;$('seed').value=lib.throwAgain();send()};
 $('repeat').onclick=()=>{repeat=!repeat;send()};
 $('parts').onclick=e=>{if(e.target.dataset.part){part=+e.target.dataset.part;send()}};
@@ -78,6 +82,11 @@ function draw(){
   requestAnimationFrame(draw);
   if(!lib)return;
   if(on&&!lib.playing()){on=false;show()}
+  let peak=0;
+  if(ear){const d=new Float32Array(ear.fftSize);ear.getFloatTimeDomainData(d);for(const v of d)peak=Math.max(peak,Math.abs(v))}
+  level=Math.max(peak,level*.9);$('meter').firstChild.style.transform=`scaleX(${Math.min(1,level).toFixed(3)})`;
+  const words=!on?'Stopped. Press Play to hear it.':audio.state!=='running'&&performance.now()-since>600?'The browser is holding the sound back. Press Stop, then Play.':+$('volume').value===0?'Volume is at 0.':'Playing. If the bar moves and you hear nothing, check the sound output on this device.';
+  if($('says').textContent!==words)$('says').textContent=words;
   const el=$('see'),k=devicePixelRatio,w=Math.round(el.clientWidth*k),h=Math.round(el.clientHeight*k),g=el.getContext('2d');
   if(el.width!==w||el.height!==h){el.width=w;el.height=h}
   g.clearRect(0,0,w,h);

@@ -78,7 +78,7 @@ EXPORT ("render") void render (int count)
             tone.turn += tone.step;
             tone.turn -= std::floor (tone.turn);
             const auto x = 6.283185307179586 * tone.turn;
-            out[done + i] = static_cast<float> (tone.now * (std::sin (x) + (0.15 + 0.5 * tone.bright) * std::sin (2.0 * x) + 0.35 * tone.bright * std::sin (3.0 * x)));
+            out[done + i] = static_cast<float> (tone.now * (std::sin (x) + (0.35 + 0.5 * tone.bright) * std::sin (2.0 * x) + (0.15 + 0.35 * tone.bright) * std::sin (3.0 * x)));
         }
         done += n;
     }
