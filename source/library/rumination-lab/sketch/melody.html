@@ -35,9 +35,10 @@ input[type=number]{width:100%}
 <section id="melodyBox"><div class="top"><h2>Melody</h2><div class="key"><span><i style="background:var(--riff)"></i>the riff</span><span><i style="background:var(--fill)"></i>added by Busy</span></div></div>
 <canvas id="see" role="img" aria-label="The notes of the riff over two bars"></canvas>
 <div class="line"><button id="dice">Dice</button><div class="line" id="styles"><button data-style="0">Riffs</button><button data-style="1">Rolling</button></div><div class="line" id="parts"><button data-part="0">Question</button><button data-part="1">Answer</button><button data-part="2">Both</button></div><button id="repeat" aria-pressed="true">Repeat</button></div>
-<div class="pair two">
-<label><span>Busy <b id="busyIs"></b></span><input id="busy" type="range" min="0" max="1" step="0.01" value="0.5"></label>
-<label><span>Change <b id="changeIs"></b></span><input id="change" type="range" min="0" max="1" step="0.01" value="0"></label>
+<div class="line" style="gap:12px 28px">
+<label class="grow"><span>Busy <b id="busyIs"></b></span><input id="busy" type="range" min="0" max="1" step="0.01" value="0.5"></label>
+<label class="grow"><span>Change <b id="changeIs"></b></span><input id="change" type="range" min="0" max="1" step="0.01" value="0"></label>
+<button id="reset">Reset</button>
 </div>
 <div class="pair">
 <label class="pick">Key <select id="key"></select></label>
@@ -81,6 +82,8 @@ function start(){
 const show=()=>{$('play').setAttribute('aria-pressed',on);$('play').textContent=on?'Stop':'Play'};
 $('play').onclick=()=>{if(!on&&!start())return;on=!on;since=performance.now();lib.play(on?1:0);show()};
 $('dice').onclick=()=>{if(!lib)return;$('seed').value=lib.throwAgain();send()};
+// Back to the riff as it was made: the bare hook, or the whole of a Rolling one.
+$('reset').onclick=()=>{$('change').value=0;$('busy').value=style===1?1:0;send()};
 $('repeat').onclick=()=>{repeat=!repeat;send()};
 $('styles').onclick=e=>{if(e.target.dataset.style){style=+e.target.dataset.style;send()}};
 $('parts').onclick=e=>{if(e.target.dataset.part){part=+e.target.dataset.part;send()}};

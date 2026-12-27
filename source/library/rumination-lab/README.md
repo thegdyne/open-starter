@@ -232,6 +232,7 @@ for (const auto& e : melody.tick (n))              // e.at samples into these n
 - One note at a time, and each is let go before the next. A drone needs its level opened by an envelope, or it only slides about.
 - The settings are all a project has to save. Change isn't saved: it starts from the riff again.
 - No setting strikes a note. A new one is heard from the next note that is due.
+- Its Reset puts Change at 0, and Busy at 0 in Riffs or 1 in Rolling: each style as it was made. The rest stays.
 - `sketch/melody.html` is it to play, made by `sketch/build-melody.sh`. `tests/Melody.cpp` holds what each setting does.
 
 ## Panel (`page/`)
