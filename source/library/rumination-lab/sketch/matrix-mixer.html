@@ -155,9 +155,8 @@ const c = Lab.controls([
     { id: id + "_amount", name: "Amount", min: -1, max: 1, def: 1, unit: "%", help: "How much of it comes out. At 0 nothing does. Below 0 it is upside down: what went up goes down" },
     { id: id + "_offset", name: "Offset", min: -1, max: 1, def: 0, unit: "%", help: "Moves the whole swing up or down. With Amount at 0 it is a steady push" }]),
   ...[1, 2].flatMap(n => [
-    { id: `lfo${n}_rate`, name: "Rate", min: 0.002, max: 20, def: n === 1 ? 1 : 0.7, unit: "Hz", skew: 0.25, help: "How often it goes round, when Every is on Free. At the bottom, once in eight minutes" },
+    ...Lab.timedControls({ id: `lfo${n}_rate`, name: "Rate", min: 0.002, max: 20, def: n === 1 ? 1 : 0.7, unit: "Hz", skew: 0.25, help: "How often it goes round. At the bottom, once in eight minutes. In time, it goes by the test drums' 90 BPM" }),
     { id: `lfo${n}_skew`, name: "Skew", min: -1, max: 1, def: 0, unit: "%", help: "Pushes the middle of the wave to one side: a triangle becomes a ramp, a square a thin pulse, a sine leans. Random takes no notice" },
-    { id: `lfo${n}_every`, name: "Every", labels: ["Free", "4 bars", "1 bar", "1/4", "1/8"], def: 0, help: "Free, at Rate, or once in this long. The time here is the test drums' 90 BPM" },
     { id: `lfo${n}_shape`, name: "Wave", labels: ["Sine", "Triangle", "Square", "Random", "Step"], def: 0, help: `Triangle with Skew makes both ramps. Random holds a new level each time round. Step is this one's own sine, caught and held each time LFO ${3 - n} comes round` }]),
   { id: "env_from", name: "Trigger", labels: triggers.map(fullName), def: triggers.findIndex(s => s.id === "from_gate"), help: "What sets the envelope off, each time it comes up through 0. Press here, then click its panel" },
   { id: "env_cycle", name: "Cycle", labels: ["Off", "On"], def: 0, help: "On, the envelope goes round by itself and takes no notice of its trigger" },
@@ -215,15 +214,15 @@ function shownAs(state) {
   if (/skew|curve|amount|offset/.test(state.id)) return (Math.round(size * 100) ? sign : "") + Math.round(size * 100) + "%";
   return state.text();
 }
-function ringed(row, id) {
+function ringed(row, id, says = true) {
   const SIZE = 104, WIDE = 126, HIGH = 128, state = c[id], part = Vintage.knob(state, { size: SIZE, kind: "bar" }), box = document.createElement("div"), over = document.createElement("canvas"), value = document.createElement("output");
   const low = state.range.min, zero = low < 0 ? -low / (state.range.max - low) : 0, k = over.getContext("2d");
   box.className = "ringed";
   box.dataset.param = id;
   over.width = 2 * WIDE; over.height = 2 * HIGH;
   over.style.width = WIDE + "px"; over.style.height = HIGH + "px";
-  box.append(part.el, over, value);
-  at(row).append(box);
+  box.append(part.el, over, ...(says ? [value] : []));
+  if (row) at(row).append(box);
   let now = null;
   const show = () => {
     const set = state.getNormalisedValue();
@@ -239,7 +238,8 @@ function ringed(row, id) {
   state.valueChangedEvent.addListener(show);
   show();
   document.fonts.ready.then(show);
-  grid.target(id, box, v => { now = v; show(); });
+  if (spec.targets.some(t => t.id === id)) grid.target(id, box, v => { now = v; show(); });
+  return { el: box };
 }
 // The grid's own knobs the same way: orange where they pass sound, blue where they move something.
 at("grid").querySelectorAll(".v-cross").forEach(cross => {
@@ -261,13 +261,13 @@ for (const id of ["size", "pitch"]) ringed("freeze", id);
 ringed("drift", "speed");
 
 const scope = (row, title) => { const el = document.createElement("canvas"); el.className = "scope"; el.title = title; at(row).append(el); el.width = 2 * el.offsetWidth; el.height = 2 * el.offsetHeight; return el.getContext("2d"); };
-const scopes = {};
+const scopes = {}, rates = [];
 for (const n of [1, 2]) {
   const lfo = "lfo" + n;
   scopes[lfo] = scope(lfo, "One turn of the wave as it is now, with the dot where it has got to. Random and Step have no turn to draw, so it shows their last few seconds");
-  ringed(lfo, lfo + "_rate");
+  rates.push(put(lfo, Lab.timed(c, lfo + "_rate", { bpm: () => 90, words: shownAs, make: state => ringed(null, state.id, false) })));
   ringed(lfo, lfo + "_skew");
-  for (const what of ["every", "shape"]) put(lfo, Vintage.slide(c[`${lfo}_${what}`], { width: 70 })).el.dataset.param = `${lfo}_${what}`;
+  put(lfo, Vintage.slide(c[lfo + "_shape"], { width: 70 })).el.dataset.param = lfo + "_shape";
 }
 // Takes, on the envelope and on Adjust: press it, then the panel of what it should take, as for a column of the grid.
 const takers = {
@@ -356,8 +356,8 @@ idle.speed = used("from_drift", "Drift");
 const turning = n => used("from_lfo" + n, "LFO " + n)() && (c[`lfo${3 - n}_shape`].getScaledValue() < 4 || used("from_lfo" + (3 - n), "")()) ? used("from_lfo" + n, "LFO " + n)() : "";
 for (const n of [1, 2]) {
   idle[`lfo${n}_shape`] = used("from_lfo" + n, "LFO " + n);
-  idle[`lfo${n}_every`] = () => turning(n);
-  idle[`lfo${n}_rate`] = () => turning(n) || (c[`lfo${n}_every`].getScaledValue() ? `Every is on ${c[`lfo${n}_every`].text()}, so Rate does nothing now` : "");
+  idle[`lfo${n}_rate_note`] = () => turning(n);
+  idle[`lfo${n}_rate`] = () => turning(n);
   idle[`lfo${n}_skew`] = () => used("from_lfo" + n, "LFO " + n)() || (c[`lfo${n}_shape`].getScaledValue() === 3 ? "Random takes no notice of Skew" : "");
 }
 for (const id of ["follow_rise", "follow_fall"]) idle[id] = used("from_follower", "the follower");
@@ -366,7 +366,7 @@ for (const id of ["env_rise", "env_fall", "env_curve", "env_cycle"]) idle[id] = 
 idle.env_from = () => c.env_cycle.getScaledValue() ? "Cycle is on, so the envelope takes no notice of its trigger" : "";
 for (const x of ["a", "b"]) for (const what of ["amount", "offset"]) idle[`adj_${x}_${what}`] = used("from_adj_" + x, "Adjust " + x.toUpperCase());
 const works = Lab.working(c, { idle: { ...idle, ...grid.idle }, say });
-for (const s of Object.values(c)) if (/^(col|row)\d|^hold$|^lfo._(every|shape)$|^adj_._from$|^(env|follow)_from$|^env_cycle$/.test(s.id)) s.valueChangedEvent.addListener(works.show);
+for (const s of Object.values(c)) if (/^(col|row)\d|^hold$|^lfo._(rate_sync|shape)$|^adj_._from$|^(env|follow)_from$|^env_cycle$/.test(s.id)) s.valueChangedEvent.addListener(works.show);
 for (const s of Object.values(c)) if (s.kind === "continuous") s.valueChangedEvent.addListener(() => { if (performance.now() - saidAt > 60) say(`${s.name.replace(">", "\u2192")}  ${/^lfo._rate$/.test(s.id) && s.getScaledValue() < 1 ? `once in ${(1 / s.getScaledValue()).toFixed(s.getScaledValue() < 0.1 ? 0 : 1)} s` : s.text()}`); });
 grid.ready();
 works.show();
@@ -437,12 +437,12 @@ const inAndOut = (k, box, into, out, hue, bright) => {
 const beside = (index, seconds) => recent(past[index], sources[index].carries ? seconds * 30 / 187.5 : seconds);
 function drawSmall() {
   for (const n of [1, 2]) {
-    const k = scopes["lfo" + n], shape = c[`lfo${n}_shape`], every = c[`lfo${n}_every`], now = lfos?.[n - 1], box = clear(k);
+    const k = scopes["lfo" + n], shape = c[`lfo${n}_shape`], rate = rates[n - 1], now = lfos?.[n - 1], box = clear(k);
     const hz = now?.hz ?? c[`lfo${n}_rate`].getScaledValue();
-    write(k, shape.getScaledValue() === 4 ? `Step, clocked by LFO ${3 - n}` : `${shape.text()}, ${every.getScaledValue() ? "every " + every.text() : hz < 1 ? `once in ${(1 / hz).toFixed(hz < 0.1 ? 0 : 1)} s` : hz.toFixed(1) + " Hz"}`);
+    write(k, shape.getScaledValue() === 4 ? `Step, clocked by LFO ${3 - n}` : `${shape.text()}, ${rate.inTime() ? "once every " + Lab.DIVISIONS[rate.playing().place].replace(/^1 bar$/, "bar") : hz < 1 ? `once in ${(1 / hz).toFixed(hz < 0.1 ? 0 : 1)} s` : hz.toFixed(1) + " Hz"}`);
     if (!now) continue;
     if (shape.getScaledValue() > 2) { k.strokeStyle = hues[n + 4]; trace(k, recent(past[n + 4], 3), box.x, box.across, box.half, box.reach, 6); }
-    else drawPicture(k, box, now.picture, now.place, hues[n + 4], hz <= 8 || every.getScaledValue());   // any quicker and a dot means nothing
+    else drawPicture(k, box, now.picture, now.place, hues[n + 4], hz <= 8 || rate.inTime());   // any quicker and a dot means nothing
   }
   ["adj_a", "adj_b"].forEach((side, i) => {
     const from = c[side + "_from"].getScaledValue();
@@ -487,7 +487,7 @@ window.addEventListener("pointerdown", e => {
 <script type="text/sound" id="sound">
 const CONTROLS = ["out_in", "echo_in", "filter_in", "freeze_in", "echo_time", "echo_repeats", "echo_spring", "cutoff", "resonance", "drive", "size", "pitch", "speed",
   "lfo1_rate", "lfo1_skew", "lfo2_rate", "lfo2_skew", "env_rise", "env_fall", "env_curve", "follow_rise", "follow_fall", "gate_at", "adj_a_amount", "adj_a_offset", "adj_b_amount", "adj_b_offset"];
-const EVERY = [-1, 1, 3, 6, 9], WAVE = [0, 1, 3, 5, 6], TRIGGERS = [4, 5, 6, 9, 10, 11];   // into Division, Lfo::Shape and Source
+const WAVE = [0, 1, 3, 5, 6], TRIGGERS = [4, 5, 6, 9, 10, 11];   // into Division, Lfo::Shape and Source
 
 function setup(lab, rate) { return { lab, all: lab.matrixMixer(), count: 0 }; }
 
@@ -497,7 +497,7 @@ function process(s, c, input, output, n) {
   for (let col = 1; col <= 4; col++) settings.push(c[`col${col}_source`]);
   for (let row = 1; row <= 4; row++) settings.push(c[`row${row}_target`]);
   for (const id of CONTROLS) settings.push(c[id]);
-  settings.push(c.filter_type, c.hold, EVERY[c.lfo1_every], WAVE[c.lfo1_shape], EVERY[c.lfo2_every], WAVE[c.lfo2_shape], TRIGGERS[c.env_from], c.env_cycle, c.follow_from, c.adj_a_from, c.adj_b_from);
+  settings.push(c.filter_type, c.hold, s.lab.every(c, "lfo1_rate"), WAVE[c.lfo1_shape], s.lab.every(c, "lfo2_rate"), WAVE[c.lfo2_shape], TRIGGERS[c.env_from], c.env_cycle, c.follow_from, c.adj_a_from, c.adj_b_from);
   const { left, right, loud, turned, places, moving, lfos, envelope } = s.all.run(input, settings);
   output.left.set(left); output.right.set(right);
   s.lab.show("now", { loud, turned, places });

@@ -6,12 +6,12 @@
 <meta charset="UTF-8">
 <title>Delay in time</title>
 <meta name="claude:search" content="Two delays that keep time with a song, to play with drums. Pick a note length or free milliseconds, change the tempo, and see each repeat land on or off the beat along one bar. A walnut and brass panel, like a hardware tape delay pedal.">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@bd6456d9806e143c0656e1914e43f8f6dd3fef1b/source/library/rumination-lab/page/lab.css">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@bd6456d9806e143c0656e1914e43f8f6dd3fef1b/source/library/rumination-lab/sketch/sketch.css">
-<script src="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@bd6456d9806e143c0656e1914e43f8f6dd3fef1b/source/library/rumination-lab/page/parts/strips.js"></script>
-<script src="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@bd6456d9806e143c0656e1914e43f8f6dd3fef1b/source/library/rumination-lab/page/lab.js"></script>
-<script src="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@bd6456d9806e143c0656e1914e43f8f6dd3fef1b/source/library/rumination-lab/sketch/sound.js"></script>
-<script src="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@bd6456d9806e143c0656e1914e43f8f6dd3fef1b/source/library/rumination-lab/sketch/lab-sketch.js"></script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@2226ace98602c5b952756fdcb006d208bff35ce5/source/library/rumination-lab/page/lab.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@2226ace98602c5b952756fdcb006d208bff35ce5/source/library/rumination-lab/sketch/sketch.css">
+<script src="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@2226ace98602c5b952756fdcb006d208bff35ce5/source/library/rumination-lab/page/parts/strips.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@2226ace98602c5b952756fdcb006d208bff35ce5/source/library/rumination-lab/page/lab.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@2226ace98602c5b952756fdcb006d208bff35ce5/source/library/rumination-lab/sketch/sound.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@2226ace98602c5b952756fdcb006d208bff35ce5/source/library/rumination-lab/sketch/lab-sketch.js"></script>
 <style>
 .big-time { font: 600 46px/54px var(--mono); color: #fbb040; text-align: center; white-space: pre; }
 .under-time { font: 20px/28px var(--mono); color: #f2e8cc; text-align: center; height: 28px; white-space: nowrap; }
@@ -39,7 +39,6 @@
     <div class="plate">
       <div class="section-label" id="delayLabel"><span>Delay</span></div>
       <div id="which"></div>
-      <div id="sync"></div>
       <div class="controls" id="delayRow"></div>
     </div>
   </div>
@@ -62,8 +61,6 @@
 
 <!-- ===== CONTROLS ===== -->
 <script>
-// Shortest first, so turning up is longer in time as it is when free. Places in Lab.DIVISIONS.
-const LENGTHS = [11, 10, 9, 8, 7, 6, 5, 4], NAMES = LENGTHS.map(k => Lab.DIVISIONS[k]), BEATS = [1 / 4, 1 / 3, 1 / 2, 2 / 3, 3 / 4, 1, 3 / 2, 2];
 const c = Lab.controls([
   { id: "input_level", name: "Input", min: -24, max: 12, def: 0, unit: "dB", cc: 26 },
   { id: "input_mute", name: "Mute", kind: "toggle", cc: 84, help: "Silences what comes in" },
@@ -71,9 +68,7 @@ const c = Lab.controls([
   { id: "drums", name: "Drums", labels: ["Beat", "One hit"], def: 0, cc: 82, help: "A whole beat, or one snare a bar with a quiet tick on every beat. The tick doesn't go into the delay, so you can hear the repeats against it" },
   { id: "tempo", name: "Tempo", min: 20, max: 220, def: 100, unit: "bpm", cc: 21, help: "The song's tempo. In a plugin this is the DAW's" },
   { id: "which", name: "Which", labels: ["Tape", "Tape, worn", "Plain"], def: 0, cc: 83, help: "The tape echo running perfectly, the same with its wow, flutter and wear, or the plain delay. Worn wanders on purpose" },
-  { id: "sync", name: "Time is", labels: ["Free", "In time"], def: 1, cc: 85, help: "Free, Time is in milliseconds. In time, it is a note length and follows Tempo" },
-  { id: "time", name: "Time", min: 10, max: 3000, def: 375, unit: "ms", cc: 22, skew: 0.4, help: "How long between repeats, in milliseconds. Turning it bends them" },
-  { id: "note", name: "Time", labels: NAMES, def: 5, cc: 22, help: "How long between repeats, as a note length" },
+  ...Lab.timedControls({ id: "time", name: "Time", min: 10, max: 3000, def: 375, unit: "ms", cc: 22, syncCc: 85, skew: 0.4, length: 6, inTime: true, help: "How long between repeats" }),
   { id: "drift", name: "Drift", min: -1, max: 1, def: 0, unit: "%", help: "How far a slow wandering pulls Time about. At 0 it is exact" },
   { id: "feedback", name: "Feedback", min: 0, max: 1.1, def: 0.5, unit: "%", cc: 23, help: "How much goes round again. Past the top it builds up" },
   { id: "mix", name: "Mix", min: 0, max: 1, def: 0.4, unit: "%", cc: 24, help: "From only the drums to only the repeats" },
@@ -89,47 +84,34 @@ Lab.look({ readable: "large", headers: "inline", knobSize: 74, amountSize: 34, a
 const at = id => document.getElementById(id), put = (id, part) => { at(id).appendChild(part.el); return part; };
 put("input", Lab.input(c));
 const play = put("playRow", Lab.choice(c.play, ["Stop", "Play"]));
-for (const id of ["drums", "which", "sync"]) put(id, Lab.choice(c[id]));
+for (const id of ["drums", "which"]) put(id, Lab.choice(c[id]));
 put("songRow", Lab.knob(c.tempo));
-// One Time knob in one place: milliseconds when free, note lengths in time. Each remembers where it was, and only the one in use hears its CC.
-const times = { time: put("delayRow", Lab.moved(c.time, c.drift, { tag: "DRIFT", tagClass: "q1", colour: "var(--coral)" })), note: put("delayRow", Lab.moved(c.note, c.drift, { tag: "DRIFT", tagClass: "q1", colour: "var(--coral)" })) };
+const time = put("delayRow", Lab.timed(c, "time", { bpm: () => c.tempo.getScaledValue(), most: 3, by: c.drift, tag: "DRIFT", tagClass: "q1", colour: "var(--coral)" }));
 put("delayRow", Lab.knob(c.feedback, { colour: "var(--coral)" }));
 put("delayRow", Lab.knob(c.mix, { colour: "var(--cream)" }));
-put("delayLabel", Lab.resets(c, [{ id: "delay_reset", knobs: ["time", "note", "feedback", "mix"] }, { id: "delay_mod_reset", knobs: ["drift"], toZero: true }]));
+put("delayLabel", Lab.resets(c, [{ id: "delay_reset", knobs: ["time", "time_note", "feedback", "mix"] }, { id: "delay_mod_reset", knobs: ["drift"], toZero: true }]));
 const out = put("output", Lab.output());
 put("fineButton", Lab.fineButton(c.fine));
 put("ccs", Lab.ccSwitch());
 
-const inTime = () => c.sync.getScaledValue() === 1;
-function swap() {
-  times.time.el.style.display = inTime() ? "none" : "";
-  times.note.el.style.display = inTime() ? "" : "none";
-  c.time.cc = inTime() ? null : 22;
-  c.note.cc = inTime() ? 22 : null;
-}
-c.sync.valueChangedEvent.addListener(swap);
-swap();
-
 // What is really playing, and whether it is on the beat.
 let heard = null;
 function tell() {
-  const bpm = c.tempo.getScaledValue(), asked = c.note.getScaledValue(), drifting = Math.abs(c.drift.getScaledValue()) > 1e-6, tempo = c.tempo.text().replace(".0", "").replace("bpm", "BPM");
-  // Before the sound is on, worked out here the way EchoTime.h does.
-  let beats = BEATS[asked], which = LENGTHS[asked];
-  while (beats * 60 / bpm > 3 * (1 + 1e-9)) { beats /= 2; which = LENGTHS[BEATS.findIndex(b => Math.abs(b - beats) < 1e-9)]; }
-  let ms = inTime() ? beats * 60000 / bpm : c.time.getScaledValue();
-  if (heard && drifting) ms = heard.ms;
-  const name = Lab.DIVISIONS[which], short = ms.toFixed(0) + " ms";
-  at("bigTime").textContent = !inTime() ? short : drifting ? `${name} pulled to ${short}` : `${name}  =  ${short}`;
-  at("underTime").textContent = inTime() && which !== LENGTHS[asked] ? `${NAMES[asked]} is over 3 seconds at ${tempo}, so ${name} plays${drifting ? ", pulled about by Drift" : ""}`
-    : drifting ? (inTime() ? "Drift is pulling it off the beat" : "Free, and Drift is pulling it about")
-    : !inTime() ? `Free: it takes no notice of ${tempo}`
+  time.show();
+  const bpm = c.tempo.getScaledValue(), now = time.playing(), inTime = time.inTime(), drifting = Math.abs(c.drift.getScaledValue()) > 1e-6, tempo = c.tempo.text().replace(".0", "").replace("bpm", "BPM");
+  const ms = heard && drifting ? heard.ms : inTime ? now.seconds * 1000 : c.time.getScaledValue();
+  const asked = Lab.DIVISIONS[now.asked], name = Lab.DIVISIONS[now.place], short = ms.toFixed(0) + " ms";
+  at("bigTime").textContent = !inTime ? short : drifting ? `${name} pulled to ${short}` : `${name}  =  ${short}`;
+  at("underTime").textContent = inTime && now.place !== now.asked ? `${asked} is over 3 seconds at ${tempo}, so ${name} plays${drifting ? ", pulled about by Drift" : ""}`
+    : drifting ? (inTime ? "Drift is pulling it off the beat" : "Free, and Drift is pulling it about")
+    : !inTime ? `Free: it takes no notice of ${tempo}`
     : c.which.getScaledValue() === 1 ? `On the beat at ${tempo}, with the worn tape wandering round it` : `On the beat at ${tempo}`;
-  const along = BEATS.findIndex(b => b >= ms * bpm / 60000), k = along < 0 ? BEATS.length - 1 : Math.max(1, along), part = (ms * bpm / 60000 - BEATS[k - 1]) / (BEATS[k] - BEATS[k - 1]);
-  c.note.showMoved((k - 1 + part) / (BEATS.length - 1));
+  const places = c.time_note.places, beats = k => ({ 4: 2, 5: 1.5, 6: 1, 7: 0.75, 8: 2 / 3, 9: 0.5, 10: 1 / 3, 11: 0.25 })[places[k]], long = ms * bpm / 60000;
+  const along = places.findIndex((_, k) => beats(k) >= long), k = along < 0 ? places.length - 1 : Math.max(1, along);
+  c.time_note.showMoved((k - 1 + (long - beats(k - 1)) / (beats(k) - beats(k - 1))) / (places.length - 1));
   c.time.showMoved(Math.pow(Math.max(0, (ms - 10) / 2990), 0.4));
 }
-for (const id of ["tempo", "note", "time", "sync", "drift", "which"]) c[id].valueChangedEvent.addListener(tell);
+for (const id of ["tempo", "time_note", "time", "time_sync", "drift", "which"]) c[id].valueChangedEvent.addListener(tell);
 tell();
 
 const g = at("bar").getContext("2d"), W = 2300, H = 352;
@@ -155,7 +137,7 @@ document.querySelector('.sketch-bar [data-do="stop"]').addEventListener("click",
 
 <!-- ===== SOUND ===== -->
 <script type="text/sound" id="sound">
-const LENGTHS = [11, 10, 9, 8, 7, 6, 5, 4], BINS = 384;
+const BINS = 384;
 // The drums, by 16ths of a bar: how loud each hit is.
 const KICK = { 0: 1, 6: 0.6, 10: 0.9 }, SNARE = { 4: 1, 12: 1 }, HAT = { 0: 0.5, 2: 0.35, 4: 0.5, 6: 0.35, 8: 0.5, 10: 0.35, 12: 0.5, 14: 0.45 };
 
@@ -201,7 +183,7 @@ function process(s, c, input, output, n) {
     s.into.right[i] = input.right[i] + 0.6 * y;
   }
 
-  const timing = { seconds: c.time / 1000, every: c.sync === 1 ? LENGTHS[c.note] : -1, bend: c.drift * s.wander.run(0.5).q[0], bpm: c.tempo, feedback: c.feedback };
+  const timing = { seconds: c.time / 1000, every: s.lab.every(c, "time"), bend: c.drift * s.wander.run(0.5).q[0], bpm: c.tempo, feedback: c.feedback };
   const tape = c.which < 2, worn = c.which === 1;
   // The one that isn't picked hears nothing, so it is empty when it is picked again.
   const a = s.tape.set({ ...timing, tone: 0.8, lows: 0.3, drive: 0.15, wow: worn ? 0.5 : 0, flutter: worn ? 0.4 : 0, wear: worn ? 0.5 : 0 }).run(tape ? s.into : s.none);
