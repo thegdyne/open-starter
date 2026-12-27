@@ -1,13 +1,13 @@
-==> forehead-looper ce13177, 26 Dec 16:04
+==> forehead-looper ce13177, 27 Dec 19:58
 HEAD is now at ce13177 MIDI: one channel for the default CCs, or all of them [skip ci]
 ==> Building the test host
-HEAD is now at dcc5c59 Library: Tape Echo and Crush, from Noise Engine [skip ci]
+HEAD is now at 69da81f auto-test.sh: an installed plugin keeps its own play tests' exceptions; the random number test passes over folders [skip ci]
 -- Configuring juceaide
 -- Building juceaide
 -- Exporting juceaide
 -- Testing juceaide
 -- Finished setting up juceaide
--- Configuring done (0.5s)
+-- Configuring done (0.4s)
 -- Generating done (0.0s)
 -- Build files have been written to: ~/src/open-starter-auto/Builds/play-test
 [0/2] Re-checking globbed directories...
@@ -41,12 +41,12 @@ HEAD is now at ce13177 MIDI: one channel for the default CCs, or all of them [sk
 [0/2] Re-checking globbed directories...
 ninja: no work to do.
 ==> Unit tests
-Randomness seeded to: 2705172378
+Randomness seeded to: 2199637058
 ===============================================================================
 All tests passed (368625 assertions in 80 test cases)
 
 Filters: [.write-controls-doc] [.write-controls-doc]
-Randomness seeded to: 1365726611
+Randomness seeded to: 2961904841
 ===============================================================================
 All tests passed (2 assertions in 1 test case)
 
@@ -74,7 +74,7 @@ All tests passed (2 assertions in 1 test case)
 -- Setting "Always split block" to OFF
 -- Setting "Use JUCE parameter ranges" to OFF
 -- Copy After Build
--- Configuring done (3.6s)
+-- Configuring done (3.4s)
 -- Generating done (0.2s)
 -- Build files have been written to: ~/src/forehead-looper-auto/Builds/local
 [0/2] Re-checking globbed directories...
@@ -92,7 +92,7 @@ ninja: no work to do.
 [0/2] Re-checking globbed directories...
 ninja: no work to do.
 ==> Playing ForeHead Looper, installed 25 Dec 21:48, 0 script(s) of its own
-ForeHead Looper 1.2.1, AudioUnit, 26 Dec 2026 4:04:47pm
+ForeHead Looper 1.2.1, AudioUnit, 27 Dec 2026 7:58:22pm
       Every plugin: opens, and drums come through
 PASS  Every plugin: opens, and drums come through
       Every plugin: any sample rate and block size
