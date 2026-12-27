@@ -123,14 +123,16 @@
                   Stereo in: a sound from one side is answered from that side first, then spreads. Each type is voiced to measure like its space: Room 0.5 s, Chamber 1.6 s, Hall 2.1 s with longer lows,
                   Plate 2.4 s instant and metallic, highs first, Spring a dripping, jangling tank, Shimmer a long tail whose
                   octaves climb over the note (shimmer 0-1: how fast), Space a wide wash that swells in through long echoes and hangs for 18 s. Brightness 0 is muffled, 1 fully open with 12 dB of air.
-    lab.echo()    set({ seconds 0.002-3, feedback 0-1.1, pingPong 0-1, tone 0-1, flutter 0-1, hold })
+    lab.echo()    set({ seconds 0.002-3, feedback 0-1.1, pingPong 0-1, tone 0-1, flutter 0-1, hold, every (-1 free, or into
+                  Lab.DIVISIONS: then the time is that length at bpm), bend (octaves off that time, 0 exact), bpm })
+                  seconds() is the time it is going to, playing() which length that is: one over 3 s is halved until it fits.
                   feedback 1 repeats for ever; past 1 it builds up and its soft clip holds it there, a delay's top.
     lab.heat()    set({ circuit 0 Tape 1 Tube 2 Crunch 3 Fuzz, drive 0-1, low and high -12 to 12 dB, mix 0-1 })  distortion, as loud
                   at any drive. 48 samples late, its dry too: give anything mixed with it the same.
     lab.fold()    set({ amount 0-1, offset -1 to 1, mix 0-1 })  a wavefolder, 48 samples late.
     lab.tapeEcho()  set({ seconds 0.01-3, feedback 0-1.1 (all but holds at 0.95, builds past it), tone 0-1, lows 0-1 (what each trip
                   takes off the bottom), drive 0-1, wow 0-1, flutter 0-1, wear 0-1, spring 0-1, heads 1-7: which of three heads
-                  play, added up: 1 at a third of the time, 2 at two thirds, 4 at the time })  only the repeats, never the input.
+                  play, added up: 1 at a third of the time, 2 at two thirds, 4 at the time, every, bend, bpm as lab.echo })  only the repeats, never the input.
     lab.crush()   set({ hz 500-44100, bits 2-12, hiss 0-1, tone 0-1 (1 open), mix 0-1 })  an early sampler.
     lab.filter()  set({ type 0 low 1 band 2 high 3 notch, hz 20-20000, resonance 0-1 (sings from about 0.9), drive 0-1, follow -1 to 1
                   (opened by how loud it is), steep (24 dB, or 12), mix 0-1 })  48 samples late, its dry too. hz() is where it is now.
