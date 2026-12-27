@@ -1,13 +1,13 @@
-==> hold-music 8c56cf2, 27 Dec 19:58
+==> hold-music 8c56cf2, 27 Dec 20:22
 HEAD is now at 8c56cf2 0.1.1: its version everywhere a release has it, and the Mac zip's script [package]
 ==> Building the test host
-HEAD is now at 69da81f auto-test.sh: an installed plugin keeps its own play tests' exceptions; the random number test passes over folders [skip ci]
+HEAD is now at 0f6bc63 auto-test.sh: a plugin's exceptions come from the commit that was tested, and started from open-starter it takes over from itself [skip ci]
 -- Configuring juceaide
 -- Building juceaide
 -- Exporting juceaide
 -- Testing juceaide
 -- Finished setting up juceaide
--- Configuring done (0.4s)
+-- Configuring done (0.8s)
 -- Generating done (0.0s)
 -- Build files have been written to: ~/src/open-starter-auto/Builds/play-test
 [0/2] Re-checking globbed directories...
@@ -35,18 +35,18 @@ HEAD is now at 8c56cf2 0.1.1: its version everywhere a release has it, and the M
 -- Setting "Always split block" to OFF
 -- Setting "Use JUCE parameter ranges" to OFF
 -- Copy After Build
--- Configuring done (1.8s)
+-- Configuring done (3.1s)
 -- Generating done (0.2s)
 -- Build files have been written to: ~/src/hold-music-auto/Builds/local
 [0/2] Re-checking globbed directories...
 ninja: no work to do.
 ==> Unit tests
-Randomness seeded to: 374644933
+Randomness seeded to: 1909885784
 ===============================================================================
 All tests passed (234203 assertions in 189 test cases)
 
 Filters: [.write-controls-doc] [.write-controls-doc]
-Randomness seeded to: 2702153893
+Randomness seeded to: 3790388908
 ===============================================================================
 All tests passed (2 assertions in 1 test case)
 
@@ -92,7 +92,7 @@ ninja: no work to do.
 [0/2] Re-checking globbed directories...
 ninja: no work to do.
 ==> Playing Hold Music, installed 24 Dec 18:32, 4 script(s) of its own
-Hold Music 0.1.1, AudioUnit, 27 Dec 2026 7:59:25pm
+Hold Music 0.1.1, AudioUnit, 27 Dec 2026 8:23:33pm
       Every plugin: opens, and drums come through
 PASS  Every plugin: opens, and drums come through
       Every plugin: any sample rate and block size
@@ -205,5 +205,5 @@ ninja: no work to do.
 Builds/package/zip/AU/Hold Music.component: replacing existing signature
 Builds/package/zip/VST3/Hold Music.vst3: replacing existing signature
 Builds/package/zip/Standalone/Hold Music.app: replacing existing signature
-PACKAGED: ~/Desktop/Hold Music-0.1.1-macOS.zip, 129M, e36f3786e437c35a76c4792f686f7b1e91e185eb13ecedad276cd65fa76e175c
+PACKAGED: ~/Desktop/Hold Music-0.1.1-macOS.zip, 128M, c8a98eb0880b97b95687dd9b4707441fb2093afcc9e6c940674c103acfd637ce
 ==> ALL PASSED: 8c56cf2 0.1.1: its version everywhere a release has it, and the Mac zip's script [package]
