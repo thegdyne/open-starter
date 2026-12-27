@@ -1,8 +1,7 @@
-==> bad-channel 2d3f8dd, 26 Dec 16:02
+==> bad-channel 2d3f8dd, 27 Dec 19:55
 HEAD is now at 2d3f8dd 0.1.1: the screen and the capacitors take turns on Linux [package]
 ==> Building the test host
-Previous HEAD position was ad93606 MIDI: one channel for the default CCs, or all of them [skip ci]
-HEAD is now at dcc5c59 Library: Tape Echo and Crush, from Noise Engine [skip ci]
+HEAD is now at 69da81f auto-test.sh: an installed plugin keeps its own play tests' exceptions; the random number test passes over folders [skip ci]
 -- Configuring juceaide
 -- Building juceaide
 -- Exporting juceaide
@@ -36,22 +35,23 @@ HEAD is now at 2d3f8dd 0.1.1: the screen and the capacitors take turns on Linux 
 -- Setting "Always split block" to OFF
 -- Setting "Use JUCE parameter ranges" to OFF
 -- Copy After Build
--- Configuring done (1.9s)
+-- Configuring done (1.8s)
 -- Generating done (0.2s)
 -- Build files have been written to: ~/src/bad-channel-auto/Builds/local
 [0/2] Re-checking globbed directories...
 ninja: no work to do.
 ==> Unit tests
-Randomness seeded to: 2628991085
+Randomness seeded to: 2626476035
 ===============================================================================
 All tests passed (145039 assertions in 98 test cases)
 
 Filters: [.write-controls-doc] [.write-controls-doc]
-Randomness seeded to: 882176025
+Randomness seeded to: 1576431581
 ===============================================================================
 All tests passed (2 assertions in 1 test case)
 
 ==> docs/CONTROLS.md is up to date
+==> Logic is open: waiting for it to be quit before installing
 ==> Logic is open: waiting for it to be quit before installing
 ==> Building and installing the plugin
 ==> Building 2d3f8dd 0.1.1: the screen and the capacitors take turns on Linux [package]
@@ -94,7 +94,7 @@ ninja: no work to do.
 [0/2] Re-checking globbed directories...
 ninja: no work to do.
 ==> Playing Bad Channel, installed 24 Dec 20:34, 1 script(s) of its own
-Bad Channel 0.1.1, AudioUnit, 26 Dec 2026 4:04:13pm
+Bad Channel 0.1.1, AudioUnit, 27 Dec 2026 7:57:48pm
       Every plugin: opens, and drums come through
 PASS  Every plugin: opens, and drums come through
       Every plugin: any sample rate and block size
@@ -149,5 +149,5 @@ ninja: no work to do.
 Builds/package/zip/AU/Bad Channel.component: replacing existing signature
 Builds/package/zip/VST3/Bad Channel.vst3: replacing existing signature
 Builds/package/zip/Standalone/Bad Channel.app: replacing existing signature
-PACKAGED: ~/Desktop/Bad Channel-0.1.1-macOS.zip,  97M, f240cc0aba56e0400aa69c6c44d84e62b21ebf18feba29abdb46a63f0b2294c9
+PACKAGED: ~/Desktop/Bad Channel-0.1.1-macOS.zip,  97M, a66d2ae44acb90383fd571c16e37af00e84c8ddeda2196662567658bf985adf0
 ==> ALL PASSED: 2d3f8dd 0.1.1: the screen and the capacitors take turns on Linux [package]
