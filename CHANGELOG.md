@@ -5,6 +5,7 @@ The starter's releases: each heading is a tag, `starter-<version>`, on the merge
 
 ## Unreleased
 
+- Library: the vintage set finds its pictures beside itself, so a sketch that loads it from the web has its knobs. They were blank.
 - Library: one look for anything that can keep time with the song, `Lab.timed`: a knob, what it is set to in words, and a Free / In time switch.
   Its README says for every part whether it is free or in time, in time only, free only, or has no time in it. Nothing older changed.
   `sketch/in-time.html` is all of them side by side.
