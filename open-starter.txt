@@ -1,5 +1,4 @@
-==> open-starter 0f6bc63, 27 Dec 20:13
-Previous HEAD position was 69da81f auto-test.sh: an installed plugin keeps its own play tests' exceptions; the random number test passes over folders [skip ci]
+==> open-starter 0f6bc63, 27 Dec 20:20
 HEAD is now at 0f6bc63 auto-test.sh: a plugin's exceptions come from the commit that was tested, and started from open-starter it takes over from itself [skip ci]
 ==> Building the library's unit tests
 -- Version: 0.2.0
@@ -23,45 +22,44 @@ HEAD is now at 0f6bc63 auto-test.sh: a plugin's exceptions come from the commit 
 -- Setting "Always split block" to OFF
 -- Setting "Use JUCE parameter ranges" to OFF
 -- Copy After Build
--- Configuring done (1.7s)
+-- Configuring done (1.6s)
 -- Generating done (0.2s)
 -- Build files have been written to: ~/src/open-starter-next-auto/Builds/local
 [0/2] Re-checking globbed directories...
-[1/3] Building CXX object CMakeFiles/Tests.dir/source/PluginEditor.cpp.o
-[2/3] Linking CXX executable Tests
+ninja: no work to do.
 ==> Unit tests
-Randomness seeded to: 3808173790
-LOAD Heat, Tape            1.40% of a core
-LOAD Heat, Tube            2.17% of a core
-LOAD Heat, Crunch          1.11% of a core
-LOAD Heat, Fuzz            1.15% of a core
-LOAD Fold                  1.18% of a core
+Randomness seeded to: 3546716803
+LOAD Heat, Tape            1.36% of a core
+LOAD Heat, Tube            2.12% of a core
+LOAD Heat, Crunch          1.09% of a core
+LOAD Heat, Fuzz            1.10% of a core
+LOAD Fold                  1.15% of a core
 LOAD Crush                 0.08% of a core
-LOAD Tape Echo             1.40% of a core
-LOAD Tape Echo, Spring     5.65% of a core
-LOAD Filter                1.99% of a core
-LOAD Dual Filter           5.10% of a core
+LOAD Tape Echo             1.37% of a core
+LOAD Tape Echo, Spring     5.47% of a core
+LOAD Filter                1.89% of a core
+LOAD Dual Filter           4.95% of a core
 LOAD Isolator              0.12% of a core
 LOAD Compressor            0.09% of a core
 LOAD Limiter               0.10% of a core
-LOAD Chorus, 4 voices      0.94% of a core
-LOAD Flanger, Tape         0.51% of a core
-LOAD Flanger, Jet          0.73% of a core
-LOAD Matrix Mixer          0.09% of a core
-Hiss     0.08% of a core
+LOAD Chorus, 4 voices      0.93% of a core
+LOAD Flanger, Tape         0.50% of a core
+LOAD Flanger, Jet          0.72% of a core
+LOAD Matrix Mixer          0.10% of a core
+Hiss     0.09% of a core
 Velvet   0.06% of a core
 Crackle  0.08% of a core
-Hum      0.05% of a core
-Chip     0.08% of a core
-bars              1 0.5% of a core, 0.5% when it has died away
-bars              4 0.5% of a core, 0.5% when it has died away
-strings           1 0.5% of a core, 0.5% when it has died away
-strings           4 0.6% of a core, 0.6% when it has died away
+Hum      0.06% of a core
+Chip     0.09% of a core
+bars              1 0.6% of a core, 0.5% when it has died away
+bars              4 0.6% of a core, 0.5% when it has died away
+strings           1 0.6% of a core, 0.6% when it has died away
+strings           4 0.7% of a core, 0.7% when it has died away
 string            1 0.2% of a core, 0.2% when it has died away
 string            4 0.7% of a core, 0.7% when it has died away
 fm                1 0.2% of a core, 0.2% when it has died away
 fm                4 0.4% of a core, 0.4% when it has died away
-chords            1 0.5% of a core, 0.5% when it has died away
+chords            1 0.7% of a core, 0.5% when it has died away
 chords            4 0.6% of a core, 0.6% when it has died away
 string in a room  1 0.3% of a core, 0.3% when it has died away
 string in a room  4 0.7% of a core, 0.7% when it has died away
