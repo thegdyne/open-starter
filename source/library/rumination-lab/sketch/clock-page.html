@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Master clock</title>
+<meta name="claude:search" content="One master clock with Play, Tempo and Tap, and four parts that each choose a divider or multiplier of it. A switch runs it by itself or inside a pretend DAW. Dark page, light clock panel, one coloured lane for each part.">
+<style>
+:root{color-scheme:dark;--room:#1b2126;--say:#f4f1ea;--plate:#dcd8cd;--pen:#1b2126;--hot:#e2491f}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--room);color:var(--say);font:18px/1.4 Outfit,"Avenir Next","Segoe UI",sans-serif;overflow-x:clip}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+main,header{max-width:1120px;margin:auto;padding:18px 16px}
+header{display:flex;flex-wrap:wrap;gap:12px 28px;align-items:center;justify-content:space-between}
+h1{font-size:38px;line-height:1.05;margin:0}p{margin:0}
+button{font-family:inherit;font-size:20px;font-weight:600;line-height:1;min-height:52px;border-radius:9px;border:3px solid currentColor;background:transparent;color:inherit;cursor:pointer;padding:0 18px}
+button:focus-visible,input:focus-visible{outline:4px solid var(--hot);outline-offset:3px}
+input[type=range]{width:100%;height:44px;margin:0;background:transparent}
+.home{display:flex;gap:0}.home button{border-color:var(--say)}.home button:first-child{border-radius:9px 0 0 9px}.home button:last-child{border-radius:0 9px 9px 0;border-left:0}
+.home button[aria-pressed=true]{background:var(--say);color:var(--room)}
+</style></head><body>
+<header><h1>Master clock</h1><div class="home" role="group" aria-label="Where it is running"><button id="alone" aria-pressed="true">By itself</button><button id="hosted" aria-pressed="false">Inside a DAW</button></div></header>
+<main>
+<style>
+#daw{border:3px dashed #7f8b94;border-radius:14px;padding:14px 18px;margin-bottom:16px;display:grid;grid-template-columns:auto 130px minmax(0,1fr) 110px;gap:12px 20px;align-items:center}
+#daw[hidden]{display:none}#daw b{font-size:22px}#daw input{accent-color:#b9c4cc}
+#plate{background:var(--plate);color:var(--pen);border-radius:14px;padding:18px 22px;display:grid;grid-template-columns:auto 1fr;gap:10px 34px;align-items:center}
+#plate input{accent-color:var(--pen)}
+.pace{display:flex;align-items:baseline;gap:8px}.pace strong{font-size:76px;line-height:1;font-weight:700;font-variant-numeric:tabular-nums;min-width:3ch;text-align:right}
+.hand{display:grid;grid-template-columns:130px minmax(0,1fr) 130px;gap:18px;align-items:center}
+.hand button[aria-pressed=true]{background:var(--pen);color:var(--plate)}
+#told{grid-column:2;font-size:21px;min-height:52px;display:flex;align-items:center}
+#hand,#told{grid-row:1;grid-column:2}#hand[hidden],#told[hidden]{display:none}
+.dots{display:flex;gap:12px}.dots i{width:26px;height:26px;border-radius:50%;border:3px solid var(--pen)}.dots i.hit{background:var(--hot);border-color:var(--hot)}
+#state{font-size:20px;font-weight:600}
+@media(max-width:760px){#plate{grid-template-columns:1fr}#hand,#told{grid-column:1;grid-row:2}.hand{grid-template-columns:1fr 1fr}.hand label{grid-column:1/-1;grid-row:1}#daw{grid-template-columns:1fr 1fr}#daw label{grid-column:1/-1}}
+</style>
+<section id="daw" hidden><b>Pretend DAW</b><button id="dawplay" aria-pressed="false">Play</button><label for="dawtempo"><input id="dawtempo" type="range" min="50" max="200" step="1" value="96" aria-label="The DAW's tempo"></label><span id="dawbpm"></span></section>
+<section id="plate" aria-label="Clock">
+<div class="pace"><strong id="bpm">120</strong><span>BPM</span></div>
+<div class="hand" id="hand"><button id="play" aria-pressed="false">Play</button><label for="tempo"><input id="tempo" type="range" min="40" max="220" step="1" value="120" aria-label="Tempo"></label><button id="tap">Tap</button></div>
+<p id="told" hidden>Play and tempo come from the DAW.</p>
+<div class="dots" id="dots" aria-hidden="true"><i></i><i></i><i></i><i></i></div><p id="state" role="status">Stopped</p>
+</section>
+<style>
+#lanes{display:grid;gap:14px;margin-top:16px}
+.lane{background:#273038;border-radius:14px;padding:14px 18px;display:grid;grid-template-columns:150px 280px minmax(0,1fr);gap:8px 22px;align-items:center}
+.lane button{color:var(--c);width:100%}.lane button[aria-pressed=true]{background:var(--c);color:var(--room)}
+.lane input{accent-color:var(--c)}
+.rate{display:flex;justify-content:space-between;align-items:baseline;gap:8px}.rate b{font-size:27px;line-height:1.1}.rate span{color:#c9d1d6}
+.ends{display:flex;justify-content:space-between;color:#c9d1d6;font-size:16px;margin-top:-8px}
+.lane canvas{width:100%;height:92px;display:block;background:#151a1e;border-radius:8px}
+@media(max-width:860px){.lane{grid-template-columns:120px minmax(0,1fr)}.lane canvas{grid-column:1/-1}}
+</style>
+<div id="lanes"></div>
+</main>
+<script>/*WASM*/</script>
+<script>
+{
+// The library's lengths, in Division.h's order, in quarter notes.
+const names=["8 bars","4 bars","2 bars","1 bar","1/2","1/4 dot","1/4","1/8 dot","1/4 trip","1/8","1/8 trip","1/16","1/16 trip","1/32","1/64","1/128"],beats=[32,16,8,4,2,1.5,1,.75,2/3,.5,1/3,.25,1/6,.125,.0625,.03125];
+const num=n=>String(Math.round(n*100)/100),against=b=>b===1?'the beat':b>1?'÷ '+num(b):'× '+num(1/b);
+const parts=[{name:'Ping',c:'#ffd24a',every:9,on:true},{name:'Bass',c:'#6fc7ff',every:4,on:true},{name:'Tick',c:'#ff93b8',every:11,on:true},{name:'Wobble',c:'#8fe0a8',every:3,on:false,moves:true}];
+const $=i=>document.getElementById(i);
+$('lanes').innerHTML=parts.map((p,i)=>`<section class="lane" style="--c:${p.c}"><button id="on${i}" aria-pressed="${p.on}">${p.name}</button><div><div class="rate"><b id="rate${i}"></b><span id="name${i}"></span></div><input id="every${i}" type="range" min="0" max="15" step="1" value="${p.every}" aria-label="${p.name}, slower or faster"><div class="ends"><span>slower</span><span>faster</span></div></div><canvas id="see${i}" role="img" aria-label="${p.name} across this bar"></canvas></section>`).join('');
+let lib=null,audio=null,inside=false,failed='',seen={beat:0,at:0,bpm:120,run:false};
+const playing=[false,false],bpm=[120,96];
+function start(){
+  if(audio){audio.resume();return true}
+  if(!lib){$('state').textContent=failed||'Still loading. Press again in a moment.';return false}
+  audio=new (window.AudioContext||window.webkitAudioContext)();lib.prepare(audio.sampleRate);
+  const n=1024,node=audio.createScriptProcessor(n,0,2);
+  node.onaudioprocess=e=>{const from=lib.beat();lib.render(n);const x=new Float32Array(lib.memory.buffer,lib.sound(),n);e.outputBuffer.getChannelData(0).set(x);e.outputBuffer.getChannelData(1).set(x);
+    seen={beat:lib.beat(),at:(e.playbackTime||audio.currentTime)+n/audio.sampleRate,bpm:lib.bpm(),run:!!lib.running()}};
+  node.connect(audio.destination);window.keepNode=node;return true}
+function show(){
+  const w=inside?1:0;
+  $('alone').setAttribute('aria-pressed',!inside);$('hosted').setAttribute('aria-pressed',inside);
+  $('daw').hidden=!inside;$('hand').hidden=inside;$('told').hidden=!inside;
+  $('bpm').textContent=bpm[w];$('dawbpm').textContent=bpm[1]+' BPM';$('tempo').value=bpm[0];
+  for(const [id,k] of [['play',0],['dawplay',1]]){$(id).textContent=playing[k]?'Stop':'Play';$(id).setAttribute('aria-pressed',playing[k])}
+}
+const setTempo=(w,v)=>{bpm[w]=v;lib?.tempo(w,v);show()};
+const setPlay=(w,v)=>{if(v&&!start())return;playing[w]=v;lib.play(w,v?1:0);show()};
+$('play').onclick=()=>setPlay(0,!playing[0]);$('dawplay').onclick=()=>setPlay(1,!playing[1]);
+$('tempo').oninput=e=>setTempo(0,+e.target.value);$('dawtempo').oninput=e=>setTempo(1,+e.target.value);
+const move=v=>{inside=v;lib?.where(v?1:0);show()};
+$('alone').onclick=()=>move(false);$('hosted').onclick=()=>move(true);
+let taps=[],tapSays=0;
+function tap(t){
+  if(taps.length&&t-taps.at(-1)>2000)taps=[];
+  taps.push(t);if(taps.length>6)taps.shift();tapSays=t+2000;
+  if(taps.length<3)return;
+  const v=Math.round(6e4*(taps.length-1)/(taps.at(-1)-taps[0]));
+  if(v>=40&&v<=220){setTempo(0,v);if(playing[0])lib?.land()}}
+$('tap').onpointerdown=e=>tap(performance.now());$('tap').onclick=e=>{if(e.detail===0)tap(performance.now())};
+parts.forEach((p,i)=>{
+  const set=()=>{$('rate'+i).textContent=against(beats[p.every]);$('name'+i).textContent=names[p.every];lib?.every(i,p.every)};
+  $('every'+i).oninput=e=>{p.every=+e.target.value;set()};p.set=set;set();
+  $('on'+i).onclick=()=>{if(!p.on&&p.moves&&!start())return;p.on=!p.on;$('on'+i).setAttribute('aria-pressed',p.on);lib?.on(i,p.on?1:0)}});
+addEventListener('keydown',e=>{if(/BUTTON|INPUT/.test(e.target.tagName)||e.repeat)return;if(e.code==='Space'){e.preventDefault();const w=inside?1:0;setPlay(w,!playing[w])}if(e.key==='t'&&!inside)tap(performance.now())});
+// Where a part comes round in the bar that starts at bar, as Division::turn has it.
+const places=(every,bar)=>{const b=beats[every],out=[];if(every<=3){if(Math.round(bar/4)%(b/4)===0)out.push(0);return out}
+  const fits=Math.abs(4/b-Math.round(4/b))<1e-6,from=fits?0:Math.ceil(bar/b-1e-6)*b-bar;for(let x=from;x<4-1e-6;x+=b)out.push(x);return out};
+const turnAt=(every,beat)=>{const b=beats[every],x=beat/b;return x-Math.floor(x)};
+function draw(){
+  const t=audio&&audio.state==='running'?audio.currentTime:0,beat=audio?seen.beat+(t-seen.at)*seen.bpm/60:0,run=seen.run&&playing[inside?1:0],bar=4*Math.floor(beat/4+1e-6),along=beat-bar;
+  [...$('dots').children].forEach((d,i)=>d.classList.toggle('hit',run&&Math.floor(along)===i&&along-i<.5));
+  if(lib||failed){const wait=performance.now()<tapSays&&taps.length<3&&!inside;$('state').textContent=failed||(wait?'Keep tapping':run?'Bar '+(Math.floor(bar/4)+1):inside?'The DAW is stopped':'Stopped')}
+  parts.forEach((p,i)=>{const el=$('see'+i),d=devicePixelRatio,w=el.clientWidth*d|0,h=el.clientHeight*d|0;if(el.width!==w||el.height!==h){el.width=w;el.height=h}
+    const g=el.getContext('2d');g.clearRect(0,0,w,h);
+    g.fillStyle='#3a454e';for(let k=1;k<4;k++)g.fillRect(k*w/4-d,0,2*d,h);
+    g.fillStyle=g.strokeStyle=p.c;g.globalAlpha=p.on?1:.35;
+    if(p.moves){g.lineWidth=3*d;g.beginPath();for(let x=0;x<=w;x+=2*d){const y=h/2-Math.sin(2*Math.PI*turnAt(p.every,bar+4*x/w))*h*.36;x?g.lineTo(x,y):g.moveTo(x,y)}g.stroke()}
+    else{const list=places(p.every,run?bar:0),wide=Math.max(2*d,Math.min(10*d,4/Math.max(1,list.length)*w/16));
+      for(const x of list){const since=along-x,fresh=run&&since>=0&&since<Math.min(.35,beats[p.every]);const tall=fresh?h*.92:h*.56;g.fillRect(x*w/4+d,(h-tall)/2,wide,tall)}
+      if(!list.length){const len=beats[p.every]/4,n=len-Math.round((run?bar:0)/4)%len;g.font=`600 ${18*d}px Outfit,sans-serif`;g.textBaseline='middle';g.fillText(`next in ${n} bar${n>1?'s':''}`,w/4+14*d,h/2)}}
+    g.globalAlpha=1;
+    if(audio&&(run||p.moves)){g.fillStyle='#fff';g.fillRect(along/4*w-1.5*d,0,3*d,h)}
+    if(p.moves&&p.on&&audio&&!run){g.font=`600 ${17*d}px Outfit,sans-serif`;g.textBaseline='bottom';g.fillStyle='#fff';g.fillText('carries on at the same tempo',10*d,h-6*d)}});
+  requestAnimationFrame(draw)}
+show();draw();
+WebAssembly.instantiate(Uint8Array.from(atob(window.CLOCK),c=>c.charCodeAt(0)),{}).then(r=>{lib=r.instance.exports;lib._initialize?.();parts.forEach((p,i)=>{p.set();lib.on(i,p.on?1:0)});lib.tempo(0,bpm[0]);lib.tempo(1,bpm[1]);lib.where(inside?1:0)}).catch(e=>{failed='The sound could not start in this browser: '+e.message});
+}
+</script></body></html>
