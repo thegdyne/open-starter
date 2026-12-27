@@ -1,12 +1,13 @@
-==> test-host 0f6bc63, 27 Dec 20:28
+==> test-host 4883bc5, 27 Dec 22:45
 ==> Building the test host
-HEAD is now at 0f6bc63 auto-test.sh: a plugin's exceptions come from the commit that was tested, and started from open-starter it takes over from itself [skip ci]
+Previous HEAD position was 0f6bc63 auto-test.sh: a plugin's exceptions come from the commit that was tested, and started from open-starter it takes over from itself [skip ci]
+HEAD is now at 4883bc5 Sketches load the library with the lamps and the switch beside a knob [skip ci]
 -- Configuring juceaide
 -- Building juceaide
 -- Exporting juceaide
 -- Testing juceaide
 -- Finished setting up juceaide
--- Configuring done (0.4s)
+-- Configuring done (0.5s)
 -- Generating done (0.0s)
 -- Build files have been written to: ~/src/open-starter-auto/Builds/play-test
 [0/2] Re-checking globbed directories...
@@ -35,7 +36,7 @@ PROVED  expect nothing between beats: hears one 28 dB under the tone
           sound between beats, up to -34 dB of them, at bar 1 beat 4 (1.480 s)
 ALL PROVED
 ==> Playing Bad Channel as installed
-Bad Channel 0.1.1, AudioUnit, 27 Dec 2026 8:28:23pm
+Bad Channel 0.1.1, AudioUnit, 27 Dec 2026 10:45:25pm
       Every plugin: opens, and drums come through
 PASS  Every plugin: opens, and drums come through
       Every plugin: any sample rate and block size
@@ -55,7 +56,7 @@ PASS  Every plugin: a project loaded while it is playing
 
 7 passed, 0 failed
 ==> Playing ForeHead Looper as installed
-ForeHead Looper 1.2.1, AudioUnit, 27 Dec 2026 8:28:30pm
+ForeHead Looper 1.2.1, AudioUnit, 27 Dec 2026 10:45:32pm
       Every plugin: opens, and drums come through
 PASS  Every plugin: opens, and drums come through
       Every plugin: any sample rate and block size
@@ -75,7 +76,7 @@ PASS  Every plugin: a project loaded while it is playing
 
 7 passed, 0 failed
 ==> Playing Hold Music as installed
-Hold Music 0.1.1, AudioUnit, 27 Dec 2026 8:28:38pm
+Hold Music 0.1.1, AudioUnit, 27 Dec 2026 10:45:40pm
       Every plugin: opens, and drums come through
 PASS  Every plugin: opens, and drums come through
       Every plugin: any sample rate and block size
@@ -95,7 +96,7 @@ PASS  Every plugin: a project loaded while it is playing
 
 7 passed, 0 failed
 ==> Playing MelodyMKR as installed
-MelodyMKR 0.1.0, AudioUnit, 27 Dec 2026 8:28:50pm
+MelodyMKR 0.1.0, AudioUnit, 27 Dec 2026 10:45:53pm
       Every plugin: opens, and drums come through
 PASS  Every plugin: opens, and drums come through
       Every plugin: any sample rate and block size
@@ -115,7 +116,7 @@ PASS  Every plugin: a project loaded while it is playing
 
 7 passed, 0 failed
 ==> Playing Sine of Our Times as installed
-Sine of Our Times 0.2.0, AudioUnit, 27 Dec 2026 8:28:57pm
+Sine of Our Times 0.2.0, AudioUnit, 27 Dec 2026 10:46:00pm
       Every plugin: opens, and drums come through
 PASS  Every plugin: opens, and drums come through
       Every plugin: any sample rate and block size
@@ -135,7 +136,7 @@ PASS  Every plugin: a project loaded while it is playing
 
 7 passed, 0 failed
 ==> Playing Sloth No More as installed
-Sloth No More 0.1.1, AudioUnit, 27 Dec 2026 8:29:08pm
+Sloth No More 0.1.1, AudioUnit, 27 Dec 2026 10:46:10pm
       Every plugin: opens, and drums come through
 PASS  Every plugin: opens, and drums come through
       Every plugin: any sample rate and block size
@@ -155,7 +156,7 @@ PASS  Every plugin: a project loaded while it is playing
 
 7 passed, 0 failed
 ==> Playing Spectral Five as installed
-Spectral Five 0.2.1, AudioUnit, 27 Dec 2026 8:29:15pm
+Spectral Five 0.2.1, AudioUnit, 27 Dec 2026 10:46:17pm
       Every plugin: opens, and drums come through
 PASS  Every plugin: opens, and drums come through
       Every plugin: any sample rate and block size
@@ -174,4 +175,4 @@ PASS  Every plugin: a project loaded while it is playing
         note: turned off: nothing; the project is 1 KB
 
 7 passed, 0 failed
-==> ALL PASSED: 0f6bc63 auto-test.sh: a plugin's exceptions come from the commit that was tested, and started from open-starter it takes over from itself [skip ci]
+==> ALL PASSED: 4883bc5 Sketches load the library with the lamps and the switch beside a knob [skip ci]
