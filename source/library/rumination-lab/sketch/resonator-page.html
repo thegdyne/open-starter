@@ -1,8 +1,8 @@
 <!DOCTYPE html>
 <html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Resonator test</title>
+<title>Resonator</title>
 <meta name="claude:search" content="A resonator to play and compare with a hardware module. Pluck it from a keyboard or feed it a voice, a drone, a riff or your own sound, choose one of six types and 1, 2 or 4 notes, and turn Frequency, Structure, Brightness, Damping and Position.">
-<!-- The sound engine in this page is by Emilie Gillet, unchanged, from https://github.com/pichenettes/eurorack. Its chord table is by Bryan Noll.
+<!-- The sound engine in this page is Rumination Lab's Resonator.h, written from Emilie Gillet's, https://github.com/pichenettes/eurorack. Its chord table is by Bryan Noll.
 Copyright 2015 Emilie Gillet (emilie.o.gillet@gmail.com)
 Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"),
 to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense,
@@ -54,7 +54,7 @@ body.over::after{content:"Drop your sound anywhere";position:fixed;inset:0;displ
 @media(min-width:900px){main{grid-template-columns:minmax(0,580px) minmax(0,1fr);gap:22px 30px;grid-auto-rows:min-content}#panel{grid-row:1/span 6}main>:not(#panel){grid-column:2}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important}}
 </style></head><body>
-<header><h1>Resonator test</h1><label>Volume <input id="volume" type="range" min="0" max="1" step="0.01" value="0.7"></label></header>
+<header><h1>Resonator</h1><label>Volume <input id="volume" type="range" min="0" max="1" step="0.01" value="0.7"></label></header>
 <main>
 <div id="panel">
 <div id="top"><div><h2>Notes</h2><div id="notes" role="group" aria-label="Notes ringing at once"></div></div><div><h2>Type</h2><div id="types" role="group" aria-label="Type"></div></div></div>
@@ -67,7 +67,7 @@ body.over::after{content:"Drop your sound anywhere";position:fixed;inset:0;displ
 <div><h2>Sound going in</h2><div class="bar" role="group" aria-label="Sound going in"><button id="s0" aria-pressed="false">Voice</button><button id="s1" aria-pressed="false">Drone</button><button id="s2" aria-pressed="false">Riff</button><button id="s3" aria-pressed="false">Your own</button></div>
 <label style="margin-top:8px">Level going in <input id="level" type="range" min="0" max="1" step="0.01" value="0.6"></label><input id="file" type="file" accept="audio/*" hidden></div>
 <div><h2>To match your module</h2><p>Same light on Type and Notes, same cables, every big knob pointing the same way. Leave the row of five sockets under the small knobs empty: with nothing in them the small knobs do nothing, so they aren't here.</p>
-<p><small>Keys also play from the computer keyboard: A to K and the row above, Space to pluck. Sound engine by Emilie Gillet, unchanged, MIT licence, with chords by Bryan Noll. The voice is made by computer.</small></p></div>
+<p><small>Keys also play from the computer keyboard: A to K and the row above, Space to pluck. This is the library's own part, written from Emilie Gillet's engine (MIT licence), with chords by Bryan Noll. The voice is made by computer.</small></p></div>
 </main>
 <script>/*SOUND*/</script>
 <script>

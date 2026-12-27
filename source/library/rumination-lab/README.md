@@ -86,6 +86,8 @@ Header-only C++, namespace `rumination`. Each has `prepare (sampleRate)` and can
 | `Breath.h` | Lungs and the pressure they make: they empty as they are blown, and breaths are taken between notes. For anything blown |
 | `Reed.h` | An exciter: a moving reed with the tongue, its bite as it catches, and a slipping lip. A duduk's, or with other numbers a clarinet's |
 | `Tube.h` | A resonator: a straight tube open at the far end, with a vent. Slides or leaps to a new length |
+| `Resonator.h` | Rings when something hits it: a sound going in, or a note plucking it. Six types (bars and bells, sympathetic strings, one string, FM, strings in chords, a string in a room), 1 to 4 notes, Frequency, Structure, Brightness, Damping and Position. Written from Emilie Gillet's own engine (MIT licence, kept in the file) and identical to it: `sketch/check-resonator.sh` plays both and compares. Chords by Bryan Noll. The module's name isn't for a panel or a release. 24 samples late at 48 kHz. See The resonator below |
+| `OneRate.h` | Runs something that only works at 48 kHz in a plugin at any rate, so it sounds the same at all of them |
 | `Movement.h` | What moves a note: slurs, leaps, vibrato in surges, leaning in and giving way |
 | `Noise.h` | Air that isn't note: hiss in bursts with the reed, a puff, what is left at the end, and the breath in |
 | `Random.h` | Where every random thing starts: one seed for a plugin, a stream of its own for each part by name, and every shape of chance. See Random and noise below |
@@ -134,6 +136,7 @@ each `tick`, and never has a clock or a tempo of its own. A volume, a tone or a 
 | `DualFilter`, `Chorus`, `Flanger` | Sound | Sound | Yes |
 | `Isolator`, `Limiter`, `Slip`, `Input` | Sound | Sound | |
 | `Compressor` | Sound, and a second one to duck to | Sound | |
+| `Resonator` | Sound, notes, movement | Sound | |
 | `Spectrum`, with `SpectralNodes`: `SpectralTilt`, `SpectralGate`, `SpectralFreeze` | Sound | Sound | |
 | **Recorders** | | | |
 | `Looper`, `Freeze` | Sound | Sound | |
@@ -155,7 +158,7 @@ each `tick`, and never has a clock or a tempo of its own. A volume, a tone or a 
 | `Division`, `Wheel`, `Phase`, `Timeline` | | For building parts that keep time | Yes |
 
 `Breath`, `Reed`, `Tube`, `Movement` and `Noise` are the insides of a blown instrument and plug into each other. `Biquad`, `Clicks`, `FineLine`,
-`FourTimes`, `Frame`, `Glide`, `Hooks`, `Random`, `Scale`, `Seed`, `Spaces` and `NoiseSource` are what the others are built from, and have no sockets.
+`FourTimes`, `Frame`, `Glide`, `Hooks`, `OneRate`, `Random`, `Scale`, `Seed`, `Spaces` and `NoiseSource` are what the others are built from, and have no sockets.
 
 ### Standard on every pedal
 
@@ -244,6 +247,25 @@ for (const auto& e : melody.tick (n))              // e.at samples into these n
 - A panel's Reset puts Change at 0 and Busy at 0.5, where they start. The rest stays.
 - Bars and Rest let it come and go: 1 bar on and 7 off, say. `restsFor()` is how many bars until it is back: show it, or silence looks like a fault.
 - `sketch/melody.html` is it to play, made by `sketch/build-melody.sh`. `tests/Melody.cpp` holds what each setting does.
+
+### The resonator
+
+```cpp
+resonator.prepare (rate, random.stream ("resonator"));
+resonator.set ({ .type = Resonator::Type::bars, .notes = 2, .fed = false });
+resonator.move ({ .bend = semitones });            // movement, added to the settings
+resonator.strike (hz, force);                      // from Melody, or keys
+out = resonator.tick (in);
+```
+
+- `fed` is the cable in the module's In. Off, a strike plucks it. On, the sound sets it ringing and a strike only moves it to a note.
+- `hearsStarts`, when fed: a sharp start in the sound goes on to the next note, so what was ringing rings on.
+- There is no release: Damping says how long it rings. With 2 to 4 notes, each takes the next place and the oldest is let go.
+- Notes struck together follow each other 10 ms apart, as a quick strum.
+- Out comes a pair: with one note two halves of the sound, with more the notes in turn. For mono, add both and halve it.
+- The type and the number of notes start it afresh, so they are not for modulation. The rest is.
+- It is big (about 220 KB). Keep it as a member of the plugin.
+- `sketch/resonator.html` is it to play, made by `sketch/build-resonator.sh`. `tests/Resonator.cpp` holds it to a take of the original.
 
 ## Panel (`page/`)
 
