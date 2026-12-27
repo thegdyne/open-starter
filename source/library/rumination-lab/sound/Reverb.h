@@ -3,6 +3,7 @@
 #include "../../timelooper/ReverbSlot.h"
 #include "../../timelooper/reverbs/ReverbTypes.h"
 #include "Frame.h"
+#include "Random.h"
 #include "Spaces.h"
 #include <algorithm>
 #include <cstddef>
@@ -27,6 +28,10 @@ public:
         int type = 3;
         bool freeze = false;
     };
+
+    // Its own random numbers (Random.h), so two Springs never wobble alike. Before or after prepare.
+    // Never called, it is as it always was: every one the same.
+    void start (Random from) noexcept { spaces.start (from); }
 
     void prepare (double rate)
     {

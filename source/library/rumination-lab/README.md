@@ -144,8 +144,9 @@ run the controls that often, counted from the start.
   96 kHz. Crackle and sparse Velvet are the exception: there a click keeps its size, so fewer are quieter.
 - `tests/NoiseSources.cpp` holds what each setting does, and fails a new file with one of the usual ways to make random numbers.
 - The older effects keep their own random lines, and the instrument parts keep `Chance`: their sounds were settled with them.
-- Seven of them roll the same in every copy until they are given a stream: `tape.start (random.stream ("tape"))`. Anything new
-  does that. `TapeEcho`, `Crush`, `Flanger`, `Filter`, `DualFilter`, `Capacitors` and `SpectralFreeze`.
+- Eight of them roll the same in every copy until they are given a stream: `tape.start (random.stream ("tape"))`. Anything new
+  does that. `TapeEcho`, `Crush`, `Flanger`, `Filter`, `DualFilter`, `Capacitors`, `SpectralFreeze`
+  and `Reverb`, for its Spring.
 - `sketch/noise-sources.html` is all of them to play, made by `sketch/build-noise.sh`.
 
 **Resets.** Each section with knobs has a Reset and a Reset Mod (`params/Resets.h`, `Lab.resets`).

@@ -5,7 +5,7 @@ The starter's releases: each heading is a tag, `starter-<version>`, on the merge
 
 ## Unreleased
 
-- Library: `TapeEcho.h`, `Crush.h`, `Flanger.h`, `Filter.h`, `DualFilter.h`, `Capacitors.h` and `SpectralFreeze` can be given their own random
+- Library: `TapeEcho.h`, `Crush.h`, `Flanger.h`, `Filter.h`, `DualFilter.h`, `Capacitors.h`, `SpectralFreeze` and `Reverb.h`'s Spring can be given their own random
   numbers with `start`, so two of one no longer move alike. Without it they are exactly as they were.
 - Library: one place for everything random, `Random.h`: one seed for a plugin and a stream by name for each part. On it, noise
   sources any instrument or effect can load as sound or movement: `Hiss.h`, `Velvet.h`, `Crackle.h`, `Hum.h` and `Chip.h`, with `Wander.h`
