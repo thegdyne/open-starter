@@ -1,6 +1,5 @@
-==> test-host 0f6bc63, 27 Dec 20:15
+==> test-host 0f6bc63, 27 Dec 20:28
 ==> Building the test host
-Previous HEAD position was 69da81f auto-test.sh: an installed plugin keeps its own play tests' exceptions; the random number test passes over folders [skip ci]
 HEAD is now at 0f6bc63 auto-test.sh: a plugin's exceptions come from the commit that was tested, and started from open-starter it takes over from itself [skip ci]
 -- Configuring juceaide
 -- Building juceaide
@@ -36,7 +35,7 @@ PROVED  expect nothing between beats: hears one 28 dB under the tone
           sound between beats, up to -34 dB of them, at bar 1 beat 4 (1.480 s)
 ALL PROVED
 ==> Playing Bad Channel as installed
-Bad Channel 0.1.1, AudioUnit, 27 Dec 2026 8:15:36pm
+Bad Channel 0.1.1, AudioUnit, 27 Dec 2026 8:28:23pm
       Every plugin: opens, and drums come through
 PASS  Every plugin: opens, and drums come through
       Every plugin: any sample rate and block size
@@ -48,16 +47,15 @@ PASS  Every plugin: each control, end to end
       Every plugin: controls thrown about at once
 PASS  Every plugin: controls thrown about at once
       Every plugin: a project saved and opened again
-FAIL  Every plugin: a project saved and opened again
-        not as saved: Degrade Preset (Old Tape came back as Minimal)
+PASS  Every plugin: a project saved and opened again
         note: switches not saved, fine if they are only presses: 4-Track Reset, 8-Bus Reset
       Every plugin: a project loaded while it is playing
 PASS  Every plugin: a project loaded while it is playing
         note: turned off: Tape, 8-Bus EQ In; the project is 1 KB
 
-6 passed, 1 failed
+7 passed, 0 failed
 ==> Playing ForeHead Looper as installed
-ForeHead Looper 1.2.1, AudioUnit, 27 Dec 2026 8:15:42pm
+ForeHead Looper 1.2.1, AudioUnit, 27 Dec 2026 8:28:30pm
       Every plugin: opens, and drums come through
 PASS  Every plugin: opens, and drums come through
       Every plugin: any sample rate and block size
@@ -77,7 +75,7 @@ PASS  Every plugin: a project loaded while it is playing
 
 7 passed, 0 failed
 ==> Playing Hold Music as installed
-Hold Music 0.1.1, AudioUnit, 27 Dec 2026 8:15:50pm
+Hold Music 0.1.1, AudioUnit, 27 Dec 2026 8:28:38pm
       Every plugin: opens, and drums come through
 PASS  Every plugin: opens, and drums come through
       Every plugin: any sample rate and block size
@@ -97,7 +95,7 @@ PASS  Every plugin: a project loaded while it is playing
 
 7 passed, 0 failed
 ==> Playing MelodyMKR as installed
-MelodyMKR 0.1.0, AudioUnit, 27 Dec 2026 8:16:02pm
+MelodyMKR 0.1.0, AudioUnit, 27 Dec 2026 8:28:50pm
       Every plugin: opens, and drums come through
 PASS  Every plugin: opens, and drums come through
       Every plugin: any sample rate and block size
@@ -117,7 +115,7 @@ PASS  Every plugin: a project loaded while it is playing
 
 7 passed, 0 failed
 ==> Playing Sine of Our Times as installed
-Sine of Our Times 0.2.0, AudioUnit, 27 Dec 2026 8:16:09pm
+Sine of Our Times 0.2.0, AudioUnit, 27 Dec 2026 8:28:57pm
       Every plugin: opens, and drums come through
 PASS  Every plugin: opens, and drums come through
       Every plugin: any sample rate and block size
@@ -137,7 +135,7 @@ PASS  Every plugin: a project loaded while it is playing
 
 7 passed, 0 failed
 ==> Playing Sloth No More as installed
-Sloth No More 0.1.1, AudioUnit, 27 Dec 2026 8:16:19pm
+Sloth No More 0.1.1, AudioUnit, 27 Dec 2026 8:29:08pm
       Every plugin: opens, and drums come through
 PASS  Every plugin: opens, and drums come through
       Every plugin: any sample rate and block size
@@ -157,7 +155,7 @@ PASS  Every plugin: a project loaded while it is playing
 
 7 passed, 0 failed
 ==> Playing Spectral Five as installed
-Spectral Five 0.2.1, AudioUnit, 27 Dec 2026 8:16:26pm
+Spectral Five 0.2.1, AudioUnit, 27 Dec 2026 8:29:15pm
       Every plugin: opens, and drums come through
 PASS  Every plugin: opens, and drums come through
       Every plugin: any sample rate and block size
@@ -167,8 +165,7 @@ PASS  Every plugin: play, stop, cycle, jump, tempo, meter
       Every plugin: each control, end to end
 PASS  Every plugin: each control, end to end
       Every plugin: controls thrown about at once
-FAIL  Every plugin: controls thrown about at once
-        2.6 s in: the sound blew up (over +24 dB)
+PASS  Every plugin: controls thrown about at once
       Every plugin: a project saved and opened again
 PASS  Every plugin: a project saved and opened again
         note: switches not saved, fine if they are only presses: Freeze
@@ -176,5 +173,5 @@ PASS  Every plugin: a project saved and opened again
 PASS  Every plugin: a project loaded while it is playing
         note: turned off: nothing; the project is 1 KB
 
-6 passed, 1 failed
+7 passed, 0 failed
 ==> ALL PASSED: 0f6bc63 auto-test.sh: a plugin's exceptions come from the commit that was tested, and started from open-starter it takes over from itself [skip ci]
