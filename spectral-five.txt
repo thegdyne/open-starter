@@ -1,13 +1,13 @@
-==> spectral-five dea66eb, 27 Dec 20:03
+==> spectral-five dea66eb, 27 Dec 20:27
 HEAD is now at dea66eb 0.2.1: its version everywhere a release has it, and the Mac zip's script [package]
 ==> Building the test host
-HEAD is now at 69da81f auto-test.sh: an installed plugin keeps its own play tests' exceptions; the random number test passes over folders [skip ci]
+HEAD is now at 0f6bc63 auto-test.sh: a plugin's exceptions come from the commit that was tested, and started from open-starter it takes over from itself [skip ci]
 -- Configuring juceaide
 -- Building juceaide
 -- Exporting juceaide
 -- Testing juceaide
 -- Finished setting up juceaide
--- Configuring done (0.7s)
+-- Configuring done (0.4s)
 -- Generating done (0.0s)
 -- Build files have been written to: ~/src/open-starter-auto/Builds/play-test
 [0/2] Re-checking globbed directories...
@@ -35,18 +35,18 @@ HEAD is now at dea66eb 0.2.1: its version everywhere a release has it, and the M
 -- Setting "Always split block" to OFF
 -- Setting "Use JUCE parameter ranges" to OFF
 -- Copy After Build
--- Configuring done (2.5s)
+-- Configuring done (2.0s)
 -- Generating done (0.2s)
 -- Build files have been written to: ~/src/spectral-five-auto/Builds/local
 [0/2] Re-checking globbed directories...
 ninja: no work to do.
 ==> Unit tests
-Randomness seeded to: 1636762195
+Randomness seeded to: 2312779955
 ===============================================================================
 All tests passed (139925 assertions in 120 test cases)
 
 Filters: [.write-controls-doc] [.write-controls-doc]
-Randomness seeded to: 1469732025
+Randomness seeded to: 3262252588
 ===============================================================================
 All tests passed (2 assertions in 1 test case)
 
@@ -74,7 +74,7 @@ All tests passed (2 assertions in 1 test case)
 -- Setting "Always split block" to OFF
 -- Setting "Use JUCE parameter ranges" to OFF
 -- Copy After Build
--- Configuring done (1.9s)
+-- Configuring done (1.7s)
 -- Generating done (0.2s)
 -- Build files have been written to: ~/src/spectral-five-auto/Builds/local
 [0/2] Re-checking globbed directories...
@@ -92,7 +92,7 @@ ninja: no work to do.
 [0/2] Re-checking globbed directories...
 ninja: no work to do.
 ==> Playing Spectral Five, installed 24 Dec 18:46, 1 script(s) of its own
-Spectral Five 0.2.1, AudioUnit, 27 Dec 2026 8:04:10pm
+Spectral Five 0.2.1, AudioUnit, 27 Dec 2026 8:28:00pm
       Every plugin: opens, and drums come through
 PASS  Every plugin: opens, and drums come through
       Every plugin: any sample rate and block size
@@ -147,5 +147,5 @@ ninja: no work to do.
 Builds/package/zip/AU/Spectral Five.component: replacing existing signature
 Builds/package/zip/VST3/Spectral Five.vst3: replacing existing signature
 Builds/package/zip/Standalone/Spectral Five.app: replacing existing signature
-PACKAGED: ~/Desktop/Spectral Five-0.2.1-macOS.zip, 144M, 5442d0a54f358bf8fc8d53ca9168b0ac234c299811384b7939dfecc258817687
+PACKAGED: ~/Desktop/Spectral Five-0.2.1-macOS.zip, 144M, a95094176e6cc66b5f4eafec6047c239daa2f9277781935f6ac57068ec9017e1
 ==> ALL PASSED: dea66eb 0.2.1: its version everywhere a release has it, and the Mac zip's script [package]
