@@ -94,6 +94,9 @@ Header-only C++, namespace `rumination`. Each has `prepare (sampleRate)` and can
 | `Wander.h` | Slow drift with no cycle and no sides, and Shake for quick flicker. A movement, not a sound |
 | `Clicks.h` | Clicks placed between the samples, the same at any rate. `underOne` keeps rare peaks in |
 | `Seed.h` | `freshSeed()`: a new seed for each copy of a plugin, for `Sloths`, `Rossler::start`, `Window` and `Deck`. `Chance`: the same chances from the same seed, for the instrument parts |
+| `Melody.h` | A melody player for any tone: a riff from a seed, in a key and scale, in time with the song. Busy fills it in, Change makes it wander, Repeat goes round. It makes no sound: it gives notes on and off, with pitch and force. See The melody player below |
+| `Hooks.h` | The riffs themselves, MelodyMKR's own: a seed is the same song in both, so it never changes. `Thrower` is its Dice |
+| `Scale.h` | Four scales, and `Quantiser`, which pulls any moving pitch onto one without chattering |
 | `Glide.h` | Shared small things: `Glide`, `turnBack` (modulation past an end turns back), `glideOver`, `isSane`, `tickSamples` |
 
 ### Standard on every pedal
@@ -159,6 +162,23 @@ one before, so at Speed 1 and Pitch 0 they add up to the sound itself and away f
 cancels. Pitched up, grains don't alias. A slice turned off is never heard, cut where it is in the sound.
 `Window.h` does all of this: a new buffer player uses it, or does the same and has the same test
 (`tests/Library.cpp`, "a window is a loop of exactly its length").
+
+### The melody player
+
+`Melody.h` goes between a `Clock` and anything with a pitch and an envelope:
+
+```cpp
+melody.prepare (random.stream ("melody"));
+melody.set ({ .seed = 1234, .key = 9, .scale = 2, .busy = 0.5 });
+melody.play (true);
+for (const auto& e : melody.tick (clock.tick (n), n))   // e.at samples into these n
+    e.isOn ? tone.strike (e.hz, e.force) : tone.release();
+```
+
+- One note at a time, and each is let go before the next. A drone needs its level opened by an envelope, or it only slides about.
+- The settings are all a project has to save. Change isn't saved: it starts from the riff again.
+- No setting strikes a note. A new one is heard from the next note that is due.
+- `sketch/melody.html` is it to play, made by `sketch/build-melody.sh`. `tests/Melody.cpp` holds what each setting does.
 
 ## Panel (`page/`)
 

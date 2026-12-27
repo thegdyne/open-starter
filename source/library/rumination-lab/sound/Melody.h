@@ -1,0 +1,421 @@
+#pragma once
+
+#include "Clock.h"
+#include "Glide.h"
+#include "Hooks.h"
+#include "Random.h"
+#include "Scale.h"
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <cstddef>
+#include <cstdint>
+
+// The melody player: riffs from a number, in a key and a scale, in time with the song. It makes no sound. It says when a note starts
+// and stops, which one, and how hard, so anything with a pitch and an envelope can be played by it.
+//
+//   melody.prepare (random.stream ("melody"));
+//   melody.set ({ .seed = 1234, .key = 9, .scale = 2, .busy = 0.5 });
+//   melody.play (true);
+//   for (const auto& e : melody.tick (clock.tick (n), n))       // every tickSamples or fewer
+//       e.isOn ? tone.strike (e.hz, e.force) : tone.release();  // e.at samples into these n
+//
+// One note at a time: one is always let go before the next. The riffs are Hooks.h's, two bars long, and their seed is all a project
+// has to save. Dice is hooks::Thrower, which gives the next seed.
+//
+//   Busy    0 is the riff as it was made. Up, more notes come in between, softer, from the riff's own notes, their octaves and the
+//           root. At 1 every eighth is taken. More only ever adds, so turned down again it is the same riff, thinned out.
+//   Change  0 is exact. Up, notes wander from their own along the scale and stay where they went, as in a Turing machine.
+//           Back at 0 the riff returns. From Fence Wire.
+//   Repeat  Off, it plays once and stops.
+//
+// A change of any setting is heard from the next note that is due. It never strikes one. A new seed forgets where Change had got to.
+//
+// With a song it keeps to the song's bars: started in the middle of one, it joins in there. With a clock of its own it starts at once
+// from the first note. When there is no beat it is silent.
+//
+// It never allocates, locks or throws.
+namespace rumination
+{
+class Melody
+{
+public:
+    enum Part { question, answer, both };   // both: the two at twice the speed, a bar each
+
+    struct Settings
+    {
+        std::uint32_t seed = 1;
+        int part = question;
+        int key = 0, scale = 2, octave = 0;   // C, Minor. Octave 0 has the root from C at 131 Hz up
+        double busy = 0.0, change = 0.0;
+        bool repeat = true;
+    };
+
+    struct Event
+    {
+        bool isOn = false;
+        int at = 0;            // samples into the tick
+        int midi = 0;
+        double hz = 0.0;
+        double force = 0.0;    // 0 to 1
+    };
+    using Events = hooks::List<Event, 16>;
+
+    // A note of the line as it stands, for a page to draw.
+    struct Step
+    {
+        double beat = 0.0;     // in quarter notes from the start
+        int place = 0;         // on the scale, before Change
+        double force = 0.0;
+        bool isOwn = true;     // the riff's own, not one of Busy's
+    };
+    using Line = hooks::List<Step, 40>;
+
+    static constexpr double length = 8.0;   // quarter notes: two bars of 4/4
+
+    void prepare (Random stream) noexcept
+    {
+        random = stream;
+        random.restart();
+        wander = {};
+        on = isPlaying = false;
+        made = false;
+        remake();
+    }
+
+    void set (Settings next) noexcept
+    {
+        next.part = std::clamp (next.part, 0, 2);
+        next.key = std::clamp (next.key, 0, 11);
+        next.octave = std::clamp (next.octave, -4, 5);
+        next.busy = isSane (next.busy) ? std::clamp (next.busy, 0.0, 1.0) : settings.busy;
+        next.change = isSane (next.change) ? std::clamp (next.change, 0.0, 1.0) : settings.change;
+        const auto isNew = next.seed != settings.seed;
+        made = made && ! isNew && next.part == settings.part && next.busy == settings.busy;
+        if (isNew || next.change <= 0.0)
+            wander = {};
+        settings = next;
+        remake();
+    }
+
+    // Start and stop. Pressed again while it plays it carries on.
+    void play (bool shouldPlay) noexcept
+    {
+        if (shouldPlay && ! isPlaying)
+            begins = true;
+        isPlaying = shouldPlay;
+    }
+    [[nodiscard]] bool playing() const noexcept { return isPlaying; }
+
+    // What happens in the next n samples, in order.
+    const Events& tick (const Clock::Now& now, int n) noexcept
+    {
+        events = {};
+        const auto perSample = 1.0 / now.samplesPerBeat;
+        if (! isPlaying || ! now.following)
+        {
+            release (0);
+            begins = begins || isPlaying;   // from the top when there is a beat again
+            return events;
+        }
+        if (begins || now.started)
+        {
+            begins = false;
+            release (0);
+            start = now.own ? now.beat : now.barStart;
+            reached = now.beat;
+        }
+        // The song went elsewhere. A note right where it landed is still played, but not twice.
+        else if (now.jumped || std::abs (now.beat - reached) > Clock::jumpSeconds * 2.0 * now.bpm / 60.0)
+        {
+            const auto back = now.beat - tickSamples * perSample;
+            auto landed = nextFrom (back);
+            if (landed.step >= notes.count)
+                landed = nextFrom (landed.due);   // the end of one pass is the start of the next
+            if (on && sinceStrike <= 2 * tickSamples && landed.step < notes.count && landed.due < now.beat + 1e-9 && midi (notes[landed.step]) == sounding)
+            {
+                offAt = landed.due + held (landed.step);
+                reached = landed.due + 2e-9;
+            }
+            else
+            {
+                release (0);
+                reached = back;
+            }
+        }
+        sinceStrike = std::min (sinceStrike + n, 1 << 20);
+        const auto until = now.beat + n * perSample;
+        const auto sampleOf = [&] (double beat) { return std::clamp (static_cast<int> (std::ceil ((beat - now.beat) * now.samplesPerBeat - 1e-6)), 0, n - 1); };
+        while (reached < until)
+        {
+            // The next note at or after where it has got to.
+            const auto pass = std::floor ((reached - start) / length + 1e-9);
+            if (! settings.repeat && pass >= 1.0)
+            {
+                release (sampleOf (start + pass * length));
+                isPlaying = false;
+                break;
+            }
+            const auto [next, due] = nextFrom (reached);
+            if (due >= until - 1e-9)
+                break;
+            if (on && offAt <= due)
+                release (sampleOf (offAt));
+            reached = due;
+            if (next < notes.count)
+            {
+                strike (next, due, sampleOf (due));
+                reached += 2e-9;   // past it
+            }
+        }
+        reached = std::max (reached, until);
+        if (on && offAt < until)
+            release (sampleOf (offAt));
+        return events;
+    }
+
+    [[nodiscard]] const Line& line() const noexcept { return notes; }
+    [[nodiscard]] hooks::Kind kind() const noexcept { return song.kind; }
+    // How far through the two bars it is, in quarter notes.
+    [[nodiscard]] double place() const noexcept { return isPlaying && ! begins ? (reached - start) - length * std::floor ((reached - start) / length) : 0.0; }
+    // The note a step sounds now, with Change, the key and the scale.
+    [[nodiscard]] int midi (const Step& step) const noexcept
+    {
+        auto at = step.place;
+        // Phrygian is Minor but for its second, so there the sixth goes up to the second over the octave. From MelodyMKR.
+        if (settings.scale == phrygian && hooks::detail::inOctave (at) == 5)
+            at += 3;
+        at += wander[slotOf (step)];
+        return std::clamp (48 + settings.key + 12 * settings.octave + Scale::of (settings.scale).semitones (at), 0, 127);
+    }
+    [[nodiscard]] bool hasWandered (const Step& step) const noexcept { return wander[slotOf (step)] != 0; }
+
+private:
+    static constexpr int phrygian = 3;
+    static constexpr double longest = 0.75, lastLongest = 2.0;
+
+    static std::size_t slotOf (const Step& step) noexcept { return static_cast<std::size_t> (std::lround (step.beat * 8.0)) % slots; }
+
+    // The first step at or after a beat of the song, and when it is due. When there are no more in that pass: notes.count, and its end.
+    struct Next
+    {
+        std::size_t step = 0;
+        double due = 0.0;
+    };
+    [[nodiscard]] Next nextFrom (double beat) const noexcept
+    {
+        const auto from = start + length * std::floor ((beat - start) / length + 1e-9);
+        std::size_t next = 0;
+        while (next < notes.count && from + notes[next].beat < beat - 1e-9)
+            ++next;
+        return { next, from + (next < notes.count ? notes[next].beat : length) };
+    }
+    // How long a step sounds, in quarter notes. The last one is left to hang longer.
+    [[nodiscard]] double held (std::size_t i) const noexcept
+    {
+        const auto isLast = i + 1 >= notes.count;
+        const auto gap = (isLast ? length + notes[0].beat : notes[i + 1].beat) - notes[i].beat;
+        return std::min (gap * 0.98, isLast ? lastLongest : longest);
+    }
+
+    void release (int at) noexcept
+    {
+        if (! on)
+            return;
+        on = false;
+        events.add ({ false, at, sounding, hzOf (sounding), 0.0 });
+    }
+
+    void strike (std::size_t i, double due, int at) noexcept
+    {
+        const auto& step = notes[i];
+        wanderOn (wander[slotOf (step)]);
+        const auto note = midi (step);
+        release (at);
+        offAt = due + held (i);
+        sinceStrike = 0;
+        sounding = note;
+        on = true;
+        events.add ({ true, at, note, hzOf (note), step.force });
+    }
+
+    // Fence Wire's: more often and further, the more Change there is, and never far from its own.
+    void wanderOn (int& off) noexcept
+    {
+        const auto change = settings.change;
+        if (change <= 0.0 || ! random.chance (0.08 + 0.8 * change))
+            return;
+        const auto by = 1 + static_cast<int> (random.next() * (1.0 + 2.0 * change)), far = 1 + static_cast<int> (std::lround (4.0 * change));
+        off = std::clamp (off + (random.chance (0.5) ? -by : by), -far, far);
+    }
+
+    // ---- Busy
+
+    enum class Fill { echo, octave, pedal, round };
+
+    static Fill fillFor (hooks::Kind kind, Random& dice) noexcept
+    {
+        using enum hooks::Kind;
+        const auto one = dice.chance (0.5);
+        switch (kind)
+        {
+            case bounce: return Fill::octave;
+            case octaves:
+            case dub: return one ? Fill::octave : Fill::pedal;
+            case drive: return one ? Fill::echo : Fill::octave;
+            case chord:
+            case threes: return one ? Fill::round : Fill::pedal;
+            case arp: return Fill::round;
+            case answered:
+            case penta: return one ? Fill::pedal : Fill::echo;
+            case pedal: break;
+        }
+        return Fill::pedal;
+    }
+
+    // Whether the i'th step is the third of a walk up or down the scale.
+    static bool walksAt (const Line& line, std::size_t i) noexcept
+    {
+        const auto one = line[i - 1].place - line[i - 2].place;
+        return std::abs (one) == 1 && line[i].place - line[i - 1].place == one;
+    }
+    // A walk that isn't the riff's own. An answer has one now and then, as its first note is moved.
+    static bool walksAnew (const Line& line, const Line& riff) noexcept
+    {
+        for (std::size_t i = 2; i < line.count; ++i)
+            if (walksAt (line, i))
+            {
+                auto isOwn = false;
+                for (std::size_t k = 2; k < riff.count; ++k)
+                    isOwn = isOwn || (walksAt (riff, k) && riff[k - 2].place == line[i - 2].place && riff[k].place == line[i].place);
+                if (! isOwn)
+                    return true;
+            }
+        return false;
+    }
+
+    // The riff and the first so many of what is between.
+    static Line together (const Line& riff, const Line& between, std::size_t many) noexcept
+    {
+        auto out = riff;
+        for (std::size_t i = 0; i < many; ++i)
+        {
+            auto k = out.count;
+            out.add (between[i]);
+            for (; k > 0 && out[k - 1].beat > out[k].beat; --k)
+                std::swap (out[k - 1], out[k]);
+        }
+        return out;
+    }
+
+    // Every eighth the riff leaves empty, in the order Busy brings them in. The two bars get the same ones, one after the other, as it
+    // is saying things again that makes a riff. An eighth right beside one of the riff's own sixteenths comes last.
+    void placeBetween (const Line& riff) noexcept
+    {
+        Random dice { settings.seed };
+        dice = dice.stream ("busy");   // from the seed alone, so a project gets the same ones back
+        std::array<double, 8> order {};
+        for (auto& o : order)
+            o = dice.next();
+        const auto fill = fillFor (song.kind, dice);
+
+        struct Empty
+        {
+            double beat = 0.0, turn = 0.0;
+        };
+        hooks::List<Empty, 16> empty;
+        for (int eighth = 0; eighth < 16; ++eighth)
+        {
+            const auto beat = eighth * 0.5;
+            auto near = 1.0;
+            for (const auto& s : riff)
+                near = std::min (near, std::abs (s.beat - beat));
+            if (near >= 0.25 - 1e-9)   // nearer than a sixteenth it would be a blur
+                empty.add ({ beat, order[static_cast<std::size_t> (eighth % 8)] + (near < 0.5 - 1e-9 ? 1.0 : 0.0) + (eighth < 8 ? 0.0 : 1e-6) });
+        }
+        for (std::size_t i = 1; i < empty.count; ++i)
+            for (auto k = i; k > 0 && empty[k].turn < empty[k - 1].turn; --k)
+                std::swap (empty[k], empty[k - 1]);
+
+        hooks::List<int, 16> pitches;   // the riff's own, low to high
+        for (const auto& s : riff)
+            if (! pitches.has (s.place))
+                pitches.add (s.place);
+        for (std::size_t i = 1; i < pitches.count; ++i)
+            for (auto k = i; k > 0 && pitches[k] < pitches[k - 1]; --k)
+                std::swap (pitches[k], pitches[k - 1]);
+
+        // Thrown again if it walks up or down the scale at any setting of Busy, as the riffs never do. A note said again can't.
+        for (int go = 0; go < 9; ++go)
+        {
+            between = {};
+            for (const auto& e : empty)
+            {
+                const Step* before = nullptr;
+                for (const auto& s : riff)
+                    if (s.beat < e.beat)
+                        before = &s;
+                const auto isAfter = before != nullptr && before == &riff.last();
+                const auto near = before != nullptr ? before->place : riff[0].place;
+                const auto turned = near >= 7 ? near - 7 : near + 7;
+                auto place = near;
+                if (go < 8)
+                {
+                    if (isAfter)   // it has come to rest: nothing but its last note, and the octave
+                        place = dice.chance (0.35) ? turned : near;
+                    else if (fill == Fill::octave)
+                        place = dice.chance (0.75) ? turned : near;
+                    else if (fill == Fill::pedal)
+                        place = dice.chance (0.8) ? 0 : 7;
+                    else if (fill == Fill::round)
+                        place = pitches[(static_cast<std::size_t> (std::lround (e.beat * 2.0)) + static_cast<std::size_t> (go)) % pitches.count];
+                    else if (dice.chance (0.2))
+                        place = turned;
+                }
+                between.add ({ e.beat, place, e.beat == std::floor (e.beat) ? 0.5 : 0.42, false });
+            }
+            auto isClean = true;
+            for (std::size_t many = 1; many <= between.count && isClean; ++many)
+                isClean = ! walksAnew (together (riff, between, many), riff);
+            if (isClean)
+                return;
+        }
+    }
+
+    void remake() noexcept
+    {
+        if (made)
+            return;
+        made = true;
+        if (! hasSong || songSeed != settings.seed || songPart != settings.part)
+        {
+            if (! hasSong || songSeed != settings.seed)
+                song = hooks::songOf (settings.seed);
+            hasSong = true;
+            songSeed = settings.seed;
+            songPart = settings.part;
+            own = {};
+            for (const auto& note : song.tunes[static_cast<std::size_t> (settings.part)])
+                own.add ({ note.beat / 2.0, note.place, note.force, true });
+            placeBetween (own);
+        }
+        notes = together (own, between, static_cast<std::size_t> (std::lround (settings.busy * static_cast<double> (between.count))));
+    }
+
+    static constexpr std::size_t slots = 64;   // thirty-seconds in two bars
+
+    Settings settings;
+    Random random { 1 };
+    hooks::Song song;
+    Line own, between, notes;
+    std::array<int, slots> wander {};
+    std::uint32_t songSeed = 0;
+    int songPart = 0;
+    bool hasSong = false, made = false;
+
+    Events events;
+    double start = 0.0, reached = 0.0, offAt = 0.0;
+    int sounding = 0, sinceStrike = 1 << 20;
+    bool on = false, isPlaying = false, begins = false;
+};
+}
