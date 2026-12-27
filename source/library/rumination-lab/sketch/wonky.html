@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en">
+<!-- A hub on four elastics with a loose, lopsided bar through it, to look at and knock. A sketch to play, not a plugin. The movement is
+     sound/Wonky.h, the rest wonky.h. -->
+<head>
+<meta charset="UTF-8">
+<title>Wonky</title>
+<link rel="stylesheet" href="../page/lab.css">
+<link rel="stylesheet" href="sketch.css">
+<link rel="stylesheet" href="../vintage/vintage.css">
+<script src="../page/parts/strips.js"></script>
+<script src="../page/lab.js"></script>
+<script src="../vintage/strips.js"></script>
+<script src="../vintage/vintage.js"></script>
+<script src="sound.js"></script>
+<script src="lab-sketch.js"></script>
+<style>
+  body { padding-top: 40px; box-sizing: border-box; }   /* clear of the test sounds */
+  .panel { padding: 12px 40px 18px; gap: 12px; }
+  #input, .panel-header > :last-child { zoom: 1.2; }
+  .big { height: 640px; position: relative; }
+  .big canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; cursor: pointer; }
+  .pane { padding: 10px 18px 12px; gap: 0; }
+  .pane h2 { font-size: 21px; line-height: 24px; margin-left: 10px; text-align: left; }
+  .pane-row { gap: 4px; justify-content: space-evenly; margin-top: -8px; }
+  .panes { display: grid; grid-template-columns: 560px 1fr 430px; gap: 12px; }
+  .ringed { position: relative; display: flex; flex-direction: column; align-items: center; width: 126px; padding-top: 19px; }
+  .ringed canvas { position: absolute; left: 0; top: 0; pointer-events: none; }
+  .ringed .v-ctrl { gap: 4px; }
+  .ringed output { font: 600 20px/22px "Barlow Semi Condensed", sans-serif; white-space: nowrap; font-variant-numeric: tabular-nums; color: #ffd9a0; }
+  .v-ctrl { font-size: 20px; line-height: 22px; letter-spacing: 0.02em; }
+  .v-marks span { font-size: 19px; line-height: 20px; }
+</style>
+</head>
+<body>
+
+<!-- ===== PANEL ===== -->
+<div class="panel" id="panel" style="width: 1880px;">
+  <div class="panel-header">
+    <div id="input"></div>
+    <div class="nameplate">Wonky</div>
+    <div style="gap:28px;"><div id="ccs"></div><div id="fineButton"></div><div id="output"></div></div>
+  </div>
+  <div class="display big"><canvas id="view" width="3580" height="1258" title="Click the hub, or either end of the bar, to knock it away from where you click"></canvas></div>
+  <div class="panes">
+    <section class="pane dark"><h2>Elastic tension</h2><div class="pane-row" id="elastics"></div></section>
+    <section class="pane dark"><h2>Wonk</h2><div class="pane-row" id="wonk"></div></section>
+    <section class="pane brown"><h2>Hits and sound</h2><div class="pane-row" id="hits"></div></section>
+  </div>
+</div>
+
+<!-- ===== CONTROLS ===== -->
+<script>
+const c = Lab.controls([
+  { id: "input_level", name: "Input", min: -24, max: 12, def: 0, unit: "dB", cc: 77 },
+  { id: "input_mute", name: "Mute", kind: "toggle", cc: 86, help: "Silences what comes in. It carries on" },
+  ...["Top left", "Top right", "Low left", "Low right"].map((name, k) => ({ id: "tension" + (k + 1), name, def: [0.3, 0.6, 0.45, 0.75][k], unit: "%", cc: 21 + k,
+    help: "How tight this elastic is, against the other three. The more they differ, the more lopsided it hangs and swings" })),
+  { id: "load", name: "Load", def: 0.6, unit: "%", cc: 25, help: "How much of the bar's weight is at its heavy end. At 0 it is balanced and the hub swings plainly. Turned up, it flops about and drags the hub with it" },
+  { id: "gravity", name: "Gravity", def: 0.5, unit: "%", cc: 26, help: "How hard the heavy end falls. Low, it floats over the top. High, it hangs and swings hard" },
+  { id: "speed", name: "Speed", min: 0.02, max: 20, def: 0.7, unit: "Hz", cc: 27, skew: 0.3, help: "About how often it swings. The wonkiness stays the same at any speed" },
+  { id: "restless", name: "Restless", def: 0.55, unit: "%", cc: 28, help: "How lively it keeps itself. At 0 it only moves when it is knocked, and dies away" },
+  { id: "swing", name: "Swing", def: 0.6, unit: "%", cc: 41, help: "How long it goes on after a knock. For when Restless is at 0" },
+  { id: "hit_by", name: "Hit by", labels: ["Clicks", "Sound"], def: 1, cc: 81, help: "Sound: each hit in what comes in knocks it, every time from another side. Clicks: only you do" },
+  { id: "hard", name: "How hard", def: 0.6, unit: "%", cc: 42, help: "How hard each hit in the sound knocks it" },
+  { id: "depth", name: "Depth", def: 0.6, unit: "%", cc: 43, help: "How far the elastics move the sound. At 0 you only see them" },
+  { id: "knock", name: "Knock", kind: "trigger", cc: 101, help: "Knocks the hub" },
+  { id: "clicks", name: "Clicks", min: 0, max: 100000, def: 0 }, { id: "aim", name: "Aim", min: -4, max: 4, def: 0 }, { id: "along", name: "Along", min: -2, max: 2, def: 0 },   // for the sound
+  { id: "fine", name: "Fine", kind: "toggle", cc: 99, help: "While it is on, or Shift is held, knobs move in small steps" }
+]);
+</script>
+
+<!-- ===== WIRING ===== -->
+<script>
+Lab.look({ readable: "large", headers: "inline" });
+const at = id => document.getElementById(id), put = (id, part) => { at(id).append(part.el); return part; };
+put("input", Lab.input(c));
+put("fineButton", Lab.fineButton(c.fine));
+put("ccs", Lab.ccSwitch());
+const out = put("output", Lab.output());
+
+const turn = v => (-225 + 270 * v) * Math.PI / 180;
+function ring(k, x, y, r, { set, to = set, zero = 0, lit = "#ffd9a0", bed = "#0d0b08", wide = 7 }) {
+  const arc = (a, b, colour) => { k.strokeStyle = colour; k.lineWidth = wide; k.beginPath(); k.arc(x, y, r + wide / 2 + 1, turn(Math.min(a, b)), turn(Math.max(a, b))); k.stroke(); };
+  arc(0, 1, bed);
+  if (Math.abs(set - zero) > 0.002) arc(zero, set, lit);
+  if (Math.abs(to - set) > 0.004) arc(set, to, "#ff5a1e");
+  k.strokeStyle = "#fff6e0"; k.lineWidth = Math.max(4, r / 9); k.lineCap = "round"; k.beginPath();
+  k.moveTo(x + 0.45 * r * Math.cos(turn(set)), y + 0.45 * r * Math.sin(turn(set))); k.lineTo(x + 0.88 * r * Math.cos(turn(set)), y + 0.88 * r * Math.sin(turn(set))); k.stroke();
+  k.lineCap = "butt";
+}
+function ringed(row, id) {
+  const SIZE = 104, WIDE = 126, HIGH = 128, state = c[id], part = Vintage.knob(state, { size: SIZE, kind: "bar" }), box = document.createElement("div"), over = document.createElement("canvas"), value = document.createElement("output"), k = over.getContext("2d");
+  box.className = "ringed"; box.dataset.param = id;
+  over.width = 2 * WIDE; over.height = 2 * HIGH; over.style.width = WIDE + "px"; over.style.height = HIGH + "px";
+  box.append(part.el, over, value);
+  at(row).append(box);
+  const show = () => {
+    k.setTransform(2, 0, 0, 2, 0, 0); k.clearRect(0, 0, WIDE, HIGH);
+    ring(k, WIDE / 2, 19 + SIZE / 2, SIZE / 2, { set: state.getNormalisedValue() });
+    const v = state.getScaledValue();
+    value.textContent = id === "speed" ? (v < 1 ? `${(1 / v).toFixed(v < 0.1 ? 0 : 1)} s` : `${v.toFixed(1)} Hz`) : state.text();
+  };
+  state.valueChangedEvent.addListener(show);
+  show();
+}
+for (const n of [1, 2, 3, 4]) ringed("elastics", "tension" + n);
+for (const id of ["load", "gravity", "speed", "restless", "swing"]) ringed("wonk", id);
+put("hits", Vintage.toggle(c.hit_by, { width: 54 })).el.dataset.param = "hit_by";
+for (const id of ["hard", "depth"]) ringed("hits", id);
+document.querySelectorAll(".pane").forEach(pane => Vintage.screws(pane, { size: 15 }));
+const strike = (aim, along) => { c.aim.setScaledValue(aim); c.along.setScaledValue(along); c.clicks.setScaledValue(c.clicks.getScaledValue() + 1); };
+c.knock.valueChangedEvent.addListener(() => { if (c.knock.isOn()) strike(0.6 + 2.4 * (c.clicks.getScaledValue() % 20) % 3, 0); });
+
+// On the left the hub, its elastics, their posts and the bar. On the right how far each elastic is stretched, for the last few seconds.
+const view = at("view"), g = view.getContext("2d"), HUES = ["#ff9a3c", "#5fd0ea", "#c5de8a", "#f0a3c4"], MOVES = ["Cutoff", "Resonance", "Echo", "Pan"];
+const X = 840, Y = 560, UNIT = 166, POSTS = [[-2, 1.6], [2, 1.6], [-2, -1.6], [2, -1.6]], RIM = 0.32, LONG = 1.5, SHORT = 0.8;   // as Wonky.h has them
+const HALF = 650, REACH = 480, LEFT = 1830, WIDTH = 1690, READINGS = 1500, TRAIL = 260;
+const past = HUES.map(() => new Array(READINGS).fill(0)), trail = [], knocks = [];
+let now = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, Math.PI, 0], flash = 0, begun = false, count = 0;
+const spot = (x, y) => [X + x * UNIT, Y - y * UNIT];
+const hub = () => [now[8], now[9]], end = along => [now[8] - along * Math.sin(now[10]), now[9] + along * Math.cos(now[10])];
+const disc = (x, y, r, colour) => { g.fillStyle = colour; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); g.lineWidth = 5; g.strokeStyle = "rgba(0,0,0,0.55)"; g.stroke(); };
+function draw() {
+  g.fillStyle = "#11120e"; g.fillRect(0, 0, 3580, 1258);
+  g.fillStyle = "rgba(242,235,217,0.16)"; g.fillRect(LEFT, HALF - REACH - 1, WIDTH, 2); g.fillRect(LEFT, HALF + REACH - 1, WIDTH, 2);
+  g.fillStyle = "rgba(242,235,217,0.4)"; g.fillRect(LEFT, HALF - 1, WIDTH, 2);
+  g.font = '600 42px "Barlow Semi Condensed", sans-serif'; g.textAlign = "right"; g.fillStyle = "rgba(242,235,217,0.75)";
+  g.fillText("Long", LEFT - 18, HALF - REACH + 14); g.fillText("Rest", LEFT - 18, HALF + 14); g.fillText("Short", LEFT - 18, HALF + REACH + 14);
+  g.save(); g.beginPath(); g.rect(0, 0, 1680, 1258); g.clip();
+  // where the heavy end has been
+  g.lineCap = "butt"; g.lineWidth = 5;
+  for (let i = 2; i < trail.length; i += 2) { g.strokeStyle = `rgba(216,196,154,${0.4 * i / trail.length})`; g.beginPath(); g.moveTo(...trail[i - 2]); g.lineTo(...trail[i]); g.stroke(); }
+  // the elastics: thicker the tighter they are set, thinner as they stretch, and sagging when they are slack
+  POSTS.forEach(([px, py], i) => {
+    const [x1, y1] = spot(px, py), [x2, y2] = spot(now[8] + Math.sign(px) * RIM * 0.8, now[9] + Math.sign(py) * RIM * 0.8), long = Math.hypot(x2 - x1, y2 - y1) / UNIT;
+    g.strokeStyle = HUES[i]; g.globalAlpha = now[4 + i] ? 0.45 : 0.95; g.lineWidth = (7 + 17 * c["tension" + (i + 1)].getNormalisedValue()) / Math.sqrt(Math.max(0.6, long));
+    g.beginPath(); g.moveTo(x1, y1); g.quadraticCurveTo((x1 + x2) / 2, (y1 + y2) / 2 + Math.max(0, 1.35 - long) * 1.5 * UNIT, x2, y2); g.stroke(); g.globalAlpha = 1;
+  });
+  // the posts, bolted down, and what each elastic moves
+  POSTS.forEach(([px, py], i) => {
+    const [x, y] = spot(px, py);
+    g.fillStyle = "#4a4031"; g.fillRect(x - 46, y - 46, 92, 92); g.strokeStyle = "#8a7a5c"; g.lineWidth = 4; g.strokeRect(x - 46, y - 46, 92, 92);
+    disc(x, y, 22, HUES[i]);
+    g.fillStyle = HUES[i]; g.font = '600 46px "Barlow Semi Condensed", sans-serif'; g.textAlign = px < 0 ? "right" : "left"; g.fillText(MOVES[i], x + Math.sign(px) * 70, y + 16);
+  });
+  // the bar on its pin
+  g.lineCap = "round";
+  const load = c.load.getScaledValue(), [hx, hy] = spot(...hub()), [ex, ey] = spot(...end(LONG)), [sx, sy] = spot(...end(-SHORT));
+  g.lineWidth = 40; g.strokeStyle = "#1c1711"; g.beginPath(); g.moveTo(sx, sy); g.lineTo(ex, ey); g.stroke();
+  g.lineWidth = 30; g.strokeStyle = "#b9b2a2"; g.beginPath(); g.moveTo(sx, sy); g.lineTo(ex, ey); g.stroke();
+  disc(ex, ey, 26 + 46 * load, "#e4cf9c");
+  disc(hx, hy, RIM * UNIT + 8, "#8a5a34"); disc(hx, hy, 16, "#f2ebd9");
+  if (flash > 0.02) { g.lineWidth = 14 * flash; g.strokeStyle = `rgba(255,255,255,${flash})`; g.beginPath(); g.arc(hx, hy, 80 + 70 * (1 - flash), 0, 7); g.stroke(); flash *= 0.88; }
+  g.restore();
+  g.lineCap = "butt"; g.fillStyle = "#e4cf9c";
+  for (const when of knocks) { const x = LEFT + WIDTH * (1 - (count - when) / READINGS); if (x > LEFT) { g.beginPath(); g.moveTo(x - 12, 84); g.lineTo(x + 12, 84); g.lineTo(x, 112); g.fill(); } }
+  past.forEach((points, i) => {
+    g.strokeStyle = HUES[i]; g.lineWidth = 6; g.lineJoin = "round"; g.beginPath();
+    points.forEach((v, k) => g.lineTo(LEFT + k * WIDTH / (READINGS - 1), HALF - v * REACH));
+    g.stroke();
+  });
+  g.fillStyle = "rgba(242,235,217,0.85)"; g.font = '600 44px "Barlow Semi Condensed", sans-serif'; g.textAlign = "left";
+  g.fillText(begun ? "Click the hub or an end of the bar to knock it" : "Click anywhere to start the drums", 40, 58);
+  g.textAlign = "right"; g.fillText("How far each elastic is stretched. Arrows are knocks", LEFT + WIDTH, 58);
+}
+// A click knocks the nearest of the hub and the bar's two ends, away from where it was clicked.
+view.addEventListener("pointerdown", e => {
+  const box = view.getBoundingClientRect(), x = (e.clientX - box.left) / box.width * 3580, y = (e.clientY - box.top) / box.height * 1258;
+  if (x > 1680) return;
+  const places = [[0, hub(), 70], [LONG, end(LONG), 70], [-SHORT, end(-SHORT), 40]].map(([along, p, r]) => { const [px, py] = spot(...p); return { along, dx: px - x, dy: y - py, away: Math.hypot(px - x, py - y) - r }; });
+  const one = places.reduce((a, b) => b.away < a.away ? b : a);
+  if (one.away < 90) strike(Math.hypot(one.dx, one.dy) > 6 ? Math.atan2(one.dy, one.dx) : 0.7, one.along);
+});
+const idle = { swing: () => c.restless.getScaledValue() < 0.01 ? "" : "Restless keeps it going, so Swing has little to do. It is for when Restless is at 0", hard: () => c.hit_by.getScaledValue() ? "" : "Hit by is on Clicks, so the sound hits nothing" };
+const said = Lab.working(c, { idle, say: () => {} });
+for (const id of ["hit_by", "restless"]) c[id].valueChangedEvent.addListener(said.show);
+Lab.eachFrame(draw);
+Lab.fit(at("panel"), 24, 54);
+Lab.sketch(c, (shown, peak) => {
+  out.hit(peak.out);
+  if (!shown.at) return;
+  const was = now;
+  now = shown.at.at(-1);
+  shown.at.forEach(one => past.forEach((list, i) => list.push(one[i])));
+  past.forEach(list => list.splice(0, list.length - READINGS));
+  count += shown.at.length;
+  for (const one of shown.at) { const a = one[10]; trail.push(spot(one[8] - LONG * Math.sin(a), one[9] + LONG * Math.cos(a))); }
+  trail.splice(0, trail.length - TRAIL);
+  if (now[11] !== was[11]) { flash = 1; knocks.push(count); }
+  if (knocks.length > 80) knocks.splice(0, 20);
+}, { test: ["drums", "riff", "voice"] });
+window.addEventListener("pointerdown", e => {
+  begun = true;
+  if (!e.target.closest?.(".sketch-bar")) document.querySelector('[data-do="test-drums"]').click();
+}, { capture: true, once: true });
+</script>
+
+<!-- ===== SOUND ===== -->
+<script type="text/sound" id="sound">
+function setup(lab) { return { lab, all: lab.wonky(), count: 0 }; }
+
+function process(s, c, input, output, n) {
+  const { left, right, at } = s.all.run(input, [c.speed, c.tension1, c.tension2, c.tension3, c.tension4, c.load, c.gravity, c.swing, c.restless, c.hard, c.depth, c.hit_by, c.clicks, c.aim, c.along]);
+  output.left.set(left); output.right.set(right);
+  if (s.count++ % 2) s.lab.add("at", at);
+}
+</script>
+</body>
+</html>

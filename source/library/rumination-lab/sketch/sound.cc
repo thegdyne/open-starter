@@ -45,7 +45,7 @@ scoped_lock (mutex&) -> scoped_lock<mutex>;
 #include "../sound/TapeEcho.h"
 #include "../sound/Window.h"
 #include "matrix-mixer.h"
-#include "weights.h"
+#include "wonky.h"
 
 #define EXPORT(name) __attribute__ ((export_name (name)))
 
@@ -500,30 +500,24 @@ EXPORT ("mixer_run") void mixerRun (MixerSketch* b, int n)
     b->envelopePicture (v);
 }
 
-// weights.h: the five settings, how hard sounds hit, Depth, whether sounds hit at all, how often each weight and the hub was clicked,
-// and which way. Back: how far out the four are, how often each and the hub has been hit, and where they all are, the hub last.
-EXPORT ("weights_new") WeightsSketch* weightsNew (double rate) { auto* b = new WeightsSketch; b->prepare (rate); return b; }
-EXPORT ("weights_run") void weightsRun (WeightsSketch* b, int n)
+// wonky.h: Speed, the four tensions, Load, Gravity, Swing, Restless, how hard sounds hit, Depth, whether sounds hit at all, then how often it
+// was clicked, which way and where. Back: the four elastics, which are slack, where the hub is, how far the bar is tipped, and the knocks.
+EXPORT ("wonky_new") WonkySketch* wonkyNew (double rate) { auto* b = new WonkySketch; b->prepare (rate); return b; }
+EXPORT ("wonky_run") void wonkyRun (WonkySketch* b, int n)
 {
-    WeightsSketch::Settings s;
-    s.weights = { value (0), value (1), value (2), value (3), value (4) };
-    s.hits = value (5);
-    s.depth = value (6);
-    s.fromSound = isOn (7);
-    for (int i = 0; i < 5; ++i)
-        s.struck[static_cast<std::size_t> (i)] = whole (8 + i);
-    s.aim = value (13);
-    b->set (s);
+    b->set ({ { value (0), { value (1), value (2), value (3), value (4) }, value (5), value (6), value (7), value (8) },
+              value (9), value (10), isOn (11), whole (12), value (13), value (14) });
     run (*b, n);
-    for (std::size_t i = 0; i < 5; ++i)
+    const auto& w = b->all();
+    for (std::size_t i = 0; i < 4; ++i)
     {
-        const auto place = i < 4 ? b->all().where (i) : b->all().middle();
-        if (i < 4)
-            values[i] = static_cast<float> (b->level (i));
-        values[4 + i] = static_cast<float> (b->hitsOn (i));
-        values[9 + 2 * i] = static_cast<float> (place.x);
-        values[10 + 2 * i] = static_cast<float> (place.y);
+        values[i] = static_cast<float> (w.level (i));
+        values[4 + i] = w.slack (i) ? 1.0f : 0.0f;
     }
+    values[8] = static_cast<float> (w.hub().x);
+    values[9] = static_cast<float> (w.hub().y);
+    values[10] = static_cast<float> (std::remainder (w.tipped(), 6.283185307179586));
+    values[11] = static_cast<float> (b->knocks());
 }
 
 EXPORT ("input_new") Input* inputNew (double rate) { auto* b = new Input; b->prepare (rate); return b; }

@@ -349,15 +349,15 @@ Lab.sketch = (() => {
         };
         return out;
       },
-      // sketch/weights.h, for weights.html: settings in its order. out.at is how far out the four are, how often each and the hub was hit, and where they are.
-      weights() {
-        const self = wasm.weights_new(sampleRate), out = pair();
+      // sketch/wonky.h, for wonky.html: settings in its order. out.at is the four elastics, which are slack, the hub, the bar and the knocks.
+      wonky() {
+        const self = wasm.wonky_new(sampleRate), out = pair();
         out.run = (input, settings) => {
           settings.forEach((x, i) => { at(5)[i] = number(x); });
           at(0).set(input.left); at(1).set(input.right);
-          wasm.weights_run(self, 128);
+          wasm.wonky_run(self, 128);
           out.left.set(at(2)); out.right.set(at(3));
-          out.at = [...at(5).subarray(0, 19)];
+          out.at = [...at(5).subarray(0, 12)];
           return out;
         };
         return out;
