@@ -37,6 +37,7 @@ Header-only C++ (`Grains` has a `.cpp` too), namespace `rumination`. Each has `p
 |---|---|
 | `Reverb.h` | The reverb: Pedal (Time Looper's plate as it was) and Rumination Lab's six spaces |
 | `Spaces.h` | Room, Chamber, Hall, Plate, Spring, Shimmer and Space, each voiced to measure like its space: Dattorro's tank with a decay set per band, the walls' early reflections, a dispersive two-spring tank (Välimäki, Parker and Abel), a dispersing steel sheet for the plate, a blooming cloud and an octave shimmer. Its targets are in the file; `tests/Library.cpp` measures them |
+| `SpringTank.h` | A real spring tank, for the drip and the jangle, built from measurements of a long two-spring one (4FB3A1B). Each spring is a line of ten uneven lengths that sound runs up and down. Its lengths, drip, ring and tone were measured; where the coils are uneven was found by search, to match the recording. Clean spring only so far: Mix, and Leak, the dry highs that get straight across. Mono, 2 ms late. `sketch/spring.html` is it beside the real one, with a blind test, from `sketch/build-spring.sh`. `Spaces.h` has the older spring, and is unchanged |
 | `Wash.h` | A reverb to play like an instrument, and not a room, built from measurements of a hardware module. Size, Dense (the same echoes, moved apart), Regen (fades, stays, or grows), Tone, Index and Speed (the delays move), Mix, limit, distort or shimmer, blend, glide or jump when Size moves, and Hold. The echoes, fades, tone and wobble were measured; the exact wiring between its delays was found by search and is near, not known. `sketch/wash.html` is it to play beside the recordings, from `sketch/build-wash.sh`. The page has the module's names: Blend is `mix`, FSU is `hold`, LIM, DST and SHM are `style`, BND, LRP and JMP are `change`. Put a `Limiter` after it |
 | `Drive.h` | Level into a soft ceiling, 4 times oversampled; untouched at 0 dB |
 | `Heat.h` | Distortion, four circuits that each do something different: Tape, Tube, Crunch and Fuzz. Drive changes the sound, not the loudness; Low and High belong to the circuit. From Noise Engine |
@@ -144,6 +145,7 @@ Sync says whether a part can keep time with the song: with the DAW's tempo, or t
 | `Drive`, `Heat`, `Fold`, `Crush`, `Breakup` | Sound | Sound | No time |
 | `Echo`, `TapeEcho` | Sound | Sound | Free or in time |
 | `Reverb` | Sound | Sound | No time |
+| `SpringTank` | Sound | Sound | No time |
 | `Wash` | Sound, movement | Sound | Free only |
 | `DelayNoMore3` | Three sounds | Three sounds | Free only |
 | `Pt2399` | Sound, and how fast its clock runs | Sound | Free only: its clock is what drives it |
