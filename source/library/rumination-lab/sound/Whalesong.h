@@ -138,8 +138,8 @@ private:
 // from its published circuit, with its part values. Not measured against a real one, and nothing to do with its makers.
 //
 // Fed quietly it is warm and clean. Fed hard, with Resonance up, the ringing pulls harmonics out of the sound and bends as it goes. From
-// about 85% it sings by itself, and the louder it sings the lower it sags, by up to three semitones. Wild is the jumper on the back of the
-// module: it sings from about 74%, and at the top the ringing is driven thirteen times harder and breaks up into slow thumps.
+// about 90% it sings by itself, and the louder it sings the lower it sags, by up to three semitones. Wild is the jumper on the back of the
+// module: it sings from about 78%, and at the top the ringing is driven thirteen times harder and breaks up into slow thumps.
 // All four outputs are there at once, each with its own level.
 class Whalesong
 {
@@ -220,10 +220,10 @@ public:
     bool sings() const noexcept { return place.damping < 0.0; }
 
     // The resonance pot, with the 22k at each end of it to ground. 1M, and logarithmic as a real one is: two straight stretches, 15% by halfway.
-    // The knob isn't quite the pot: a perfect one would first sing at 96%, too late to play, so the song has the last 15% of the knob.
+    // The knob isn't quite the pot: a perfect one would first sing at 96%, too late to play, so the song has the last 10% of the knob.
     static double pot (double knob, double wild) noexcept
     {
-        constexpr double sings = 0.9551, from = 0.85;
+        constexpr double sings = 0.9551, from = 0.9;
         const auto turned = knob < from ? knob * sings / from : sings + (knob - from) * (1.0 - sings) / (1.0 - from);
         constexpr double whole = 1000.0;
         const auto toBottom = whole * (turned < 0.5 ? 0.3 * turned : 0.15 + 1.7 * (turned - 0.5)), toTop = std::max (0.001, whole - toBottom);
