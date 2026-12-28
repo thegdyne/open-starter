@@ -5,7 +5,8 @@ The starter's releases: each heading is a tag, `starter-<version>`, on the merge
 
 ## Unreleased
 
-- Library: `Whalesong.h`, a filter whose resonance sings like a whale, modelled from the circuit of Gareth's favourite in his rack.
+- Library: `Whalesong.h`, a filter whose resonance sings like a whale, modelled from the circuit of Gareth's favourite in his rack. It is
+  the one to use from now on. What already uses `Filter.h` keeps it and sounds the same.
   `sketch/whalesong.html` plays it.
 - `sketch/matrix-mixer.html`: a row waiting for its target lights every knob it could move, as it was meant to. The panel check now fails
   if one doesn't light.
