@@ -271,3 +271,69 @@ TEST_CASE ("PatchButtons: in a matrix mixer, a knob whose job changes goes back 
     CHECK (std::lround (values["s1"]) == 0);
     CHECK (std::lround (values["k11"]) == 0);
 }
+
+TEST_CASE ("PatchGrid: a small knob moves its target as the grid would, either way, and adds to it", "[library][grid][direct]")
+{
+    Grid grid { travels, toCoupling };
+    grid.prepare (375.0);
+    const Signals signals { { { 0.6 }, { -0.8, 0.3, circle }, { 0.5, 0.0, loop } } };
+    const auto at = [&] (const Grid::Settings& s, std::size_t target) {
+        grid.follow (s, signals);
+        grid.move (s);
+        return grid.value (target);
+    };
+    for (const std::size_t source : { fromPlain, fromCircle, fromLoop })
+        for (const std::size_t target : { toPitch, toFold })
+        {
+            auto through = opening(), direct = opening(), both = opening();
+            through.set[toCoupling] = direct.set[toCoupling] = both.set[toCoupling] = 0.7;
+            for (auto& column : through.sources)
+                column = source == fromPlain ? fromCircle : fromPlain;
+            through.sources[0] = both.sources[0] = source;
+            both.sources[1] = both.sources[2] = both.sources[3] = source == fromPlain ? fromCircle : fromPlain;
+            through.sends[0][target == toPitch ? 0 : 1] = 0.5;
+            direct.direct[target] = { 0.5, source };
+            CHECK (near (at (direct, target), at (through, target)));
+            CHECK (grid.reaches (direct, target));
+
+            both.sends[0][target == toPitch ? 0 : 1] = 0.2;
+            both.direct[target] = { 0.3, source };
+            CHECK (near (at (both, target), at (through, target)));
+
+            both.direct[target].amount = -0.2;
+            CHECK (near (at (both, target), both.set[target]));
+        }
+}
+
+TEST_CASE ("PatchGrid: a small knob at 0, or Coupling at 0, moves nothing, and a bad number does no harm", "[library][grid][direct]")
+{
+    Grid grid { travels, toCoupling };
+    grid.prepare (375.0);
+    auto s = opening();
+    const auto wrong = std::numeric_limits<double>::quiet_NaN();
+    const auto go = [&] (double level) {
+        grid.follow (s, { { { level }, {}, {} } });
+        grid.move (s);
+    };
+    for (auto& one : s.direct)
+        one = { 0.0, fromPlain };
+    go (1.0);
+    for (std::size_t k = 0; k < targetCount; ++k)
+        CHECK (near (grid.value (k), s.set[k]));
+    CHECK_FALSE (grid.reaches (s, toFold));
+
+    for (auto& one : s.direct)
+        one = { 1.0, fromPlain };
+    go (wrong);
+    CHECK (near (grid.value (toFold), s.set[toFold]));
+    s.direct[toFold].source = 99;   // past the end is the last
+    go (1.0);
+    CHECK (near (grid.value (toFold), s.set[toFold]));
+
+    s.direct[toFold].source = fromPlain;
+    s.set[toCoupling] = 0.0;
+    go (1.0);
+    for (std::size_t k = 0; k < targetCount; ++k)
+        CHECK (near (grid.value (k), s.set[k]));
+    CHECK_FALSE (grid.reaches (s, toFold));
+}

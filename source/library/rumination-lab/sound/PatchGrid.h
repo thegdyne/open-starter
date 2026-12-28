@@ -16,6 +16,8 @@
 //   - Rows on the same target add up.
 //   - Coupling, if the instrument has it, is how much of the grid is at work. It can be a target too, but only moves as far
 //     as its own setting lets it, so at 0 everything stays exactly where it is set.
+//   - A target can also be moved without the grid: Settings::direct is the small knob beside its dial, with one source and
+//     how far, -1 to 1. It adds to what the grid does. Its page is vintage/small-knobs.js.
 //
 // In the instrument:
 //
@@ -61,6 +63,13 @@ class PatchGrid
 public:
     static constexpr std::size_t none = targetCount;
 
+    // The small knob beside a target's dial: how far, -1 to 1 (below 0 upside down), and what moves it. At 0 it isn't there.
+    struct Direct
+    {
+        double amount = 0.0;
+        std::size_t source = 0;
+    };
+
     // The controls as set. An instrument's defaults for sources and targets are its own to give.
     struct Settings
     {
@@ -68,6 +77,7 @@ public:
         std::array<std::array<double, rowCount>, columnCount> sends {};      // the knobs, 0 to 1
         std::array<std::size_t, columnCount> sources {};                     // what each column follows
         std::array<std::size_t, rowCount> targets {};                        // what each row moves
+        std::array<Direct, targetCount> direct {};                           // the small knobs, one to a target
     };
 
     constexpr explicit PatchGrid (const std::array<Travel, targetCount>& targetTravels, std::size_t couplingTarget = none) noexcept
@@ -83,6 +93,7 @@ public:
             past.assign (length, 0.0);
         behindAt = 0;
         columns.fill (0.0);
+        levels.fill (0.0);
         pushes.fill (0.0);
         weights.fill (0.0);
     }
@@ -125,6 +136,11 @@ public:
             sent = sent * signal.amount + signal.offset;
             columns[column] = isSane (sent) ? std::clamp (sent, -1.0, 1.0) : 0.0;
         }
+        for (std::size_t k = 0; k < sourceCount; ++k)
+        {
+            const auto sent = signals[k].now * signals[k].amount + signals[k].offset;
+            levels[k] = isSane (sent) ? std::clamp (sent, -1.0, 1.0) : 0.0;
+        }
         if (remembers)
             for (std::size_t k = 0; k < sourceCount; ++k)
                 behind[k][behindAt] = isSane (signals[k].now) ? signals[k].now : 0.0;
@@ -144,8 +160,16 @@ public:
                 weights[target] += s.sends[column][row];
             }
         }
+        const auto nudge = [&] (std::size_t target, double most) {
+            const auto& small = s.direct[target];
+            if (small.amount == 0.0)
+                return;
+            pushes[target] += small.amount * levels[std::min (small.source, sourceCount - 1)] * most;
+            weights[target] += std::abs (small.amount) * most;
+        };
         if (coupling < targetCount)
         {
+            nudge (coupling, 1.0);
             const auto set = s.set[coupling], amount = std::clamp (set + travels[coupling].share * set * pushes[coupling], 0.0, 1.0);
             for (std::size_t i = 0; i < targetCount; ++i)
             {
@@ -153,6 +177,10 @@ public:
                 weights[i] *= i == coupling ? set : amount;
             }
         }
+        // The small knobs go as far as Coupling is set, not as far as it has been moved, so each keeps its own reach.
+        for (std::size_t i = 0; i < targetCount; ++i)
+            if (i != coupling)
+                nudge (i, coupling < targetCount ? s.set[coupling] : 1.0);
         for (std::size_t i = 0; i < targetCount; ++i)
         {
             const auto& t = travels[i];
@@ -179,6 +207,8 @@ public:
     {
         if (coupling < targetCount && s.set[coupling] <= 0.0)
             return false;
+        if (s.direct[target].amount != 0.0)
+            return true;
         for (std::size_t row = 0; row < rowCount; ++row)
             if (s.targets[row] == target)
                 for (const auto& column : s.sends)
@@ -195,6 +225,7 @@ private:
     std::array<std::vector<double>, sourceCount> behind;   // the last 0.3 s of each source
     std::size_t behindAt = 0;
     std::array<double, columnCount> columns {};
+    std::array<double, sourceCount> levels {};   // each source as it is sent, for the small knobs
     std::array<double, targetCount> pushes {}, weights {}, values {};
 };
 

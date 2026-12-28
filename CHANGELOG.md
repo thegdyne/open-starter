@@ -8,6 +8,29 @@ The starter's releases: each heading is a tag, `starter-<version>`, on the merge
 - Library: `Wash.h`, a reverb to play like an instrument, built from measurements of a hardware module: Size, Dense (the same echoes moved
   apart), Regen (fades, stays, or grows into a ceiling), Tone, Index and Speed (the delays move), limit, distort or shimmer, blend, glide or
   jump when Size moves, and Hold. `sketch/wash.html` is it to play, with the module's own recordings beside it.
+- Library: a small knob beside every dial, from Times of Our Sines, is the standard for a panel with more than one mover. Press a mover's
+  Out, then turn it. `PatchGrid.h` and `MatrixMixer.h` have it as `Settings::direct`; with it at 0 they sound exactly as they did. The page's part
+  is `vintage/small-knobs.js`. `sketch/matrix-mixer.html` has one on every dial, so its big knobs are smaller (76, from 104).
+- Library: `Lab.signals` gives each side's lamp and word, so an Out can be pressed. The vintage set has the black pointer knob.
+- Library: `Whalesong.h`, a filter whose resonance sings like a whale, modelled from the circuit of Gareth's favourite in his rack. It is
+  the one to use from now on. What already uses `Filter.h` keeps it and sounds the same.
+  `sketch/whalesong.html` plays it.
+- `sketch/matrix-mixer.html`: its filter is Whalesong, with Notch as well. Near the top of Resonance it sings with nothing going in. Drive makes
+  it louder now, as the real one does.
+- `sketch/matrix-mixer.html`: a row waiting for its target lights every knob it could move, as it was meant to. The panel check now fails
+  if one doesn't light.
+- Library: the vintage set finds its pictures beside itself, so a sketch that loads it from the web has its knobs. They were blank.
+- Library: one look for anything that can keep time with the song, `Lab.timed`: a knob, what it is set to in words, and a Free / In time switch.
+  Its README says for every part whether it is free or in time, in time only, free only, or has no time in it. Nothing older changed.
+  `sketch/in-time.html` is all of them side by side.
+  The Chorus and Flanger, Dual Filter, delay and matrix mixer pages have it.
+- Library: `Lab.signals`, a box's name with a lamp for what goes in and one for what comes out, amber for sound and blue for movement.
+  `sketch/in-time.html` and `sketch/matrix-mixer.html` have them on every box.
+- Library: `Echo.h` and `TapeEcho.h` can keep time with the song. `every` makes Time a note length, 8 bars to 1/128, by the clock given
+  to `time (now)`, and `bend` pulls it off the beat, in octaves. Free, as both start, they sound exactly as they did.
+  `sketch/delay-in-time.html` is them to play with drums.
+- `scripts/auto-test.sh`: a plugin played as installed keeps the exceptions its own play tests name (not saved, loudest), read from
+  the commit that was tested, so it no longer fails there for what it is meant to do. Started from open-starter, the script now takes over from itself too. The library's random number test passes over folders, which failed it on Linux.
 - Library: `Resonator.h`, a thing that rings when a sound or a note hits it: bars and bells, sympathetic strings, one string, FM, strings in
   chords and a string in a room, with 1 to 4 notes. Written from Emilie Gillet's published engine (MIT licence) and held to it sample for sample.
   `OneRate.h` runs it, or anything else made for 48 kHz, at any rate. `sketch/resonator.html` is it to play.

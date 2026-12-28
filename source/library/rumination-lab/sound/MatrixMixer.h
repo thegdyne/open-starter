@@ -16,6 +16,7 @@
 //   - A sound into any other control: how far it moves it, by how loud it is.
 //   - A movement into a sound's way in: it moves that way in's own level.
 //   - A movement into any other control: it moves it.
+//   - The small knob beside a dial (Settings::direct): one source moves that dial, with no column or row used up.
 //
 // An effect hears the others' last sample, so a loop has no block of delay in it. What comes back from each is kept centred
 // and never passes 1, so a loop can sing but not run away. Keep it to 4 columns and 4 rows: more is too much to follow, and

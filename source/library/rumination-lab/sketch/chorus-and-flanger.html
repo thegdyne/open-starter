@@ -5,12 +5,12 @@
 <head>
 <meta charset="UTF-8">
 <title>Chorus and Flanger</title>
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@6adb684d6c75f5f6ba96a32f34b66ec016f9ccad/source/library/rumination-lab/page/lab.css">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@6adb684d6c75f5f6ba96a32f34b66ec016f9ccad/source/library/rumination-lab/sketch/sketch.css">
-<script src="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@6adb684d6c75f5f6ba96a32f34b66ec016f9ccad/source/library/rumination-lab/page/parts/strips.js"></script>
-<script src="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@6adb684d6c75f5f6ba96a32f34b66ec016f9ccad/source/library/rumination-lab/page/lab.js"></script>
-<script src="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@6adb684d6c75f5f6ba96a32f34b66ec016f9ccad/source/library/rumination-lab/sketch/sound.js"></script>
-<script src="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@6adb684d6c75f5f6ba96a32f34b66ec016f9ccad/source/library/rumination-lab/sketch/lab-sketch.js"></script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@262ffe50af12666f9428ce73ac20fb92baccadd8/source/library/rumination-lab/page/lab.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@262ffe50af12666f9428ce73ac20fb92baccadd8/source/library/rumination-lab/sketch/sketch.css">
+<script src="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@262ffe50af12666f9428ce73ac20fb92baccadd8/source/library/rumination-lab/page/parts/strips.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@262ffe50af12666f9428ce73ac20fb92baccadd8/source/library/rumination-lab/page/lab.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@262ffe50af12666f9428ce73ac20fb92baccadd8/source/library/rumination-lab/sketch/sound.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@262ffe50af12666f9428ce73ac20fb92baccadd8/source/library/rumination-lab/sketch/lab-sketch.js"></script>
 <style>
 .resting { opacity: 0.4; }
 .says { font: 17px var(--mono); color: #f2e8cc; text-align: center; min-height: 24px; }
@@ -46,14 +46,12 @@
     <div class="plate" id="chorusPlate">
       <div class="section-label" id="chorusLabel"><span>Chorus</span></div>
       <div id="voices"></div>
-      <div id="chorus_every"></div>
       <div class="controls" id="chorusRow"></div>
       <div class="controls" id="chorusLow"></div>
     </div>
     <div class="plate" id="flangerPlate">
       <div class="section-label" id="flangerLabel"><span>Flanger</span></div>
       <div class="panel-row"><div id="kind"></div><div id="shape" style="flex: 1.5;"></div><div class="controls" id="flips"></div></div>
-      <div id="flanger_every"></div>
       <div class="controls" id="flangerRow"></div>
       <div class="controls" id="flangerLow"></div>
     </div>
@@ -62,15 +60,13 @@
 
 <!-- ===== CONTROLS ===== -->
 <script>
-const EVERY = ["Free", ...[1, 2, 3, 4, 6, 9].map(k => Lab.DIVISIONS[k])];
 const c = Lab.controls([
   { id: "input_level", name: "Input", min: -24, max: 12, def: 0, unit: "dB", cc: 26 },
   { id: "input_mute", name: "Mute", kind: "toggle", cc: 84, help: "Silences what comes in" },
   { id: "hear", name: "Hear", labels: ["Dry", "Original", "New"], def: 2, cc: 81, help: "The sound as it came, Noise Engine's own code, or the library's new part" },
   { id: "which", name: "Which", labels: ["Chorus", "Flanger"], def: 1, cc: 82, help: "The part being played" },
   { id: "voices", name: "Voices", labels: ["1", "2", "3", "4"], def: 2, cc: 83, help: "How many copies. The original always had 3" },
-  { id: "chorus_every", name: "Every", labels: EVERY, def: 0, cc: 85, help: "Turns at Rate, or in time, once this often. The original was only free" },
-  { id: "rate", name: "Rate", min: 0.05, max: 8, def: 0.5, unit: "Hz", cc: 21, skew: 0.35, help: "How fast it turns, when it is free" },
+  ...Lab.timedControls({ id: "rate", name: "Rate", min: 0.05, max: 8, def: 0.5, unit: "Hz", cc: 21, syncCc: 85, skew: 0.35, length: 3, help: "How fast it turns. The original was only free" }),
   { id: "cents", name: "Depth", min: 0, max: 60, def: 20, unit: "ct", cc: 22, help: "How far out of tune, the same at any Rate" },
   { id: "spread", name: "Spread", min: 0, max: 1, def: 1, unit: "%", cc: 23, help: "From mono to wide. The original's was mono in the middle" },
   { id: "chorus_mix", name: "Mix", min: 0, max: 1, def: 0.5, unit: "%", cc: 24, help: "From the sound as it came to only the copies" },
@@ -82,8 +78,7 @@ const c = Lab.controls([
   { id: "shape", name: "Shape", labels: ["Swing", "Let Go", "Random"], def: 1, cc: 87, help: "Round and round; a thumb on the reel, let go on the beat; or somewhere new each time" },
   { id: "flip", name: "Flip", kind: "toggle", cc: 88, help: "Turns the copy over. With Tape, the two cancel as they cross" },
   { id: "wide", name: "Wide", kind: "toggle", def: 1, cc: 90, help: "Each side gets its own notches, as the Instant Flanger and Haible's did it" },
-  { id: "flanger_every", name: "Every", labels: EVERY, def: 3, cc: 89, help: "Turns at Rate, or in time, once this often" },
-  { id: "flanger_rate", name: "Rate", min: 0.02, max: 10, def: 0.12, unit: "Hz", cc: 41, skew: 0.3, help: "How fast it turns, when it is free" },
+  ...Lab.timedControls({ id: "flanger_rate", name: "Rate", min: 0.02, max: 10, def: 0.12, unit: "Hz", cc: 41, syncCc: 89, skew: 0.3, length: 3, inTime: true, help: "How fast it turns" }),
   { id: "depth", name: "Depth", min: 0, max: 1, def: 1, unit: "%", cc: 42, help: "How far it moves. At 0 it stands still where Place is" },
   { id: "place", name: "Place", min: 0, max: 1, def: 0.5, unit: "%", cc: 43, help: "Where it sits. With Tape the middle is where they cross" },
   { id: "bounce", name: "Bounce", min: 0, max: 1, def: 0.7, unit: "%", cc: 44, help: "Let go of, the reel swings past where it should be, again and again, and settles" },
@@ -92,7 +87,7 @@ const c = Lab.controls([
   { id: "feedback", name: "Feedback", min: 0, max: 0.97, def: 0.7, unit: "%", cc: 46, help: "Jet's: up to a ringing, whistling tube" },
   { id: "flanger_spread", name: "Spread", min: 0, max: 1, def: 0, unit: "%", cc: 47, help: "How far the right is behind the left" },
   { id: "flanger_mix", name: "Mix", min: 0, max: 1, def: 0.5, unit: "%", cc: 48, help: "Half is the deepest" },
-  { id: "tempo", name: "Tempo", min: 50, max: 200, def: 90, unit: "bpm", help: "For Every. The test drums are at 90. In a plugin this is the song" },
+  { id: "tempo", name: "Tempo", min: 50, max: 200, def: 90, unit: "bpm", help: "What a Rate that is in time goes by. The test drums are at 90. In a plugin this is the song" },
   { id: "chorus_reset", name: "Reset", kind: "trigger", cc: 101, help: "The chorus's knobs back to where they start" },
   { id: "flanger_reset", name: "Reset", kind: "trigger", cc: 102, help: "The flanger's knobs back to where they start" },
   { id: "fine", name: "Fine", kind: "toggle", cc: 99, help: "While it is on, or Shift is held, knobs move in small steps" }
@@ -104,13 +99,13 @@ const c = Lab.controls([
 Lab.look({ readable: "large", headers: "inline" });
 const at = id => document.getElementById(id), put = (id, part) => { at(id).appendChild(part.el); return part; };
 put("input", Lab.input(c));
-for (const id of ["hear", "which", "voices", "chorus_every", "kind", "shape", "flanger_every"]) put(id, Lab.choice(c[id]));
+for (const id of ["hear", "which", "voices", "kind", "shape"]) put(id, Lab.choice(c[id]));
 for (const id of ["flip", "wide"]) put("flips", Lab.button(c[id]));
 const rows = { chorusRow: ["rate", "cents", "spread", "chorus_mix"], chorusLow: ["delay", "chorus_feedback", "tone", "fast"], flangerRow: ["flanger_rate", "depth", "place", "bounce", "bounce_hz"], flangerLow: ["follow", "feedback", "flanger_spread", "flanger_mix", "tempo"] };
 const colours = { cents: "var(--coral)", depth: "var(--coral)", bounce: "var(--coral)", rate: "var(--cyan)", flanger_rate: "var(--cyan)", chorus_mix: "var(--cream)", flanger_mix: "var(--cream)" }, parts = {};
-for (const [row, ids] of Object.entries(rows)) for (const id of ids) parts[id] = put(row, Lab.knob(c[id], colours[id] ? { colour: colours[id] } : {}));
-put("chorusLabel", Lab.resets(c, [{ id: "chorus_reset", knobs: [...rows.chorusRow, ...rows.chorusLow] }]));
-put("flangerLabel", Lab.resets(c, [{ id: "flanger_reset", knobs: [...rows.flangerRow, ...rows.flangerLow] }]));
+for (const [row, ids] of Object.entries(rows)) for (const id of ids) parts[id] = put(row, /rate$/.test(id) ? Lab.timed(c, id, { bpm: () => c.tempo.getScaledValue(), colour: colours[id] }) : Lab.knob(c[id], colours[id] ? { colour: colours[id] } : {}));
+put("chorusLabel", Lab.resets(c, [{ id: "chorus_reset", knobs: [...rows.chorusRow, ...rows.chorusLow, "rate_note"] }]));
+put("flangerLabel", Lab.resets(c, [{ id: "flanger_reset", knobs: [...rows.flangerRow, ...rows.flangerLow, "flanger_rate_note"] }]));
 const out = put("output", Lab.output());
 put("fineButton", Lab.fineButton(c.fine));
 put("ccs", Lab.ccSwitch());
@@ -121,13 +116,12 @@ function tell() {
   at("chorusPlate").classList.toggle("resting", flanger || hear === 0);
   at("flangerPlate").classList.toggle("resting", !flanger || hear !== 2);
   parts.feedback.el.classList.toggle("resting", c.kind.getScaledValue() === 0);
-  parts.rate.el.classList.toggle("resting", c.chorus_every.getScaledValue() > 0);
-  parts.flanger_rate.el.classList.toggle("resting", c.flanger_every.getScaledValue() > 0);
   at("says").textContent = hear === 0 ? "The sound as it came. The knobs do nothing"
     : flanger ? (hear === 1 ? "Noise Engine had no flanger. This is the sound as it came" : c.kind.getScaledValue() === 0 ? "The new Flanger: two tape machines" : "The new Flanger: a jet")
     : hear === 1 ? "The original. Three voices, always a little dirty" : "The new Chorus";
 }
-for (const id of ["hear", "which", "kind", "chorus_every", "flanger_every"]) c[id].valueChangedEvent.addListener(tell);
+for (const id of ["hear", "which", "kind"]) c[id].valueChangedEvent.addListener(tell);
+c.tempo.valueChangedEvent.addListener(() => { parts.rate.show(); parts.flanger_rate.show(); });
 tell();
 
 // Flanger: how far apart the two are over the last few seconds; the line is where they cross. Chorus: how loud it is.
@@ -182,8 +176,6 @@ function makeOriginal(rate) {
   };
 }
 
-const TIMES = [-1, 1, 2, 3, 4, 6, 9];
-
 function setup(lab, rate) {
   return { lab, chorus: lab.chorus(), flanger: lab.flanger(), old: makeOriginal(rate), now: [0, 0, 0], step: 1 - Math.exp(-1 / (0.008 * rate)), past: [], loud: 0, blocks: 0, quiet: 1000 };
 }
@@ -196,9 +188,9 @@ function process(s, c, input, output, n) {
   // The old chorus, the new one, the flanger.
   const heard = c.hear === 0 ? -1 : c.which === 1 ? (c.hear === 2 ? 2 : -1) : c.hear - 1;
   const chorus = s.chorus.set({ hz: c.rate, cents: c.cents, spread: c.spread, mix: c.chorus_mix, delayMs: c.delay, voices: c.voices + 1, feedback: c.chorus_feedback, tone: c.tone, fast: c.fast,
-    every: TIMES[c.chorus_every], bpm: c.tempo }).run(input);
+    every: s.lab.every(c, "rate"), bpm: c.tempo }).run(input);
   const flanger = s.flanger.set({ kind: c.kind, hz: c.flanger_rate, depth: c.depth, place: c.place, feedback: c.feedback, flip: c.flip, spread: c.flanger_spread, mix: c.flanger_mix,
-    every: TIMES[c.flanger_every], shape: c.shape, bounce: c.bounce, follow: c.follow, wide: c.wide, bounceHz: c.bounce_hz, bpm: c.tempo }).run(input);
+    every: s.lab.every(c, "flanger_rate"), shape: c.shape, bounce: c.bounce, follow: c.follow, wide: c.wide, bounceHz: c.bounce_hz, bpm: c.tempo }).run(input);
   const old = { hz: Math.max(0.1, Math.min(5, c.rate)), depth: Math.min(1, c.cents / 60), mix: c.chorus_mix, spread: c.spread };
   for (let i = 0; i < n; i++) {
     let any = 0;

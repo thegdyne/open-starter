@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en">
+<!-- The library's two delays, keeping time with drums. For listening, not a pedal: no plugin comes of this page. The drums and
+     Tempo stand in for the song. The library is loaded from open-starter's branch sketch-delay-sync, at a fixed commit. -->
+<head>
+<meta charset="UTF-8">
+<title>Delay in time</title>
+<meta name="claude:search" content="Two delays that keep time with a song, to play with drums. Pick a note length or free milliseconds, change the tempo, and see each repeat land on or off the beat along one bar. A walnut and brass panel, like a hardware tape delay pedal.">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@262ffe50af12666f9428ce73ac20fb92baccadd8/source/library/rumination-lab/page/lab.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@262ffe50af12666f9428ce73ac20fb92baccadd8/source/library/rumination-lab/sketch/sketch.css">
+<script src="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@262ffe50af12666f9428ce73ac20fb92baccadd8/source/library/rumination-lab/page/parts/strips.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@262ffe50af12666f9428ce73ac20fb92baccadd8/source/library/rumination-lab/page/lab.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@262ffe50af12666f9428ce73ac20fb92baccadd8/source/library/rumination-lab/sketch/sound.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@262ffe50af12666f9428ce73ac20fb92baccadd8/source/library/rumination-lab/sketch/lab-sketch.js"></script>
+<style>
+.big-time { font: 600 46px/54px var(--mono); color: #fbb040; text-align: center; white-space: pre; }
+.under-time { font: 20px/28px var(--mono); color: #f2e8cc; text-align: center; height: 28px; white-space: nowrap; }
+.beat-names { display: flex; font: 20px/28px var(--mono); color: #f2e8cc; }
+.beat-names span { flex: 1; padding-left: 4px; }
+</style>
+</head>
+<body>
+
+<!-- ===== PANEL ===== -->
+<div class="panel" id="panel" style="width: 1240px;">
+  <div class="panel-header">
+    <div id="input"></div>
+    <div class="nameplate">Delay in time</div>
+    <div style="gap:28px;"><div id="ccs"></div><div id="fineButton"></div><div id="output"></div></div>
+  </div>
+
+  <div class="panel-row">
+    <div class="plate" style="flex: 0 0 380px;">
+      <div class="section-label"><span>Song</span></div>
+      <div id="playRow"></div>
+      <div id="drums"></div>
+      <div class="controls" id="songRow"></div>
+    </div>
+    <div class="plate">
+      <div class="section-label" id="delayLabel"><span>Delay</span></div>
+      <div id="which"></div>
+      <div class="controls" id="delayRow"></div>
+    </div>
+  </div>
+
+  <div class="panel-row">
+    <div class="well">
+      <div class="big-time" id="bigTime"></div>
+      <div class="under-time" id="underTime"></div>
+    </div>
+  </div>
+
+  <div class="panel-row">
+    <div class="well">
+      <div class="section-label"><span>One bar: drums above, repeats below</span></div>
+      <div class="display" style="height: 190px;"><canvas id="bar" width="2300" height="352"></canvas></div>
+      <div class="beat-names"><span>1</span><span>2</span><span>3</span><span>4</span></div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== CONTROLS ===== -->
+<script>
+const c = Lab.controls([
+  { id: "input_level", name: "Input", min: -24, max: 12, def: 0, unit: "dB", cc: 26 },
+  { id: "input_mute", name: "Mute", kind: "toggle", cc: 84, help: "Silences what comes in" },
+  { id: "play", name: "Play", kind: "toggle", cc: 81, help: "Starts and stops the drums. The repeats carry on when they stop" },
+  { id: "drums", name: "Drums", labels: ["Beat", "One hit"], def: 0, cc: 82, help: "A whole beat, or one snare a bar with a quiet tick on every beat. The tick doesn't go into the delay, so you can hear the repeats against it" },
+  { id: "tempo", name: "Tempo", min: 20, max: 220, def: 100, unit: "bpm", cc: 21, help: "The song's tempo. In a plugin this is the DAW's" },
+  { id: "which", name: "Which", labels: ["Tape", "Tape, worn", "Plain"], def: 0, cc: 83, help: "The tape echo running perfectly, the same with its wow, flutter and wear, or the plain delay. Worn wanders on purpose" },
+  ...Lab.timedControls({ id: "time", name: "Time", min: 10, max: 3000, def: 375, unit: "ms", cc: 22, syncCc: 85, skew: 0.4, length: 6, inTime: true, help: "How long between repeats" }),
+  { id: "drift", name: "Drift", min: -1, max: 1, def: 0, unit: "%", help: "How far a slow wandering pulls Time about. At 0 it is exact" },
+  { id: "feedback", name: "Feedback", min: 0, max: 1.1, def: 0.5, unit: "%", cc: 23, help: "How much goes round again. Past the top it builds up" },
+  { id: "mix", name: "Mix", min: 0, max: 1, def: 0.4, unit: "%", cc: 24, help: "From only the drums to only the repeats" },
+  { id: "delay_reset", name: "Reset", kind: "trigger", cc: 101, help: "The delay's knobs back to where they start" },
+  { id: "delay_mod_reset", name: "Reset Mod", kind: "trigger", cc: 102, help: "Drift back to 0, so Time is exact" },
+  { id: "fine", name: "Fine", kind: "toggle", cc: 99, help: "While it is on, or Shift is held, knobs move in small steps" }
+]);
+</script>
+
+<!-- ===== WIRING ===== -->
+<script>
+Lab.look({ readable: "large", headers: "inline", knobSize: 74, amountSize: 34, amountLabel: "DRIFT" });
+const at = id => document.getElementById(id), put = (id, part) => { at(id).appendChild(part.el); return part; };
+put("input", Lab.input(c));
+const play = put("playRow", Lab.choice(c.play, ["Stop", "Play"]));
+for (const id of ["drums", "which"]) put(id, Lab.choice(c[id]));
+put("songRow", Lab.knob(c.tempo));
+const time = put("delayRow", Lab.timed(c, "time", { bpm: () => c.tempo.getScaledValue(), most: 3, by: c.drift, tag: "DRIFT", tagClass: "q1", colour: "var(--coral)" }));
+put("delayRow", Lab.knob(c.feedback, { colour: "var(--coral)" }));
+put("delayRow", Lab.knob(c.mix, { colour: "var(--cream)" }));
+put("delayLabel", Lab.resets(c, [{ id: "delay_reset", knobs: ["time", "time_note", "feedback", "mix"] }, { id: "delay_mod_reset", knobs: ["drift"], toZero: true }]));
+const out = put("output", Lab.output());
+put("fineButton", Lab.fineButton(c.fine));
+put("ccs", Lab.ccSwitch());
+
+// What is really playing, and whether it is on the beat.
+let heard = null;
+function tell() {
+  time.show();
+  const bpm = c.tempo.getScaledValue(), now = time.playing(), inTime = time.inTime(), drifting = Math.abs(c.drift.getScaledValue()) > 1e-6, tempo = c.tempo.text().replace(".0", "").replace("bpm", "BPM");
+  const ms = heard && drifting ? heard.ms : inTime ? now.seconds * 1000 : c.time.getScaledValue();
+  const asked = Lab.DIVISIONS[now.asked], name = Lab.DIVISIONS[now.place], short = ms.toFixed(0) + " ms";
+  at("bigTime").textContent = !inTime ? short : drifting ? `${name} pulled to ${short}` : `${name}  =  ${short}`;
+  at("underTime").textContent = inTime && now.place !== now.asked ? `${asked} is over 3 seconds at ${tempo}, so ${name} plays${drifting ? ", pulled about by Drift" : ""}`
+    : drifting ? (inTime ? "Drift is pulling it off the beat" : "Free, and Drift is pulling it about")
+    : !inTime ? `Free: it takes no notice of ${tempo}`
+    : c.which.getScaledValue() === 1 ? `On the beat at ${tempo}, with the worn tape wandering round it` : `On the beat at ${tempo}`;
+  const places = c.time_note.places, beats = k => ({ 4: 2, 5: 1.5, 6: 1, 7: 0.75, 8: 2 / 3, 9: 0.5, 10: 1 / 3, 11: 0.25 })[places[k]], long = ms * bpm / 60000;
+  const along = places.findIndex((_, k) => beats(k) >= long), k = along < 0 ? places.length - 1 : Math.max(1, along);
+  c.time_note.showMoved((k - 1 + (long - beats(k - 1)) / (beats(k) - beats(k - 1))) / (places.length - 1));
+  c.time.showMoved(Math.pow(Math.max(0, (ms - 10) / 2990), 0.4));
+}
+for (const id of ["tempo", "time_note", "time", "time_sync", "drift", "which"]) c[id].valueChangedEvent.addListener(tell);
+tell();
+
+const g = at("bar").getContext("2d"), W = 2300, H = 352;
+function drawBar({ dry, wet, place }) {
+  g.fillStyle = "#12120e"; g.fillRect(0, 0, W, H);
+  for (let k = 0; k < 16; k++) { g.fillStyle = k % 4 ? "rgba(242,232,204,0.14)" : "rgba(242,232,204,0.6)"; g.fillRect(k * W / 16, 0, k % 4 ? 2 : 4, H); }
+  const tall = v => Math.min(1, Math.max(0, 1 + 20 * Math.log10(Math.max(v, 1e-5)) / 42)) * H * 0.48, wide = W / dry.length;
+  dry.forEach((v, i) => { g.fillStyle = "rgba(242,232,204,0.55)"; g.fillRect(i * wide, H / 2 - tall(v), wide - 1, tall(v)); });
+  wet.forEach((v, i) => { g.fillStyle = "#fbb040"; g.fillRect(i * wide, H / 2 + 2, wide - 1, tall(v)); });
+  g.fillStyle = "#fff"; g.fillRect(place * W, 0, 3, H);
+}
+drawBar({ dry: new Array(384).fill(0), wet: new Array(384).fill(0), place: 0 });
+
+Lab.fit(at("panel"), 40, 100);
+const sketch = Lab.sketch(c, (shown, peak) => {
+  out.hit(peak.out);
+  if (shown.bar) drawBar(shown.bar);
+  if (shown.now) { heard = shown.now; tell(); }
+}, { test: [] });
+c.play.valueChangedEvent.addListener(() => { if (c.play.isOn()) sketch.start(); });
+document.querySelector('.sketch-bar [data-do="stop"]').addEventListener("click", () => c.play.setNormalisedValue(0));   // the bar's Stop stops the drums too
+</script>
+
+<!-- ===== SOUND ===== -->
+<script type="text/sound" id="sound">
+const BINS = 384;
+// The drums, by 16ths of a bar: how loud each hit is.
+const KICK = { 0: 1, 6: 0.6, 10: 0.9 }, SNARE = { 4: 1, 12: 1 }, HAT = { 0: 0.5, 2: 0.35, 4: 0.5, 6: 0.35, 8: 0.5, 10: 0.35, 12: 0.5, 14: 0.45 };
+
+function setup(lab, rate) {
+  return { lab, rate, tape: lab.tapeEcho(), plain: lab.echo(), wander: lab.lorenz(), beat: 0, step: -1, was: false, noise: 90901, tops: 0,
+    kick: { t: 9, loud: 0, turn: 0 }, snare: { t: 9, loud: 0 }, hat: { t: 9, loud: 0 }, tick: { t: 9 }, tapeOn: 1, blocks: 0, at: -1,
+    into: { left: new Float32Array(128), right: new Float32Array(128) }, none: { left: new Float32Array(128), right: new Float32Array(128) },
+    ticks: new Float32Array(128), dry: new Float32Array(BINS), wet: new Float32Array(BINS), ease: 1 - Math.exp(-1 / (0.01 * rate)) };
+}
+
+function process(s, c, input, output, n) {
+  const on = c.play >= 0.5, dt = 1 / s.rate, perSample = c.tempo / 60 / s.rate;
+  if (on && !s.was) { s.beat = 0; s.step = -1; s.at = -1; }
+  s.was = on;
+  const from = s.beat;
+  for (let i = 0; i < n; i++) {
+    if (on) {
+      const step = Math.floor(s.beat * 4 + 1e-9) % 16;
+      if (step !== s.step) {
+        s.step = step;
+        if (c.drums === 0) {
+          if (KICK[step]) Object.assign(s.kick, { t: 0, loud: KICK[step], turn: 0 });
+          if (SNARE[step]) Object.assign(s.snare, { t: 0, loud: SNARE[step] });
+          if (HAT[step]) Object.assign(s.hat, { t: 0, loud: HAT[step] });
+        } else {
+          if (step === 0) Object.assign(s.snare, { t: 0, loud: 1 });
+          if (step % 4 === 0) s.tick.t = 0;
+        }
+      }
+      s.beat += perSample;
+    }
+    s.noise = (Math.imul(s.noise, 1664525) + 1013904223) >>> 0;
+    const hiss = s.noise / 2147483648 - 1, top = hiss - s.tops;
+    s.tops += 0.45 * (hiss - s.tops);
+    const { kick, snare, hat, tick } = s;
+    let y = 0;
+    if (kick.t < 0.6) { kick.turn += 2 * Math.PI * (50 + 130 * Math.exp(-kick.t * 38)) * dt; y += 0.75 * kick.loud * Math.tanh(1.6 * Math.sin(kick.turn) * Math.exp(-kick.t * 9)); kick.t += dt; }
+    if (snare.t < 0.4) { y += 0.55 * snare.loud * Math.min(1, snare.t * 3000) * (0.6 * Math.sin(2 * Math.PI * 190 * snare.t) * Math.exp(-snare.t * 28) + 0.7 * (hiss * 0.5 + top * 0.5) * Math.exp(-snare.t * 20)); snare.t += dt; }
+    if (hat.t < 0.1) { y += 0.3 * hat.loud * Math.min(1, hat.t * 4000) * top * Math.exp(-hat.t * 65); hat.t += dt; }
+    s.ticks[i] = tick.t < 0.05 ? 0.12 * Math.min(1, tick.t * 2000) * Math.sin(2 * Math.PI * 1500 * tick.t) * Math.exp(-tick.t * 90) : 0;
+    tick.t += dt;
+    s.into.left[i] = input.left[i] + 0.6 * y;
+    s.into.right[i] = input.right[i] + 0.6 * y;
+  }
+
+  const timing = { seconds: c.time / 1000, every: s.lab.every(c, "time"), bend: c.drift * s.wander.run(0.5).q[0], bpm: c.tempo, feedback: c.feedback };
+  const tape = c.which < 2, worn = c.which === 1;
+  // The one that isn't picked hears nothing, so it is empty when it is picked again.
+  const a = s.tape.set({ ...timing, tone: 0.8, lows: 0.3, drive: 0.15, wow: worn ? 0.5 : 0, flutter: worn ? 0.4 : 0, wear: worn ? 0.5 : 0 }).run(tape ? s.into : s.none);
+  const b = s.plain.set({ ...timing, pingPong: 0, tone: 0.85, flutter: 0 }).run(tape ? s.none : s.into);
+  const angle = c.mix * Math.PI / 2, dryPart = Math.cos(angle), wetPart = Math.sin(angle);
+  for (let i = 0; i < n; i++) {
+    s.tapeOn += ((tape ? 1 : 0) - s.tapeOn) * s.ease;
+    let loud = 0;
+    for (const side of ["left", "right"]) {
+      const wet = a[side][i] * s.tapeOn + b[side][i] * (1 - s.tapeOn), y = s.into[side][i] * dryPart + wet * wetPart + s.ticks[i], size = Math.abs(y);
+      output[side][i] = size <= 0.7 ? y : Math.sign(y) * (0.7 + 0.28 * Math.tanh((size - 0.7) / 0.28));
+      loud = Math.max(loud, Math.abs(wet));
+    }
+    if (on) {
+      const bin = Math.floor((from + i * perSample) / 4 % 1 * BINS);
+      if (bin !== s.at) { s.at = bin; s.dry[bin] = s.wet[bin] = 0; }
+      s.dry[bin] = Math.max(s.dry[bin], Math.abs(s.into.left[i]));
+      s.wet[bin] = Math.max(s.wet[bin], loud);
+    }
+  }
+  if (++s.blocks % 12) return;
+  const playing = tape ? s.tape : s.plain;
+  s.lab.show("now", { ms: playing.seconds() * 1000, which: playing.playing() });
+  if (on) s.lab.show("bar", { dry: Array.from(s.dry), wet: Array.from(s.wet), place: s.beat / 4 % 1 });
+}
+</script>
+</body>
+</html>
