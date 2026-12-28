@@ -98,10 +98,9 @@ TEST_CASE ("Spring tank: it dies away as long as it should, the lows longest", "
     };
     const auto low = rings (300.0), middle = rings (1000.0), high = rings (3000.0);
     CAPTURE (low, middle, high);
-    CHECK (low > 3.5);
-    CHECK (low < 6.0);
-    CHECK (middle > 2.8);
-    CHECK (middle < 4.8);
+    // The real tank, measured this same way: 7.35 and 4.03 seconds.
+    CHECK (std::abs (low - 7.35) < 1.5);
+    CHECK (std::abs (middle - 4.03) < 0.8);
     CHECK (high > 1.6);
     CHECK (high < 3.2);
 }
@@ -161,14 +160,35 @@ std::vector<double> seconds (const SpringTank::Settings& settings, int plucked, 
 }
 }
 
-TEST_CASE ("Spring tank: Drive at 0 is clean, and more of it squashes without getting out of hand", "[springtank]")
+TEST_CASE ("Spring tank: Drive at 0 is clean, and turning it up never makes it quieter", "[springtank]")
 {
     const auto clean = seconds ({}, 3, 3), half = seconds ({}, 3, 3, -1.0f, 0.2f);
     CHECK (std::abs (clean[2] / half[2] - 2.0) < 0.02);
-    const auto hard = seconds ({ .drive = 1.0f }, 3, 3), hardHalf = seconds ({ .drive = 1.0f }, 3, 3, -1.0f, 0.2f);
-    CHECK (hard[2] / hardHalf[2] < 1.6);
-    CHECK (hard[2] > 0.5 * clean[2]);
-    CHECK (hard[2] < 4.0 * clean[2]);
+    // It used to get quieter past the middle, which nobody expects of a Drive knob: louder or the same, all the way, for plucks and for a lone click.
+    auto before = 0.0, beforeClick = 0.0;
+    for (int k = 0; k <= 10; ++k)
+    {
+        const auto drive = 0.1f * static_cast<float> (k);
+        CAPTURE (drive);
+        const auto now = seconds ({ .drive = drive }, 3, 3)[2];
+        CHECK (now > 0.97 * before);
+        CHECK (now < 2.5 * clean[2]);
+        before = now;
+
+        SpringTank tank;
+        tank.set ({ .drive = drive });
+        tank.prepare (48000.0);
+        auto sum = 0.0;
+        for (int i = 0; i < 4 * 48000; ++i)
+        {
+            const auto v = i % 96000 < 24 ? 0.9f : 0.0f;
+            const auto y = static_cast<double> (tank.tick ({ v, v }).left);
+            if (i >= 96000)
+                sum += y * y;
+        }
+        CHECK (std::sqrt (sum) > 0.94 * beforeClick);
+        beforeClick = std::sqrt (sum);
+    }
 }
 
 TEST_CASE ("Spring tank: Feedback rings longer, hangs near 0.8 and howls past it, within bounds", "[springtank]")
@@ -192,4 +212,13 @@ TEST_CASE ("Spring tank: a knock is heard at once, a hard one is much more than 
     CHECK (soft[0] > 0.0005);
     CHECK (hard[0] > 5.0 * soft[0]);
     CHECK (hard[6] < 0.05 * hard[0]);
+    const auto driven = seconds ({ .drive = 1.0f }, 0, 7, 1.0f);
+    CHECK (std::abs (driven[0] / hard[0] - 1.0) < 0.01);   // Drive is how hard the sound goes in, and has nothing to do with a knock
+    auto before = 0.0;
+    for (int k = 0; k <= 10; ++k)
+    {
+        const auto now = seconds ({}, 0, 1, 0.1f * static_cast<float> (k))[0];
+        CHECK (now > before);
+        before = now;
+    }
 }
