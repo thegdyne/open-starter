@@ -125,7 +125,7 @@ $('stop').onclick=stop;
 all('[data-hear]').forEach(b=>b.onclick=()=>{hear=+b.dataset.hear;show()});
 $('wet').oninput=$('drive').oninput=$('feedback').oninput=show;all('[data-kick]').forEach(b=>b.onclick=async()=>{if(await start())lib.kick(+b.dataset.kick)});$('volume').oninput=loud;$('leak').onclick=()=>{leak=!leak;show()};
 const ask=t=>$('ask').textContent=t;
-$('begin').onclick=async()=>{if(!await start())return;test={real:Math.random()<.5?0:1,side:0};$('wet').value=1;show();$('begin').textContent='Another';ask('Swap between A and B as often as you like, then say which is the real spring.');if(!playing)document.querySelector('[data-sound=drums]').click()};
+$('begin').onclick=async()=>{if(!await start())return;test={real:Math.random()<.5?0:1,side:0};$('wet').value=1;lib.clear();show();$('begin').textContent='Another';ask('Swap between A and B as often as you like, then say which is the real spring.');if(!playing)document.querySelector('[data-sound=drums]').click()};
 all('[data-side]').forEach(b=>b.onclick=()=>{test.side=+b.dataset.side;show()});
 all('[data-say]').forEach(b=>b.onclick=()=>{const yes=+b.dataset.say===test.real,was='AB'[test.real];done++;right+=yes;test=null;show();ask((yes?'Right. ':'Wrong. ')+was+' was your real spring. You have '+right+' of '+done+'. Guessing gets about half.')});
 // The two springs, pushed about by the sound that has just been through them.
