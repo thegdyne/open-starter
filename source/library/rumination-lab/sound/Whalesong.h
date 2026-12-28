@@ -8,7 +8,6 @@
 #include <array>
 #include <cmath>
 #include <cstddef>
-#include <cstdint>
 #include <numbers>
 
 namespace rumination
@@ -155,7 +154,7 @@ public:
         float low = 1.0f, band = 0.0f, high = 0.0f, notch = 0.0f;   // 0 to 1, each output
     };
 
-    void start (Random from) noexcept { random = from.bits(); }
+    void start (Random from) noexcept { random = from; }
 
     void prepare (double newRate)
     {
@@ -201,8 +200,7 @@ public:
         place.notch = notch.now;
 
         // The hiss it starts to sing from. The same on both sides, so what comes in mono stays mono.
-        random = random * 1664525u + 1013904223u;
-        const auto hiss = 3.0e-5 * (static_cast<double> (random >> 8) / 8388608.0 - 1.0);
+        const auto hiss = 3.0e-5 * random.swing();
         const auto one = [&] (Side& s, float x) {
             const auto volts = fullIn * input.now * static_cast<double> (x);
             s.in += (volts - s.in) * slowIn;
@@ -251,6 +249,6 @@ private:
     WhalesongCore::Place place;
     FourTimes four;
     std::array<Side, 2> sides;
-    std::uint32_t random = 1;
+    Random random;
 };
 }

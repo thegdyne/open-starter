@@ -102,10 +102,9 @@ TEST_CASE ("Whalesong: it sings by itself at the top of Resonance, and not below
 
 TEST_CASE ("Whalesong: wild settings stay in bounds, and it comes back from them", "[library][whalesong]")
 {
-    auto random = 7u;
+    rumination::Random random { 7 };
     const auto next = [&] {
-        random = random * 1664525u + 1013904223u;
-        return static_cast<float> (random >> 8) / 16777216.0f;
+        return static_cast<float> (random.next());
     };
     auto w = ready ({});
     auto loudest = 0.0f;
