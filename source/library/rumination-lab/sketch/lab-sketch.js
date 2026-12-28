@@ -59,8 +59,9 @@ Lab.sketch = (() => {
       show: (name, value) => { shown[name] = value; },
       add: (name, value) => { (shown[name] ??= []).push(value); },   // every one of them reaches the page, in a list
       reverb: () => new Block("reverb", { size: 1, decay: 1, preDelayMs: -1, brightness: 0.5, shimmer: 0.4, type: 3, freeze: false }),
-      // The playable reverb (Wash.h): size, dense and regen 0-1 (0.5 is 100%), tone and move -1 to 1, mix, tail 0 clean 1 dirty 2 octave, hold.
-      wash: () => new Block("wash", { size: 0.5, dense: 0.6, regen: 0.35, tone: 0, move: 0, mix: 0.5, tail: 0, hold: false }),
+      // The playable reverb (Wash.h): size, dense, regen and speed 0-1, tone and index -1 to 1, mix, style 0 limit 1 distort 2 shimmer,
+      // change (what the tail does when size or dense moves) 0 blend 1 glide 2 jump, hold.
+      wash: () => new Block("wash", { size: 0.5, dense: 0, regen: 0.3, tone: 0, index: 0, speed: 0.5, mix: 0.5, style: 0, change: 1, hold: false }),
       // The echoes keep time with bpm when every is into Lab.DIVISIONS; -1 is free, at seconds. seconds() is the time it is going
       // to, and playing() which length that is: one over 3 s is halved until it fits.
       echo() {

@@ -141,7 +141,7 @@ EXPORT ("reverb_run") void reverbRun (Reverb* b, int n) { run (*b, n); }
 EXPORT ("wash_new") Wash* washNew (double rate) { auto* b = new Wash; b->prepare (rate, Random { 1 }.stream ("wash")); return b; }
 EXPORT ("wash_set") void washSet (Wash* b)
 {
-    b->set ({ .size = value (0), .dense = value (1), .regen = value (2), .tone = value (3), .move = value (4), .mix = value (5), .tail = whole (6), .hold = isOn (7) });
+    b->set ({ .size = value (0), .dense = value (1), .regen = value (2), .tone = value (3), .index = value (4), .speed = value (5), .mix = value (6), .style = whole (7), .change = whole (8), .hold = isOn (9) });
 }
 EXPORT ("wash_run") void washRun (Wash* b, int n) { run (*b, n); }
 
