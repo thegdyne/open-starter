@@ -5,8 +5,8 @@ The starter's releases: each heading is a tag, `starter-<version>`, on the merge
 
 ## Unreleased
 
-- Library: `SpringTank.h`, a real spring tank built from measurements of one: two springs, the drip, the jangle and the ring. The clean spring
-  only so far. `sketch/spring.html` plays it beside the recording it was built from. `Spaces.h` is unchanged.
+- Library: `SpringTank.h`, a real spring tank built from measurements of one: two springs, the drip, the jangle and the ring, with
+  Drive, Feedback up to a howl, and a knock. `sketch/spring.html` plays it beside the recording it was built from. `Spaces.h` is unchanged.
 - Library: `Wash.h`, a reverb to play like an instrument, built from measurements of a hardware module: Size, Dense (the same echoes moved
   apart), Regen (fades, stays, or grows into a ceiling), Tone, Index and Speed (the delays move), limit, distort or shimmer, blend, glide or
   jump when Size moves, and Hold. `sketch/wash.html` is it to play, with the module's own recordings beside it.

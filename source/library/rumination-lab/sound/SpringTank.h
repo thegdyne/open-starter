@@ -1,35 +1,44 @@
 #pragma once
 
+#include "FourTimes.h"
 #include "Frame.h"
 #include "Glide.h"
+#include "Random.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstddef>
 #include <vector>
 
-// A real spring tank, for the drip and the jangle: a long one with two springs, built from measurements of a 4FB3A1B in a Eurorack
-// reverb. The recordings and what they showed are in github.com/thegdyne/module-capture, modules/big-room.md. `Spaces.h` has the
-// older spring, which plugins use.
+// A real spring tank, for the drip, the jangle and the splash: a long one with two springs, built from measurements of a 4FB3A1B in a
+// Eurorack reverb, The Big Room by Nonlinearcircuits. The recordings and what they showed are in github.com/thegdyne/module-capture,
+// modules/big-room.md. `Spaces.h` has the older spring, which plugins use.
 //
 //   SpringTank tank;
-//   tank.prepare (rate);
+//   tank.prepare (rate, random.stream ("spring"));
+//   tank.set ({ .drive = 0.3f });
+//   tank.kick (0.8f);                 // knock it
 //   out = tank.tick (in);
 //
-// How it works, from what was measured:
+// How it works. What was measured, and what wasn't:
 //   - Sound runs along each spring and bounces off its ends, turned over once each time there and back. One takes 32.2 ms from
 //     end to end and the other 40.6.
 //   - The higher the pitch the later it arrives, along t = t0 / sqrt (1 - (f / 5950)^2), so nothing gets through above about 5.9 kHz.
 //     That is the drip. Two kinds of allpass give it to within a tenth of a millisecond up to 4.6 kHz.
-//   - No spring is even. At nine places along each there is a small lump and a small step, and each sends a little of the sound
-//     back, the highs more. That scatters the echoes into a haze: the jangle. Where they are and how big were found by search, to
-//     match the recording's first half second. They aren't a survey of the real coils.
-//   - The tone is the tank's coils and their capacitor: a hump at 250 Hz, falling 12 dB an octave on both sides.
+//   - Each spring is two pieces hooked together in the middle, as a photo of the tank shows, and the hook sends some sound back.
+//     The coils aren't even either, which scatters the echoes into a haze: the jangle. So there is a small lump and a small step at
+//     nine places along each. The middle one is the hook. Where the other eight are, and the size of all nine, were found by
+//     search, to match the recording. They aren't a survey of the real coils.
+//   - The tone is the tank's coils and their capacitor: a hump at about 250 Hz, falling 12 dB an octave on both sides.
 //   - A little dry sound leaks straight across, highs only.
-// The spring's own sound comes 2 ms late, on top of its 32, from the filters that take it down to the springs' rate and back.
+//   - Drive is how hard it is hit. There are two ceilings, as measured: the driver's, before the springs, and the output's, after
+//     them, which the loud lows reach first. At 0 it is clean.
+//   - Feedback is the module's own way round: what comes out, only its lows, back into the driver. At 0.8 it hangs, and past that it howls.
+//   - A knock shakes the whole of both springs at once, so it has no drip at the front. Past about half as hard as it goes, the coils
+//     start hitting each other too. The knocks were voiced from recordings of taps and shakes, by ear and eye, not fitted.
 //
-// Only the clean spring so far: what being hit hard does, feedback and knocks aren't in it yet. Mono, as the tank is: both sides
-// come out the same. The springs run at about 12 kHz inside, whatever the host's rate, as there is nothing in them above 6.
+// Mono, as the tank is: both sides come out the same. The springs run at about 12 kHz inside, whatever the host's rate, as there is
+// nothing in them above 6. Everything is `latencySamples` late, and the springs 2 ms more, on top of their 32.
 // It never allocates after prepare, locks or throws.
 namespace rumination
 {
@@ -40,10 +49,14 @@ public:
     {
         float mix = 1.0f;    // 0 dry, 1 only the spring
         float leak = 1.0f;   // the dry highs that get straight across: 1 as measured, 0 none
+        float drive = 0.0f;      // 0 clean, 0.5 about as hard as the loud recording, 1 far past it
+        float feedback = 0.0f;   // 0 none, 0.8 hangs, 1 howls
     };
+    static constexpr int latencySamples = 2 * FourTimes::latencySamples;
 
-    void prepare (double newRate)
+    void prepare (double newRate, Random random = Random { 1 })
     {
+        noise = random;
         rate = std::clamp (newRate, 8000.0, 384000.0);
         every = std::max<std::size_t> (1, static_cast<std::size_t> (std::lround (rate / 12000.0)));
         const auto slow = rate / static_cast<double> (every);
@@ -76,12 +89,23 @@ public:
         for (std::size_t k = 0; k < coils.size(); ++k)
             coils[k].prepare (measured[k], slow);
 
-        lowEnd.highPass (280.6, 0.769, rate);
-        topEnd.lowPass (239.3, 1.369, rate);
-        leakBy = 0.0928 * rate / 48000.0 / toneGain;
+        lowEnd.highPass (246.0, 1.932, rate);
+        topEnd.lowPass (252.7, 0.482, rate);
+        slowLowEnd.highPass (246.0, 1.932, slow);
+        slowTopEnd.lowPass (252.7, 0.482, slow);
+        roundStep = static_cast<float> (filterAt (306.0, slow));
+        for (std::size_t k = 0; k < body.size(); ++k)
+        {
+            constexpr std::array<double, 4> swings { 41.0, 56.6, 67.4, 138.5 };   // Hz, from the taps
+            turnCos[k] = std::cos (6.283185307179586 * swings[k] / rate);
+            turnSin[k] = std::sin (6.283185307179586 * swings[k] / rate);
+        }
+        keep = std::exp (-1.0 / (1.1 * rate));
+        leakBy = 0.0928 * rate / 48000.0;
+        slowRate = slow;
         step = glideOver (0.02, rate);
-        mix.jump();
-        leak.jump();
+        for (auto* g : { &mix, &leak, &hit, &round })
+            g->jump();
         clear();
     }
 
@@ -89,6 +113,23 @@ public:
     {
         aim (mix, s.mix, 0.0, 1.0);
         aim (leak, s.leak, 0.0, 4.0);
+        if (isSane (static_cast<double> (s.drive)))
+            hit.to = hitOf (std::clamp (static_cast<double> (s.drive), 0.0, 1.0));
+        if (isSane (static_cast<double> (s.feedback)))
+            round.to = roundOf (std::clamp (static_cast<double> (s.feedback), 0.0, 1.0));
+    }
+
+    // Knocks the tank: 0 a fingertip, 1 a good shake.
+    void kick (float force) noexcept
+    {
+        if (! isSane (static_cast<double> (force)))
+            return;
+        const auto hard = std::clamp (force, 0.0f, 1.0f);
+        knock = std::max (knock, 0.03f + 0.97f * hard * hard);
+        rattle = std::max (rattle, std::max (0.0f, (hard - 0.45f) / 0.55f));
+        // The plate the springs hang from swings as well, and is heard straight away. From rest, so it never clicks.
+        for (auto& b : body)
+            b.speed += thumpLevel * hard * hard;
     }
 
     void clear() noexcept
@@ -97,22 +138,32 @@ public:
         out.fill (0.0f);
         for (auto& c : coils)
             c.clear();
-        lowEnd.clear();
-        topEnd.clear();
+        for (auto* f : { &lowEnd, &topEnd, &slowLowEnd, &slowTopEnd })
+            f->clear();
+        body.fill ({});
+        driver = {};
+        output = {};
+        dry.fill ({});
+        dryAt = 0;
+        back = lows = knock = rattle = 0.0f;
         inAt = outAt = phase = 0;
         before = 0.0;
     }
 
     Frame tick (Frame x) noexcept
     {
-        mix.tick (step);
-        leak.tick (step);
+        for (auto* g : { &mix, &leak, &hit, &round })
+            g->tick (step);
         const auto safe = [] (float v) { return isSane (static_cast<double> (v)) ? v : 0.0f; };
         x = { safe (x.left), safe (x.right) };
-        const auto mono = 0.5f * (x.left + x.right);
+        const auto late = dry[dryAt];
+        dry[dryAt] = x;
+        dryAt = dryAt + 1 == dry.size() ? 0 : dryAt + 1;
 
+        const auto hard = static_cast<float> (hit.now);
+        const auto driven = curves.tick (driver, 0.5f * (x.left + x.right) * hard, [] (float v) { return under (v, driverTop, driverTop); });
         inAt = inAt == 0 ? in.size() - 1 : inAt - 1;
-        in[inAt] = mono;
+        in[inAt] = driven;
         if (++phase >= every)
         {
             phase = 0;
@@ -123,7 +174,7 @@ public:
                 at = at + 1 == in.size() ? 0 : at + 1;
             }
             outAt = outAt == 0 ? taps - 1 : outAt - 1;
-            out[outAt] = coils[0].tick (sum) + coils[1].tick (sum);
+            out[outAt] = springs (sum, hard);
         }
         auto wet = 0.0f;
         for (std::size_t k = 0, at = outAt; k < taps; ++k)
@@ -131,16 +182,80 @@ public:
             wet += down[k * every + phase] * out[at];
             at = at + 1 == taps ? 0 : at + 1;
         }
-        const auto across = static_cast<double> (mono) - before;
-        before = static_cast<double> (mono);
-        const auto spring = topEnd.tick (lowEnd.tick (static_cast<double> (wet) * static_cast<double> (every))) + leak.now * leakBy * across;
-        const auto heard = static_cast<float> (outputGain * spring * mix.now), dry = static_cast<float> (1.0 - mix.now);
-        return { dry * x.left + heard, dry * x.right + heard };
+        const auto across = static_cast<double> (driven) - before;
+        before = static_cast<double> (driven);
+        // As the recordings have it, up to the output's ceiling, which isn't the same both ways up.
+        const auto spring = toneGain * topEnd.tick (lowEnd.tick (static_cast<double> (wet) * static_cast<double> (every))) + leak.now * leakBy * across;
+        auto thump = 0.0;
+        for (std::size_t k = 0; k < body.size(); ++k)
+        {
+            auto& b = body[k];
+            const auto was = b.place;
+            b.place = keep * (was * turnCos[k] + b.speed * turnSin[k]);
+            b.speed = keep * (b.speed * turnCos[k] - was * turnSin[k]);
+            thump += b.place;
+        }
+        const auto level = levelOf (hit.now);
+        const auto room = static_cast<float> (roomOf (hit.now));
+        const auto heard = static_cast<float> (mix.now * level) * curves.tick (output, static_cast<float> (spring + thump * besideOf (hit.now)), [room] (float v) { return under (v, room * outputTop, room * outputBottom); });
+        const auto rest = static_cast<float> (1.0 - mix.now);
+        return { rest * late.left + heard, rest * late.right + heard };
     }
 
 private:
     static constexpr std::size_t sections = 10, joins = sections - 1, taps = 24;
-    static constexpr double toneGain = 0.5967, outputGain = 1.3582;
+    static constexpr double toneGain = 0.6297;   // to the recordings' own level
+    static constexpr float driverTop = 0.61f, outputTop = 0.296f, outputBottom = 0.25f;   // measured, at that level
+
+    // How hard a sound goes in, against the recordings' full level: from 20 dB under to 22 over.
+    static double hitOf (double drive) noexcept { return 0.1 * std::pow (10.0, 2.1 * drive); }
+    // What brings it back to the loudness it came in at, though less so once it is up against the ceilings.
+    static double levelOf (double hit) noexcept { return 2.276 / hit * std::pow (1.0 + std::pow (hit / 1.6, 2.0), 0.42); }
+    // How much goes round again. It hangs at 1.
+    static double roundOf (double feedback) noexcept { return hangs * (feedback < 0.8 ? std::pow (feedback / 0.8, 0.5) : 1.0 + 2.0 * (feedback - 0.8)); }
+    static constexpr double hangs = -0.3;
+
+    // A howl and a knock don't depend on how hard the sound goes in, so with a soft one they'd drown it. This keeps them beside it.
+    static double besideOf (double hit) noexcept { return hit < 1.0 ? hit * (0.35 + 0.65 * hit) : 1.0; }
+    // With a soft sound turned back up, the output's ceiling would be far too loud to be any use, so it comes down with it.
+    static double roomOf (double hit) noexcept { return std::min (1.0, 1.9 * hit); }
+
+    // Straight, then a quick bend into a ceiling.
+    static float under (float v, float top, float bottom) noexcept
+    {
+        const auto end = v < 0.0f ? bottom : top, a = v / end, two = a * a, four = two * two;
+        return v / std::sqrt (std::sqrt (std::sqrt (1.0f + four * four)));
+    }
+
+    // One step of both springs, with what goes round and any knocking.
+    float springs (float sum, float hard) noexcept
+    {
+        const auto quiet = static_cast<float> (besideOf (hard));
+        auto shaken = 0.0f, tick = 0.0f;
+        if (knock > 1.0e-5f)
+        {
+            // Brighter than plain noise, or the tone after it would leave only a rumble.
+            const auto grit = static_cast<float> (noise.swing());
+            shaken = knockLevel * knock * (grit - 0.75f * gritBefore);
+            gritBefore = grit;
+            knock *= 1.0f - static_cast<float> (1.0 / (0.07 * slowRate));
+        }
+        if (rattle > 1.0e-3f)
+        {
+            // Coil against coil: single hits, fewer and softer as it settles.
+            if (noise.chance (static_cast<double> (rattle) * 45.0 / slowRate))
+                tick = rattleLevel * rattle * static_cast<float> (noise.swing());
+            rattle *= 1.0f - static_cast<float> (1.0 / (1.1 * slowRate));
+        }
+        const auto into = under (sum + quiet * roundLevel * std::tanh (back / (quiet * roundLevel)), driverTop, driverTop);
+        const auto all = coils[0].tick (into, quiet * shaken, quiet * tick) + coils[1].tick (into, -quiet * shaken, 0.6f * quiet * tick);
+        const auto came = static_cast<float> (toneGain * slowTopEnd.tick (slowLowEnd.tick (static_cast<double> (all))));
+        lows += roundStep * (under (came, outputTop, outputBottom) - lows);
+        back = static_cast<float> (round.now) * lows;
+        return all;
+    }
+    static constexpr float roundLevel = 0.14f, knockLevel = 2.2f, rattleLevel = 60.0f;
+    static constexpr double thumpLevel = 0.08;
 
     // One spring as it was measured. The numbers of allpasses are from end to end, the delay in samples at 12 kHz.
     struct Measured
@@ -148,19 +263,20 @@ private:
         std::size_t gentle, steep;   // allpasses at 0.30 and 0.78
         double delay;
         float level;
+        // What is left after a bounce off an end, how much more of the lows, and how much is lost off the top, twice over.
+        float kept, moreLow, dull, duller;
         std::array<float, joins> place, lump, bend;
     };
     static constexpr std::array<Measured, 2> measured { {
-        { 156, 114, 286, 1.0000f,
-          { 0.0461f, 0.1349f, 0.2008f, 0.2014f, 0.2027f, 0.2154f, 0.3602f, 0.4800f, 0.8284f },
-          { 0.0707f, 0.1208f, 0.0097f, 0.0392f, 0.2243f, 0.1122f, 0.0356f, 0.2099f, 0.1356f },
-          { -0.1010f, 0.0262f, 0.0114f, -0.0117f, 0.0970f, 0.0105f, 0.0004f, 0.0864f, -0.0463f } },
-        { 197, 140, 366, 0.8728f,
-          { 0.0312f, 0.0648f, 0.3237f, 0.4707f, 0.4871f, 0.4973f, 0.5294f, 0.7288f, 0.9575f },
-          { 0.0276f, 0.1809f, 0.0619f, 0.1119f, 0.1429f, 0.2627f, 0.2781f, 0.0306f, 0.0451f },
-          { -0.2211f, -0.1014f, 0.0146f, -0.0259f, -0.0791f, 0.0097f, 0.0080f, 0.0046f, 0.0655f } }
+        { 156, 114, 287, 1.0000f, 0.95794f, -0.01655f, 0.03642f, 0.03445f,
+          { 0.0129f, 0.0731f, 0.1006f, 0.1946f, 0.5000f, 0.7867f, 0.8564f, 0.8732f, 0.9517f },
+          { 0.0237f, 0.0638f, 0.0249f, 0.0764f, 0.0396f, 0.4292f, 0.2042f, 0.0966f, 0.0342f },
+          { -0.0818f, -0.0668f, 0.0519f, -0.0210f, 0.0392f, -0.0176f, -0.0424f, -0.0455f, -0.0009f } },
+        { 197, 140, 363, 0.6790f, 0.92773f, 0.03713f, 0.01549f, 0.01983f,
+          { 0.0268f, 0.0391f, 0.2955f, 0.4364f, 0.5000f, 0.5160f, 0.7685f, 0.8543f, 0.9266f },
+          { 0.0638f, 0.0742f, 0.0412f, 0.1959f, 0.3502f, 0.2010f, 0.0287f, 0.3571f, 0.3401f },
+          { -0.3306f, -0.1365f, -0.0370f, -0.0406f, 0.0392f, 0.0866f, -0.0118f, -0.0356f, 0.0879f } }
     } };
-    static constexpr float kept = 0.94499f, dull = 0.06665f;   // what is left after a bounce, and how much duller it is
 
     class Coil
     {
@@ -168,6 +284,7 @@ private:
         void prepare (const Measured& m, double slow)
         {
             shape = &m;
+            lowStep = static_cast<float> (1.0 - std::pow (0.81, 12000.0 / slow));
             // The same length in ms at any rate. The allpasses hold a sound up too, by this many samples in the lows.
             const auto held = static_cast<double> (m.gentle) * (0.7 / 1.3) + static_cast<double> (m.steep) * (0.22 / 1.78);
             const auto whole = (m.delay + held) * slow / 12000.0 - held;
@@ -197,17 +314,16 @@ private:
             }
             sumBefore.fill (0.0f);
             moveBefore.fill (0.0f);
-            nearEnd = farEnd = 0.0f;
+            ends.fill ({});
         }
-        float tick (float hit) noexcept
+        // hit goes in at the driver's end, shaken all along it, and struck at one place.
+        float tick (float hit, float shaken, float struck) noexcept
         {
             std::array<Both, sections> from, to;
             for (std::size_t i = 0; i < sections; ++i)
                 from[i] = parts[i].line[parts[i].at];
-            nearEnd += (1.0f - dull) * (from[0].back - nearEnd);
-            farEnd += (1.0f - dull) * (from[joins].on - farEnd);
-            to[0].on = hit - kept * nearEnd;
-            to[joins].back = kept * farEnd;
+            to[0].on = hit - ends[0].bounce (*shape, lowStep, from[0].back);
+            to[joins].back = ends[1].bounce (*shape, lowStep, from[joins].on);
             // Each join is a step, which sends some of everything back, and a lump just after it, which sends back the highs.
             for (std::size_t j = 0; j < joins; ++j)
             {
@@ -218,6 +334,18 @@ private:
                 moveBefore[j] = move;
                 to[j + 1].on = move - l;
                 to[j].back = c * q - k * r;
+            }
+            if (shaken != 0.0f)
+                for (std::size_t i = 0; i < sections; ++i)
+                {
+                    to[i].on += (i % 3 == 0 ? -1.0f : 1.0f) * shaken;
+                    to[i].back += (i % 2 == 0 ? 0.8f : -0.8f) * shaken;
+                }
+            if (struck != 0.0f)
+            {
+                strikes = strikes + 3 >= sections ? strikes + 3 - sections : strikes + 3;
+                to[strikes].on += struck;
+                to[strikes].back -= struck;
             }
             for (std::size_t i = 0; i < sections; ++i)
             {
@@ -244,6 +372,19 @@ private:
             std::vector<Both> gentle, steep, line;
             std::size_t at = 0;
         };
+        struct End
+        {
+            float bounce (const Measured& m, float lowStep, float x) noexcept
+            {
+                one += (1.0f - m.dull) * (x - one);
+                const auto y = m.duller * (one + three) + (1.0f - 2.0f * m.duller) * two;
+                three = two;
+                two = one;
+                low += lowStep * (y - low);
+                return m.kept * y + m.moreLow * low;
+            }
+            float one = 0.0f, two = 0.0f, three = 0.0f, low = 0.0f;
+        };
         static Both pass (Both& z, float a, Both x) noexcept
         {
             const Both y { a * x.on + z.on, a * x.back + z.back };
@@ -253,7 +394,9 @@ private:
         const Measured* shape = &measured[0];
         std::array<Section, sections> parts;
         std::array<float, joins> sumBefore {}, moveBefore {};
-        float nearEnd = 0.0f, farEnd = 0.0f;
+        std::array<End, 2> ends {};
+        float lowStep = 0.19f;
+        std::size_t strikes = 0;
     };
 
     struct Filter
@@ -284,7 +427,21 @@ private:
     std::vector<float> down, in;
     std::array<float, taps> out {};
     std::array<Coil, 2> coils;
-    Filter lowEnd, topEnd;
-    Glide mix { 1.0, 1.0 }, leak { 1.0, 1.0 };
+    Filter lowEnd, topEnd, slowLowEnd, slowTopEnd;
+    Glide mix { 1.0, 1.0 }, leak { 1.0, 1.0 }, hit { 0.1, 0.1 }, round { 0.0, 0.0 };
+    FourTimes curves;
+    FourTimes::Side driver, output;
+    std::array<Frame, static_cast<std::size_t> (latencySamples)> dry {};
+    std::size_t dryAt = 0;
+    Random noise { 1 };
+    struct Swing
+    {
+        double place = 0.0, speed = 0.0;
+    };
+    std::array<Swing, 4> body {};
+    std::array<double, 4> turnCos {}, turnSin {};
+    double keep = 1.0;
+    double slowRate = 12000.0;
+    float gritBefore = 0.0f, roundStep = 0.1f, lows = 0.0f, back = 0.0f, knock = 0.0f, rattle = 0.0f;
 };
 }

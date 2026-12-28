@@ -19,7 +19,7 @@ using rumination::SpringTank;
 std::vector<double> click (double rate, double seconds, float leak = 0.0f)
 {
     SpringTank tank;
-    tank.set ({ 1.0f, leak });
+    tank.set ({ .leak = leak });
     tank.prepare (rate);
     std::vector<double> out (static_cast<std::size_t> (seconds * rate));
     for (std::size_t i = 0; i < out.size(); ++i)
@@ -42,17 +42,18 @@ double heard (const std::vector<double>& x, double rate, double hz, double from,
     return 20.0 * std::log10 (std::hypot (along, across) + 1.0e-15);
 }
 
-// When a pitch is loudest between two times, in ms. The filters inside make everything 2 ms late.
+// When a pitch is loudest between two times, in ms, not counting how late the tank says it is, or the 2 ms its filters take.
 double loudestAt (const std::vector<double>& x, double rate, double hz, double from, double to)
 {
     auto best = -400.0, at = 0.0;
-    for (auto ms = from; ms < to; ms += 0.25)
+    const auto late = 2.0 + 1000.0 * SpringTank::latencySamples / rate;
+    for (auto ms = from + late; ms < to + late; ms += 0.25)
         if (const auto v = heard (x, rate, hz, (ms - 2.0) / 1000.0, (ms + 2.0) / 1000.0); v > best)
         {
             best = v;
             at = ms;
         }
-    return at - 2.0;
+    return at - late;
 }
 }
 
@@ -63,10 +64,14 @@ TEST_CASE ("Spring tank: the two springs land where they were measured, at every
         CAPTURE (rate);
         const auto x = click (rate, 0.3);
         CHECK (heard (x, rate, 1000.0, 0.0, 0.028) < heard (x, rate, 1000.0, 0.030, 0.050) - 30.0);   // nothing before the springs answer
-        CHECK (std::abs (loudestAt (x, rate, 1000.0, 25.0, 38.5) - 32.4) < 1.0);
-        CHECK (std::abs (loudestAt (x, rate, 1000.0, 39.0, 52.0) - 41.8) < 1.0);
-        CHECK (std::abs (loudestAt (x, rate, 1000.0, 90.0, 112.0) - 98.0) < 1.5);     // there and back once more
-        CHECK (std::abs (loudestAt (x, rate, 1000.0, 114.0, 140.0) - 124.0) < 1.5);
+        // Three pitches together, as any one can be in a dip. The figures are the real tank's, measured this same way.
+        const auto lands = [&] (double from, double to) {
+            return (loudestAt (x, rate, 800.0, from, to) + loudestAt (x, rate, 1000.0, from, to) + loudestAt (x, rate, 1250.0, from, to)) / 3.0;
+        };
+        CHECK (std::abs (lands (25.0, 38.5) - 32.7) < 1.0);
+        CHECK (std::abs (lands (39.0, 52.0) - 41.4) < 1.0);
+        CHECK (std::abs (lands (90.0, 112.0) - 98.1) < 1.0);     // there and back once more
+        CHECK (std::abs (lands (114.0, 140.0) - 124.3) < 1.0);
     }
 }
 
@@ -101,23 +106,24 @@ TEST_CASE ("Spring tank: it dies away as long as it should, the lows longest", "
     CHECK (high < 3.2);
 }
 
-TEST_CASE ("Spring tank: Mix at 0 is the sound untouched, the leak is at once, and bad samples don't stay", "[springtank]")
+TEST_CASE ("Spring tank: Mix at 0 is the sound untouched, only late, the leak is at once, and bad samples don't stay", "[springtank]")
 {
     SpringTank tank;
-    tank.set ({ 0.0f, 1.0f });
+    tank.set ({ .mix = 0.0f });
     tank.prepare (48000.0);
     for (int i = 0; i < 4000; ++i)
     {
-        const auto v = static_cast<float> (std::sin (0.05 * i));
-        const auto out = tank.tick ({ v, -v });
-        REQUIRE (out.left == v);
-        REQUIRE (out.right == -v);
+        const auto at = [] (int k) { return k < 0 ? 0.0f : static_cast<float> (std::sin (0.05 * k)); };
+        const auto out = tank.tick ({ at (i), -at (i) });
+        REQUIRE (out.left == at (i - SpringTank::latencySamples));
+        REQUIRE (out.right == -out.left);
     }
     const auto with = click (48000.0, 0.01, 1.0f), without = click (48000.0, 0.01, 0.0f);
-    CHECK (std::abs (with[0]) > 0.05);
-    CHECK (std::abs (without[0]) < 0.001);
+    constexpr auto now = static_cast<std::size_t> (SpringTank::latencySamples);
+    CHECK (std::abs (with[now]) > 0.02);
+    CHECK (std::abs (without[now]) < 0.002);
 
-    tank.set ({ 1.0f, 1.0f });
+    tank.set ({});
     tank.tick ({ std::numeric_limits<float>::quiet_NaN(), std::numeric_limits<float>::infinity() });
     auto most = 0.0f;
     for (int i = 0; i < 48000; ++i)
@@ -125,4 +131,65 @@ TEST_CASE ("Spring tank: Mix at 0 is the sound untouched, the leak is at once, a
     CHECK (most < 10.0f);
     tank.clear();
     CHECK (tank.tick ({}).left == 0.0f);
+}
+
+namespace
+{
+// How loud (RMS) each second is. A plucked sound goes in for the first few.
+std::vector<double> seconds (const SpringTank::Settings& settings, int plucked, int all, float knock = -1.0f, float size = 0.4f)
+{
+    SpringTank tank;
+    tank.set (settings);
+    tank.prepare (48000.0);
+    if (knock >= 0.0f)
+        tank.kick (knock);
+    std::vector<double> out;
+    for (int s = 0; s < all; ++s)
+    {
+        auto sum = 0.0;
+        for (int i = 0; i < 48000; ++i)
+        {
+            const auto t = static_cast<double> (i % 12000) / 48000.0;
+            const auto v = s < plucked ? size * static_cast<float> (std::exp (-14.0 * t) * std::sin (2.0 * std::numbers::pi * 220.0 * t)) : 0.0f;
+            const auto y = static_cast<double> (tank.tick ({ v, v }).left);
+            REQUIRE (std::abs (y) < 1.6);
+            sum += y * y;
+        }
+        out.push_back (std::sqrt (sum / 48000.0));
+    }
+    return out;
+}
+}
+
+TEST_CASE ("Spring tank: Drive at 0 is clean, and more of it squashes without getting out of hand", "[springtank]")
+{
+    const auto clean = seconds ({}, 3, 3), half = seconds ({}, 3, 3, -1.0f, 0.2f);
+    CHECK (std::abs (clean[2] / half[2] - 2.0) < 0.02);
+    const auto hard = seconds ({ .drive = 1.0f }, 3, 3), hardHalf = seconds ({ .drive = 1.0f }, 3, 3, -1.0f, 0.2f);
+    CHECK (hard[2] / hardHalf[2] < 1.6);
+    CHECK (hard[2] > 0.5 * clean[2]);
+    CHECK (hard[2] < 4.0 * clean[2]);
+}
+
+TEST_CASE ("Spring tank: Feedback rings longer, hangs near 0.8 and howls past it, within bounds", "[springtank]")
+{
+    for (const auto drive : { 0.0f, 0.5f, 1.0f })
+    {
+        CAPTURE (drive);
+        const auto none = seconds ({ .drive = drive }, 1, 8), some = seconds ({ .drive = drive, .feedback = 0.5f }, 1, 8);
+        CHECK (some[5] > 3.0 * none[5]);
+        CHECK (some[7] < 0.3 * some[2]);
+        const auto howl = seconds ({ .drive = drive, .feedback = 1.0f }, 1, 14);
+        CHECK (howl[13] > 0.8 * howl[2]);
+        CHECK (howl[13] > 0.05);
+    }
+}
+
+TEST_CASE ("Spring tank: a knock is heard at once, a hard one is much more than a soft one, and it settles", "[springtank]")
+{
+    const auto still = seconds ({}, 0, 1), soft = seconds ({}, 0, 7, 0.3f), hard = seconds ({}, 0, 7, 1.0f);
+    CHECK (still[0] == 0.0);
+    CHECK (soft[0] > 0.0005);
+    CHECK (hard[0] > 5.0 * soft[0]);
+    CHECK (hard[6] < 0.05 * hard[0]);
 }
