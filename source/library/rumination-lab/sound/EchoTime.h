@@ -58,7 +58,7 @@ public:
         for (int k = 0; k < Division::count && which == Division::count; ++k)
             if (std::abs (Division::beats (now, k) - beats) < 1e-6)
                 which = k;
-        if (Division::beats (now, every) == beats)
+        if (std::abs (Division::beats (now, every) - beats) <= 0.0)
             which = every;
         aim();
     }

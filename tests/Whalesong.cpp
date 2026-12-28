@@ -1,4 +1,4 @@
-#include "source/library/rumination-lab/sound/Whalesong.h"
+#include "../source/library/rumination-lab/sound/Whalesong.h"
 #include <catch2/catch_test_macros.hpp>
 #include <cmath>
 #include <numbers>
@@ -136,7 +136,7 @@ TEST_CASE ("Whalesong: what comes in mono stays mono", "[library][whalesong]")
     {
         const auto x = 0.4f * std::sin (0.02f * static_cast<float> (i));
         const auto y = w.tick ({ x, x });
-        if (y.left != y.right)
+        if (std::abs (y.left - y.right) > 0.0f)
             FAIL ("the sides came apart");
     }
 }
