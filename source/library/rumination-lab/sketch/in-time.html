@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en">
+<!-- Everything in the library that can keep time with the song, with the one control they all have for it (Lab.timed). For looking at and
+     listening to, not a pedal: no plugin comes of this page. The drums, the chord and Tempo stand in for the song. -->
+<head>
+<meta charset="UTF-8">
+<title>In time</title>
+<meta name="claude:search" content="Every effect and movement that can keep time with a song, side by side: an LFO, a delay, a chorus, a flanger and a filter sweep. Each has the same knob and the same switch between free and in time. Press Play, pick one to hear, and watch it against four bars. A walnut and brass panel, like hardware.">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@262ffe50af12666f9428ce73ac20fb92baccadd8/source/library/rumination-lab/page/lab.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@262ffe50af12666f9428ce73ac20fb92baccadd8/source/library/rumination-lab/sketch/sketch.css">
+<script src="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@262ffe50af12666f9428ce73ac20fb92baccadd8/source/library/rumination-lab/page/parts/strips.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@262ffe50af12666f9428ce73ac20fb92baccadd8/source/library/rumination-lab/page/lab.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@262ffe50af12666f9428ce73ac20fb92baccadd8/source/library/rumination-lab/sketch/sound.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@262ffe50af12666f9428ce73ac20fb92baccadd8/source/library/rumination-lab/sketch/lab-sketch.js"></script>
+<style>
+.it-row { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; }
+.it-row .plate { min-width: 0; padding-left: 10px; padding-right: 10px; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.it-lit { outline: 3px solid #fbb040; outline-offset: -3px; }
+.it-says { font: 22px/30px var(--mono); color: #f2e8cc; height: 30px; white-space: nowrap; text-align: center; }
+.it-bars { display: flex; font: 20px/28px var(--mono); color: #f2e8cc; }
+.it-bars span { flex: 1; padding-left: 4px; }
+</style>
+</head>
+<body>
+
+<!-- ===== PANEL ===== -->
+<div class="panel" id="panel" style="width: 1500px;">
+  <div class="panel-header">
+    <div id="input"></div>
+    <div class="nameplate">In time</div>
+    <div style="gap:28px;"><div id="ccs"></div><div id="fineButton"></div><div id="output"></div></div>
+  </div>
+  <div class="panel-row">
+    <div class="plate" style="flex: 0 0 420px;">
+      <div class="section-label"><span>Song</span></div>
+      <div class="panel-row" style="align-items: center;"><div id="play" style="flex: 1;"></div><div class="controls" id="tempo"></div></div>
+    </div>
+    <div class="well" style="justify-content: center;"><div class="it-says" id="says"></div><div class="it-says" id="says2"></div></div>
+  </div>
+  <div class="it-row" id="parts"></div>
+  <div class="panel-row">
+    <div class="well">
+      <div class="display" style="height: 170px;"><canvas id="bars" width="2800" height="312"></canvas></div>
+      <div class="it-bars"><span>Bar 1</span><span>Bar 2</span><span>Bar 3</span><span>Bar 4</span></div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== CONTROLS ===== -->
+<script>
+const PARTS = [["lfo", "LFO"], ["delay", "Delay"], ["chorus", "Chorus"], ["flanger", "Flanger"], ["sweep", "Dual Filter"]];
+const c = Lab.controls([
+  { id: "input_level", name: "Input", min: -24, max: 12, def: 0, unit: "dB", cc: 26 },
+  { id: "input_mute", name: "Mute", kind: "toggle", cc: 84, help: "Silences what comes in" },
+  { id: "play", name: "Play", kind: "toggle", cc: 81, help: "Starts and stops the drums and the chord. It always starts from bar 1" },
+  { id: "tempo", name: "Tempo", min: 40, max: 200, def: 100, unit: "bpm", cc: 28, help: "The song's tempo. In a plugin this is the DAW's" },
+  ...PARTS.map(([id, name], k) => ({ id: id + "_hear", name: "Hear", kind: "toggle", def: k === 0 ? 1 : 0, cc: 101 + k, help: `Hear the ${name}. One at a time` })),
+  ...Lab.timedControls({ id: "lfo", name: "Rate", unit: "Hz", min: 0.05, max: 12, def: 0.7, skew: 0.35, cc: 21, syncCc: 111, length: 6, help: "How often the LFO goes round. Here it opens and closes a filter" }),
+  ...Lab.timedControls({ id: "delay", name: "Time", unit: "ms", min: 10, max: 3000, def: 375, skew: 0.4, cc: 22, syncCc: 112, length: 7, help: "How long between repeats" }),
+  ...Lab.timedControls({ id: "chorus", name: "Rate", unit: "Hz", min: 0.05, max: 8, def: 0.5, skew: 0.35, cc: 23, syncCc: 113, length: 3, help: "How fast the copies drift" }),
+  ...Lab.timedControls({ id: "flanger", name: "Rate", unit: "Hz", min: 0.02, max: 10, def: 0.12, skew: 0.3, cc: 24, syncCc: 114, length: 2, help: "How fast it sweeps" }),
+  ...Lab.timedControls({ id: "sweep", name: "Sweep", only: "time", cc: 25, length: 3, help: "How long the filter's sweep takes" }),
+  { id: "fine", name: "Fine", kind: "toggle", cc: 99, help: "While it is on, or Shift is held, knobs move in small steps" }
+]);
+</script>
+
+<!-- ===== WIRING ===== -->
+<script>
+Lab.look({ readable: "large", headers: "inline", knobSize: 74 });
+const at = id => document.getElementById(id), put = (id, part) => { at(id).appendChild(part.el); return part; };
+put("input", Lab.input(c));
+put("play", Lab.choice(c.play, ["Stop", "Play"]));
+put("tempo", Lab.knob(c.tempo));
+const bpm = () => c.tempo.getScaledValue(), parts = {}, plates = {};
+for (const [id, name] of PARTS) {
+  const plate = plates[id] = document.createElement("div");
+  plate.className = "plate";
+  plate.append(Lab.signals(id, name, id === "lfo" ? { out: "movement" } : { into: "sound", out: "sound" }).el);
+  parts[id] = Lab.timed(c, id, { bpm, colour: "var(--coral)", ...(id === "delay" ? { most: 3 } : {}) });
+  plate.append(parts[id].el, Lab.button(c[id + "_hear"]).el);
+  at("parts").append(plate);
+}
+const out = put("output", Lab.output());
+put("fineButton", Lab.fineButton(c.fine));
+put("ccs", Lab.ccSwitch());
+
+// One is heard at a time: the last one pressed. Turning a knob doesn't change which.
+let hearing = "lfo", changing = false;
+for (const [id] of PARTS) c[id + "_hear"].valueChangedEvent.addListener(() => {
+  if (changing) return;
+  changing = true;
+  hearing = id;
+  for (const [k] of PARTS) c[k + "_hear"].setNormalisedValue(k === id ? 1 : 0);
+  changing = false;
+  tell();
+});
+const DOES = { lfo: "opens and closes a filter", delay: "repeats the sound", chorus: "drifts in and out of tune", flanger: "sweeps up and down", sweep: "opens and closes, always on the beat" };
+function tell() {
+  for (const [id] of PARTS) { parts[id].show(); plates[id].classList.toggle("it-lit", id === hearing); }
+  const part = parts[hearing], name = PARTS.find(p => p[0] === hearing)[1], now = part.playing(), song = Math.round(bpm()) + " BPM";
+  at("says").textContent = c.play.isOn() ? `You hear the ${name}. It ${DOES[hearing]}` : `Press Play to hear the ${name}`;
+  const length = Lab.DIVISIONS[now.place].replace(/^1 bar$/, "bar");
+  at("says2").textContent = !part.inTime() ? `Free: it takes no notice of ${song}`
+    : now.place !== now.asked ? `${Lab.DIVISIONS[now.asked]} is over 3 seconds at ${song}, so ${Lab.DIVISIONS[now.place]} plays`
+    : hearing === "delay" ? `In time: one repeat every ${length} at ${song}` : `In time: once round every ${length} at ${song}`;
+}
+for (const s of Object.values(c)) if (!/_hear$/.test(s.id)) s.valueChangedEvent.addListener(tell);
+tell();
+
+// Four bars. Dim: what went in. Orange: where the one you hear has got to; for the delay, its repeats.
+const g = at("bars").getContext("2d"), W = 2800, H = 312;
+function draw({ loud, line, place, delay }) {
+  g.fillStyle = "#12120e"; g.fillRect(0, 0, W, H);
+  const wide = W / loud.length;
+  g.fillStyle = "rgba(242,232,204,0.22)";
+  loud.forEach((v, i) => { const h = Math.max(0, 1 + 20 * Math.log10(Math.max(v, 1e-5)) / 36) * H * (delay ? 0.46 : 0.9); g.fillRect(i * wide, delay ? H / 2 - h : H - h, wide, h); });
+  for (let k = 0; k < 16; k++) { g.fillStyle = k % 4 ? "rgba(242,232,204,0.25)" : "rgba(242,232,204,0.75)"; g.fillRect(k * W / 16, 0, k % 4 ? 2 : 5, H); }
+  g.fillStyle = g.strokeStyle = "#fbb040"; g.lineWidth = 7; g.lineJoin = "round";
+  if (delay) line.forEach((v, i) => { if (v === null) return; const h = Math.max(0, 1 + 20 * Math.log10(Math.max(v, 1e-5)) / 36) * H * 0.46; g.fillRect(i * wide, H / 2 + 2, wide, h); });
+  else {
+    g.beginPath();
+    let on = false;
+    line.forEach((v, i) => { if (v === null) { on = false; return; } const x = (i + 0.5) * wide, y = H / 2 - v * H * 0.42; on ? g.lineTo(x, y) : g.moveTo(x, y); on = true; });
+    g.stroke();
+  }
+  g.fillStyle = "#fff"; g.fillRect(place * W, 0, 4, H);
+}
+draw({ loud: new Array(560).fill(0), line: new Array(560).fill(null), place: 0, delay: false });
+
+Lab.fit(at("panel"), 40, 100);
+const sketch = Lab.sketch(c, (shown, peak) => {
+  out.hit(peak.out);
+  if (shown.bars) draw(shown.bars);
+}, { test: [] });
+c.play.valueChangedEvent.addListener(() => { if (c.play.isOn()) sketch.start(); });
+document.querySelector('.sketch-bar [data-do="stop"]').addEventListener("click", () => c.play.setNormalisedValue(0));   // the bar's Stop stops the song too
+</script>
+
+<!-- ===== SOUND ===== -->
+<script type="text/sound" id="sound">
+const BINS = 560, IDS = ["lfo", "delay", "chorus", "flanger", "sweep"];
+const KICK = { 0: 1, 6: 0.6, 10: 0.9 }, SNARE = { 4: 1, 12: 1 }, HAT = { 0: 0.4, 2: 0.3, 4: 0.4, 6: 0.3, 8: 0.4, 10: 0.3, 12: 0.4, 14: 0.35 };
+const NOTES = [110, 164.81, 220, 261.63, 329.63].flatMap(hz => [hz * 0.9975, hz * 1.0025]);
+
+function setup(lab, rate) {
+  const empty = () => ({ left: new Float32Array(128), right: new Float32Array(128) });
+  return { lab, rate, lfo: lab.lfo(), low: lab.filter(), delay: lab.tapeEcho(), chorus: lab.chorus(), wheel: lab.flanger(), flanger: lab.flanger(), sweep: lab.dualFilter(),
+    into: empty(), none: empty(), beat: 0, step: -1, was: false, noise: 90901, tops: 0, chord: 0, phase: NOTES.map((_, k) => k * 0.137 % 1),
+    kick: { t: 9, loud: 0, turn: 0 }, snare: { t: 9, loud: 0 }, hat: { t: 9, loud: 0 }, now: IDS.map((_, k) => k ? 0 : 1), last: -1,
+    loud: new Array(BINS).fill(0), line: new Array(BINS).fill(null), at: -1, blocks: 0, ease: 1 - Math.exp(-1 / (0.01 * rate)) };
+}
+
+function process(s, c, input, output, n) {
+  const on = c.play >= 0.5, dt = 1 / s.rate, perSample = c.tempo / 60 / s.rate, bpm = c.tempo, which = Math.max(0, IDS.findIndex(id => c[id + "_hear"] >= 0.5));
+  if (on && !s.was) {
+    s.beat = 0; s.step = s.at = -1; s.line.fill(null); s.loud.fill(0);
+    for (const part of [s.lfo, s.chorus, s.wheel, s.flanger, s.sweep]) part.restart();
+  }
+  s.was = on;
+  if (which !== s.last) { s.last = which; s.line.fill(null); s.at = -1; }
+  const from = s.beat;
+  for (let i = 0; i < n; i++) {
+    if (on) {
+      const step = Math.floor(s.beat * 4 + 1e-9) % 16;
+      if (step !== s.step) {
+        s.step = step;
+        if (KICK[step]) Object.assign(s.kick, { t: 0, loud: KICK[step], turn: 0 });
+        if (SNARE[step]) Object.assign(s.snare, { t: 0, loud: SNARE[step] });
+        if (HAT[step]) Object.assign(s.hat, { t: 0, loud: HAT[step] });
+      }
+      s.beat += perSample;
+    }
+    s.noise = (Math.imul(s.noise, 1664525) + 1013904223) >>> 0;
+    const hiss = s.noise / 2147483648 - 1, top = hiss - s.tops, { kick, snare, hat } = s;
+    s.tops += 0.45 * (hiss - s.tops);
+    s.chord += ((on ? 1 : 0) - s.chord) * s.ease * 0.2;
+    let y = 0, left = 0, right = 0;
+    if (kick.t < 0.6) { kick.turn += 2 * Math.PI * (50 + 130 * Math.exp(-kick.t * 38)) * dt; y += 0.42 * kick.loud * Math.tanh(1.6 * Math.sin(kick.turn) * Math.exp(-kick.t * 9)); kick.t += dt; }
+    if (snare.t < 0.4) { y += 0.3 * snare.loud * Math.min(1, snare.t * 3000) * (0.6 * Math.sin(2 * Math.PI * 190 * snare.t) * Math.exp(-snare.t * 28) + 0.35 * (hiss + top) * Math.exp(-snare.t * 20)); snare.t += dt; }
+    if (hat.t < 0.1) { y += 0.16 * hat.loud * Math.min(1, hat.t * 4000) * top * Math.exp(-hat.t * 65); hat.t += dt; }
+    if (s.chord > 1e-4) for (let k = 0; k < NOTES.length; k++) {
+      const p = s.phase[k] = (s.phase[k] + NOTES[k] * dt) % 1, saw = 0.02 * s.chord * (2 * p - 1);
+      if (k % 2) left += saw; else right += saw;
+    }
+    // The delay is clearer with the drums alone.
+    const pad = which === 1 ? 0 : 1;
+    s.into.left[i] = input.left[i] + y + pad * left; s.into.right[i] = input.right[i] + y + pad * right;
+  }
+
+  const every = id => s.lab.every(c, id), feed = k => (which === k ? s.into : s.none);
+  const moved = s.lfo.set({ hz: c.lfo, every: every("lfo"), bpm }).run().at();
+  const wet = [
+    s.low.set({ type: 0, hz: 700 * Math.pow(2, 2.6 * moved), resonance: 0.45, steep: true, mix: 1 }).run(feed(0)),
+    s.delay.set({ seconds: c.delay / 1000, every: every("delay"), bpm, feedback: 0.5, tone: 0.8, lows: 0.3, wow: 0, flutter: 0, wear: 0 }).run(feed(1)),
+    s.chorus.set({ hz: c.chorus, every: every("chorus"), bpm, cents: 30, mix: 0.5, feedback: 0.3 }).run(feed(2)),
+    s.flanger.set({ kind: 1, hz: c.flanger, every: every("flanger"), bpm, depth: 1, place: 0.5, feedback: 0.7, mix: 0.5 }).run(feed(3)),
+    s.sweep.set({ hz1: 300, hz2: 300, resonance1: 0.45, resonance2: 0.2, rate1: every("sweep"), rate2: every("sweep"), sweep1: 0.8, sweep2: 0.8, mix: 1, bpm }).run(feed(4))];
+  // The chorus's own wheel can't be seen from here, so another one on the same setting stands in: the library keeps the two in the same place.
+  s.wheel.set({ kind: 1, hz: c.chorus, every: every("chorus"), bpm, depth: 1, place: 0.5 }).run(s.none);
+  s.lab.signal("lfo", "out", moved);
+  IDS.slice(1).forEach((id, k) => { s.lab.signal(id, "in", feed(k + 1)); s.lab.signal(id, "out", wet[k + 1]); });
+  let loudest = 0;
+  for (let i = 0; i < n; i++) {
+    for (let k = 0; k < 5; k++) s.now[k] += ((k === which ? 1 : 0) - s.now[k]) * s.ease;
+    for (const side of ["left", "right"]) {
+      let y = s.into[side][i] * 0.8 * s.now[1];
+      for (let k = 0; k < 5; k++) y += wet[k][side][i] * s.now[k] * (k === 1 ? 0.7 : 1);
+      const a = Math.abs(y);
+      output[side][i] = a <= 0.7 ? y : Math.sign(y) * (0.7 + 0.28 * Math.tanh((a - 0.7) / 0.28));
+      loudest = Math.max(loudest, Math.abs(wet[1][side][i]));
+    }
+  }
+  if (on) {
+    // Where it is, -1 to 1, whatever it is measured in.
+    const jet = part => Math.max(-1, Math.min(1, Math.log2(Math.max(part.apart(), 0.01) / 1.1) / 4.4));
+    const reading = [moved, loudest, jet(s.wheel), jet(s.flanger), Math.max(-1, Math.min(1, Math.log2(s.sweep.hz(0) / 300) / 3 - 1))][which];
+    const bin = Math.floor(from / 16 % 1 * BINS);
+    if (bin !== s.at) { s.at = bin; for (let k = 1; k < 6; k++) s.line[(bin + k) % BINS] = null; s.loud[bin] = 0; s.line[bin] = which === 1 ? 0 : reading; }
+    for (let i = 0; i < n; i++) s.loud[bin] = Math.max(s.loud[bin], Math.abs(s.into.left[i]));
+    if (which === 1) s.line[bin] = Math.max(s.line[bin], reading);
+  }
+  if (++s.blocks % 12 === 0 && on) s.lab.show("bars", { loud: s.loud.slice(), line: s.line.slice(), place: s.beat / 16 % 1, delay: which === 1 });
+}
+</script>
+</body>
+</html>

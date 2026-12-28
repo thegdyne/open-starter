@@ -44,6 +44,8 @@ passes its moves out through `takeMoves`; `params::withResets` adds the buttons 
 
 `params/PatchButtons.h` does the same for the patchable modulation grid (`source/library/rumination-lab/sound/PatchGrid.h`):
 its Reset, its Example, and stepping a column to its next source. The example capsule doesn't use it.
+The small knobs beside the dials (`PatchGrid.h`'s `Settings::direct`, `vintage/small-knobs.js`) are plain parameters, `<id>_amt` and `<id>_by`.
+The page's Reset lets go of them; `PatchButtons.h` doesn't know of them yet, so a plugin that has them needs them in its Reset too.
 
 Modulation and the input stage are library blocks (`source/library/rumination-lab/sound/Modulation.h`,
 `Input.h`): a capsule uses them in `process` and sends their readings to its page through `live`.

@@ -315,3 +315,30 @@ TEST_CASE ("MatrixMixer: how heavy it is", "[library][load]")
     CHECK (most > 0.0f);
     CHECK (took < 0.25 * seconds);
 }
+
+TEST_CASE ("MatrixMixer: a small knob moves a dial or a way in, by a movement or by how loud a sound is", "[library][mixer][direct]")
+{
+    Rig rig;
+    rig.settings.direct[toDial] = { 0.5, fromDrift };
+    rig.drift = 1.0;
+    rig.loudest (0.1, 0.0f);
+    CHECK (std::abs (rig.mixer.value (toDial) - 0.65) < 1.0e-9);
+    rig.settings.direct[toDial].amount = -0.5;
+    rig.loudest (0.1, 0.0f);
+    CHECK (std::abs (rig.mixer.value (toDial) - 0.15) < 1.0e-9);
+    rig.settings.direct[toDial] = { 1.0, fromInput };
+    rig.loudest (0.1, 0.5f);
+    CHECK (std::abs (rig.mixer.value (toDial) - 0.9) < 0.01);
+
+    // Into a way in: it shuts it, and no sound goes through the small knob itself.
+    rig.settings.sends[0][0] = 1.0;
+    const auto open = rig.loudest (0.1, 0.5f);
+    rig.settings.direct[toOutput] = { -1.0, fromDrift };
+    rig.loudest (0.2, 0.5f);
+    CHECK (open > 0.4f);
+    CHECK (rig.loudest (0.1, 0.5f) < 0.001f);
+    rig.settings.sends[0][0] = 0.0;
+    rig.settings.direct[toOutput] = { 1.0, fromInput };
+    rig.loudest (0.2, 0.5f);
+    CHECK (rig.loudest (0.1, 0.5f) < 0.001f);
+}

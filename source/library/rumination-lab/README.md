@@ -37,13 +37,14 @@ Header-only C++ (`Grains` has a `.cpp` too), namespace `rumination`. Each has `p
 |---|---|
 | `Reverb.h` | The reverb: Pedal (Time Looper's plate as it was) and Rumination Lab's six spaces |
 | `Spaces.h` | Room, Chamber, Hall, Plate, Spring, Shimmer and Space, each voiced to measure like its space: Dattorro's tank with a decay set per band, the walls' early reflections, a dispersive two-spring tank (Välimäki, Parker and Abel), a dispersing steel sheet for the plate, a blooming cloud and an octave shimmer. Its targets are in the file; `tests/Library.cpp` measures them |
-| `Wash.h` | A reverb to play like an instrument, and not a room. Size, Dense (separate echoes to a wash), Regen (one repeat, 100% in the middle where the tail never fades, then up to 250%, where it runs away and howls), Tone, Move and Mix, a clean, dirty or octave-up tail, and Hold to grab. Size bends the pitch as it glides. `sketch/wash.html` is it to play, from `sketch/build-wash.sh`. It can go 8 dB over full scale: put a `Limiter` after it |
+| `Wash.h` | A reverb to play like an instrument, and not a room, built from measurements of a hardware module. Size, Dense (the same echoes, moved apart), Regen (fades, stays, or grows), Tone, Index and Speed (the delays move), Mix, limit, distort or shimmer, blend, glide or jump when Size moves, and Hold. The echoes, fades, tone and wobble were measured; the exact wiring between its delays was found by search and is near, not known. `sketch/wash.html` is it to play beside the recordings, from `sketch/build-wash.sh`. The page has the module's names: Blend is `mix`, FSU is `hold`, LIM, DST and SHM are `style`, BND, LRP and JMP are `change`. Put a `Limiter` after it |
 | `Drive.h` | Level into a soft ceiling, 4 times oversampled; untouched at 0 dB |
 | `Heat.h` | Distortion, four circuits that each do something different: Tape, Tube, Crunch and Fuzz. Drive changes the sound, not the loudness; Low and High belong to the circuit. From Noise Engine |
 | `Fold.h` | A wavefolder: Amount, Offset for even overtones, Mix. From Noise Engine |
 | `TapeEcho.h` | A worn tape echo: three heads, wow, flutter, worn patches, tape drive and a real spring. Every repeat is worse than the last, and Feedback runs away safely. From Noise Engine. Time is free, or a `Division` of the song. `Echo.h` is the clean one, with ping-pong and hold |
 | `Crush.h` | An early sampler: Rate, Bits, Hiss, Tone, Mix. At 4 bits it is the Gloop firmware's, sample for sample. From Noise Engine |
-| `Filter.h` | A filter that growls and sings: low, band, high or notch, 12 or 24 dB, Drive inside it, and Follow, which opens it with how loud the sound is. `FilterCore` and `FilterKnobs` are its insides, for building others. From Noise Engine |
+| `Filter.h` | The filter before `Whalesong.h`, kept for what already uses it, and for 24 dB, Drive that isn't louder, and Follow. It growls and sings: low, band, high or notch, 12 or 24 dB, Drive inside it, and Follow, which opens it with how loud the sound is. `FilterCore` and `FilterKnobs` are its insides, for building others. From Noise Engine |
+| `Whalesong.h` | **The filter to use in anything new** (Gareth, 28 Dec 2026). A two-pole filter whose resonance sings like a whale: it swells, bends and leans to one side. Low, band, high and notch at once, and Wild, which drives the ringing far harder. A best effort at the God's Box Humpback, worked out from its published circuit with its part values, not measured against one. Under twice the work of `Filter` |
 | `DualFilter.h` | Heat into two of them, in a row or side by side, with sweeps in time and filter 2 locked to filter 1. Grain, Shake and Ring make it crumble, snarl and ring. For tearing a loop apart. From Noise Engine |
 | `Chorus.h` | One to four copies drifting in pitch, from the synth choruses of 1982 to a string machine. Depth in cents, a true Spread, feedback, in time with the song or free. From Noise Engine |
 | `Flanger.h` | Tape: two machines crossing over each other, through zero. Jet: the pedals of the later 1970s, fed back until it whistles. Let Go and Bounce are the thumb on the reel, on the beat if you like. 96 samples late |
@@ -123,45 +124,57 @@ Like the jacks on a module. There are four kinds:
 each `tick`, and never has a clock or a tempo of its own. A volume, a tone or a tempo that is only there for trying it out belongs to its page in
 `sketch/`, marked as a stand-in. Older parts stay as they are, as plugins use them.
 
-| Part | In | Out | Clock |
+Sync says whether a part can keep time with the song: with the DAW's tempo, or the instrument's own when there is no DAW.
+
+| Sync | What it means |
+|---|---|
+| Free or in time | You choose. Free is in ms or Hz and takes no notice of the tempo. In time is in note lengths and goes with it |
+| In time only | Always in note lengths |
+| Free only | It has a time or a speed of its own, but can't go with the tempo |
+| No time | There is nothing in it to go with a tempo |
+
+| Part | In | Out | Sync |
 |---|---|---|---|
 | **Sources** | | | |
-| `Hiss`, `Velvet`, `Crackle`, `Hum`, `Chip` | | Sound, movement | |
-| `Melody` | | Notes | Yes |
-| `Lfo` | | Movement | Yes |
-| `Lorenz`, `Rossler`, `Sloths`, `Wander` | | Movement | |
+| `Hiss`, `Velvet`, `Crackle`, `Hum`, `Chip` |  | Sound, movement | No time |
+| `Melody` |  | Notes | In time only |
+| `Lfo` |  | Movement | Free or in time |
+| `Lorenz`, `Rossler`, `Sloths`, `Wander` |  | Movement | Free only |
 | **Effects** | | | |
-| `Drive`, `Heat`, `Fold`, `Crush`, `Breakup` | Sound | Sound | |
-| `Echo`, `TapeEcho` | Sound | Sound | Yes |
-| `Reverb` | Sound | Sound | |
-| `Wash` | Sound, movement | Sound | |
-| `DelayNoMore3` | Three sounds | Three sounds | |
-| `Pt2399` | Sound, and how fast its clock runs | Sound | |
-| `Filter` | Sound, movement | Sound | |
-| `DualFilter`, `Chorus`, `Flanger` | Sound | Sound | Yes |
-| `Isolator`, `Limiter`, `Slip`, `Input` | Sound | Sound | |
-| `Compressor` | Sound, and a second one to duck to | Sound | |
-| `Resonator` | Sound, notes, movement | Sound | |
-| `Spectrum`, with `SpectralNodes`: `SpectralTilt`, `SpectralGate`, `SpectralFreeze` | Sound | Sound | |
+| `Drive`, `Heat`, `Fold`, `Crush`, `Breakup` | Sound | Sound | No time |
+| `Echo`, `TapeEcho` | Sound | Sound | Free or in time |
+| `Reverb` | Sound | Sound | No time |
+| `Wash` | Sound, movement | Sound | Free only |
+| `DelayNoMore3` | Three sounds | Three sounds | Free only |
+| `Pt2399` | Sound, and how fast its clock runs | Sound | Free only: its clock is what drives it |
+| `Filter` | Sound, movement | Sound | No time |
+| `Whalesong` | Sound, movement | Sound | No time |
+| `DualFilter` | Sound | Sound | In time only: its sweeps |
+| `Chorus`, `Flanger` | Sound | Sound | Free or in time |
+| `Isolator`, `Limiter`, `Input` | Sound | Sound | No time |
+| `Slip` | Sound | Sound | Free only |
+| `Compressor` | Sound, and a second one to duck to | Sound | No time |
+| `Resonator` | Sound, notes, movement | Sound | No time |
+| `Spectrum`, with `SpectralNodes`: `SpectralTilt`, `SpectralGate`, `SpectralFreeze` | Sound | Sound | No time |
 | **Recorders** | | | |
-| `Looper`, `Freeze` | Sound | Sound | |
-| `Buffer` | Sound | What it recorded, for `Window` | |
-| `Window` | A `Buffer` | Sound | |
-| `Grains` | Sound, movement | Sound | |
-| `Deck` | Sound | Sound | Its own `Clock`, from the host |
-| `Capacitors` | Sound, a `Looper`'s heads | Sound, a push to `Lorenz` | |
+| `Looper`, `Freeze` | Sound | Sound | Free only |
+| `Buffer` | Sound | What it recorded, for `Window` | No time |
+| `Window` | A `Buffer` | Sound | Whatever plays it says |
+| `Grains` | Sound, movement | Sound | Free only |
+| `Deck` | Sound | Sound | Free or in time: its own `Clock`, from the host |
+| `Capacitors` | Sound, a `Looper`'s heads | Sound, a push to `Lorenz` | Free only |
 | **From one kind to another** | | | |
-| `LevelFollower` | How loud a sound is | Movement, a gate | |
-| `Onset` | How loud a sound is | A trigger | |
-| `RiseFall` | A trigger | Movement | |
-| `Trigger` | Movement | A trigger | |
-| `Quantiser` | Movement, as a pitch | A note's pitch, a trigger | |
+| `LevelFollower` | How loud a sound is | Movement, a gate | No time |
+| `Onset` | How loud a sound is | A trigger | No time |
+| `RiseFall` | A trigger | Movement | Its trigger can be in time. On Cycle, free only |
+| `Trigger` | Movement | A trigger | No time |
+| `Quantiser` | Movement, as a pitch | A note's pitch, a trigger | No time |
 | **Patching** | | | |
-| `PatchGrid`, `Modulation` | Movement | Movement | |
-| `MatrixMixer` | Sound, movement | Sound, movement | |
+| `PatchGrid`, `Modulation` | Movement | Movement | No time |
+| `MatrixMixer` | Sound, movement | Sound, movement | No time |
 | **Time** | | | |
-| `Clock` | The host's time | The clock | |
-| `Division`, `Wheel`, `Phase`, `Timeline` | | For building parts that keep time | Yes |
+| `Clock` | The host's time | The clock |  |
+| `Division`, `Wheel`, `Phase`, `Timeline` |  |  | For building parts that keep time |
 
 `Breath`, `Reed`, `Tube`, `Movement` and `Noise` are the insides of a blown instrument and plug into each other. `Biquad`, `Clicks`, `FineLine`,
 `EchoTime`, `FourTimes`, `Frame`, `Glide`, `Hooks`, `OneRate`, `Random`, `Scale`, `Seed`, `Spaces` and `NoiseSource` are what the others are built from, and have no sockets.
@@ -177,6 +190,22 @@ Its attenuverter scales that across the control's own 0 to 1 travel, and past an
 sends its normalised values as "moved", and the page calls `Lab.showMoved (c, live.moved)`. `Lorenz` is
 the default source; `planeOf` takes `Rossler` and `Sloths` too (the sketch's `lab.modulation("rossler")`), and
 any new source only needs a `planeOf`.
+
+**More than one thing that moves.** On a panel with several movers (LFOs, an envelope, a follower), every dial has a small knob beside it, whether or not
+there is a grid as well. Press a mover's Out, then turn the small knob: right pushes the dial up, left pulls it down, the middle is off. One
+mover to a small knob, and it adds to what the grid does. See The small knobs below. An effect with one mover keeps the standard modulation above.
+
+**Free or in time.** Anything that can keep time with the song looks and works the same: `Lab.timed`. One knob, with what it is set to in
+words under it, and a Free / In time switch. Free, the knob is smooth, in ms or Hz. In time, it steps through note lengths, so it is never dead,
+and the words say both (`1/4 = 600 ms`). Turned up, a time gets longer and a speed quicker, either way. Each remembers where it was, and only the
+one in use hears its CC. A part that can't be free has the same knob and says In time only. `Lab.timedControls` makes its controls, and in a
+sketch's SOUND `lab.every (c, id)` is the part's `every`. Call it Free and In time, never Sync, Every or Clock. `sketch/in-time.html` has all of them.
+
+**In and Out.** `Lab.signals (id, name, { into, out })` is a box's heading with a lamp each side, as bright as what goes in and what comes out: amber
+for sound, blue for movement. In lit and Out dark, the box is keeping it. Both dark, nothing reaches it. A side the box hasn't got has no lamp. A
+sketch's SOUND says `lab.signal (id, "in", input)` once a block; a plugin's page calls `Lab.showSignals` with the levels it is sent. They are lamps,
+not meters: they say that something is there, not how loud it is. `inline` puts the words beside them, for a full panel. `sketch/matrix-mixer.html` has
+them on every box. A panel with several boxes has them from the start; one with a single effect has its Input and Output meters.
 
 **Input.** `input_level` (-24 to 12 dB) and `input_mute`, through `Input.h` before anything else. Bypass
 takes the sound as it came. The page has `Lab.input (c)` in its header.
@@ -387,8 +416,8 @@ Length; Conditions.
 ## The patchable grid
 
 Sine of Our Times' modulation, kept here so any instrument can have it: a modular patch for movement, with no sound going
-through it. Use it instead of the attenuverters when an instrument has several things that move by themselves and patching
-them is part of playing it. A plain effect keeps the standard modulation (`Modulation.h`).
+through it. Use it when an instrument has several things that move by themselves and patching
+them is part of playing it, with a small knob beside every dial as well (below). A plain effect keeps the standard modulation (`Modulation.h`).
 
 | File | What it does |
 |---|---|
@@ -409,6 +438,29 @@ The rules, all from Gareth playing it:
 A pushed target stops at the end of its `Travel`; it doesn't turn back, as the standard modulation does.
 
 Sine of Our Times still has its own copy, from before this one.
+
+## The small knobs
+
+Moving a dial with no column or row used up, from Times of Our Sines. The standard for any panel with more than one mover.
+`sketch/matrix-mixer.html` has one on all 27 of its dials.
+
+| File | What it does |
+|---|---|
+| `sound/PatchGrid.h` | `Settings::direct`, one to a target: how far, -1 to 1, and which source. `MatrixMixer.h` has it too. At 0 the sound is exactly what it was |
+| `vintage/small-knobs.js`, `small-knobs.css` | `Vintage.smallKnobs.controls (spec)` its controls, `<id>_amt` and `<id>_by`; `Vintage.smallKnobs (c, spec)` the small knobs and the Outs that are pressed |
+
+The rules, from Gareth playing it:
+- Press an Out, then turn. The Out is the lamp in the box's name (`Lab.signals`) and its word, so it takes no room. Press it again, or Escape, to stop.
+- Every mover has a colour of its own, worn by its Out and by the ring of every small knob it moves, which glows as it moves. The colours are
+  `Vintage.smallKnobs.colours`. None is near green, amber or orange.
+- While an Out is pressed, green is where it goes, through the grid as well, and amber is where it could.
+- Turned to the middle, it lets go of its mover. Turned right through the middle in one go, it keeps it.
+- Turned with no Out pressed, it goes back and says to press one.
+- A click on one that is set shows what moves it and where else that goes. With another Out pressed, turning gives it to that one.
+- A dial that can't be moved just now (a rate that is in time) shows a dotted ring and says why (`held`).
+- Its lit ring stays clear of the dial's own. `beside` puts it there, and gives the room it takes.
+- The grid's Reset lets go of all of them (`also`). In a plugin, give the capsule's Reset the same list.
+- With Coupling, they go as far as it is set. A mover can move another: each is moved by where the others were a moment before, and all stop at -1 and 1.
 
 ## The matrix mixer
 

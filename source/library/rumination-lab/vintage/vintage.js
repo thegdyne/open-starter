@@ -3,13 +3,15 @@
 //   Vintage.dial(state, { kind })              a knob on its 0 to 10 dial: the burgundy one, or kind "bar", black. With
 //                                              moves: true it has a slot round it that lights from where it is set to
 //                                              where modulation has taken it: call its moved(0 to 1)
-//   Vintage.knob(state, { kind, size })        a knob on its own: "spun", "scallop", "split", "mini", "amp" (its numbers
+//   Vintage.knob(state, { kind, size })        a knob on its own: "spun", "scallop", "split", "mini", "pointer" (the
+//                                              easiest to read when small), "amp" (its numbers
 //                                              turn, and are read against the mark above it) or "" for the burgundy one
 //   Vintage.toggle(state)                      a toggle switch, for two or three labels
 //   Vintage.matrix(sends, { ins, outs })       a grid of sends: sends[in][out] are states, 0 to 1. Inputs come up from
 //                                              the bottom, outputs leave on the right. A socket is lit when
 //                                              something is sent from it or to it. sources: [elements] stand at the foot
-//                                              of the columns instead (neon bars, say), and there are no sockets
+//                                              of the columns instead (neon bars, say), and there are no sockets.
+//                                              kind: which knob, "mini" unless you say
 //   Vintage.pins(sends, { ins, outs, cell })   the same sends as a matrix, set with pins: a click steps none, a third,
 //                                              two thirds, full, and the next takes the pin out. A
 //                                              value in between shows the nearest pin and is left as it is
@@ -97,7 +99,7 @@ window.Vintage = (() => {
     return { el: named(state, el) };
   }
 
-  function matrix(sends, { ins, outs, cell = 74, size = 40, sources = null }) {
+  function matrix(sends, { ins, outs, cell = 74, size = 40, sources = null, kind = "mini" }) {
     const el = make("v-matrix");
     el.style.gridTemplateColumns = `repeat(${ins.length + (sources ? 0 : 1)}, ${cell}px) auto`;
     if (sources) el.style.gridTemplateRows = `repeat(${outs.length}, ${cell}px)`;
@@ -124,7 +126,7 @@ window.Vintage = (() => {
       const front = make("v-face");
       front.style.width = front.style.height = size + "px";
       front.style.cursor = "ns-resize";
-      turning(front, state, "mini", size);
+      turning(front, state, kind, size);
       place(front, o + 1, i + 1, "v-cross" + (i === 0 ? " v-left" : "") + (o === 0 ? " v-top" : ""));
       state.valueChangedEvent.addListener(show);
     }));

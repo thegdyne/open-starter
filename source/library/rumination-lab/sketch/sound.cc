@@ -34,6 +34,7 @@ scoped_lock (mutex&) -> scoped_lock<mutex>;
 #include "../sound/Heat.h"
 #include "../sound/Input.h"
 #include "../sound/Isolator.h"
+#include "../sound/Lfo.h"
 #include "../sound/Limiter.h"
 #include "../sound/Looper.h"
 #include "../sound/Lorenz.h"
@@ -45,6 +46,7 @@ scoped_lock (mutex&) -> scoped_lock<mutex>;
 #include "../sound/Sloths.h"
 #include "../sound/TapeEcho.h"
 #include "../sound/Wash.h"
+#include "../sound/Whalesong.h"
 #include "../sound/Window.h"
 #include "delay-no-more-3.h"
 #include "matrix-mixer.h"
@@ -113,6 +115,12 @@ void runClocked (Clocked<Block>& b, int n)
 using DualSketch = Clocked<DualFilter>;
 using ChorusSketch = Clocked<Chorus>;
 using FlangerSketch = Clocked<Flanger>;
+struct LfoSketch
+{
+    Lfo lfo;
+    Clock clock;
+    double rate = 48000.0;
+};
 using EchoSketch = Clocked<Echo>;
 using TapeSketch = Clocked<TapeEcho>;
 
@@ -183,6 +191,12 @@ EXPORT ("filter_set") void filterSet (Filter* b) { b->set ({ whole (0), value (1
 EXPORT ("filter_run") void filterRun (Filter* b, int n) { run (*b, n); }
 EXPORT ("filter_hz") double filterHz (Filter* b) { return b->hz(); }
 
+EXPORT ("whalesong_new") Whalesong* whalesongNew (double rate) { auto* b = new Whalesong; b->prepare (rate); return b; }
+EXPORT ("whalesong_set") void whalesongSet (Whalesong* b) { b->set ({ value (0), value (1), value (2), isOn (3), value (4), value (5), value (6), value (7) }); }
+EXPORT ("whalesong_run") void whalesongRun (Whalesong* b, int n) { run (*b, n); }
+EXPORT ("whalesong_hz") double whalesongHz (Whalesong* b) { return b->hz(); }
+EXPORT ("whalesong_sings") int whalesongSings (Whalesong* b) { return b->sings() ? 1 : 0; }
+
 EXPORT ("dual_new") DualSketch* dualNew (double rate) { return clocked<DualFilter> (rate); }
 // The settings in DualFilter's order, then the tempo.
 EXPORT ("dual_set") void dualSet (DualSketch* b)
@@ -194,6 +208,33 @@ EXPORT ("dual_set") void dualSet (DualSketch* b)
 EXPORT ("dual_run") void dualRun (DualSketch* b, int n) { runClocked (*b, n); }
 EXPORT ("dual_hz") double dualHz (DualSketch* b, int which) { return b->filter.hz (which == 0 ? 0 : 1); }
 EXPORT ("dual_restart") void dualRestart (DualSketch* b) { b->clock.prepare (b->rate); }
+
+// An LFO alone, with a clock of its own. Its settings, then the tempo.
+EXPORT ("lfo_new") LfoSketch* lfoNew (double rate)
+{
+    auto* b = new LfoSketch;
+    b->rate = rate;
+    b->lfo.prepare (rate);
+    b->clock.prepare (rate);
+    return b;
+}
+EXPORT ("lfo_set") void lfoSet (LfoSketch* b)
+{
+    b->lfo.set ({ static_cast<double> (value (0)), whole (1), whole (2), static_cast<double> (value (3)) });
+    b->clock.alone (static_cast<double> (value (4)));
+}
+EXPORT ("lfo_run") void lfoRun (LfoSketch* b, int n)
+{
+    b->clock.block ({}, true);
+    for (int done = 0; done < n; done += tickSamples)
+        b->lfo.time (b->clock.tick (tickSamples));
+}
+EXPORT ("lfo_at") double lfoAt (LfoSketch* b) { return b->lfo.at (0.0); }
+EXPORT ("lfo_restart") void lfoRestart (LfoSketch* b)
+{
+    b->clock.prepare (b->rate);
+    b->lfo.restart();
+}
 
 // Their settings in order, then the tempo.
 EXPORT ("chorus_new") ChorusSketch* chorusNew (double rate) { return clocked<Chorus> (rate); }
@@ -563,7 +604,8 @@ EXPORT ("dnm3_run") void dnm3Run (DelaysSketch* b, int n)
 }
 
 // matrix-mixer.h: 16 sends a column at a time, 4 sources, 4 targets, the controls in Target's order, the filter's type, Freeze,
-// each LFO's length and shape, what triggers the envelope, its Cycle, what the follower follows, and what each Adjust takes in.
+// each LFO's length and shape, what triggers the envelope, its Cycle, what the follower follows, what each Adjust takes in, and the echo's length.
+// Then the small knobs, in Target's order: all their amounts, then what moves each, into Source.
 EXPORT ("mixer_new") MixerSketch* mixerNew (double rate) { auto* b = new MixerSketch; b->prepare (rate); return b; }
 EXPORT ("mixer_run") void mixerRun (MixerSketch* b, int n)
 {
@@ -590,10 +632,16 @@ EXPORT ("mixer_run") void mixerRun (MixerSketch* b, int n)
     s.followerFrom = static_cast<int> (*v++);
     for (auto& from : s.adjustFrom)
         from = static_cast<int> (*v++);
+    s.echoEvery = static_cast<int> (std::lround (*v++));
+    for (auto& one : s.grid.direct)
+        one.amount = static_cast<double> (*v++);
+    for (auto& one : s.grid.direct)
+        one.source = static_cast<std::size_t> (*v++);
     b->set (s);
     run (*b, n);
     // Back: how loud the four sounds are, what the columns send, where the controls are, what the movements send, and for each LFO
-    // where it is, how fast, and a picture of one turn. Then the envelope's place, what goes into the follower, and the envelope's picture.
+    // where it is, how fast, and a picture of one turn. Then the envelope's place, what goes into the follower, and the envelope's picture. Last, how loud
+    // what goes into the output, the echo, the filter and the freeze is.
     v = values;
     for (std::size_t k = 0; k < MixerSketch::soundCount; ++k)
         *v++ = static_cast<float> (b->where().loudness (k));
@@ -613,6 +661,9 @@ EXPORT ("mixer_run") void mixerRun (MixerSketch* b, int n)
     *v++ = static_cast<float> (b->envelopePlace());
     *v++ = static_cast<float> (b->followerHears());
     b->envelopePicture (v);
+    v += MixerSketch::pictureSize;
+    for (std::size_t k = 0; k < MixerSketch::soundCount; ++k)
+        *v++ = static_cast<float> (b->entering (k));
 }
 
 EXPORT ("input_new") Input* inputNew (double rate) { auto* b = new Input; b->prepare (rate); return b; }

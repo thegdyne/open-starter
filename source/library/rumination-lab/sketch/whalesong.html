@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<!-- Whalesong, the library's filter that sings: a best effort at Gareth's God's Box Humpback, from its circuit. For listening, not a plugin. -->
+<head>
+<meta charset="UTF-8">
+<title>Whalesong</title>
+<meta name="claude:search" content="A filter to play that sings like a whale at the top of its resonance, modelled from an analogue synthesiser module's circuit. Four outputs with their own levels, a wild switch, slow movement, and a picture that draws the song as it bends. Looks like a worn brass and cream studio panel.">
+<link rel="stylesheet" href="../page/lab.css">
+<link rel="stylesheet" href="sketch.css">
+<script src="../page/parts/strips.js"></script>
+<script src="../page/lab.js"></script>
+<script src="sound.js"></script>
+<script src="lab-sketch.js"></script>
+<style>
+  .press { display: flex; gap: 14px; }
+  .press > * { flex: 1; }
+</style>
+</head>
+<body>
+
+<!-- ===== PANEL ===== -->
+<div class="panel" id="panel" style="width: 1500px;">
+  <div class="panel-header">
+    <div id="input"></div>
+    <div class="nameplate">Whalesong</div>
+    <div style="gap:28px;"><div id="ccs"></div><div id="fineButton"></div><div id="output"></div></div>
+  </div>
+
+  <div class="panel-row">
+    <div class="display" style="height: 360px;"><canvas id="song" width="2780" height="692"></canvas></div>
+  </div>
+
+  <div class="panel-row">
+    <div class="plate" style="flex: 1;">
+      <div class="section-label" id="filterLabel"><span>Filter</span></div>
+      <div class="controls" id="filterRow"></div>
+    </div>
+    <div class="plate" style="flex: 0 0 210px;">
+      <div class="section-label"><span>Movement</span></div>
+      <div class="controls" id="moveRow"></div>
+    </div>
+    <div class="plate" style="flex: 0 0 690px;">
+      <div class="section-label"><span>Outputs</span></div>
+      <div class="controls" id="outRow"></div>
+    </div>
+  </div>
+
+  <div class="panel-row press"><div id="sing"></div><div id="wild"></div></div>
+</div>
+
+<!-- ===== CONTROLS ===== -->
+<script>
+const c = Lab.controls(Lab.withMods([
+  { id: "input_level", name: "Input", min: -24, max: 12, def: 0, unit: "dB", cc: 26 },
+  { id: "input_mute", name: "Mute", kind: "toggle", cc: 84, help: "Silences what comes in" },
+  { id: "drive", name: "Level in", min: 0, max: 1, def: 0.5, unit: "%", cc: 23, help: "How hard the filter is fed. Low is warm and clean, high growls. At 0 only the song is left" },
+  { id: "hz", name: "Frequency", min: 20, max: 20000, def: 500, unit: "Hz", cc: 21, skew: 0.25, help: "Where the filter bites, and the pitch it sings at" },
+  { id: "reso", name: "Resonance", min: 0, max: 1, def: 0.75, unit: "%", cc: 22, help: "A ring at the frequency. From about 90% it sings by itself, or 78% with Wild on" },
+  { id: "speed", name: "Speed", min: 0.02, max: 2, def: 0.15, unit: "x", cc: 24, skew: 0.4, help: "How fast the small knobs move things" },
+  { id: "low", name: "Low", min: 0, max: 1, def: 0.8, unit: "%", cc: 41, help: "The low-pass output" },
+  { id: "band", name: "Band", min: 0, max: 1, def: 0, unit: "%", cc: 42, help: "The band-pass output" },
+  { id: "high", name: "High", min: 0, max: 1, def: 0, unit: "%", cc: 43, help: "The high-pass output" },
+  { id: "notch", name: "Notch", min: 0, max: 1, def: 0, unit: "%", cc: 44, help: "The notch output: all but the frequency" },
+  { id: "wild", name: "Wild", kind: "toggle", cc: 85, help: "The jumper on the back of the module. It sings sooner, and at the top of Resonance it breaks up" },
+  { id: "sing", name: "Sing", kind: "trigger", cc: 86, help: "Sets the knobs so it sings by itself. Bring Level in up to let the sound play with it" },
+  { id: "filter_reset", name: "Reset", kind: "trigger", cc: 106, help: "Everything back to where it starts" },
+  { id: "fine", name: "Fine", kind: "toggle", cc: 99, help: "While it is on, or Shift is held, knobs move in small steps" }
+], { except: ["speed"] }));
+</script>
+
+<!-- ===== WIRING ===== -->
+<script>
+Lab.look({ readable: "large", headers: "inline" });
+const at = id => document.getElementById(id), put = (id, part) => { at(id).appendChild(part.el); return part; };
+put("input", Lab.input(c));
+const rows = { filterRow: ["drive", "hz", "reso"], moveRow: ["speed"], outRow: ["low", "band", "high", "notch"] };
+for (const [row, ids] of Object.entries(rows)) for (const id of ids) put(row, Lab.knob(c[id], id === "hz" ? { colour: "var(--coral)" } : id === "reso" ? { colour: "var(--cyan)" } : {}));
+const everything = Object.values(rows).flat();
+put("filterLabel", Lab.resets(c, [{ id: "filter_reset", knobs: [...everything, ...everything.map(id => id + "_mod").filter(id => c[id]), "wild"] }]));
+put("sing", Lab.button(c.sing));
+put("wild", Lab.button(c.wild));
+const out = put("output", Lab.output());
+put("fineButton", Lab.fineButton(c.fine));
+put("ccs", Lab.ccSwitch());
+
+// Resonance goes up and down past where the singing starts, so the calls come and go.
+const SONG = { drive: 0, hz: 480, reso: 0.92, speed: 0.22, low: 0.5, band: 0, high: 0, notch: 0, drive_mod: 0, hz_mod: 0.2, reso_mod: -0.2, low_mod: 0, band_mod: 0, high_mod: 0, notch_mod: 0 };
+c.sing.valueChangedEvent.addListener(() => {
+  if (!c.sing.getScaledValue()) return;
+  c.wild.setScaledValue(0);
+  for (const [id, v] of Object.entries(SONG)) c[id].setScaledValue(v);
+});
+
+// The song: how high it is, from right to left as it goes by, and brighter and thicker the louder it is.
+const g = at("song").getContext("2d"), W = 2780, H = 692, SECONDS = 9, trail = [];
+const y = hz => H - 24 - Math.log(Math.min(12000, Math.max(30, hz)) / 30) / Math.log(400) * (H - 48);
+function draw(now, sings) {
+  g.fillStyle = "#12120e"; g.fillRect(0, 0, W, H);
+  g.font = "600 34px 'Barlow Semi Condensed', sans-serif"; g.textAlign = "left"; g.textBaseline = "bottom";
+  for (const [hz, name] of [[100, "100 Hz"], [1000, "1 kHz"], [10000, "10 kHz"]]) {
+    g.fillStyle = "rgba(242,232,204,0.16)"; g.fillRect(0, y(hz), W, 2);
+    g.fillStyle = "rgba(242,232,204,0.75)"; g.fillText(name, 14, y(hz) - 4);
+  }
+  g.lineCap = "round";
+  const x = t => W - 30 - (now - t) / 1000 / SECONDS * (W - 60);
+  for (let i = 1; i < trail.length; i++) {
+    const [t0, hz0] = trail[i - 1], [t1, hz1, loud] = trail[i], lit = Math.max(0, Math.min(1, 1 + 20 * Math.log10(loud + 1e-6) / 42));
+    g.strokeStyle = lit > 0.03 ? `rgba(251,176,64,${(0.25 + 0.75 * lit).toFixed(2)})` : "rgba(242,232,204,0.2)";
+    g.lineWidth = 3 + 26 * lit * lit;
+    g.beginPath(); g.moveTo(x(t0), y(hz0)); g.lineTo(x(t1), y(hz1)); g.stroke();
+  }
+  g.textAlign = "right"; g.fillStyle = sings ? "#fbb040" : "rgba(242,232,204,0.85)"; g.textBaseline = "top"; g.font = "600 40px 'Barlow Semi Condensed', sans-serif";
+  const hz = trail.at(-1)?.[1] ?? c.hz.getScaledValue();
+  g.fillText(`${sings ? "Singing by itself. " : ""}Frequency ${hz < 1000 ? Math.round(hz) + " Hz" : (hz / 1000).toFixed(1) + " kHz"}`, W - 24, y(10000) + 12);
+}
+draw(performance.now(), false);
+
+Lab.fit(at("panel"), 40, 100);
+Lab.sketch(c, (shown, peak) => {
+  out.hit(peak.out);
+  if (!shown.place) return;
+  const now = performance.now(), [hz, sings] = shown.place;
+  trail.push([now, hz, shown.loud ?? 0]);
+  while (trail.length && now - trail[0][0] > SECONDS * 1000) trail.shift();
+  draw(now, sings);
+}, { test: ["riff", "voice", "drums"] });
+</script>
+
+<!-- ===== SOUND ===== -->
+<script type="text/sound" id="sound">
+function setup(lab) { return { lab, whale: lab.whalesong(), mod: lab.modulation(), blocks: 0, loud: 0 }; }
+
+function process(s, c, input, output, n) {
+  const v = s.mod.run(c, c.speed).value;
+  const y = s.whale.set({ input: v.drive, hz: v.hz, resonance: v.reso, wild: c.wild > 0.5, low: v.low, band: v.band, high: v.high, notch: v.notch }).run(input);
+  for (const side of ["left", "right"]) for (let i = 0; i < n; i++) {
+    const a = Math.abs(y[side][i]);
+    s.loud = Math.max(s.loud, a);
+    output[side][i] = a <= 0.7 ? y[side][i] : Math.sign(y[side][i]) * (0.7 + 0.28 * Math.tanh((a - 0.7) / 0.28));
+  }
+  if (++s.blocks % 8 === 0) { s.lab.show("place", [s.whale.hz(), s.whale.sings()]); s.lab.show("loud", s.loud); s.loud = 0; }
+}
+</script>
+</body>
+</html>

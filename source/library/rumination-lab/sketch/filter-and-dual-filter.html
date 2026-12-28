@@ -5,12 +5,12 @@
 <head>
 <meta charset="UTF-8">
 <title>Filter and Dual Filter: new against original</title>
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@6adb684d6c75f5f6ba96a32f34b66ec016f9ccad/source/library/rumination-lab/page/lab.css">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@6adb684d6c75f5f6ba96a32f34b66ec016f9ccad/source/library/rumination-lab/sketch/sketch.css">
-<script src="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@6adb684d6c75f5f6ba96a32f34b66ec016f9ccad/source/library/rumination-lab/page/parts/strips.js"></script>
-<script src="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@6adb684d6c75f5f6ba96a32f34b66ec016f9ccad/source/library/rumination-lab/page/lab.js"></script>
-<script src="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@6adb684d6c75f5f6ba96a32f34b66ec016f9ccad/source/library/rumination-lab/sketch/sound.js"></script>
-<script src="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@6adb684d6c75f5f6ba96a32f34b66ec016f9ccad/source/library/rumination-lab/sketch/lab-sketch.js"></script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@262ffe50af12666f9428ce73ac20fb92baccadd8/source/library/rumination-lab/page/lab.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@262ffe50af12666f9428ce73ac20fb92baccadd8/source/library/rumination-lab/sketch/sketch.css">
+<script src="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@262ffe50af12666f9428ce73ac20fb92baccadd8/source/library/rumination-lab/page/parts/strips.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@262ffe50af12666f9428ce73ac20fb92baccadd8/source/library/rumination-lab/page/lab.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@262ffe50af12666f9428ce73ac20fb92baccadd8/source/library/rumination-lab/sketch/sound.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/thegdyne/open-starter@262ffe50af12666f9428ce73ac20fb92baccadd8/source/library/rumination-lab/sketch/lab-sketch.js"></script>
 <style>
 .resting { opacity: 0.4; }
 .says { font: 17px var(--mono); color: #f2e8cc; text-align: center; min-height: 24px; }
@@ -59,13 +59,11 @@
     <div class="plate" id="onePlate">
       <div class="section-label"><span>Filter 1</span></div>
       <div id="type1"></div>
-      <div id="rate1"></div>
       <div class="controls" id="oneRow"></div>
     </div>
     <div class="plate" id="twoPlate">
       <div class="section-label"><span>Filter 2</span></div>
       <div id="type2"></div>
-      <div id="rate2"></div>
       <div id="track"></div>
       <div class="controls" id="twoRow"></div>
     </div>
@@ -74,7 +72,7 @@
 
 <!-- ===== CONTROLS ===== -->
 <script>
-const TYPES = ["Low", "Band", "High", "Notch"], TIMES = [1, 2, 3, 4, 6, 7, 9, 11].map(k => Lab.DIVISIONS[k]);
+const TYPES = ["Low", "Band", "High", "Notch"], LENGTHS = [1, 2, 3, 4, 6, 7, 9, 11];   // into Lab.DIVISIONS
 const c = Lab.controls(Lab.withMods([
   { id: "input_level", name: "Input", min: -24, max: 12, def: 0, unit: "dB", cc: 26 },
   { id: "input_mute", name: "Mute", kind: "toggle", cc: 84, help: "Silences what comes in" },
@@ -85,9 +83,9 @@ const c = Lab.controls(Lab.withMods([
   { id: "circuit", name: "Circuit", labels: ["Tape", "Tube", "Crunch", "Fuzz"], def: 1, cc: 86, help: "Heat's four, for Drive. The original had one soft clip" },
   { id: "shape", name: "Shape", labels: ["Swing", "Fall", "Rise", "Steps"], def: 1, cc: 104, help: "How the sweeps move. The original only had Swing" },
   { id: "type1", name: "Type 1", labels: TYPES, def: 0, cc: 87, help: "What filter 1 lets through" },
-  { id: "rate1", name: "Rate 1", labels: TIMES, def: 6, cc: 102, help: "How long one sweep of filter 1 takes" },
+  ...Lab.timedControls({ id: "rate1", name: "Rate 1", only: "time", lengths: LENGTHS, length: 9, cc: 102, help: "How long one sweep of filter 1 takes" }),
   { id: "type2", name: "Type 2", labels: TYPES, def: 0, cc: 101, help: "What filter 2 lets through" },
-  { id: "rate2", name: "Rate 2", labels: TIMES, def: 2, cc: 103, help: "How long one sweep of filter 2 takes" },
+  ...Lab.timedControls({ id: "rate2", name: "Rate 2", only: "time", lengths: LENGTHS, length: 3, cc: 103, help: "How long one sweep of filter 2 takes" }),
   { id: "track", name: "Track", labels: ["Free", "/8", "/4", "/3", "/2", "x1", "x2", "x3", "x4", "x5", "x8"], def: 0, cc: 105, help: "Locks filter 2 to so many times filter 1, wherever it goes. The original only went below" },
   { id: "hz", name: "Cutoff", min: 20, max: 20000, def: 700, unit: "Hz", cc: 21, skew: 0.25, help: "Where the filter bites. Fully open is no filter at all" },
   { id: "reso", name: "Resonance", min: 0, max: 1, def: 0.65, unit: "%", cc: 22, help: "A peak at the cutoff. From about 90% it sings by itself" },
@@ -121,11 +119,11 @@ const c = Lab.controls(Lab.withMods([
 Lab.look({ readable: "large", headers: "inline" });
 const at = id => document.getElementById(id), put = (id, part) => { at(id).appendChild(part.el); return part; };
 put("input", Lab.input(c));
-for (const id of ["hear", "which", "type", "slope", "circuit", "shape", "type1", "rate1", "type2", "rate2", "track"]) put(id, Lab.choice(c[id]));
-const rows = { filterRow: ["hz", "reso", "drive", "follow", "filter_mix"], dualRow: ["dual_drive", "grain", "shake", "ring", "routing", "dual_follow", "tempo", "dual_mix"], oneRow: ["hz1", "reso1", "sweep1"], twoRow: ["hz2", "reso2", "sweep2"] };
+for (const id of ["hear", "which", "type", "slope", "circuit", "shape", "type1", "type2", "track"]) put(id, Lab.choice(c[id]));
+const rows = { filterRow: ["hz", "reso", "drive", "follow", "filter_mix"], dualRow: ["dual_drive", "grain", "shake", "ring", "routing", "dual_follow", "tempo", "dual_mix"], oneRow: ["hz1", "reso1", "sweep1", "rate1"], twoRow: ["hz2", "reso2", "sweep2", "rate2"] };
 const colourOf = id => /^hz/.test(id) ? "var(--coral)" : /^reso/.test(id) ? "var(--cyan)" : /mix$/.test(id) ? "var(--cream)" : null, parts = {};
-for (const [row, ids] of Object.entries(rows)) for (const id of ids) parts[id] = put(row, Lab.knob(c[id], colourOf(id) ? { colour: colourOf(id) } : {}));
-const mods = ids => ids.map(id => id + "_mod").filter(id => c[id]), duals = [...rows.dualRow, ...rows.oneRow, ...rows.twoRow];
+for (const [row, ids] of Object.entries(rows)) for (const id of ids) parts[id] = put(row, /^rate/.test(id) ? Lab.timed(c, id, { bpm: () => c.tempo.getScaledValue() }) : Lab.knob(c[id], colourOf(id) ? { colour: colourOf(id) } : {}));
+const mods = ids => ids.map(id => id + "_mod").filter(id => c[id]), duals = [...rows.dualRow, ...rows.oneRow, ...rows.twoRow].map(id => (c[id] ? id : id + "_note"));
 put("filterLabel", Lab.resets(c, [{ id: "filter_reset", knobs: rows.filterRow }, { id: "filter_mod_reset", knobs: mods(rows.filterRow), toZero: true }]));
 put("dualLabel", Lab.resets(c, [{ id: "dual_reset", knobs: duals }, { id: "dual_mod_reset", knobs: mods(duals), toZero: true }]));
 const out = put("output", Lab.output());
@@ -145,6 +143,7 @@ function tell() {
     : "The original. One sweep amount (Sweep 1, below 0), one shape, no Follow, Grain, Shake or Ring";
 }
 for (const id of ["hear", "which", "track", "dual_mix"]) c[id].valueChangedEvent.addListener(tell);
+c.tempo.valueChangedEvent.addListener(() => { parts.rate1.show(); parts.rate2.show(); });
 tell();
 
 // What the filters let through, from 20 Hz to 20 kHz, wherever they are just now.
@@ -228,7 +227,7 @@ function makeOriginal(rate) {
 }
 
 // The panel's choices, as the library numbers them.
-const RATES = [1, 2, 3, 4, 6, 7, 9, 11], SPEEDS = [1 / 16, 1 / 8, 1 / 4, 1 / 2, 1, 4 / 3, 2, 4], TRACKS = [0, 6, 4, 3, 2, 1, 8, 9, 10, 11, 12], BELOW = [0, 6, 4, 3, 2, 1, 0, 0, 0, 0, 0];
+const SPEEDS = [1 / 16, 1 / 8, 1 / 4, 1 / 2, 1, 4 / 3, 2, 4], TRACKS = [0, 6, 4, 3, 2, 1, 8, 9, 10, 11, 12], BELOW = [0, 6, 4, 3, 2, 1, 0, 0, 0, 0, 0];
 
 function setup(lab, rate) {
   return { lab, filter: lab.filter(), dual: lab.dualFilter(), mod: lab.modulation(), old: makeOriginal(rate), now: [0, 0, 0, 0], step: 1 - Math.exp(-1 / (0.008 * rate)), blocks: 0, quiet: 1000 };
@@ -245,9 +244,9 @@ function process(s, c, input, output, n) {
   if (!silent && s.quiet > 60) { s.dual.restart(); s.old.restart(); }
   s.quiet = silent ? s.quiet + 1 : 0;
   const two = s.dual.set({ circuit: c.circuit, drive: v.dual_drive, type1: c.type1, type2: c.type2, hz1: v.hz1, resonance1: v.reso1, hz2: v.hz2, resonance2: v.reso2,
-    track: TRACKS[c.track], routing: v.routing, rate1: RATES[c.rate1], rate2: RATES[c.rate2], sweep1: v.sweep1, sweep2: v.sweep2, shape: c.shape, follow: v.dual_follow,
+    track: TRACKS[c.track], routing: v.routing, rate1: s.lab.every(c, "rate1"), rate2: s.lab.every(c, "rate2"), sweep1: v.sweep1, sweep2: v.sweep2, shape: c.shape, follow: v.dual_follow,
     mix: c.dual_mix, grain: v.grain, shake: v.shake, ring: v.ring, bpm: c.tempo }).run(input);
-  const old = { bpm: c.tempo, type: c.type, hz: v.hz, reso: v.reso, hz1: v.hz1, hz2: v.hz2, reso1: v.reso1, reso2: v.reso2, rate1: SPEEDS[c.rate1], rate2: SPEEDS[c.rate2],
+  const old = { bpm: c.tempo, type: c.type, hz: v.hz, reso: v.reso, hz1: v.hz1, hz2: v.hz2, reso1: v.reso1, reso2: v.reso2, rate1: SPEEDS[c.rate1_note], rate2: SPEEDS[c.rate2_note],
     amount: Math.max(0, -v.sweep1), harmonics: BELOW[c.track], type1: c.type1, type2: c.type2, drive: v.dual_drive, parallel: v.routing >= 0.5, mix: c.dual_mix };
   for (let i = 0; i < n; i++) {
     let any = 0;

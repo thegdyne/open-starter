@@ -1,7 +1,7 @@
 #pragma once
 
 #include "../sound/Clock.h"
-#include "../sound/Filter.h"
+#include "../sound/Whalesong.h"
 #include "../sound/Freeze.h"
 #include "../sound/Lfo.h"
 #include "../sound/Lorenz.h"
@@ -27,6 +27,7 @@ public:
         Mixer::Settings grid;
         int filterType = 0;
         bool frozen = false;
+        int echoEvery = Wheel::isFree;   // into Division, or free, at echoTime
         std::array<int, 2> waveEvery { Lfo::isFree, Lfo::isFree }, waveShape { Lfo::sine, Lfo::sine };
         int triggerFrom = gate;        // what triggers the envelope: any movement but itself
         int followerFrom = input;      // which sound the follower follows
@@ -37,9 +38,13 @@ public:
     void prepare (double newRate)
     {
         rate = newRate;
+        entered = {};
+        fading = std::exp (-1.0 / (0.15 * rate));
         mixer.prepare (rate);
         tape.prepare (rate);
         low.prepare (rate);
+        push.jump();
+        pushStep = glideOver (0.01, rate);
         loop.prepare (rate, 4.0, 2);
         lfos.prepare (rate);
         clock.prepare (rate);
@@ -50,7 +55,15 @@ public:
         for (int i = 0; i < 60000; ++i)   // swinging already: near its start it hardly moves
             chaos.advance (0.001, 1.0);
     }
-    void set (const Settings& s) noexcept { settings = s; }
+    void set (const Settings& s) noexcept
+    {
+        settings = s;
+        // In time, what the grid does to Time bends it off the beat, by as many octaves as it would have moved it.
+        if (s.echoEvery != Wheel::isFree)
+            settings.grid.set[echoTime] = middle;
+    }
+    // The middle of Time's travel, in ms: as far from either end.
+    static constexpr double middle = 173.0;
 
     Frame tick (Frame in) noexcept
     {
@@ -61,8 +74,11 @@ public:
         }
         mixer.arrives (input, in);
         const auto& into = mixer.mix();
+        for (std::size_t k = 0; k < soundCount; ++k)
+            entered[k] = std::max (entered[k] * fading, static_cast<double> (std::max (std::abs (into[k].left), std::abs (into[k].right))));
         mixer.returns (echo, tape.tick (into[echoIn]));
-        mixer.returns (filter, low.tick (into[filterIn]));
+        const auto fed = static_cast<float> (push.tick (pushStep));
+        mixer.returns (filter, low.tick ({ into[filterIn].left * fed, into[filterIn].right * fed }));
         mixer.returns (freeze, loop.tick (into[freezeIn]));
 
         const auto& heard = mixer.last (static_cast<std::size_t> (std::clamp (settings.followerFrom, 0, static_cast<int> (soundCount) - 1)));
@@ -92,6 +108,9 @@ public:
     double envelopePlace() const noexcept { return slopes.place(); }
     double followerHears() const noexcept { return loudness.heard(); }
 
+    // How loud what goes into the output, the echo, the filter and the freeze is, 0 to 1, as MatrixMixer::loudness has what comes out.
+    double entering (std::size_t which) const noexcept { return std::clamp ((20.0 * std::log10 (entered[which] + 1.0e-6) + 48.0) / 42.0, 0.0, 1.0); }
+
     // What a movement sends.
     double moving (std::size_t source) const noexcept { return std::clamp (signals[source].now * signals[source].amount + signals[source].offset, -1.0, 1.0); }
 
@@ -103,7 +122,8 @@ private:
         chaos.advance (tickSamples / rate, where (speed));
         lfos.one.set ({ where (waveRate1), settings.waveEvery[0], settings.waveShape[0], where (waveSkew1) });
         lfos.two.set ({ where (waveRate2), settings.waveEvery[1], settings.waveShape[1], where (waveSkew2) });
-        lfos.time (clock.tick (tickSamples));
+        const auto now = clock.tick (tickSamples);
+        lfos.time (now);
         slopes.set ({ where (rise), where (fall), where (curve), settings.cycle });
         loudness.set ({ where (followRise), where (followFall), where (gateAt) });
         const auto turned = chaos.sources();
@@ -139,12 +159,23 @@ private:
         t.seconds = at (echoTime) / 1000.0f;
         t.feedback = at (echoRepeats);
         t.spring = at (echoSpring);
+        if (settings.echoEvery != Wheel::isFree)
+        {
+            t.every = settings.echoEvery;
+            t.bend = static_cast<float> (std::log2 (mixer.value (echoTime) / middle));
+        }
         tape.set (t);
-        Filter::Settings f;
-        f.type = settings.filterType;
+        tape.time (now);
+        // One output at a time here, by Type. Fed so that Low comes out as loud as it went in, and Drive pushes up to 12 dB more into it.
+        Whalesong::Settings f;
+        f.input = 0.75f;
         f.hz = at (cutoff);
         f.resonance = at (resonance);
-        f.drive = at (drive);
+        f.low = settings.filterType == 0 ? 1.0f : 0.0f;
+        f.band = settings.filterType == 1 ? 1.0f : 0.0f;
+        f.high = settings.filterType == 2 ? 1.0f : 0.0f;
+        f.notch = settings.filterType == 3 ? 1.0f : 0.0f;
+        push.to = std::pow (4.0, mixer.value (drive));
         low.set (f);
         Freeze::Settings z;
         z.on = settings.frozen;
@@ -166,9 +197,11 @@ private:
         { -1, 1, 1, 0, 0.5, -1, 1 }, { -1, 1, 1, 0, 0.5, -1, 1 }, { -1, 1, 1, 0, 0.5, -1, 1 }, { -1, 1, 1, 0, 0.5, -1, 1 } } };
 
     Settings settings;
-    Mixer mixer { travels, { 0, Mixer::ownTime, Filter::latencySamples, Mixer::ownTime } };
+    Mixer mixer { travels, { 0, Mixer::ownTime, Whalesong::latencySamples, Mixer::ownTime } };
     TapeEcho tape;
-    Filter low;
+    Whalesong low;
+    Glide push { 1.0, 1.0 };
+    double pushStep = 0.002;
     Freeze loop;
     Lorenz chaos;
     LfoPair lfos;
@@ -177,6 +210,8 @@ private:
     Trigger trigger;
     LevelFollower loudness;
     std::array<Signal, sourceCount> signals {};
+    std::array<double, soundCount> entered {};
+    double fading = 0.9998;
     bool started = false;
     double rate = 48000.0;
     int left = 0;

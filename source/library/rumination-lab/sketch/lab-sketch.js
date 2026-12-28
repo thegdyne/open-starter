@@ -24,6 +24,7 @@ Lab.sketch = (() => {
       return view[i];
     };
     const pair = () => ({ left: new Float32Array(128), right: new Float32Array(128) });
+    const silent = pair();
     const number = v => (v === true ? 1 : v === false ? 0 : Number.isFinite(v) ? v : 0);
 
     // A block with named settings. set() keeps the ones it isn't given; run(input) gives back its sound.
@@ -56,6 +57,18 @@ Lab.sketch = (() => {
     }
 
     const lab = {
+      // For a control made with Lab.timedControls: the part's every, a place in Lab.DIVISIONS, or -1 when it is free.
+      every: (c, id) => id + "_sync" in c && c[id + "_sync"] < 0.5 ? -1 : places[id + "_note"][Math.round(c[id + "_note"])],
+      // A box's lamps (Lab.signals), once a block: way is "in" or "out", and what goes that way { left, right }; or a number, a
+      // movement from low to 1 (low 0 is one that rests at 0, and is dark there); or { level }, how bright, 0 to 1, for one already known.
+      signal: (id, way, what, low = -1) => {
+        const key = id + "_" + way;
+        if (typeof what === "number") { const v = (Math.max(low, Math.min(1, what)) - low) / (1 - low); signals[key] = low === 0 && v < 0.01 ? 0 : 0.15 + 0.85 * v; return; }
+        if ("level" in what) { signals[key] = what.level; return; }
+        let most = 0;
+        for (let i = 0; i < 128; i++) most = Math.max(most, Math.abs(what.left[i]), Math.abs(what.right[i]));
+        signals[key] = Math.max((signals[key] ?? 0) * 0.985, most < 1e-4 ? 0 : 1 + 20 * Math.log10(most) / 48);
+      },
       show: (name, value) => { shown[name] = value; },
       add: (name, value) => { (shown[name] ??= []).push(value); },   // every one of them reaches the page, in a list
       reverb: () => new Block("reverb", { size: 1, decay: 1, preDelayMs: -1, brightness: 0.5, shimmer: 0.4, type: 3, freeze: false }),
@@ -85,11 +98,26 @@ Lab.sketch = (() => {
         b.hz = () => wasm.filter_hz(b.self);
         return b;
       },
+      // hz() is where it is set to just now, and sings() whether it would ring with nothing coming in.
+      whalesong() {
+        const b = new Block("whalesong", { input: 0.5, hz: 400, resonance: 0.6, wild: false, low: 1, band: 0, high: 0, notch: 0 });
+        b.hz = () => wasm.whalesong_hz(b.self);
+        b.sings = () => wasm.whalesong_sings(b.self) === 1;
+        return b;
+      },
       dualFilter() {
         const b = new Block("dual", { circuit: 1, drive: 0, type1: 0, type2: 0, hz1: 1000, resonance1: 0.3, hz2: 1000, resonance2: 0.3, track: 0, routing: 0,
           rate1: 6, rate2: 6, sweep1: 0, sweep2: 0, shape: 0, follow: 0, mix: 1, grain: 0, shake: 0, ring: 0, bpm: 120 });
         b.hz = which => wasm.dual_hz(b.self, which);
         b.restart = () => wasm.dual_restart(b.self);   // the clock back to beat 0
+        return b;
+      },
+      // An LFO on its own: at() is where it is, -1 to 1. shape 0 sine 1 triangle 2 ramp 3 square 4 hump 5 random.
+      lfo() {
+        const b = new Block("lfo", { hz: 1, every: -1, shape: 0, skew: 0, bpm: 120 }), run = b.run.bind(b);
+        b.run = () => { run(silent); return b; };
+        b.at = () => wasm.lfo_at(b.self);
+        b.restart = () => wasm.lfo_restart(b.self);
         return b;
       },
       // Both keep time with bpm when every is into Lab.DIVISIONS; -1 is free, at hz. restart(): the clock back to beat 0.
@@ -360,6 +388,7 @@ Lab.sketch = (() => {
           out.lfos = [0, 1].map(() => { const [place, hz] = next(2); return { place, hz, picture: next(128) }; });
           const [place, hears] = next(2);
           out.envelope = { place, hears, picture: next(128) };
+          out.entering = next(4);
           return out;
         };
         return out;
@@ -445,14 +474,16 @@ Lab.sketch = (() => {
       }
     };
 
-    let shown = {}, modded = [];
+    let shown = {}, modded = [], places = {};
+    const signals = {};   // how bright each box's lamps are
     const silence = new Float32Array(128);
     registerProcessor("sketch", class extends AudioWorkletProcessor {
-      constructor({ processorOptions: { values, blocks, mods = [] } }) {
+      constructor({ processorOptions: { values, blocks, mods = [], places: lengths = {} } }) {
         super();
         load(blocks);
         this.c = values;
         modded = mods;
+        places = lengths;
         // The standard input stage, when the sketch has Input and Mute: what process() hears.
         if ("input_level" in values) this.inputStage = new Block("input", { db: 0, muted: false });
         this.output = pair();
@@ -490,6 +521,7 @@ Lab.sketch = (() => {
         // To the page, 30 times a second.
         if ((this.sinceShown += 128) >= sampleRate / 30) {
           this.sinceShown = 0;
+          for (const any in signals) { shown.signals = { ...signals }; break; }
           this.port.postMessage({ shown, peak: this.peak });
           shown = {};
           this.peak = { in: [0, 0], out: [0, 0] };
@@ -693,10 +725,12 @@ Lab.sketch = (() => {
       const values = Object.fromEntries(Object.entries(controls).map(([id, c]) => [id, c.getScaledValue()]));
       const blocks = Uint8Array.from(atob(window.RUMINATION_SOUND), ch => ch.charCodeAt(0));
       const mods = Object.keys(controls).filter(id => controls[id].mod).map(id => ({ id, ...controls[id].range }));
-      node = new AudioWorkletNode(context, "sketch", { outputChannelCount: [2], processorOptions: { values, blocks, mods } });
+      const places = Object.fromEntries(Object.entries(controls).filter(([, c]) => c.places).map(([id, c]) => [id, c.places]));
+      node = new AudioWorkletNode(context, "sketch", { outputChannelCount: [2], processorOptions: { values, blocks, mods, places } });
       node.onprocessorerror = () => say("error", "The sound code stopped. The browser's console says why.");
       node.port.onmessage = ({ data }) => {
         if (data.error) return say("error", data.error);
+        if (data.shown.signals) Lab.showSignals(data.shown.signals);
         if (data.shown.moved) Lab.showMoved(controls, data.shown.moved);
         controls.input_level?.showPeak?.(data.peak.in);
         show(data.shown, data.peak);
