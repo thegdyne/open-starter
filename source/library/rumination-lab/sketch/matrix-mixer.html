@@ -168,9 +168,9 @@ const c = Lab.controls([
   { id: "echo_spring", name: "Spring", def: 0, unit: "%", cc: 54, help: "A spring tank behind the repeats" },
   { id: "filter_in", name: "In", def: 1, unit: "%", cc: 55, help: "How far open the way into the filter is, for all that is patched into it" },
   { id: "cutoff", name: "Cutoff", min: 20, max: 20000, def: 900, unit: "Hz", cc: 56, skew: 0.3, help: "Where the filter cuts" },
-  { id: "resonance", name: "Resonance", def: 0, unit: "%", cc: 57, help: "How much it rings at the cutoff" },
-  { id: "drive", name: "Drive", def: 0, unit: "%", cc: 58, help: "How hard the filter is hit" },
-  { id: "filter_type", name: "Type", labels: ["Low", "Band", "High"], def: 0, cc: 82, help: "Which part of the sound is kept: the lows, a band, or the highs" },
+  { id: "resonance", name: "Resonance", def: 0.25, unit: "%", cc: 57, help: "How much it rings at the cutoff. From about 90% it sings by itself, with nothing going in. Below 25% it is softer than flat" },
+  { id: "drive", name: "Drive", def: 0, unit: "%", cc: 58, help: "How hard the filter is fed. It growls, and its ringing pulls harmonics out of the sound" },
+  { id: "filter_type", name: "Type", labels: ["Low", "Band", "High", "Notch"], def: 0, cc: 82, help: "Which part of the sound is kept: the lows, a band, the highs, or all but a band" },
   { id: "freeze_in", name: "In", def: 1, unit: "%", cc: 71, help: "How far open the way into Freeze is. It always remembers its last 4 seconds" },
   { id: "hold", name: "Hold", labels: ["Off", "On"], def: 0, cc: 81, help: "On catches what has just gone into Freeze and loops it" },
   { id: "size", name: "Size", min: 0.04, max: 4, def: 0.5, unit: "s", cc: 72, skew: 0.4, help: "How long the loop is" },
@@ -404,9 +404,12 @@ const onward = (id, test, seen = []) => takenBy(id).some(x => !seen.includes(x) 
 const followed = id => onward(id, x => followed1(x)) || followed1(id), leaves = id => onward(id, x => leaves1(x)) || leaves1(id);
 const followed1 = id => (smallSpec.movers.some(m => m.id === id) && small.uses(id)) || spec.columns.some((_, col) => list("col", `col${col + 1}_source`).id === id);
 const leaves1 = id => (smallSpec.movers.some(m => m.id === id) && small.uses(id)) || spec.columns.some((_, col) => list("col", `col${col + 1}_source`).id === id && spec.rows.some((_, row) => c[`col${col + 1}_row${row + 1}`].getNormalisedValue() > 0.005));
+// Near the top of Resonance the filter sings by itself.
+const alone = place => place === "filter_in" && c.resonance.getScaledValue() > 0.89;
 const hungry = (place, name) => () => {
-  if (!spec.rows.some((_, row) => list("row", `row${row + 1}_target`).id === place)) return `No row goes into ${name}. Press a row's name in the grid, then ${name}'s In dial`;
-  if (!fed(place)) return `No sound goes into ${name} yet. Turn up an orange knob on its row`;
+  if (alone(place)) { /* it needs nothing going in */ }
+  else if (!spec.rows.some((_, row) => list("row", `row${row + 1}_target`).id === place)) return `No row goes into ${name}. Press a row's name in the grid, then ${name}'s In dial`;
+  else if (!fed(place)) return `No sound goes into ${name} yet. Turn up an orange knob on its row`;
   if (followed("from_" + name.toLowerCase())) return leaves("from_" + name.toLowerCase()) ? "" : `${name} goes nowhere yet. Turn up a knob in its column`;
   return `No column follows ${name}, so it isn't heard. Press a column's name in the grid, then the ${name} panel`;
 };

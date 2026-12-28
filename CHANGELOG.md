@@ -9,6 +9,11 @@ The starter's releases: each heading is a tag, `starter-<version>`, on the merge
   Out, then turn it. `PatchGrid.h` and `MatrixMixer.h` have it as `Settings::direct`; with it at 0 they sound exactly as they did. The page's part
   is `vintage/small-knobs.js`. `sketch/matrix-mixer.html` has one on every dial, so its big knobs are smaller (76, from 104).
 - Library: `Lab.signals` gives each side's lamp and word, so an Out can be pressed. The vintage set has the black pointer knob.
+- Library: `Whalesong.h`, a filter whose resonance sings like a whale, modelled from the circuit of Gareth's favourite in his rack. It is
+  the one to use from now on. What already uses `Filter.h` keeps it and sounds the same.
+  `sketch/whalesong.html` plays it.
+- `sketch/matrix-mixer.html`: its filter is Whalesong, with Notch as well. Near the top of Resonance it sings with nothing going in. Drive makes
+  it louder now, as the real one does.
 - `sketch/matrix-mixer.html`: a row waiting for its target lights every knob it could move, as it was meant to. The panel check now fails
   if one doesn't light.
 - Library: the vintage set finds its pictures beside itself, so a sketch that loads it from the web has its knobs. They were blank.

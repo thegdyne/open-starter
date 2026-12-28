@@ -1,7 +1,7 @@
 #pragma once
 
 #include "../sound/Clock.h"
-#include "../sound/Filter.h"
+#include "../sound/Whalesong.h"
 #include "../sound/Freeze.h"
 #include "../sound/Lfo.h"
 #include "../sound/Lorenz.h"
@@ -43,6 +43,8 @@ public:
         mixer.prepare (rate);
         tape.prepare (rate);
         low.prepare (rate);
+        push.jump();
+        pushStep = glideOver (0.01, rate);
         loop.prepare (rate, 4.0, 2);
         lfos.prepare (rate);
         clock.prepare (rate);
@@ -75,7 +77,8 @@ public:
         for (std::size_t k = 0; k < soundCount; ++k)
             entered[k] = std::max (entered[k] * fading, static_cast<double> (std::max (std::abs (into[k].left), std::abs (into[k].right))));
         mixer.returns (echo, tape.tick (into[echoIn]));
-        mixer.returns (filter, low.tick (into[filterIn]));
+        const auto fed = static_cast<float> (push.tick (pushStep));
+        mixer.returns (filter, low.tick ({ into[filterIn].left * fed, into[filterIn].right * fed }));
         mixer.returns (freeze, loop.tick (into[freezeIn]));
 
         const auto& heard = mixer.last (static_cast<std::size_t> (std::clamp (settings.followerFrom, 0, static_cast<int> (soundCount) - 1)));
@@ -163,11 +166,16 @@ private:
         }
         tape.set (t);
         tape.time (now);
-        Filter::Settings f;
-        f.type = settings.filterType;
+        // One output at a time here, by Type. Fed so that Low comes out as loud as it went in, and Drive pushes up to 12 dB more into it.
+        Whalesong::Settings f;
+        f.input = 0.75f;
         f.hz = at (cutoff);
         f.resonance = at (resonance);
-        f.drive = at (drive);
+        f.low = settings.filterType == 0 ? 1.0f : 0.0f;
+        f.band = settings.filterType == 1 ? 1.0f : 0.0f;
+        f.high = settings.filterType == 2 ? 1.0f : 0.0f;
+        f.notch = settings.filterType == 3 ? 1.0f : 0.0f;
+        push.to = std::pow (4.0, mixer.value (drive));
         low.set (f);
         Freeze::Settings z;
         z.on = settings.frozen;
@@ -189,9 +197,11 @@ private:
         { -1, 1, 1, 0, 0.5, -1, 1 }, { -1, 1, 1, 0, 0.5, -1, 1 }, { -1, 1, 1, 0, 0.5, -1, 1 }, { -1, 1, 1, 0, 0.5, -1, 1 } } };
 
     Settings settings;
-    Mixer mixer { travels, { 0, Mixer::ownTime, Filter::latencySamples, Mixer::ownTime } };
+    Mixer mixer { travels, { 0, Mixer::ownTime, Whalesong::latencySamples, Mixer::ownTime } };
     TapeEcho tape;
-    Filter low;
+    Whalesong low;
+    Glide push { 1.0, 1.0 };
+    double pushStep = 0.002;
     Freeze loop;
     Lorenz chaos;
     LfoPair lfos;
