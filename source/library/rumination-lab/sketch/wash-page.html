@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Playable reverb</title>
-<meta name="claude:search" content="A reverb to play like an instrument. Feed it a voice, a drone or a riff, turn six big knobs (Size, Dense, Regen, Tone, Move, Mix) and grab the Hold button. It goes from separate echoes to a wash that never ends. Dark page, coral and teal.">
+<title>Wash</title>
+<meta name="claude:search" content="Wash, a reverb to play like an instrument, rebuilt from measurements of a hardware reverb. Seven knobs (Size, Dense, Regen, Tone, Index, Speed, Mix), three styles, a Hold button, and a side by side and blind test against the real module.">
 <style>
 :root{color-scheme:dark;--ground:#10201f;--deep:#081312;--ink:#f4fbf8;--dim:#a9c4be;--hot:#ff7a59;--line:#3d5c57}
 *{box-sizing:border-box;min-width:0}
@@ -14,27 +14,34 @@ button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:#1
 :focus-visible{outline:3px solid var(--ink);outline-offset:4px}
 .name{font-size:20px;font-weight:600;margin-right:4px}.push{margin-left:auto}
 canvas{width:100%;height:96px;display:block;background:var(--deep);border-radius:10px}
-#knobs{display:grid;grid-template-columns:repeat(6,1fr);gap:16px 8px}
+#knobs{display:grid;grid-template-columns:repeat(7,1fr);gap:16px 8px}
 .knob{text-align:center;touch-action:none;user-select:none;-webkit-user-select:none;cursor:ns-resize;border-radius:12px;padding:4px 0}
 .knob svg{width:min(100%,150px);display:block;margin:auto}
-.knob b{display:block;font-size:26px;line-height:1.1}.knob i{display:block;font-style:normal;font-size:19px;min-height:2.7em;color:var(--ink)}
+.knob b{display:block;font-size:24px;line-height:1.1}.knob i{display:block;font-style:normal;font-size:18px;min-height:2.7em;color:var(--ink)}
 .play{display:grid;grid-template-columns:1fr minmax(240px,360px);gap:18px;align-items:stretch}
 .picks{display:grid;gap:14px;align-content:center}
 #hold{font-size:38px;min-height:140px;border:4px solid var(--hot);color:var(--hot);background:transparent;border-radius:16px;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 #hold small{display:block;font-size:18px;font-weight:500;margin-top:10px}#hold[aria-pressed=true]{background:var(--hot);color:#10201f}
+h2{font-size:26px;margin:0}section{display:grid;gap:12px;border-top:2px solid var(--line);padding-top:18px}button:disabled{opacity:.4;cursor:default}.say{border-color:var(--hot)}
 label{font-size:20px;font-weight:600;display:flex;align-items:center;gap:12px}input{width:170px;height:44px;margin:0;accent-color:var(--ink)}
 #bad{color:#ffc2b3}#bad:empty{display:none}
-@media(max-width:760px){#knobs{grid-template-columns:repeat(3,1fr)}.play{grid-template-columns:1fr}.push{margin-left:0}#hold{order:-1}}
+@media(max-width:760px){#knobs{grid-template-columns:repeat(4,1fr)}.play{grid-template-columns:1fr}.push{margin-left:0}#hold{order:-1}}
 @media(max-width:400px){button{padding:0 14px}}
 </style></head><body><main>
-<div class="bar"><h1>Playable reverb</h1><label class="push" for="volume">Volume <input id="volume" type="range" min="0" max="1" step="0.01" value="0.8"></label></div>
+<div class="bar"><h1>Wash</h1><label class="push" for="volume">Volume <input id="volume" type="range" min="0" max="1" step="0.01" value="0.8"></label></div>
 <p id="bad" role="status"></p>
 <div class="bar" id="feeds"><span class="name">Play</span><button data-feed="0" aria-pressed="false">Voice</button><button data-feed="1" aria-pressed="false">Drone</button><button data-feed="2" aria-pressed="false">Riff</button><button id="empty" class="push">Clear the tail</button></div>
 <canvas id="see" role="img" aria-label="The sound coming out, drawn as it plays"></canvas>
 <div id="knobs"></div>
 <div class="play"><div class="picks">
-<div class="bar" id="tails"><span class="name">Tail</span><button data-tail="0">Clean</button><button data-tail="1">Dirty</button><button data-tail="2">Octave up</button></div>
+<div class="bar" id="tails"><span class="name">Tail</span><button data-tail="0">Limit</button><button data-tail="1">Distort</button><button data-tail="2">Shimmer</button></div>
+<div class="bar" id="changes"><span class="name">When Size moves</span><button data-change="0">Blend</button><button data-change="1">Glide</button><button data-change="2">Jump</button></div>
 </div><button id="hold" aria-pressed="false">Hold<small>keep it pressed, or the space bar</small></button></div>
+<section><h2>Side by side</h2><p>The same drums, speech and plucks through both, at the same settings and matched in loudness.</p>
+<div class="bar" id="sets"></div><p id="where"></p>
+<div class="bar"><button data-play="real" aria-pressed="false">The module</button><button data-play="ours" aria-pressed="false">Ours</button><button id="stop">Stop</button></div></section>
+<section><h2>Blind test</h2><p id="ask">One is the module and one is ours. Press Start, listen to both, then say which is the module.</p>
+<div class="bar"><button id="begin">Start</button><button data-blind="0" aria-pressed="false" disabled>Play A</button><button data-blind="1" aria-pressed="false" disabled>Play B</button><button data-say="0" class="say" disabled>A is the module</button><button data-say="1" class="say" disabled>B is the module</button></div></section>
 </main>
 <script>/*WASM*/</script>
 <script>
@@ -45,10 +52,11 @@ const both=(left,right)=>v=>Math.abs(v)<.02?'Off':(v<0?left:right)+' '+pc(Math.a
 // from, to, start, what it says. Same order as wash.cc.
 const knobs=[
 {name:'Size',a:0,b:1,v:.55,says:v=>{const m=lib?lib.msOf(v):0;return m<1000?Math.round(m)+' ms':(m/1000).toFixed(2)+' s'}},
-{name:'Dense',a:0,b:1,v:.6,says:v=>v<.02?'Echoes':v>.98?'Wash':pc(v)},
-{name:'Regen',a:0,b:1,v:.3,mid:true,says:v=>{const f=lib?lib.feedbackOf(v):0;return f===1?'100% never fades':f>1?Math.max(101,Math.round(f*100))+(f<1.25?'% builds':'% runs away'):Math.min(99,Math.round(f*100))+'%'}},
+{name:'Dense',a:0,b:1,v:0,says:v=>v<.01?'Echoes':pc(v)},
+{name:'Regen',a:0,b:1,v:.3,says:v=>{const f=lib?lib.feedbackOf(v):0;return f>=.9999&&f<=1.0001?'Never fades':f>1?'Builds':Math.min(99,Math.round(f*100))+'% each time'}},
 {name:'Tone',a:-1,b:1,v:0,mid:true,says:both('Less high','Less low')},
-{name:'Move',a:-1,b:1,v:0,mid:true,says:v=>Math.abs(v)<.02?'Still':(v<0?'Drifts ':'Sways ')+pc(Math.abs(v))},
+{name:'Index',a:-1,b:1,v:0,mid:true,says:v=>Math.abs(v)<.02?'Still':(v<0?'Wanders ':'Wobbles ')+pc(Math.abs(v))},
+{name:'Speed',a:0,b:1,v:.25,says:v=>(lib?lib.wobblesOf(v):0).toFixed(1)+' a second'},
 {name:'Mix',a:0,b:1,v:.5,says:v=>v<.01?'Dry':v>.99?'Wet':pc(v)+' wet'}];
 const at=(turn,r)=>{const a=(turn*270-135)*Math.PI/180;return [60+r*Math.sin(a),60-r*Math.cos(a)].map(n=>n.toFixed(1))};
 $('knobs').innerHTML=knobs.map((k,i)=>`<div class="knob" id="knob${i}" role="slider" tabindex="0" aria-label="${k.name}" aria-valuemin="${k.a}" aria-valuemax="${k.b}"><b>${k.name}</b>
@@ -63,10 +71,11 @@ knobs.forEach((k,i)=>{const el=$('knob'+i),first=k.v;let y=0,x=0,free=0;
   el.ondblclick=()=>turn(i,first);
   el.addEventListener('wheel',e=>{e.preventDefault();turn(i,k.v-Math.sign(e.deltaY)*.02*(k.b-k.a))},{passive:false});
   el.onkeydown=e=>{const by={ArrowUp:1,ArrowRight:1,ArrowDown:-1,ArrowLeft:-1,PageUp:5,PageDown:-5}[e.key];if(by){e.preventDefault();turn(i,k.v+by*.02*(k.b-k.a))}else if(e.key==='Home'||e.key==='End'){e.preventDefault();turn(i,e.key==='Home'?k.a:k.b)}}});
-const picks={tail:0};
+const picks={tail:0,change:1};
 const pick=(what,number,v)=>{picks[what]=v;lib?.knob(number,v);document.querySelectorAll(`[data-${what}]`).forEach(b=>b.setAttribute('aria-pressed',+b.dataset[what]===v))};
-document.querySelectorAll('[data-tail]').forEach(b=>b.onclick=()=>pick('tail',6,+b.dataset.tail));
-const hold=on=>{if(on===holding)return;holding=on;lib?.knob(7,on?1:0);$('hold').setAttribute('aria-pressed',on)};
+document.querySelectorAll('[data-tail]').forEach(b=>b.onclick=()=>pick('tail',7,+b.dataset.tail));
+document.querySelectorAll('[data-change]').forEach(b=>b.onclick=()=>pick('change',8,+b.dataset.change));
+const hold=on=>{if(on===holding)return;holding=on;lib?.knob(9,on?1:0);$('hold').setAttribute('aria-pressed',on)};
 const grab=$('hold');
 grab.onpointerdown=e=>{grab.setPointerCapture(e.pointerId);hold(true)};grab.onpointerup=grab.onpointercancel=grab.onlostpointercapture=()=>hold(false);grab.oncontextmenu=e=>e.preventDefault();
 // The space bar is always Hold, whatever was pressed last. Enter works a button.
@@ -93,15 +102,34 @@ async function start(){
 const loud=()=>gain&&gain.gain.setTargetAtTime(1.1*$('volume').value**1.5,audio.currentTime,.02);
 $('volume').oninput=loud;
 const feeds=()=>document.querySelectorAll('[data-feed]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.feed===feeding));
-document.querySelectorAll('[data-feed]').forEach(b=>b.onclick=async()=>{if(!await start())return;const k=+b.dataset.feed;feeding=feeding===k?-1:k;lib.feed(feeding);feeds()});
+document.querySelectorAll('[data-feed]').forEach(b=>b.onclick=async()=>{if(!await start())return;stop();const k=+b.dataset.feed;feeding=feeding===k?-1:k;lib.feed(feeding);feeds()});
 $('empty').onclick=()=>{lib?.clear()};
+// The recordings, and ours through the same sounds.
+const sets=[['A-lim','Echoes','Size 50%, Dense 0, Regen 30%'],['B-lim','Small and dense','Size 25%, Dense 100%, Regen 38%'],['C-lim','Big and long','Size 68%, Dense 30%, Regen 44%'],['C-dst','Distort','Size 68%, Dense 30%, Regen 44%, on Distort'],['C-shm','Shimmer','Size 68%, Dense 30%, Regen 44%, on Shimmer'],['D-lim','Howling','Size 50%, Dense 0, Regen 80%']];
+let which=0,playing=null,sides=null,right=0,done=0;const heard={};
+$('sets').innerHTML=sets.map((s,i)=>`<button data-set="${i}" title="${s[2]}">${s[1]}</button>`).join('');
+const lit=()=>{$('where').textContent=sets[which][2];document.querySelectorAll('[data-set]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.set===which));
+  document.querySelectorAll('[data-play]').forEach(b=>b.setAttribute('aria-pressed',playing?.by===b.dataset.play));document.querySelectorAll('[data-blind]').forEach(b=>b.setAttribute('aria-pressed',playing?.by===+b.dataset.blind))};
+const stop=()=>{const p=playing;playing=null;try{p?.node.stop()}catch(e){}lit()};
+const take=async(who,set,by)=>{if(!await start())return;const from=playing&&playing.set===set?(audio.currentTime-playing.began)%21:0;stop();const key=who+'-'+sets[set][0];
+  heard[key]??=await audio.decodeAudioData(Uint8Array.from(atob(window.TAKES[key]),c=>c.charCodeAt(0)).buffer);
+  if(feeding>=0){feeding=-1;lib.feed(-1);feeds()}lib.clear();
+  const node=audio.createBufferSource();node.buffer=heard[key];node.connect(gain);node.start(0,Math.min(from,heard[key].duration-.1));const mine=playing={node,set,by,began:audio.currentTime-from};node.onended=()=>{if(playing===mine){playing=null;lit()}};lit()};
+document.querySelectorAll('[data-set]').forEach(b=>b.onclick=()=>{which=+b.dataset.set;const by=playing?.by;lit();if(typeof by==='string'){stop();take(by,which,by)}});
+document.querySelectorAll('[data-play]').forEach(b=>b.onclick=()=>playing?.by===b.dataset.play?stop():take(b.dataset.play,which,b.dataset.play));
+$('stop').onclick=stop;
+const able=on=>document.querySelectorAll('[data-blind],[data-say]').forEach(b=>b.disabled=!on);
+$('begin').onclick=()=>{stop();sides={set:Math.random()*sets.length|0,real:Math.random()<.5?0:1};able(true);$('begin').textContent='Skip this one';$('ask').textContent=sets[sides.set][1]+'. Listen to A and B, swapping as often as you like.';take(sides.real===0?'real':'ours',sides.set,0)};
+document.querySelectorAll('[data-blind]').forEach(b=>b.onclick=()=>take(+b.dataset.blind===sides.real?'real':'ours',sides.set,+b.dataset.blind));
+document.querySelectorAll('[data-say]').forEach(b=>b.onclick=()=>{const yes=+b.dataset.say===sides.real;done++;right+=yes;stop();able(false);$('begin').textContent='Next one';$('ask').textContent=(yes?'Right. ':'Wrong. ')+'The module was '+'AB'[sides.real]+'. You have '+right+' of '+done+'. Half right is what guessing gives.'});
+lit();
 const see=$('see'),draw=()=>{const w=see.clientWidth*devicePixelRatio|0,h=see.clientHeight*devicePixelRatio|0;if(see.width!==w||see.height!==h){see.width=w;see.height=h}
   const g=see.getContext('2d'),step=w/600;g.clearRect(0,0,w,h);g.fillStyle=holding?'#ff7a59':'#7fe0cf';g.fillRect(0,h/2-1,w,2);
   trail.forEach((v,i)=>{const tall=Math.min(1,v)*h;g.fillRect(w-(trail.length-i)*step,(h-tall)/2,step+.5,tall)});requestAnimationFrame(draw)};
-knobs.forEach((k,i)=>show(i));pick('tail',6,0);draw();
+knobs.forEach((k,i)=>show(i));pick('tail',7,0);pick('change',8,1);draw();
 const bytes=Uint8Array.from(atob(window.WASH),c=>c.charCodeAt(0));
 // What the C++ library asks the system for if memory runs out. It never does here.
 const none=()=>0;
-WebAssembly.instantiate(bytes,{wasi_snapshot_preview1:{fd_write:none,fd_close:none,fd_seek:none,fd_read:none,fd_fdstat_get:none,proc_exit:none,environ_get:none,environ_sizes_get:none}}).then(r=>{lib=r.instance.exports;lib._initialize?.();knobs.forEach((k,i)=>turn(i,k.v));pick('tail',6,picks.tail)}).catch(e=>{failed=true;$('bad').textContent='The sound could not start in this browser: '+e.message});
+WebAssembly.instantiate(bytes,{wasi_snapshot_preview1:{fd_write:none,fd_close:none,fd_seek:none,fd_read:none,fd_fdstat_get:none,proc_exit:none,environ_get:none,environ_sizes_get:none}}).then(r=>{lib=r.instance.exports;lib._initialize?.();knobs.forEach((k,i)=>turn(i,k.v));pick('tail',7,picks.tail);pick('change',8,picks.change)}).catch(e=>{failed=true;$('bad').textContent='The sound could not start in this browser: '+e.message});
 }
 </script></body></html>

@@ -86,17 +86,20 @@ EXPORT ("feed") void feed (int which)
 EXPORT ("clear") void clear() { wash.clear(); }
 EXPORT ("knob") void knob (int which, double value)
 {
-    double* const all[] { &settings.size, &settings.dense, &settings.regen, &settings.tone, &settings.move, &settings.mix };
-    if (which < 6)
+    double* const all[] { &settings.size, &settings.dense, &settings.regen, &settings.tone, &settings.index, &settings.speed, &settings.mix };
+    if (which < 7)
         *all[which] = value;
-    else if (which == 6)
-        settings.tail = static_cast<int> (value);
+    else if (which == 7)
+        settings.style = static_cast<int> (value);
+    else if (which == 8)
+        settings.change = static_cast<int> (value);
     else
         settings.hold = value > 0.5;
     wash.set (settings);
 }
 EXPORT ("msOf") double msOf (double size) { return 1000.0 * Wash::secondsOf (size); }
 EXPORT ("feedbackOf") double feedbackOf (double regen) { return Wash::feedbackOf (regen); }
+EXPORT ("wobblesOf") double wobblesOf (double speed) { return Wash::wobblesOf (speed); }
 EXPORT ("prepare") void prepare (double newRate, unsigned seed)
 {
     rate = newRate;
