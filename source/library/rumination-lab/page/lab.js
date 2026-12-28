@@ -1149,7 +1149,7 @@ window.Lab = (() => {
       });
       light.style.opacity = 0;
     }
-    return { el };
+    return { el, into: into ? left : null, out: out ? right : null };   // each side's lamp and its word
   }
   // { <id>_in: 0 to 1, <id>_out: 0 to 1 }. A sketch does this by itself; a plugin's page gives it the levels it is sent.
   function showSignals(levels) { for (const id in levels) lamps[id]?.forEach(show => show(levels[id])); }
