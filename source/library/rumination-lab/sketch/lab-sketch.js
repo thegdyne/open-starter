@@ -72,6 +72,9 @@ Lab.sketch = (() => {
       show: (name, value) => { shown[name] = value; },
       add: (name, value) => { (shown[name] ??= []).push(value); },   // every one of them reaches the page, in a list
       reverb: () => new Block("reverb", { size: 1, decay: 1, preDelayMs: -1, brightness: 0.5, shimmer: 0.4, type: 3, freeze: false }),
+      // The playable reverb (Wash.h): size, dense, regen and speed 0-1, tone and index -1 to 1, mix, style 0 limit 1 distort 2 shimmer,
+      // change (what the tail does when size or dense moves) 0 blend 1 glide 2 jump, hold.
+      wash: () => new Block("wash", { size: 0.5, dense: 0, regen: 0.3, tone: 0, index: 0, speed: 0.5, mix: 0.5, style: 0, change: 1, hold: false }),
       // The echoes keep time with bpm when every is into Lab.DIVISIONS; -1 is free, at seconds. seconds() is the time it is going
       // to, and playing() which length that is: one over 3 s is halved until it fits.
       echo() {
@@ -389,6 +392,37 @@ Lab.sketch = (() => {
           return out;
         };
         return out;
+      },
+      // The melody player (Melody.h), which gives notes and no sound, on a clock of its own: a sketch has no host. set({ seed 0 to 1048575,
+      // style 0 Riffs 1 Rolling, part 0 Question 1 Answer 2 Both, key 0-11 from C, scale 0 Mixolydian 1 Dorian 2 Minor 3 Phrygian,
+      // octave, busy, change 0-1, repeat, bars 1-2, rest 0-7, bpm }); play(on), from the song's top; dice() gives the next seed. run() gives
+      // events, each { isOn, at (samples into the block), midi, hz, force 0-1 }, beat (the song, in quarter notes, always moving), playing,
+      // place (0 to 8, in quarter notes) and restsFor (bars until it is back). line() is its notes now, { beat, midi, isOwn }, to draw.
+      melody(seed = 1) {
+        const self = wasm.melody_new(sampleRate, seed), out = { events: [], beat: 0, playing: false, place: 0, restsFor: 0 };
+        const settings = { style: 0, part: 0, key: 9, scale: 2, octave: -1, busy: 0.5, change: 0, repeat: true, bars: 2, rest: 0, bpm: 120 };
+        let riff = 1, changed = true;
+        return {
+          set(more) {
+            for (const key in more) {
+              if (key === "seed") { if (riff !== more.seed) { riff = more.seed; changed = true; } continue; }
+              if (!(key in settings)) throw new Error(`melody has no setting called "${key}". It has: seed, ${Object.keys(settings).join(", ")}`);
+              if (settings[key] !== more[key]) { settings[key] = more[key]; changed = true; }
+            }
+            if (changed) { Object.values(settings).forEach((v, i) => { at(5)[i] = number(v); }); wasm.melody_set(self, riff >>> 0); changed = false; }
+            return this;
+          },
+          play(on) { wasm.melody_play(self, on ? 1 : 0); return this; },
+          dice: () => wasm.melody_throw(self) >>> 0,
+          line() { const n = wasm.melody_line(self), v = at(5); return Array.from({ length: n }, (_, i) => ({ beat: v[3 * i], midi: v[3 * i + 1], isOwn: v[3 * i + 2] > 0.5 })); },
+          run() {
+            wasm.melody_run(self, 128);
+            const v = at(5);
+            out.beat = v[0]; out.playing = v[1] > 0.5; out.place = v[2]; out.restsFor = v[3];
+            out.events = Array.from({ length: v[4] }, (_, i) => { const e = 5 + 4 * i; return { isOn: v[e] > 0.5, at: v[e + 1], midi: v[e + 2], hz: 440 * 2 ** ((v[e + 2] - 69) / 12), force: v[e + 3] }; });
+            return out;
+          }
+        };
       },
       // The three delays, in a ring (delay-no-more-3.h). run (input, values): for each delay its ms, feedback, back, pass, in and level, then
       // Grit, Width, Mix, Chip and Faults. ms is where each one's time has got to, loud how loud it is, and pace how fast its chip's clock runs.
