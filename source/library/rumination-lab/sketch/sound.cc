@@ -44,6 +44,7 @@ scoped_lock (mutex&) -> scoped_lock<mutex>;
 #include "../sound/Slip.h"
 #include "../sound/Sloths.h"
 #include "../sound/TapeEcho.h"
+#include "../sound/Whalesong.h"
 #include "../sound/Window.h"
 #include "delay-no-more-3.h"
 #include "matrix-mixer.h"
@@ -171,6 +172,12 @@ EXPORT ("filter_new") Filter* filterNew (double rate) { auto* b = new Filter; b-
 EXPORT ("filter_set") void filterSet (Filter* b) { b->set ({ whole (0), value (1), value (2), value (3), value (4), isOn (5), value (6) }); }
 EXPORT ("filter_run") void filterRun (Filter* b, int n) { run (*b, n); }
 EXPORT ("filter_hz") double filterHz (Filter* b) { return b->hz(); }
+
+EXPORT ("whalesong_new") Whalesong* whalesongNew (double rate) { auto* b = new Whalesong; b->prepare (rate); return b; }
+EXPORT ("whalesong_set") void whalesongSet (Whalesong* b) { b->set ({ value (0), value (1), value (2), isOn (3), value (4), value (5), value (6), value (7) }); }
+EXPORT ("whalesong_run") void whalesongRun (Whalesong* b, int n) { run (*b, n); }
+EXPORT ("whalesong_hz") double whalesongHz (Whalesong* b) { return b->hz(); }
+EXPORT ("whalesong_sings") int whalesongSings (Whalesong* b) { return b->sings() ? 1 : 0; }
 
 EXPORT ("dual_new") DualSketch* dualNew (double rate) { return clocked<DualFilter> (rate); }
 // The settings in DualFilter's order, then the tempo.

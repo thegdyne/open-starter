@@ -95,6 +95,13 @@ Lab.sketch = (() => {
         b.hz = () => wasm.filter_hz(b.self);
         return b;
       },
+      // hz() is where it is set to just now, and sings() whether it would ring with nothing coming in.
+      whalesong() {
+        const b = new Block("whalesong", { input: 0.5, hz: 400, resonance: 0.6, wild: false, low: 1, band: 0, high: 0, notch: 0 });
+        b.hz = () => wasm.whalesong_hz(b.self);
+        b.sings = () => wasm.whalesong_sings(b.self) === 1;
+        return b;
+      },
       dualFilter() {
         const b = new Block("dual", { circuit: 1, drive: 0, type1: 0, type2: 0, hz1: 1000, resonance1: 0.3, hz2: 1000, resonance2: 0.3, track: 0, routing: 0,
           rate1: 6, rate2: 6, sweep1: 0, sweep2: 0, shape: 0, follow: 0, mix: 1, grain: 0, shake: 0, ring: 0, bpm: 120 });

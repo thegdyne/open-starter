@@ -43,6 +43,7 @@ Header-only C++ (`Grains` has a `.cpp` too), namespace `rumination`. Each has `p
 | `TapeEcho.h` | A worn tape echo: three heads, wow, flutter, worn patches, tape drive and a real spring. Every repeat is worse than the last, and Feedback runs away safely. From Noise Engine. Time is free, or a `Division` of the song. `Echo.h` is the clean one, with ping-pong and hold |
 | `Crush.h` | An early sampler: Rate, Bits, Hiss, Tone, Mix. At 4 bits it is the Gloop firmware's, sample for sample. From Noise Engine |
 | `Filter.h` | A filter that growls and sings: low, band, high or notch, 12 or 24 dB, Drive inside it, and Follow, which opens it with how loud the sound is. `FilterCore` and `FilterKnobs` are its insides, for building others. From Noise Engine |
+| `Whalesong.h` | A two-pole filter whose resonance sings like a whale: it swells, bends and leans to one side. Low, band, high and notch at once, and Wild, which drives the ringing far harder. A best effort at the God's Box Humpback, worked out from its published circuit with its part values, not measured against one. Under twice the work of `Filter` |
 | `DualFilter.h` | Heat into two of them, in a row or side by side, with sweeps in time and filter 2 locked to filter 1. Grain, Shake and Ring make it crumble, snarl and ring. For tearing a loop apart. From Noise Engine |
 | `Chorus.h` | One to four copies drifting in pitch, from the synth choruses of 1982 to a string machine. Depth in cents, a true Spread, feedback, in time with the song or free. From Noise Engine |
 | `Flanger.h` | Tape: two machines crossing over each other, through zero. Jet: the pedals of the later 1970s, fed back until it whistles. Let Go and Bounce are the thumb on the reel, on the beat if you like. 96 samples late |
@@ -145,6 +146,7 @@ Sync says whether a part can keep time with the song: with the DAW's tempo, or t
 | `DelayNoMore3` | Three sounds | Three sounds | Free only |
 | `Pt2399` | Sound, and how fast its clock runs | Sound | Free only: its clock is what drives it |
 | `Filter` | Sound, movement | Sound | No time |
+| `Whalesong` | Sound, movement | Sound | No time |
 | `DualFilter` | Sound | Sound | In time only: its sweeps |
 | `Chorus`, `Flanger` | Sound | Sound | Free or in time |
 | `Isolator`, `Limiter`, `Input` | Sound | Sound | No time |
