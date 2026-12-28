@@ -84,7 +84,7 @@ put("fineButton", Lab.fineButton(c.fine));
 put("ccs", Lab.ccSwitch());
 
 // Resonance goes up and down past where the singing starts, so the calls come and go.
-const SONG = { drive: 0, hz: 480, reso: 0.93, speed: 0.22, low: 0.5, band: 0, high: 0, notch: 0, drive_mod: 0, hz_mod: 0.2, reso_mod: -0.16, low_mod: 0, band_mod: 0, high_mod: 0, notch_mod: 0 };
+const SONG = { drive: 0, hz: 480, reso: 0.88, speed: 0.22, low: 0.5, band: 0, high: 0, notch: 0, drive_mod: 0, hz_mod: 0.2, reso_mod: -0.2, low_mod: 0, band_mod: 0, high_mod: 0, notch_mod: 0 };
 c.sing.valueChangedEvent.addListener(() => {
   if (!c.sing.getScaledValue()) return;
   c.wild.setScaledValue(0);
