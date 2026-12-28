@@ -84,7 +84,8 @@ TEST_CASE ("Whalesong: each output lets its own part through", "[library][whales
 
 TEST_CASE ("Whalesong: it sings by itself at the top of Resonance, and not below", "[library][whalesong]")
 {
-    CHECK (alone ({ 0.0f, 400.0f, 0.9f }).peak < 0.01);
+    CHECK (alone ({ 0.0f, 400.0f, 0.82f }).peak < 0.01);
+    CHECK (alone ({ 0.0f, 400.0f, 0.88f }).peak > 0.5);
     for (const double rate : { 44100.0, 48000.0, 96000.0 })
         for (const float hz : { 100.0f, 400.0f, 2000.0f })
         {
@@ -96,7 +97,7 @@ TEST_CASE ("Whalesong: it sings by itself at the top of Resonance, and not below
             CHECK (song.hz / static_cast<double> (hz) < 0.87);
         }
     // Wild sings sooner.
-    CHECK (alone ({ 0.0f, 400.0f, 0.9f, true }).peak > 0.7);
+    CHECK (alone ({ 0.0f, 400.0f, 0.8f, true }).peak > 0.7);
 }
 
 TEST_CASE ("Whalesong: wild settings stay in bounds, and it comes back from them", "[library][whalesong]")

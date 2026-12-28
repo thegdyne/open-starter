@@ -55,7 +55,7 @@ const c = Lab.controls(Lab.withMods([
   { id: "input_mute", name: "Mute", kind: "toggle", cc: 84, help: "Silences what comes in" },
   { id: "drive", name: "Level in", min: 0, max: 1, def: 0.5, unit: "%", cc: 23, help: "How hard the filter is fed. Low is warm and clean, high growls. At 0 only the song is left" },
   { id: "hz", name: "Frequency", min: 20, max: 20000, def: 500, unit: "Hz", cc: 21, skew: 0.25, help: "Where the filter bites, and the pitch it sings at" },
-  { id: "reso", name: "Resonance", min: 0, max: 1, def: 0.8, unit: "%", cc: 22, help: "A ring at the frequency. From about 95% it sings by itself, or 85% with Wild on" },
+  { id: "reso", name: "Resonance", min: 0, max: 1, def: 0.7, unit: "%", cc: 22, help: "A ring at the frequency. From about 85% it sings by itself, or 74% with Wild on" },
   { id: "speed", name: "Speed", min: 0.02, max: 2, def: 0.15, unit: "x", cc: 24, skew: 0.4, help: "How fast the small knobs move things" },
   { id: "low", name: "Low", min: 0, max: 1, def: 0.8, unit: "%", cc: 41, help: "The low-pass output" },
   { id: "band", name: "Band", min: 0, max: 1, def: 0, unit: "%", cc: 42, help: "The band-pass output" },
@@ -84,7 +84,7 @@ put("fineButton", Lab.fineButton(c.fine));
 put("ccs", Lab.ccSwitch());
 
 // Resonance goes up and down past where the singing starts, so the calls come and go.
-const SONG = { drive: 0, hz: 480, reso: 0.985, speed: 0.22, low: 0.5, band: 0, high: 0, notch: 0, drive_mod: 0, hz_mod: 0.2, reso_mod: -0.12, low_mod: 0, band_mod: 0, high_mod: 0, notch_mod: 0 };
+const SONG = { drive: 0, hz: 480, reso: 0.93, speed: 0.22, low: 0.5, band: 0, high: 0, notch: 0, drive_mod: 0, hz_mod: 0.2, reso_mod: -0.16, low_mod: 0, band_mod: 0, high_mod: 0, notch_mod: 0 };
 c.sing.valueChangedEvent.addListener(() => {
   if (!c.sing.getScaledValue()) return;
   c.wild.setScaledValue(0);
