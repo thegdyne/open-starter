@@ -1,0 +1,38 @@
+Randomness seeded to: 1431330086
+LOAD Heat, Tape            1.41% of a core
+LOAD Heat, Tube            2.22% of a core
+LOAD Heat, Crunch          1.06% of a core
+LOAD Heat, Fuzz            1.07% of a core
+LOAD Fold                  1.11% of a core
+LOAD Crush                 0.07% of a core
+LOAD Tape Echo             1.31% of a core
+LOAD Tape Echo, Spring     5.27% of a core
+LOAD Filter                1.86% of a core
+LOAD Dual Filter           4.88% of a core
+LOAD Isolator              0.12% of a core
+LOAD Compressor            0.10% of a core
+LOAD Limiter               0.10% of a core
+LOAD Chorus, 4 voices      0.89% of a core
+LOAD Flanger, Tape         0.48% of a core
+LOAD Flanger, Jet          0.68% of a core
+LOAD Matrix Mixer          0.09% of a core
+Hiss     0.10% of a core
+Velvet   0.07% of a core
+Crackle  0.08% of a core
+Hum      0.05% of a core
+Chip     0.09% of a core
+bars              1 0.5% of a core, 0.5% when it has died away
+bars              4 0.5% of a core, 0.5% when it has died away
+strings           1 0.5% of a core, 0.5% when it has died away
+strings           4 0.6% of a core, 0.6% when it has died away
+string            1 0.2% of a core, 0.2% when it has died away
+string            4 0.7% of a core, 0.7% when it has died away
+fm                1 0.1% of a core, 0.1% when it has died away
+fm                4 0.5% of a core, 0.4% when it has died away
+chords            1 0.5% of a core, 0.5% when it has died away
+chords            4 0.6% of a core, 0.6% when it has died away
+string in a room  1 0.3% of a core, 0.3% when it has died away
+string in a room  4 0.7% of a core, 0.7% when it has died away
+===============================================================================
+All tests passed (11636074 assertions in 321 test cases)
+
