@@ -75,6 +75,12 @@ Lab.sketch = (() => {
       // The playable reverb (Wash.h): size, dense, regen and speed 0-1, tone and index -1 to 1, mix, style 0 limit 1 distort 2 shimmer,
       // change (what the tail does when size or dense moves) 0 blend 1 glide 2 jump, hold.
       wash: () => new Block("wash", { size: 0.5, dense: 0, regen: 0.3, tone: 0, index: 0, speed: 0.5, mix: 0.5, style: 0, change: 1, hold: false }),
+      // The spring tank (SpringTank.h). kick(force) knocks it: 0 a fingertip, 0.5 a knuckle, 1 a good shake.
+      spring() {
+        const b = new Block("spring", { mix: 0.5, leak: 1, drive: 0, feedback: 0 });
+        b.kick = force => wasm.spring_kick(b.self, force);
+        return b;
+      },
       // The echoes keep time with bpm when every is into Lab.DIVISIONS; -1 is free, at seconds. seconds() is the time it is going
       // to, and playing() which length that is: one over 3 s is halved until it fits.
       echo() {
