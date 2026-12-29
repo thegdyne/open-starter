@@ -12,4 +12,13 @@ How the signal path works: [ARCHITECTURE.md](ARCHITECTURE.md). Default MIDI CCs:
 
 | Control | Id | Type | Range | Default |
 |---|---|---|---|---|
-| Output Gain | `output_gain` | Knob | -60 to 0 dB | 0 dB |
+| Blend | `blend` | Knob | 0 to 100 % | 50 % |
+| Regen | `regen` | Knob | 0 to 100 % | 30 % |
+| Tone | `tone` | Knob | -100 to 100 % | 0 % |
+| Speed | `speed` | Knob | 0 to 100 % | 25 % |
+| Size | `size` | Knob | 0 to 100 % | 55 % |
+| Index | `index` | Knob | -100 to 100 % | 0 % |
+| Dense | `dense` | Knob | 0 to 100 % | 0 % |
+| Style | `style` | Steps | Limit, Distort, Shimmer | Limit |
+| Change | `change` | Steps | Blend, Glide, Jump | Glide |
+| Hold | `hold` | Switch | Off, On | Off |

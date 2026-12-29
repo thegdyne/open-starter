@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Roostin' Vampires</title>
+<script type="module" src="./plugin/plugin.js"></script>
+<!-- Roostin' Vampires' panel, 600 x 960, drawn to fill the window. Every size on it is in --u, a 600th of the width. It came from
+     handoff/sketch.html, which has the sound in it. The figures it shows (ms, what is left after a trip) come from the plugin. -->
+<style>
+@font-face{font-family:Rocker;src:url(assets/new-rocker.woff2)}
+@font-face{font-family:Barlow;src:url(assets/BarlowSemiCondensed-Medium.ttf)}
+:root{color-scheme:dark;--red:#a51d1a;--bone:#f8ebcb;--soot:#0d0607;--u:calc(100vw/600)}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--red)}
+body{color:var(--bone);font:500 18px/1.35 Barlow,"Segoe UI",sans-serif;cursor:default}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:3px solid var(--bone);outline-offset:3px}
+.batplate{position:relative;width:100vw;height:160vw;overflow:hidden;user-select:none;-webkit-user-select:none}
+.batplate>svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.batplate h1{position:absolute;left:0;right:0;top:calc(20*var(--u));margin:0;text-align:center;font:400 calc(94*var(--u))/.82 Rocker,Georgia,serif;color:var(--bone)}
+.bolt{position:absolute;width:calc(30*var(--u));height:calc(30*var(--u));background:url(assets/screw.webp) 0 0/100% 400%}
+#desk{position:absolute;left:calc(12*var(--u));right:calc(12*var(--u));top:calc(352*var(--u));height:calc(594*var(--u));display:grid;grid-template:repeat(6,1fr)/repeat(3,1fr)}
+.turner{position:relative;text-align:center;touch-action:none;cursor:ns-resize;display:grid;justify-items:center;align-content:center;border-radius:12px}
+.turner b{margin-bottom:calc(5*var(--u));font-size:calc(29*var(--u));line-height:1;font-weight:600}
+.turner i{font-style:normal;font-size:calc(23*var(--u));line-height:1;white-space:nowrap}
+.dish{position:relative;width:calc(142*var(--u));height:calc(132*var(--u))}
+.dish svg{position:absolute;inset:0;width:100%;height:100%}
+.cap{position:absolute;left:50%;top:50%;width:calc(108*var(--u));height:calc(108*var(--u));transform:translate(-50%,-50%);background:url(assets/knob_pointer.webp) 0 0/100% 6400%}
+#switches{grid-area:5/1/7/2;display:grid;grid-template-columns:1fr 1fr;align-content:center;margin-top:calc(-26*var(--u))}
+.flip{position:relative;display:grid;grid-template-columns:calc(50*var(--u)) 1fr;grid-template-rows:repeat(3,calc(38*var(--u))) auto;align-items:center}
+.lever{grid-area:1/1/4/2;width:calc(76*var(--u));height:calc(76*var(--u));margin-left:calc(-13*var(--u));padding:0;border:0;border-radius:50%;background:url(assets/toggle.webp) 0 0/100% 300%}
+.flip .pick{padding:0;border:0;background:none;border-radius:calc(5*var(--u));font-size:calc(22*var(--u));font-weight:600;height:calc(34*var(--u));line-height:1}
+.pick[aria-pressed=true]{background:var(--soot)}
+.flip p{grid-column:1/3;margin:calc(8*var(--u)) 0 0;text-align:center;font-size:calc(23*var(--u));line-height:1}
+#hold{position:relative;grid-area:6/2/7/3;place-self:center;width:calc(96*var(--u));height:calc(96*var(--u));border-radius:50%;border:calc(6*var(--u)) solid var(--soot);background:var(--bone);color:var(--soot);font-size:calc(27*var(--u));font-weight:700;line-height:1;padding:0;touch-action:none;-webkit-touch-callout:none;box-shadow:0 calc(5*var(--u)) 0 #5d0d0c}
+#hold[aria-pressed=true]{background:#ffc531;box-shadow:none;transform:translateY(calc(4*var(--u)))}
+.lid{position:absolute;opacity:0}
+.lid svg{display:block;width:100%;height:100%}
+</style></head><body>
+<div class="batplate">
+<svg viewBox="0 0 600 960" aria-hidden="true">
+<path fill="#0d0607" d="M0 0H600V176Q584 204 566 186 548 172 532 190 520 214 505 192 486 178 468 187 450 200 436 186 420 178 404 190 392 206 378 190 360 180 342 187 326 196 316 210 306 226 294 206 284 190 262 187 242 184 228 192 212 208 200 190 184 178 164 188 146 200 132 187 118 180 102 189 86 212 72 190 54 178 36 188 18 204 0 180Z"/>
+<g id="colony"></g>
+</svg>
+<h1 id="product">Roostin&rsquo;<br>Vampires</h1>
+<div id="desk">
+<div id="switches">
+<div class="flip" role="group" aria-label="What the tail does"><button class="lever" id="leverTail" aria-label="Next style"></button><button class="pick" data-tail="0" aria-label="LIM, limit">LIM</button><button class="pick" data-tail="1" aria-label="DST, distort">DST</button><button class="pick" data-tail="2" aria-label="SHM, shimmer">SHM</button><p id="wordTail"></p></div>
+<div class="flip" role="group" aria-label="What happens when Size or Dense moves"><button class="lever" id="leverMove" aria-label="Next way to move"></button><button class="pick" data-move="0" aria-label="BND, blend">BND</button><button class="pick" data-move="1" aria-label="LRP, glide">LRP</button><button class="pick" data-move="2" aria-label="JMP, jump">JMP</button><p id="wordMove"></p></div>
+</div>
+<button id="hold" aria-pressed="false">HOLD</button>
+</div></div>
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+const plugin = window.plugin;   // undefined in a browser: the panel works, with no sound
+const $ = id => document.getElementById(id), all = s => document.querySelectorAll(s), percent = x => Math.round(x * 100) + "%";
+
+// The bats: where each hangs, how far down, how big. They wake from the left.
+const bats = [[74,196,.86],[182,196,.94],[300,214,1.08],[418,196,.94],[526,196,.86]];
+$("colony").innerHTML = bats.map(([x, y, s]) => `<g transform="translate(${x} ${y}) scale(${s})">
+<path d="M-9 -8V16M9 -8V16" stroke="#0d0607" stroke-width="6" stroke-linecap="round"/>
+<path d="M-7 90L-20 126Q-22 134 -14 128L-3 114H3L14 128Q22 134 20 126L7 90Z" fill="#0d0607"/>
+<path d="M-15 104Q-18 116 -17 122L-9 113ZM15 104Q18 116 17 122L9 113Z" fill="#6d1414"/>
+<path d="M0 8C-10 2 -22 6 -26 20C-40 40 -42 66 -30 88C-22 84 -14 90 -8 82L0 92L8 82C14 90 22 84 30 88C42 66 40 40 26 20C22 6 10 2 0 8Z" fill="#0d0607"/>
+<path d="M0 12V84M-22 26Q-30 50 -26 78M22 26Q30 50 26 78M-12 18Q-16 50 -13 80M12 18Q16 50 13 80" fill="none" stroke="#6d1414" stroke-width="2.4" stroke-linecap="round"/>
+<ellipse cx="0" cy="98" rx="21" ry="17" fill="#0d0607"/>
+<path d="M-15 102Q-9 106 -4 101M15 102Q9 106 4 101" fill="none" stroke="#c4534a" stroke-width="2.6" stroke-linecap="round"/>
+<path d="M-7 90L-4.500 81L-2 90ZM7 90L4.500 81L2 90Z" fill="#f8ebcb"/></g>`).join("");
+const plate = document.querySelector(".batplate");
+// Each pair of eyes is a small piece of its own, so waking one redraws only it (light panels, on Linux).
+plate.insertAdjacentHTML("beforeend", bats.map(([x, y, s]) => {
+  const box = [x - 18 * s, y + 93 * s, 36 * s, 16 * s].map(n => `calc(${n.toFixed(2)}*var(--u))`);
+  return `<div class="lid" style="left:${box[0]};top:${box[1]};width:${box[2]};height:${box[3]}"><svg viewBox="-18 93 36 16" aria-hidden="true"><ellipse cx="-9.5" cy="101" rx="7.5" ry="7.5" fill="#ffc531"/><ellipse cx="9.5" cy="101" rx="7.5" ry="7.5" fill="#ffc531"/><ellipse cx="-8" cy="101" rx="2" ry="5" fill="#0d0607"/><ellipse cx="8" cy="101" rx="2" ry="5" fill="#0d0607"/></svg></div>`;
+}).join("") + [[10, 10], [560, 10], [10, 920], [560, 920]].map(([x, y], i) =>
+  `<div class="bolt" style="left:${x / 6}%;top:${y / 9.6}%;background-position:0 ${i * 100 / 3}%"></div>`).join(""));
+const lids = [...all(".lid")];
+// How loud the tail is (dB) as each starts to open its eyes, and when they are wide.
+const wakes = [[-44, -30], [-28, -18], [-16, -9], [-8, -3], [-2.5, -0.6]], open = wakes.map(() => 0);
+let ear = -90, tail = 0, next = 0;
+// Eyes fall slowly. One bat a turn, so two are never drawn at once.
+function look() {
+  const now = 20 * Math.log10(tail + 1e-9);
+  ear = Math.max(now, ear - 0.9, -90);
+  for (let k = 0; k < wakes.length; ++k) {
+    const i = (next + k) % wakes.length, [from, to] = wakes[i];
+    const o = Math.round(8 * Math.min(1, Math.max(0, (ear - from) / (to - from)))) / 8;
+    if (o === open[i]) continue;
+    open[i] = o;
+    next = i + 1;
+    lids[i].style.opacity = o ? 1 : 0;
+    lids[i].style.transform = `scaleY(${o || 0.01})`;
+    return;
+  }
+}
+
+// What the knobs say. The plugin's own curves, 81 places across the knob; in a browser there are none, so a percentage.
+const curves = {};
+const curve = (name, v) => { const c = curves[name], at = v * 80, i = Math.min(79, Math.floor(at)); return c[i] + (c[i + 1] - c[i]) * (at - i); };
+const both = (left, right) => v => Math.abs(v) < 0.02 ? "Off" : (v < 0 ? left : right) + " " + percent(Math.abs(v));
+const trip = v => { const f = curve("trips", v); return f >= 0.9999 && f <= 1.0001 ? "Never fades" : f > 1 ? "Builds" : Math.min(99, Math.round(f * 100)) + "% a trip"; };
+const knobs = [
+  { id: "blend", name: "Blend", from: 0, to: 1, def: 0.5, row: 1, column: 1, says: v => v < 0.01 ? "Dry" : v > 0.99 ? "Wet" : percent(v) + " wet" },
+  { id: "tone", name: "Tone", from: -1, to: 1, def: 0, row: 2, column: 2, says: both("Less high", "Less low") },
+  { id: "regen", name: "Regen", from: 0, to: 1, def: 0.3, row: 1, column: 3, says: v => curves.trips ? trip(v) : percent(v) },
+  { id: "speed", name: "Speed", from: 0, to: 1, def: 0.25, row: 3, column: 1,
+     says: v => { const index = at("index"); return Math.abs(index) < 0.02 ? "Index is off" : index < 0 || !curves.wobbles ? percent(v) : curve("wobbles", v).toFixed(1) + " a second"; } },
+  { id: "index", name: "Index", from: -1, to: 1, def: 0, row: 4, column: 2, says: v => Math.abs(v) < 0.02 ? "Still" : (v < 0 ? "Wander " : "Wobble ") + percent(Math.abs(v)) },
+  { id: "size", name: "Size", from: 0, to: 1, def: 0.55, row: 3, column: 3, says: v => curves.sizes ? Math.round(curve("sizes", v)) + " ms" : percent(v) },
+  { id: "dense", name: "Dense", from: 0, to: 1, def: 0, row: 5, column: 3, says: v => v < 0.01 ? "Echoes" : percent(v) }];
+const at = id => { const k = knobs.find(k => k.id === id); return k.from + k.place * (k.to - k.from); };
+const spot = (t, r) => { const a = (t * 270 - 135) * Math.PI / 180; return [71 + r * Math.sin(a), 66 - r * Math.cos(a)].map(n => n.toFixed(1)).join(" "); };
+
+$("desk").insertAdjacentHTML("afterbegin", knobs.map(k => `<div class="turner" id="${k.id}" style="grid-area:${k.row}/${k.column}/${k.row + 2}/${k.column + 1}" role="slider" tabindex="0" aria-label="${k.name}" aria-valuemin="${k.from}" aria-valuemax="${k.to}"><b>${k.name}</b><div class="dish"><svg viewBox="0 0 142 132" aria-hidden="true"><ellipse cx="74" cy="73" rx="52" ry="52" fill="#5d0d0c"/>${Array.from({ length: 11 }, (_, t) => `<path d="M${spot(t / 10, 57)}L${spot(t / 10, t % 5 ? 61 : t === 5 ? 62 : 66)}" stroke="#f8ebcb" stroke-width="${t % 5 ? 2.5 : 4.5}" stroke-linecap="round"/>`).join("")}</svg><div class="cap"></div></div><i></i></div>`).join(""));
+
+// A control that plugin.link can keep level with its parameter: a place from 0 to 1, and who to tell.
+function control(object, draw) {
+  const listeners = [];
+  return Object.assign(object, {
+    getNormalisedValue: () => object.place,
+    setNormalisedValue(place) { if (place === object.place) return; object.place = place; draw(object); listeners.forEach(fn => fn()); },
+    valueChangedEvent: { addListener: fn => listeners.push(fn) },
+  });
+}
+// Only what has changed is written, so nothing is drawn again for no reason.
+function draw(k) {
+  const v = at(k.id), frame = Math.round(k.place * 63), says = k.says(v);
+  if (k.frame !== frame) { k.frame = frame; k.cap.style.backgroundPosition = `0 ${frame / 63 * 100}%`; }
+  if (k.said !== says) { k.said = says; k.words.textContent = says; k.el.setAttribute("aria-valuetext", says); }
+  k.el.setAttribute("aria-valuenow", v.toFixed(2));
+  if (k.id === "index") draw(knobs.find(k => k.id === "speed"));
+}
+for (const k of knobs) {
+  k.place = (k.def - k.from) / (k.to - k.from);
+  k.el = $(k.id); k.cap = k.el.querySelector(".cap"); k.words = k.el.querySelector("i");
+  control(k, draw);
+}
+for (const k of knobs) {
+  const el = k.el, home = k.place, clamp = p => Math.min(1, Math.max(0, p));
+  // The middle has a little catch where it means something.
+  const turn = p => k.setNormalisedValue(k.from < 0 && Math.abs(p - 0.5) < 0.015 ? 0.5 : clamp(p));
+  let x = 0, y = 0, free = 0, held = false;
+  el.addEventListener("pointerdown", e => { if (e.button !== 0 || e.ctrlKey) return; el.setPointerCapture(e.pointerId); held = true; x = e.clientX; y = e.clientY; free = k.place; e.preventDefault(); });
+  el.addEventListener("pointermove", e => { if (!held) return; const far = (y - e.clientY + e.clientX - x) / (e.shiftKey ? 2700 : 220); x = e.clientX; y = e.clientY; if (far) turn(free = clamp(free + far)); });
+  for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) el.addEventListener(type, () => { held = false; });
+  el.addEventListener("dblclick", () => turn(home));
+  el.addEventListener("wheel", e => { e.preventDefault(); if (e.deltaY) turn(k.place - Math.sign(e.deltaY) * (e.shiftKey ? 0.002 : 0.02)); }, { passive: false });
+  el.addEventListener("keydown", e => { const by = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1, PageUp: 5, PageDown: -5 }[e.key]; if (by) { e.preventDefault(); turn(k.place + by * 0.02); } });
+  draw(k);
+}
+
+const flips = {
+  style: { group: "tail", lever: "leverTail", word: "wordTail", words: ["Limit", "Distort", "Shimmer"], place: 0 },
+  change: { group: "move", lever: "leverMove", word: "wordMove", words: ["Blend", "Glide", "Jump"], place: 0.5 } };
+for (const id in flips) {
+  const f = flips[id], buttons = all(`[data-${f.group}]`), now = () => Math.round(f.place * 2);
+  const show = () => { $(f.lever).style.backgroundPosition = `0 ${now() * 50}%`; $(f.word).textContent = f.words[now()]; buttons.forEach(b => b.setAttribute("aria-pressed", +b.dataset[f.group] === now())); };
+  control(f, show);
+  buttons.forEach(b => { b.onclick = () => f.setNormalisedValue(+b.dataset[f.group] / 2); });
+  $(f.lever).onclick = () => f.setNormalisedValue((now() + 1) % 3 / 2);
+  show();
+}
+
+// Down only while it is pressed. The space bar is the host's here (it starts and stops the song), so it isn't HOLD.
+const button = $("hold"), hold = control({ place: 0 }, h => button.setAttribute("aria-pressed", h.place >= 0.5));
+let pressed = false;
+const let_go = () => { if (pressed) { pressed = false; hold.setNormalisedValue(0); } };
+button.addEventListener("pointerdown", e => { if (e.button !== 0 || e.ctrlKey) return; button.setPointerCapture(e.pointerId); pressed = true; hold.setNormalisedValue(1); });
+for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) button.addEventListener(type, let_go);
+addEventListener("blur", let_go);
+
+if (plugin) {
+  for (const k of knobs) plugin.link(k.id, k, k.el);
+  for (const id in flips) plugin.link(id, flips[id], $(flips[id].lever).parentElement);
+  plugin.link("hold", hold, button);
+  plugin.onLive((values, changed) => {
+    for (const name of ["sizes", "trips", "wobbles"]) if (changed.includes(name)) { curves[name] = values[name]; knobs.forEach(draw); }
+    tail = values.tail[0];
+  });
+  setInterval(look, 33);
+}
+});
+</script></body></html>

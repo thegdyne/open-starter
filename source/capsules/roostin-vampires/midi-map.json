@@ -1,0 +1,18 @@
+{
+  "plugin": "Roostin Vampires",
+  "version": 1,
+  "channel": "all",
+  "message": "cc",
+  "parameters": [
+    { "id": "blend", "name": "Blend", "kind": "continuous", "cc": 59 },
+    { "id": "regen", "name": "Regen", "kind": "continuous", "cc": 21 },
+    { "id": "tone", "name": "Tone", "kind": "continuous", "cc": 22 },
+    { "id": "speed", "name": "Speed", "kind": "continuous", "cc": 23 },
+    { "id": "size", "name": "Size", "kind": "continuous", "cc": 24 },
+    { "id": "index", "name": "Index", "kind": "continuous", "cc": 25 },
+    { "id": "dense", "name": "Dense", "kind": "continuous", "cc": 26 },
+    { "id": "style", "name": "Style", "kind": "choice", "cc": 81, "options": ["Limit", "Distort", "Shimmer"], "values": "pedal" },
+    { "id": "change", "name": "Change", "kind": "choice", "cc": 82, "options": ["Blend", "Glide", "Jump"], "values": "pedal" },
+    { "id": "hold", "name": "Hold", "kind": "toggle", "cc": 83, "reaction": "momentary" }
+  ]
+}

@@ -22,20 +22,20 @@ include(JUCEDefaults)
 # PROJECT_NAME is the internal CMake target name (no spaces). It appears only in build
 # output (Pamplejuce_artefacts, Pamplejuce_VST3), never in a host, so it stays.
 set(PROJECT_NAME "Pamplejuce")
-# What DAWs display, and the bundle file names (Plugin Starter.vst3).
-set(PRODUCT_NAME "Plugin Starter")
+# What DAWs display, and the bundle file names (Roostin Vampires.vst3).
+set(PRODUCT_NAME "Roostin Vampires")
 set(COMPANY_NAME "Rumination Lab")
 # Also the CLAP id.
-set(BUNDLE_ID "com.ruminationlab.pluginstarter")
+set(BUNDLE_ID "com.ruminationlab.roostinvampires")
 # Four characters each. The manufacturer code is the company's, the same for every plugin.
 # The plugin code must differ from every other plugin of the company's (Time Looper is TmLp).
 set(PLUGIN_MANUFACTURER_CODE "Rmlb")
-set(PLUGIN_CODE "Pstr")
+set(PLUGIN_CODE "RsVp")
 
 # The capsule this plugin builds: its folder, with the fixed file names Parameters.h, Capsule.h,
 # midi-map.json, ui/ and tests/ (source/capsules/example/Capsule.h). The only line to
 # change for another capsule.
-set(CAPSULE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/source/capsules/example")
+set(CAPSULE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/source/capsules/roostin-vampires")
 
 # Change me! Set the plugin formats you want built
 # Valid choices: AAX Unity VST VST3 AU AUv3 Standalone

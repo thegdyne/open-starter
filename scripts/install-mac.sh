@@ -13,10 +13,10 @@ set -euo pipefail
 
 # The GitHub repo that publishes this plugin's releases, as owner/name, and what CMakeLists.txt and
 # VERSION say, written out because the script runs on its own. Set VERSION for each release.
-REPO="OWNER/REPO"
-PRODUCT_NAME="Plugin Starter"
-VERSION="0.2.0"
-AU_CODES="aumf Pstr Rmlb"   # type, plugin, manufacturer
+REPO="thegdyne/roostin-vampires"
+PRODUCT_NAME="Roostin Vampires"
+VERSION="0.1.0"
+AU_CODES="aumf RsVp Rmlb"   # type, plugin, manufacturer
 
 main() {
     local name="$PRODUCT_NAME" version="${1:-$VERSION}" dest="$HOME/Library/Audio/Plug-Ins" au vst3

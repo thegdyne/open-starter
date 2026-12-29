@@ -1,0 +1,51 @@
+# Roostin' Vampires' own play tests (docs/PLAYTESTS.md).
+not saved Hold
+
+test Blend at the bottom leaves the sound alone
+input tone
+set Blend 0
+run 0.5 seconds
+listen 0.5 seconds
+expect peak over -12.5 dB
+expect peak under -11.5 dB
+
+test a short tail fades away
+input drums
+set Blend 100
+set Regen 0
+set Size 25
+play
+run 2 bars
+input off
+run 6 seconds
+listen 1 seconds
+expect silence
+
+test Regen past the middle never fades
+input drums
+set Blend 100
+set Regen 80
+play
+run 2 bars
+input off
+run 10 seconds
+listen 2 seconds
+expect peak over -30 dB
+expect peak under 0 dB
+
+test Regen at the top is held by the ceiling
+input drums
+set Blend 100
+set Regen 100
+play
+run 4 bars
+listen 20 seconds
+expect sound
+expect peak under 0 dB
+
+test Hold sounds by itself
+set Blend 100
+set Hold On
+run 1 seconds
+listen 3 seconds
+expect sound
