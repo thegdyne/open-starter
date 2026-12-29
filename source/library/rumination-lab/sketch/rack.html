@@ -74,8 +74,9 @@
   .rk-rack b { line-height: 28px; }
   .rk-rack { position: relative; overflow: hidden; height: 56px; text-align: left; line-height: 21px; font-size: 19px; display: flex; align-items: center; gap: 10px; }
   .rk-rack b { font-size: 24px; } .rk-rack span { white-space: normal; font-weight: 500; }
-  .rk-rack::after { content: ""; position: absolute; inset: 0; background: rgba(255,181,58,0.6); transform: scaleX(0); transform-origin: left; }
-  .rk-rack.rk-saving::after { transform: scaleX(1); transition: transform 0.8s linear; }
+  .rk-init { position: relative; overflow: hidden; }
+  .rk-rack::after, .rk-init::after { content: ""; position: absolute; inset: 0; background: rgba(255,181,58,0.6); transform: scaleX(0); transform-origin: left; }
+  .rk-rack.rk-saving::after, .rk-init.rk-saving::after { transform: scaleX(1); transition: transform 0.8s linear; }
   .pane.cream { background-position: 35% 20%; }
   .rk-out .rk-jack i { width: 22px; height: 22px; margin: 0; box-shadow: 0 0 0 2px #17140f; border-radius: 50%; }
   .rk-out { align-items: center; justify-content: space-between; }
@@ -85,7 +86,7 @@
   .panel-header .pill-btn { font-size: 20px !important; height: 36px !important; }
   .v-patching .rk-face .v-face:not(.small-knob), .v-patching .rk-jack[data-target] { border-radius: 50%; box-shadow: 0 0 0 4px #ffb53a, 0 0 18px 8px rgba(255,150,40,0.85); }
   .v-patching .rk-jack[data-target] { border-radius: 6px; }
-  @media (prefers-reduced-motion: reduce) { .rk-rack.rk-saving::after { transition: none; } }
+  @media (prefers-reduced-motion: reduce) { .rk-rack.rk-saving::after, .rk-init.rk-saving::after { transition: none; } }
 </style>
 </head>
 <body>
@@ -546,16 +547,21 @@ function load(kept) {
 }
 const fresh = { v: 5, parts: start, set: first };
 const titleOf = rack => rack.parts.slice(0, 4).filter(p => p !== "empty").map(p => [...PARTS.source, ...PARTS.effect].find(q => q.id === p)?.name ?? p).join(" + ");
+// A button that does one thing when clicked and another when held.
+function holds(el, click, hold) {
+  let timer = 0, held = false;
+  const letGo = () => { clearTimeout(timer); el.classList.remove("rk-saving"); };
+  el.addEventListener("pointerdown", e => { if (e.button) return; held = false; el.classList.add("rk-saving"); timer = setTimeout(() => { held = true; letGo(); hold(); }, 800); });
+  for (const what of ["pointerup", "pointerleave", "pointercancel"]) el.addEventListener(what, letGo);
+  el.addEventListener("click", e => { if (held) { held = false; return; } click(e); });
+}
+const NOT_KEPT = "This browser won't keep it after the page is closed";
 const rackKeys = FOUR.map(n => {
   const el = make("button", "rk-key rk-rack"), name = make("span"); el.type = "button"; el.title = "Click to load this rack. Hold to save the one on the panel here"; el.append(make("b", "", n + 1), name); at("racks").append(el);
   const show = () => { name.textContent = racks.slots[n] ? titleOf(racks.slots[n]) : "Empty"; };
-  let timer = 0, saved = false;
-  const letGo = () => { clearTimeout(timer); el.classList.remove("rk-saving"); };
-  const save = () => { racks.slots[n] = wrap(); show(); say(store.set(racks) ? `Saved in ${n + 1}` : "This browser won't keep it after the page is closed"); };
+  const save = () => { racks.slots[n] = wrap(); show(); say(store.set(racks) ? `Saved in ${n + 1}` : NOT_KEPT); };
   const pick = () => { if (!racks.slots[n]) return say(`${n + 1} is empty. Hold it to save this rack there`); load(racks.slots[n]); say(`${n + 1}: ${titleOf(racks.slots[n])}`); };
-  el.addEventListener("pointerdown", e => { if (e.button) return; saved = false; el.classList.add("rk-saving"); timer = setTimeout(() => { saved = true; letGo(); save(); }, 800); });
-  for (const what of ["pointerup", "pointerleave", "pointercancel"]) el.addEventListener(what, letGo);
-  el.addEventListener("click", () => { if (saved) { saved = false; return; } pick(); });
+  holds(el, pick, save);
   show();
   return { el, save, pick };
 });
@@ -564,11 +570,16 @@ const rackKeys = FOUR.map(n => {
 let sketchSound = null;
 const soundKey = key("Sound off", async () => { const on = !c.power.isOn(); if (on) await sketchSound.start(); c.power.setNormalisedValue(on ? 1 : 0); }, "Switches the rack on and off");
 c.power.valueChangedEvent.addListener(() => { soundKey.textContent = c.power.isOn() ? "Sound on" : "Sound off"; soundKey.classList.toggle("rk-on", c.power.isOn()); draw(); });
-const startAgain = () => { load(fresh); say("A new rack: only the source is heard"); };
+// A new rack is his own init when one is saved, and the built-in one otherwise.
+const startBuiltIn = () => { load(fresh); say("The built-in start: only the source is heard"); };
+const startAgain = () => { if (!racks.init) return startBuiltIn(); load(racks.init); say("A new rack, from your init"); };
+const saveInit = () => { racks.init = wrap(); say(store.set(racks) ? "Saved as your init: New rack starts here" : NOT_KEPT); };
+const newKey = key("New rack", () => {}, "Click to start again from your init. Hold to save what is on the panel as your init. Shift and click for the built-in start");
+newKey.classList.add("rk-init"); holds(newKey, e => e.shiftKey ? startBuiltIn() : startAgain(), saveInit);
 const modeKeys = [["Build", 0], ["Play", 1]].map(([word, v]) => key(word, () => c.playing.setNormalisedValue(v), v ? "Locks the parts in their slots" : "Choose what goes in each slot"));
 const mode = () => { modeKeys.forEach((b, v) => b.classList.toggle("rk-on", c.playing.isOn() === !!v)); document.body.classList.toggle("rk-playing", c.playing.isOn()); };
 c.playing.valueChangedEvent.addListener(mode); mode();
-at("topLeft").append(soundKey, ...modeKeys, key("New rack", () => startAgain(), "Back to the start: Complex into the output, everything else turned down"));
+at("topLeft").append(soundKey, ...modeKeys, newKey);
 const tempo = pot("tempo", false), volume = pot("volume", false), outJack = make("div", "rk-jack"); outJack.append(make("i"), make("span", "", "In"));
 { const head = make("div", "rk-under"); head.style.alignSelf = "stretch"; head.append(make("span", "", "Output"), outJack); const two = make("div", "rk-two"); two.append(tempo.el, volume.el); at("out").append(head, two); }
 grid.target("out_in", outJack, () => {});
