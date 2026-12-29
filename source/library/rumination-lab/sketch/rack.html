@@ -69,6 +69,7 @@
   .rk-under .resets .pill-btn { font-size: 20px !important; height: 34px !important; padding: 0 14px; }
   .rk-row { display: grid; grid-template-columns: 1fr 176px; gap: 14px; flex: 1; }
   .rk-racks { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .rk-rack b { line-height: 28px; }
   .rk-rack { position: relative; overflow: hidden; height: 56px; text-align: left; line-height: 21px; font-size: 19px; display: flex; align-items: center; gap: 10px; }
   .rk-rack b { font-size: 24px; } .rk-rack span { white-space: normal; font-weight: 500; }
   .rk-rack::after { content: ""; position: absolute; inset: 0; background: rgba(255,181,58,0.6); transform: scaleX(0); transform-origin: left; }
@@ -78,6 +79,7 @@
   .rk-out { align-items: center; justify-content: space-between; }
   .rk-top { display: flex; align-items: center; gap: 12px; } .rk-top .rk-key { height: 44px; padding: 0 20px; font-size: 22px; }
   .panel-header .nameplate { font-size: 30px; }
+  .panel .cc-badge { font-size: 19px !important; }
   .panel-header .pill-btn { font-size: 20px !important; height: 36px !important; }
   .v-patching .rk-face .v-face:not(.small-knob), .v-patching .rk-jack[data-target] { border-radius: 50%; box-shadow: 0 0 0 4px #ffb53a, 0 0 18px 8px rgba(255,150,40,0.85); }
   .v-patching .rk-jack[data-target] { border-radius: 6px; }
@@ -394,7 +396,7 @@ function load(rack) {
 const fresh = { parts: start, set: first };
 const titleOf = rack => rack.parts.slice(0, 4).filter(p => p !== "empty").map(p => [...PARTS.source, ...PARTS.effect].find(q => q.id === p)?.name ?? p).join(" + ");
 const rackKeys = FOUR.map(n => {
-  const el = make("button", "rk-key rk-rack"), name = make("span"); el.type = "button"; el.append(make("b", "", n + 1), name); at("racks").append(el);
+  const el = make("button", "rk-key rk-rack"), name = make("span"); el.type = "button"; el.title = "Click to load this rack. Hold to save the one on the panel here"; el.append(make("b", "", n + 1), name); at("racks").append(el);
   const show = () => { name.textContent = racks.slots[n] ? titleOf(racks.slots[n]) : "Empty"; };
   let timer = 0, saved = false;
   const letGo = () => { clearTimeout(timer); el.classList.remove("rk-saving"); };
