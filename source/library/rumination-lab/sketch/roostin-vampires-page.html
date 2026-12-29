@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Roostin' Vampires</title>
+<meta name="claude:search" content="Roostin' Vampires, a playable panel sketch for a reverb plugin. A tall blood-red faceplate like a synth module, with seven black knobs, two toggle switches and a Hold button. Five bats hang under the name and open their eyes as the reverb tail gets louder. Play a voice, drone or riff through it.">
+<style>
+/*FONTS*/
+:root{color-scheme:dark;--night:#1a090b;--red:#a51d1a;--bone:#f8ebcb;--soot:#0d0607;--u:calc(100cqw/600)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--night);color:var(--bone);font:500 18px/1.35 Barlow,"Avenir Next Condensed","Segoe UI",sans-serif;overflow-x:clip}
+main{display:grid;grid-template-columns:auto minmax(180px,270px);justify-content:center;gap:28px;padding:14px;min-height:100vh;align-items:center}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:3px solid var(--bone);outline-offset:3px}
+</style></head><body><main>
+<style>
+.holder{width:max(380px,min(590px,calc((100vh - 28px)*.625)));container-type:inline-size}
+.batplate{position:relative;aspect-ratio:600/960;background:var(--red);border-radius:calc(5*var(--u));overflow:hidden;user-select:none;-webkit-user-select:none;box-shadow:inset 0 2px 0 #d8544a,inset 0 -3px 0 #5d0d0c,0 14px 0 #0b0304}
+.batplate>svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.batplate h1{position:absolute;left:0;right:0;top:calc(20*var(--u));margin:0;text-align:center;font:400 calc(94*var(--u))/.82 Rocker,Georgia,serif;color:var(--bone)}
+.bolt{position:absolute;width:calc(30*var(--u));height:calc(30*var(--u));background:url(/*SCREW*/) 0 0/100% 400%}
+.lid{opacity:0}
+#desk{position:absolute;left:calc(12*var(--u));right:calc(12*var(--u));top:calc(352*var(--u));height:calc(594*var(--u));display:grid;grid-template:repeat(6,1fr)/repeat(3,1fr)}
+.turner{text-align:center;touch-action:none;cursor:ns-resize;display:grid;justify-items:center;align-content:center;border-radius:12px}
+.turner b{margin-bottom:calc(5*var(--u));font-size:calc(29*var(--u));line-height:1;font-weight:600}
+.turner i{font-style:normal;font-size:calc(23*var(--u));line-height:1;white-space:nowrap}
+.dish{position:relative;width:calc(142*var(--u));height:calc(132*var(--u))}
+.dish svg{position:absolute;inset:0;width:100%;height:100%}
+.cap{position:absolute;left:50%;top:50%;width:calc(108*var(--u));height:calc(108*var(--u));transform:translate(-50%,-50%);background:url(/*KNOB*/) 0 0/100% 6400%}
+#switches{grid-area:5/1/7/2;display:grid;grid-template-columns:1fr 1fr;align-content:center;margin-top:calc(-26*var(--u))}
+.flip{display:grid;grid-template-columns:calc(50*var(--u)) 1fr;grid-template-rows:repeat(3,calc(38*var(--u))) auto;align-items:center}
+.lever{grid-area:1/1/4/2;width:calc(76*var(--u));height:calc(76*var(--u));margin-left:calc(-13*var(--u));padding:0;border:0;border-radius:50%;background:url(/*TOGGLE*/) 0 0/100% 300%}
+.flip .pick{padding:0;border:0;background:none;border-radius:calc(5*var(--u));font-size:calc(22*var(--u));font-weight:600;height:calc(34*var(--u));line-height:1}
+.pick[aria-pressed=true]{background:var(--soot)}
+.flip p{grid-column:1/3;margin:calc(8*var(--u)) 0 0;text-align:center;font-size:calc(23*var(--u));line-height:1}
+#hold{grid-area:6/2/7/3;place-self:center;width:calc(96*var(--u));height:calc(96*var(--u));border-radius:50%;border:calc(6*var(--u)) solid var(--soot);background:var(--bone);color:var(--soot);font-size:calc(27*var(--u));font-weight:700;line-height:1;padding:0;touch-action:none;-webkit-touch-callout:none;box-shadow:0 calc(5*var(--u)) 0 #5d0d0c}
+#hold[aria-pressed=true]{background:#ffc531;box-shadow:none;transform:translateY(calc(4*var(--u)))}
+</style>
+<div class="holder"><div class="batplate">
+<svg viewBox="0 0 600 960" aria-hidden="true">
+<path fill="#0d0607" d="M0 0H600V176Q584 204 566 186 548 172 532 190 520 214 505 192 486 178 468 187 450 200 436 186 420 178 404 190 392 206 378 190 360 180 342 187 326 196 316 210 306 226 294 206 284 190 262 187 242 184 228 192 212 208 200 190 184 178 164 188 146 200 132 187 118 180 102 189 86 212 72 190 54 178 36 188 18 204 0 180Z"/>
+<g id="colony"></g>
+</svg>
+<h1>Roostin&rsquo;<br>Vampires</h1>
+<div id="desk">
+<div id="switches">
+<div class="flip" role="group" aria-label="What the tail does"><button class="lever" id="leverTail" aria-label="Next style"></button><button class="pick" data-tail="0" aria-label="LIM, limit">LIM</button><button class="pick" data-tail="1" aria-label="DST, distort">DST</button><button class="pick" data-tail="2" aria-label="SHM, shimmer">SHM</button><p id="wordTail"></p></div>
+<div class="flip" role="group" aria-label="What happens when Size or Dense moves"><button class="lever" id="leverMove" aria-label="Next way to move"></button><button class="pick" data-move="0" aria-label="BND, blend">BND</button><button class="pick" data-move="1" aria-label="LRP, glide">LRP</button><button class="pick" data-move="2" aria-label="JMP, jump">JMP</button><p id="wordMove"></p></div>
+</div>
+<button id="hold" aria-pressed="false">HOLD</button>
+</div></div></div>
+<style>
+aside{display:grid;gap:12px;align-content:center}aside h2{font-size:24px;line-height:1.1;margin:0}aside p{margin:0}
+.feed{min-height:52px;border:2px solid var(--bone);border-radius:8px;background:none;font-size:21px;font-weight:600}
+.feed[aria-pressed=true]{background:var(--bone);color:var(--soot)}
+#empty{margin-top:10px;border-color:#a88}
+label{font-size:20px;font-weight:600}input{display:block;width:100%;height:44px;margin:0;accent-color:var(--bone)}
+#bad{color:#ffc531}#bad:empty{display:none}
+@media(max-width:660px){main{grid-template-columns:minmax(0,1fr);justify-items:center;padding:8px;gap:16px}.holder{width:min(100%,590px)}aside{width:100%;order:-1;grid-template-columns:repeat(3,1fr)}aside h2,aside p,aside label{grid-column:1/-1}aside h2{display:none}#empty{margin:0;grid-column:1/-1}#how{order:9}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+<aside><h2>Play something through it</h2>
+<button class="feed" data-feed="0" aria-pressed="false">Voice</button><button class="feed" data-feed="1" aria-pressed="false">Drone</button><button class="feed" data-feed="2" aria-pressed="false">Riff</button>
+<label for="volume">Volume<input id="volume" type="range" min="0" max="1" step="0.01" value="0.8"></label>
+<button class="feed" id="empty">Clear the tail</button>
+<p id="bad" role="status"></p>
+<p id="how">Drag a knob up or down. Double-click puts it back. The space bar is HOLD.</p></aside>
+</main>
+<script>/*SOUND*/</script>
+<script>
+{
+const $=i=>document.getElementById(i),all=s=>document.querySelectorAll(s),pc=x=>Math.round(x*100)+'%';
+let lib=null,audio=null,gain=null,feeding=-1,holding=false;
+
+// The bats: where each hangs, how far down, how big. They wake from the left.
+const bats=[[74,196,.86],[182,196,.94],[300,214,1.08],[418,196,.94],[526,196,.86]];
+$('colony').innerHTML=bats.map(([x,y,s],i)=>`<g transform="translate(${x} ${y}) scale(${s})">
+<path d="M-9 -8V16M9 -8V16" stroke="#0d0607" stroke-width="6" stroke-linecap="round"/>
+<path d="M-7 90L-20 126Q-22 134 -14 128L-3 114H3L14 128Q22 134 20 126L7 90Z" fill="#0d0607"/>
+<path d="M-15 104Q-18 116 -17 122L-9 113ZM15 104Q18 116 17 122L9 113Z" fill="#6d1414"/>
+<path d="M0 8C-10 2 -22 6 -26 20C-40 40 -42 66 -30 88C-22 84 -14 90 -8 82L0 92L8 82C14 90 22 84 30 88C42 66 40 40 26 20C22 6 10 2 0 8Z" fill="#0d0607"/>
+<path d="M0 12V84M-22 26Q-30 50 -26 78M22 26Q30 50 26 78M-12 18Q-16 50 -13 80M12 18Q16 50 13 80" fill="none" stroke="#6d1414" stroke-width="2.4" stroke-linecap="round"/>
+<ellipse cx="0" cy="98" rx="21" ry="17" fill="#0d0607"/>
+<path d="M-15 102Q-9 106 -4 101M15 102Q9 106 4 101" fill="none" stroke="#c4534a" stroke-width="2.6" stroke-linecap="round"/>
+<g class="lid" id="bat${i}"><ellipse cx="-9.5" cy="101" rx="7.5" ry="7.5" fill="#ffc531"/><ellipse cx="9.5" cy="101" rx="7.5" ry="7.5" fill="#ffc531"/><ellipse cx="-8" cy="101" rx="2" ry="5" fill="#0d0607"/><ellipse cx="8" cy="101" rx="2" ry="5" fill="#0d0607"/></g>
+<path d="M-7 90L-4.500 81L-2 90ZM7 90L4.500 81L2 90Z" fill="#f8ebcb"/></g>`).join('');
+// How loud the tail is (dB) as each starts to open its eyes, and when they are wide.
+const wakes=[[-44,-30],[-28,-18],[-16,-9],[-8,-3],[-2.500,-.6]],open=[-1,-1,-1,-1,-1];
+let ear=-90;
+const look=()=>{const now=lib&&audio?20*Math.log10(lib.tail()+1e-9):-90;ear=now>ear?now:Math.max(now,ear-1.200);
+  wakes.forEach(([a,b],i)=>{const o=Math.round(8*Math.min(1,Math.max(0,(ear-a)/(b-a))))/8;if(o===open[i])return;open[i]=o;
+    const e=$('bat'+i);e.style.opacity=o?1:0;e.setAttribute('transform',`translate(0 ${101*(1-o)}) scale(1 ${o||.01})`)})};
+
+const both=(left,right)=>v=>Math.abs(v)<.02?'Off':(v<0?left:right)+' '+pc(Math.abs(v));
+// Same order as the sound's own: from, to, start, what it says.
+const knobs=[
+{name:'Size',a:0,b:1,v:.55,says:v=>{const m=lib?lib.msOf(v):0;return Math.round(m)+' ms'}},
+{name:'Dense',a:0,b:1,v:0,says:v=>v<.01?'Echoes':pc(v)},
+{name:'Regen',a:0,b:1,v:.3,says:v=>{const f=lib?lib.feedbackOf(v):0;return f>=.9999&&f<=1.0001?'Never fades':f>1?'Builds':Math.min(99,Math.round(f*100))+'% a trip'}},
+{name:'Tone',a:-1,b:1,v:0,mid:true,says:both('Less high','Less low')},
+{name:'Index',a:-1,b:1,v:0,mid:true,says:v=>Math.abs(v)<.02?'Still':(v<0?'Wander ':'Wobble ')+pc(Math.abs(v))},
+{name:'Speed',a:0,b:1,v:.25,says:v=>knobs[4].v===0?'Index is off':knobs[4].v<0?pc(v):(lib?lib.wobblesOf(v):0).toFixed(1)+' a second'},
+{name:'Blend',a:0,b:1,v:.5,says:v=>v<.01?'Dry':v>.99?'Wet':pc(v)+' wet'}];
+const at=(t,r)=>{const a=(t*270-135)*Math.PI/180;return [71+r*Math.sin(a),66-r*Math.cos(a)].map(n=>n.toFixed(1)).join(' ')};
+const places=[[6,1,1],[3,2,2],[2,1,3],[5,3,1],[4,4,2],[0,3,3],[1,5,3]];
+$('desk').insertAdjacentHTML('afterbegin',places.map(([i,row,col])=>{const k=knobs[i];return `<div class="turner" style="grid-area:${row}/${col}/${row+2}/${col+1}" id="knob${i}" role="slider" tabindex="0" aria-label="${k.name}" aria-valuemin="${k.a}" aria-valuemax="${k.b}"><b>${k.name}</b><div class="dish"><svg viewBox="0 0 142 132" aria-hidden="true"><ellipse cx="74" cy="73" rx="52" ry="52" fill="#5d0d0c"/>${Array.from({length:11},(_,t)=>`<path d="M${at(t/10,57)}L${at(t/10,t%5?61:t===5?62:66)}" stroke="#f8ebcb" stroke-width="${t%5?2.5:4.5}" stroke-linecap="round"/>`).join('')}</svg><div class="cap" id="cap${i}"></div></div><i id="says${i}"></i></div>`}).join(''));
+const show=i=>{const k=knobs[i],t=(k.v-k.a)/(k.b-k.a);$('cap'+i).style.backgroundPosition=`0 ${Math.round(t*63)/63*100}%`;const says=k.says(k.v);$('says'+i).textContent=says;$('knob'+i).setAttribute('aria-valuenow',k.v.toFixed(2));$('knob'+i).setAttribute('aria-valuetext',says);if(i===4)show(5)};
+const turn=(i,v)=>{const k=knobs[i],mid=(k.a+k.b)/2;k.v=Math.min(k.b,Math.max(k.a,v));if(k.mid&&Math.abs(k.v-mid)<.015*(k.b-k.a))k.v=mid;lib?.knob(i,k.v);show(i)};
+knobs.forEach((k,i)=>{const el=$('knob'+i),first=k.v;let y=0,x=0,free=0;
+  el.onpointerdown=e=>{el.setPointerCapture(e.pointerId);y=e.clientY;x=e.clientX;free=k.v;el.focus({focusVisible:false});e.preventDefault()};
+  el.onpointermove=e=>{if(!el.hasPointerCapture(e.pointerId))return;const far=(y-e.clientY+(e.clientX-x))/(e.shiftKey?900:220);y=e.clientY;x=e.clientX;if(far){free=Math.min(k.b,Math.max(k.a,free+far*(k.b-k.a)));turn(i,free)}};
+  el.ondblclick=()=>turn(i,first);
+  el.addEventListener('wheel',e=>{e.preventDefault();turn(i,k.v-Math.sign(e.deltaY)*.02*(k.b-k.a))},{passive:false});
+  el.onkeydown=e=>{const by={ArrowUp:1,ArrowRight:1,ArrowDown:-1,ArrowLeft:-1,PageUp:5,PageDown:-5}[e.key];if(by){e.preventDefault();turn(i,k.v+by*.02*(k.b-k.a))}else if(e.key==='Home'||e.key==='End'){e.preventDefault();turn(i,e.key==='Home'?k.a:k.b)}}});
+
+const flips={tail:{number:7,lever:'leverTail',word:'wordTail',words:['Limit','Distort','Shimmer'],v:0},move:{number:8,lever:'leverMove',word:'wordMove',words:['Blend','Glide','Jump'],v:1}};
+const flip=(what,v)=>{const f=flips[what];f.v=v;lib?.knob(f.number,v);$(f.lever).style.backgroundPosition=`0 ${v*50}%`;$(f.word).textContent=f.words[v];all(`[data-${what}]`).forEach(b=>b.setAttribute('aria-pressed',+b.dataset[what]===v))};
+for(const what in flips){all(`[data-${what}]`).forEach(b=>b.onclick=()=>flip(what,+b.dataset[what]));$(flips[what].lever).onclick=()=>flip(what,(flips[what].v+1)%3)}
+
+const grab=$('hold');
+// HOLD makes sound by itself, so it can start the sound too.
+const hold=async on=>{if(on===holding)return;holding=on;grab.setAttribute('aria-pressed',on);if(on&&!await start())return;lib?.knob(9,holding?1:0)};
+grab.onpointerdown=e=>{grab.setPointerCapture(e.pointerId);hold(true)};grab.onpointerup=grab.onpointercancel=grab.onlostpointercapture=()=>hold(false);grab.oncontextmenu=e=>e.preventDefault();
+addEventListener('keydown',e=>{if(e.code==='Space'){e.preventDefault();if(!e.repeat)hold(true)}});
+addEventListener('keyup',e=>{if(e.code==='Space'){e.preventDefault();hold(false)}});
+addEventListener('blur',()=>hold(false));
+
+async function start(){
+  if(audio){if(audio.state!=='running')audio.resume();return true}
+  if(!lib){$('bad').textContent='Still loading. Press again in a moment.';return false}
+  $('bad').textContent='';
+  audio=new (window.AudioContext||window.webkitAudioContext)();audio.resume();
+  lib.prepare(audio.sampleRate,crypto.getRandomValues(new Uint32Array(1))[0]);
+  const n=1024,node=audio.createScriptProcessor(n,0,2);gain=audio.createGain();
+  node.onaudioprocess=e=>{lib.render(n);const m=lib.memory.buffer;e.outputBuffer.getChannelData(0).set(new Float32Array(m,lib.lefts(),n));e.outputBuffer.getChannelData(1).set(new Float32Array(m,lib.rights(),n));look()};
+  node.connect(gain).connect(audio.destination);window.keepNode=node;loud();
+  audio.decodeAudioData(Uint8Array.from(atob(window.VOICE),c=>c.charCodeAt(0)).buffer).then(said=>{const x=said.getChannelData(0);new Float32Array(lib.memory.buffer,lib.voiceRoom(),x.length).set(x);lib.voiceIs(x.length)}).catch(()=>{$('bad').textContent='The voice could not be loaded here. The drone and riff still work.'});
+  return true}
+const loud=()=>gain&&gain.gain.setTargetAtTime(1.1*$('volume').value**1.5,audio.currentTime,.02);
+$('volume').oninput=loud;
+all('[data-feed]').forEach(b=>b.onclick=async()=>{if(!await start())return;const k=+b.dataset.feed;feeding=feeding===k?-1:k;lib.feed(feeding);all('[data-feed]').forEach(o=>o.setAttribute('aria-pressed',+o.dataset.feed===feeding))});
+$('empty').onclick=()=>lib?.clear();
+$('volume').onkeydown=e=>e.stopPropagation();
+document.querySelector('.batplate').insertAdjacentHTML('beforeend',[[10,10],[560,10],[10,920],[560,920]].map(([x,y],i)=>`<div class="bolt" style="left:${x/6}%;top:${y/9.600}%;background-position:0 ${i*100/3}%"></div>`).join(''));
+
+knobs.forEach((k,i)=>show(i));flip('tail',0);flip('move',1);look();
+const none=()=>0;
+WebAssembly.instantiate(Uint8Array.from(atob(window.WASH),c=>c.charCodeAt(0)),{wasi_snapshot_preview1:{fd_write:none,fd_close:none,fd_seek:none,fd_read:none,fd_fdstat_get:none,proc_exit:none,environ_get:none,environ_sizes_get:none}})
+  .then(r=>{const l=r.instance.exports;l._initialize?.();lib=l;knobs.forEach((k,i)=>{l.knob(i,k.v);show(i)});for(const w in flips)l.knob(flips[w].number,flips[w].v)})
+  .catch(()=>{$('bad').textContent='The sound can’t run in this browser. The panel still works.'});
+}
+</script></body></html>
