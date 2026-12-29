@@ -91,7 +91,10 @@ TEST_CASE ("SynthVoice: it is the original, held to a take of it", "[synthvoice]
             s.drones = drones;
             auto v = made (s);
             v.strike (noteHz (48.0));
-            auto apart = 0.0, all = 0.0;
+            // The snare's other side, droning, is two oscillators that reset each other: a last digit rounded another way, as on a Mac,
+            // and they are out of step in 30 ms, as loud as before. So that one is held to its loudness.
+            const auto drifts = drones && static_cast<Model> (model) == Model::snareDrum;
+            auto apart = 0.0, all = 0.0, loud = 0.0, wasLoud = 0.0;
             for (int i = 0; i < 24000; ++i)
             {
                 if (i == 12000)
@@ -101,9 +104,16 @@ TEST_CASE ("SynthVoice: it is the original, held to a take of it", "[synthvoice]
                 const auto x = v.tick();
                 if (i % synthVoiceTakeEvery != 0)
                     continue;
-                for (const auto y : { x.left, x.right })
+                for (const auto right : { false, true })
                 {
+                    const auto y = right ? x.right : x.left;
                     const auto was = static_cast<double> (synthVoiceTake[next++]);
+                    if (drifts && right)
+                    {
+                        loud += static_cast<double> (y) * static_cast<double> (y);
+                        wasLoud += was * was;
+                        continue;
+                    }
                     apart += (static_cast<double> (y) - was) * (static_cast<double> (y) - was);
                     all += was * was;
                 }
@@ -111,6 +121,8 @@ TEST_CASE ("SynthVoice: it is the original, held to a take of it", "[synthvoice]
             INFO (nameOf (model) << (drones ? ", droning: " : ", struck: ") << decibels (apart / all) << " dB apart");
             // Where the last digits differ from one machine to the next, what feeds back on itself drifts a little.
             CHECK (decibels (apart / all) < -30.0);
+            if (drifts)
+                CHECK (std::abs (decibels (loud / wasLoud)) < 1.0);
         }
     CHECK (next == synthVoiceTake.size());
 }
