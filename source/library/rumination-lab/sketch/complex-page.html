@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Complex oscillator</title>
+<meta name="claude:search" content="A complex oscillator to play, rebuilt from measurements of a hardware one, with its knobs, switches and jacks in the same places. Two pitches, Morph, Fold, Modulate and Damp, three algorithms, a piano keyboard, and a side by side and blind test against the real module.">
+<style>
+:root{color-scheme:dark;--ground:#17191d;--card:#22252b;--ink:#f6f5f1;--soft:#b9bdc4;--line:#4a505a;--hot:#ffb347;--metal:#d5d6d6;--print:#15171a}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--ground);color:var(--ink);font:500 18px/1.4 Avenir Next,Avenir,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+main{max-width:1180px;margin:auto;padding:20px 18px 36px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:20px 40px;align-items:start}
+h1{font-size:34px;line-height:1.1;margin:0}h2{font-size:24px;line-height:1.15;margin:0}p{margin:0}
+#panel{height:min(94vh,960px);min-height:640px;aspect-ratio:600/1130;display:block;touch-action:none;user-select:none;-webkit-user-select:none}
+#panel text{font-family:inherit;fill:var(--print)}#panel .name{font-size:27px;font-weight:700}#panel .says{font-size:23px;font-weight:600;fill:#3f444b}
+#panel [role]{cursor:pointer;outline:none}#panel [role=slider]{cursor:ns-resize}#panel [role]:focus-visible .ring{stroke:#c25a00;stroke-width:5}
+#panel .on{fill:#a34700}#panel .opt{font-size:29px;font-weight:700}
+#panel.away [role]{pointer-events:none}
+.side{display:grid;gap:22px}section{display:grid;gap:12px;background:var(--card);border-radius:14px;padding:18px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+button{font:inherit;font-size:19px;font-weight:600;min-height:52px;padding:0 18px;border-radius:10px;border:2px solid var(--line);background:#2b2f36;color:var(--ink);cursor:pointer}
+button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--ground)}button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:3px solid var(--hot);outline-offset:3px}
+#drone{font-size:24px;min-height:64px;min-width:170px;border-color:var(--hot)}#drone[aria-pressed=true]{background:var(--hot);border-color:var(--hot);color:#201400}
+label{display:flex;align-items:center;gap:12px;font-weight:600}input[type=range]{width:150px;height:44px;margin:0;accent-color:var(--hot)}
+#keys{position:relative;height:132px;touch-action:none;user-select:none;-webkit-user-select:none}
+#keys button{position:absolute;top:0;padding:0;min-height:0;border-radius:0 0 8px 8px;display:flex;align-items:flex-end;justify-content:center;padding-bottom:8px;font-size:17px}
+#keys .w{height:132px;background:#f2f0ea;color:#3a3d42;border:1px solid #6b7078}#keys .b{height:82px;background:#15171a;color:#cfd2d6;border:1px solid #000;z-index:1}
+#keys button.down{background:var(--hot);color:#201400}
+canvas{width:100%;height:84px;display:block;background:#0f1013;border-radius:10px}
+dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 16px;margin:0}dt{font-weight:700}dd{margin:0;color:var(--soft)}
+.soft{color:var(--soft)}#bad{color:#ffb9a8}#bad:empty{display:none}
+@media(max-width:860px){main{grid-template-columns:minmax(0,1fr)}#panel{height:auto;min-height:0;width:min(100%,480px);margin:auto}}
+</style></head><body><main>
+<svg id="panel" viewBox="0 0 600 1130" role="group" aria-label="The panel"></svg>
+<div class="side">
+<div><h1>Complex oscillator</h1><p class="soft">Every control is where it is on the module, so you can set both the same.</p><p id="bad" role="status"></p></div>
+<section><div class="row"><button id="drone" aria-pressed="false">Play</button><label for="volume">Volume <input id="volume" type="range" min="0" max="1" step="0.01" value="0.45"></label></div>
+<canvas id="see" role="img" aria-label="The wave coming out"></canvas>
+<div id="keys" role="group" aria-label="Piano keys"></div>
+<p class="soft">Click the keys, use the letters on them, or plug in a MIDI keyboard. The first C plays the pitch knobs just as they stand.</p></section>
+<section><h2 id="wayName"></h2><dl id="does"></dl>
+<div class="row"><label for="lfo">LFO speed <input id="lfo" type="range" min="0" max="1" step="0.01" value="0.35"></label><span class="soft">Press the Morph, Fold, Modulate or Damp jack to plug a slow LFO in.</span></div></section>
+<section><h2>Beside the real one</h2><p>All four tone knobs moving at once, 8 seconds. Watch them turn.</p>
+<div class="row" id="sets"></div>
+<div class="row"><button data-play="real" aria-pressed="false">The real module</button><button data-play="ours" aria-pressed="false">Ours</button><button id="stop">Stop</button></div>
+<h2>Blind test</h2><p id="ask">One is the real module and one is ours. Press Start, listen to both, then choose.</p>
+<div class="row"><button id="begin">Start</button><button data-blind="0" aria-pressed="false" disabled>Hear A</button><button data-blind="1" aria-pressed="false" disabled>Hear B</button><button data-say="0" disabled>A is real</button><button data-say="1" disabled>B is real</button></div></section>
+</div></main>
+<script>/*WASM*/</script>
+<script>
+{
+const $=i=>document.getElementById(i),all=s=>[...document.querySelectorAll(s)],pc=v=>Math.round(v*100)+'%',clamp=(v,a=0,b=1)=>Math.min(b,Math.max(a,v));
+let lib=null,audio=null,gain=null,droning=false,failed=false,playing=null;
+// The panel, in the module's own arrangement. Pitch: Coarse is 8 octaves from 16 Hz, Fine 2 semitones either way. The real one's reach hasn't been measured.
+const hzOf=k=>16*2**(8*val[k+'c'])*2**((val[k+'f']-.5)*4/12),turnOf=hz=>Math.log2(hz/16)/8;
+const val={ac:turnOf(111.2),bc:turnOf(177.7),af:.5,bf:.5,morph:0,fold:0,mod:0,damp:0},first={...val};
+const hz=v=>v<100?v.toFixed(1)+' Hz':Math.round(v)+' Hz';
+const knobs=[
+['ac',100,128,'A Coarse',()=>hz(hzOf('a'))],['bc',345,128,'B Coarse',()=>hz(hzOf('b'))],
+['af',205,316,'A Fine',v=>((v-.5)*4).toFixed(1)],['bf',450,316,'B Fine',v=>((v-.5)*4).toFixed(1)],
+['morph',105,506,'Morph',v=>v<.02?'Sine':Math.abs(v-.5)<.02?'Triangle':v>.98?'Saw':pc(v)],['fold',360,506,'Fold',pc],
+['mod',250,682,'Modulate',pc],['damp',490,682,'Damp',pc]];
+const tone=['morph','fold','mod','damp'];
+const jacks=[['a',75,890,'Pitch A'],['morph',215,890,'Morph'],['fold',355,890,'Fold'],['sync',520,890,'Sync'],['b',75,1030,'Pitch B'],['mod',215,1030,'Modulate'],['damp',355,1030,'Damp'],['out',520,1030,'Out']];
+const plugged={a:true,b:true,morph:false,fold:false,mod:false,damp:false};
+const switches={way:{x:540,y:128,at:2,names:['VO','SS','PM'],values:[2,1,0],say:'Algorithm',side:-1},master:{x:62,y:694,at:1,names:['A','free','B'],values:[1,0,2],say:'master',side:1}};
+const knob=([id,x,y,name])=>`<g role="slider" tabindex="0" id="k-${id}" aria-label="${name}" aria-valuemin="0" aria-valuemax="1" transform="translate(${x} ${y})"><circle r="66" fill="transparent"/><circle class="ring" r="54" fill="#8f9296"/><circle r="52" cy="3" fill="#0b0c0d"/><circle r="48" fill="url(#cap)" stroke="#000"/><path id="h-${id}" d="M0-18V-45" stroke="#fff" stroke-width="7" stroke-linecap="round"/><text class="name" y="86" text-anchor="middle">${name}</text><text class="says" y="112" text-anchor="middle" id="s-${id}"></text></g>`;
+const jack=([id,x,y,name])=>`<g role="${id==='out'?'img':'button'}" ${id==='out'?'':'tabindex="0"'} id="j-${id}" aria-label="${name} ${id==='sync'?'jack: start both again':id==='out'?'jack':id.length===1?'jack: the keys':'jack: the LFO'}" transform="translate(${x} ${y})"><rect x="-62" y="-64" width="124" height="106" fill="transparent"/><text class="name" y="-40" text-anchor="middle" style="font-size:25px">${name}</text><circle class="ring" r="30" fill="#aeb1b4" stroke="#77797c" stroke-width="2"/><circle r="22" fill="#8a8d90"/><circle r="14" fill="#0a0a0b"/><g id="p-${id}" visibility="hidden"><circle r="20" fill="#e0862a"/><circle r="9" fill="#a85a10"/></g></g>`;
+const flip=k=>{const s=switches[k];return `<g transform="translate(${s.x} ${s.y})">${k==='way'?`<text class="name" x="-30" y="-78" text-anchor="middle">${s.say}</text>`:`<text class="name" y="94" x="8" text-anchor="middle">${s.say}</text>`}<circle r="26" fill="#aeb1b4" stroke="#77797c" stroke-width="2"/><circle r="17" fill="#606366"/><path id="t-${k}" stroke="#f4f4f4" stroke-width="15" stroke-linecap="round"/>${s.names.map((n,i)=>`<g role="button" tabindex="0" data-flip="${k}" data-at="${i}" aria-label="${s.say} ${n}"><rect class="ring" x="${s.side<0?-86:-34}" y="${-60+i*40}" width="120" height="40" fill="transparent" rx="6"/><text class="opt" id="o-${k}-${i}" x="${s.side*56}" y="${-30+i*40}" text-anchor="middle">${n}</text></g>`).join('')}</g>`};
+$('panel').innerHTML=`<defs><linearGradient id="face" x2="1" y2=".25"><stop offset="0" stop-color="#e3e4e4"/><stop offset=".45" stop-color="#cfd0d1"/><stop offset="1" stop-color="#dcddde"/></linearGradient><radialGradient id="cap" cx=".38" cy=".3"><stop offset="0" stop-color="#4b4e52"/><stop offset=".55" stop-color="#1d1f21"/><stop offset="1" stop-color="#0e0f10"/></radialGradient></defs>
+<rect width="600" height="1130" rx="8" fill="url(#face)"/><path d="M20 816H580" stroke="#9c9fa2" stroke-width="2"/>${knobs.map(knob).join('')}${flip('way')}${flip('master')}${jacks.map(jack).join('')}<circle cx="574" cy="1008" r="10" id="led" fill="#5a4a20"/>`;
+const words={0:['PM: the two push each other',{Morph:'The wave of both: sine, triangle, then saw.',Fold:'Turns the wave back on itself, for more overtones.',Modulate:'First B pushes A, a full push at a quarter. Then A starts to push back, and by the top only A pushes B.',Damp:'Left is A alone, right is B alone. Between them you get both, and the two multiplied.'}],
+1:['SS: notes stacked on A',{Morph:'The wave everything in the stack is made of. It gets much louder too.',Fold:'Turns the wave back on itself, for more overtones.',Modulate:'B pushes A.',Damp:'How tall the stack is. Fully left is A alone.'}],
+2:['VO: bursts of A, started by B',{Morph:'The wave inside each burst.',Fold:'Folds the wave before the burst shapes it.',Modulate:'Bends the pitch inside every burst.',Damp:'How long each burst rings before B starts the next.'}]};
+const place=(id,v)=>$('h-'+id).setAttribute('transform',`rotate(${v*300-150})`);
+const shown=id=>{const [,,,name,says]=knobs.find(k=>k[0]===id),t=says(val[id]);place(id,val[id]);if($('s-'+id).textContent!==t)$('s-'+id).textContent=t;const g=$('k-'+id);g.setAttribute('aria-valuenow',val[id].toFixed(3));g.setAttribute('aria-valuetext',t)};
+let key=0;
+const send=()=>{if(!lib)return;lib.knob(0,hzOf('a')*(plugged.a?2**(key/12):1));lib.knob(1,hzOf('b')*(plugged.b?2**(key/12):1));tone.forEach((t,i)=>{lib.knob(i+2,val[t]);lib.swing(i,plugged[t]?1:0)});lib.way(switches.way.values[switches.way.at]);lib.master(switches.master.values[switches.master.at]);lib.lfoHz(.04*2**($('lfo').value*8))};
+const turn=(id,v)=>{val[id]=clamp(v);shown(id);if(id[1]==='f'&&id.length===2)shown(id[0]+'c');send()};
+knobs.forEach(([id])=>{const g=$('k-'+id);let y=0,x=0;
+  g.onpointerdown=e=>{g.setPointerCapture(e.pointerId);y=e.clientY;x=e.clientX;g.focus({focusVisible:false});e.preventDefault()};
+  g.onpointermove=e=>{if(!g.hasPointerCapture(e.pointerId))return;turn(id,val[id]+(y-e.clientY+e.clientX-x)/(e.shiftKey?1600:260));y=e.clientY;x=e.clientX};
+  g.ondblclick=()=>turn(id,first[id]);g.addEventListener('wheel',e=>{e.preventDefault();turn(id,val[id]-Math.sign(e.deltaY)*(e.shiftKey?.002:.01))},{passive:false});
+  g.onkeydown=e=>{const by={ArrowUp:.01,ArrowRight:.01,ArrowDown:-.01,ArrowLeft:-.01,PageUp:.1,PageDown:-.1}[e.key];if(by){e.preventDefault();turn(id,val[id]+by)}else if(e.key==='Home'||e.key==='End'){e.preventDefault();turn(id,e.key==='Home'?0:1)}}});
+const flipped=(k,i)=>{const s=switches[k];s.at=i;$('t-'+k).setAttribute('d',`M0 0L0 ${(i-1)*30}`);s.names.forEach((_,j)=>$(`o-${k}-${j}`).classList.toggle('on',j===i));if(k==='way'){const [name,does]=words[s.values[i]];$('wayName').textContent=name;$('does').innerHTML=Object.entries(does).map(([a,b])=>`<dt>${a}</dt><dd>${b}</dd>`).join('')}send()};
+const press=(el,act)=>{el.addEventListener('click',act);el.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();act()}})};
+all('[data-flip]').forEach(g=>press(g,()=>flipped(g.dataset.flip,+g.dataset.at)));
+const plugs=()=>Object.keys(plugged).forEach(k=>{$('p-'+k).setAttribute('visibility',plugged[k]?'visible':'hidden');$('j-'+k).setAttribute('aria-pressed',plugged[k])});
+Object.keys(plugged).forEach(k=>press($('j-'+k),()=>{plugged[k]=!plugged[k];plugs();send();if(!plugged[k]&&k.length>1)shown(k)}));press($('j-sync'),()=>{lib?.restart();$('p-sync').setAttribute('visibility','visible');setTimeout(()=>$('p-sync').setAttribute('visibility','hidden'),160)});
+// The sound.
+const wave=new Float32Array(2048);let loudest=0;
+async function start(){
+  if(audio){if(audio.state!=='running')audio.resume();return true}
+  if(failed)return false;if(!lib){$('bad').textContent='Still loading. Press again in a moment.';return false}
+  $('bad').textContent='';audio=new (window.AudioContext||window.webkitAudioContext)();lib.prepare(audio.sampleRate);send();
+  const n=512,node=audio.createScriptProcessor(n,0,1);gain=audio.createGain();
+  node.onaudioprocess=e=>{lib.render(n);const x=new Float32Array(lib.memory.buffer,lib.out(),n);e.outputBuffer.getChannelData(0).set(x);wave.copyWithin(0,n);wave.set(x,2048-n)};
+  node.connect(gain).connect(audio.destination);window.keepNode=node;loud();midi();return true}
+const loud=()=>gain&&gain.gain.setTargetAtTime($('volume').value**1.6,audio.currentTime,.02);
+$('volume').oninput=loud;$('lfo').oninput=send;
+const held=[];const sound=()=>lib?.open(!playing&&(droning||held.length)?1:0);
+$('drone').onclick=async()=>{if(!await start())return;stop();droning=!droning;$('drone').textContent=droning?'Stop':'Play';$('drone').setAttribute('aria-pressed',droning);sound()};
+const down=async n=>{if(held.includes(n))return;held.push(n);if(!await start())return;stop();if(!held.length)return;key=held.at(-1);send();sound();lit()},up=n=>{const i=held.indexOf(n);if(i<0)return;held.splice(i,1);if(held.length)key=held.at(-1);send();sound();lit()};
+const letters='awsedftgyhujkolp;',white=[0,2,4,5,7,9,11],isWhite=n=>white.includes(n%12),count=25;let w=0;
+const whites=Array.from({length:count},(_,n)=>n).filter(isWhite).length;
+$('keys').innerHTML=Array.from({length:count},(_,n)=>{const W=100/whites,one=isWhite(n),left=one?W*w++:W*w-W*.3;return `<button data-key="${n}" class="${one?'w':'b'}" tabindex="-1" aria-label="Key ${n+1}" style="left:${left}%;width:${one?W:W*.6}%">${letters[n]?.toUpperCase()??''}</button>`}).join('');
+const lit=()=>all('[data-key]').forEach(b=>b.classList.toggle('down',held.includes(+b.dataset.key)));
+let sliding=null;const under=e=>document.elementFromPoint(e.clientX,e.clientY)?.closest?.('[data-key]')?.dataset.key;
+$('keys').onpointerdown=e=>{const n=under(e);if(n==null)return;$('keys').setPointerCapture(e.pointerId);sliding=+n;down(sliding);e.preventDefault()};
+$('keys').onpointermove=e=>{if(sliding==null)return;const n=under(e);if(n!=null&&+n!==sliding){const was=sliding;sliding=+n;down(sliding).then(()=>up(was))}};
+$('keys').onpointerup=$('keys').onpointercancel=()=>{if(sliding!=null)up(sliding);sliding=null};
+addEventListener('keydown',e=>{if(e.repeat||e.metaKey||e.ctrlKey||e.altKey)return;const n=letters.indexOf(e.key.toLowerCase());if(e.key.length===1&&n>=0){down(n);e.preventDefault()}});
+addEventListener('keyup',e=>{const n=letters.indexOf(e.key.toLowerCase());if(e.key.length===1&&n>=0)up(n)});addEventListener('blur',()=>[...held].forEach(up));
+const midi=async()=>{try{const m=await navigator.requestMIDIAccess(),hear=()=>m.inputs.forEach(i=>i.onmidimessage=({data:[s,n,v]})=>{const k=n-48;if((s&240)===144&&v)down(k);else if((s&240)===128||(s&240)===144)up(k)});hear();m.onstatechange=hear}catch(e){}};
+// Beside the real one. The knobs turn as they did when it was recorded.
+const sets=[['pm-1','PM 1'],['pm-2','PM 2'],['ss-1','SS 1'],['ss-2','SS 2'],['vo-1','VO 1'],['vo-2','VO 2']],speeds={1:[.31,.47,.23,.61],2:[.9,.5,1.3,.7]};
+let which=0,sides=null,right=0,done=0;const heard={};
+$('sets').innerHTML=sets.map((s,i)=>`<button data-set="${i}">${s[1]}</button>`).join('');
+const marks=()=>{all('[data-set]').forEach(b=>b.setAttribute('aria-pressed',!sides&&+b.dataset.set===which));all('[data-play]').forEach(b=>b.setAttribute('aria-pressed',playing?.by===b.dataset.play));all('[data-blind]').forEach(b=>b.setAttribute('aria-pressed',playing?.by===+b.dataset.blind));$('panel').classList.toggle('away',!!playing)};
+let mine=null;
+const stop=()=>{const p=playing;playing=null;if(p){try{p.node.stop()}catch(e){}tone.forEach(shown);flipped('way',mine.way);flipped('master',mine.master)}marks();sound()};
+const take=async(who,set,by)=>{if(!await start())return;const from=playing&&playing.set===set?(audio.currentTime-playing.began)%7.8:0;stop();const name=sets[set][0],k=who+'-'+name;
+  heard[k]??=await audio.decodeAudioData(Uint8Array.from(atob(window.TAKES[k]),c=>c.charCodeAt(0)).buffer);stop();mine={way:switches.way.at,master:switches.master.at};
+  flipped('way',{vo:0,ss:1,pm:2}[name.slice(0,2)]);flipped('master',1);const node=audio.createBufferSource();node.buffer=heard[k];node.connect(gain);node.start(0,Math.min(from,heard[k].duration-.1));
+  const it=playing={node,set,by,began:audio.currentTime-from};node.onended=()=>{if(playing===it)stop()};marks();sound()};
+all('[data-set]').forEach(b=>b.onclick=()=>{which=+b.dataset.set;const by=playing?.by;if(typeof by==='string')take(by,which,by);else marks()});
+all('[data-play]').forEach(b=>b.onclick=()=>playing?.by===b.dataset.play?stop():take(b.dataset.play,which,b.dataset.play));$('stop').onclick=stop;
+const able=on=>all('[data-blind],[data-say]').forEach(b=>b.disabled=!on);
+$('begin').onclick=()=>{stop();sides={set:Math.random()*sets.length|0,real:Math.random()<.5?0:1};able(true);$('begin').textContent='Skip';$('ask').textContent=sets[sides.set][1].slice(0,2)+'. Swap between A and B as often as you like.';take(sides.real===0?'real':'ours',sides.set,0)};
+all('[data-blind]').forEach(b=>b.onclick=()=>take(+b.dataset.blind===sides.real?'real':'ours',sides.set,+b.dataset.blind));
+all('[data-say]').forEach(b=>b.onclick=()=>{const yes=+b.dataset.say===sides.real,was='AB'[sides.real];done++;right+=yes;stop();sides=null;able(false);marks();$('begin').textContent='Next one';$('ask').textContent=(yes?'Right. ':'Wrong. ')+was+' was the real module. You have '+right+' of '+done+'. Guessing gets about half.'});
+const see=$('see'),draw=()=>{requestAnimationFrame(draw);
+  if(playing){const t=audio.currentTime-playing.began-.02,s=speeds[sets[playing.set][0].at(-1)];tone.forEach((k,i)=>place(k,Math.min(1,.9*5/4.93*(.5-.5*Math.cos(2*Math.PI*s[i]*clamp(t,0,8))))))}
+  else if(lib)tone.forEach((k,i)=>{if(plugged[k]){place(k,lib.at(i));const t=pc(lib.at(i));if($('s-'+k).textContent!==t)$('s-'+k).textContent=t}});
+  let top=0;for(let i=0;i<2048;i+=4)top=Math.max(top,Math.abs(wave[i]));loudest=Math.max(top,loudest*.9);$('led').setAttribute('fill',loudest>.02?'#ffc23d':'#5a4a20');
+  const r=devicePixelRatio,w=see.clientWidth*r|0,h=see.clientHeight*r|0;if(see.width!==w||see.height!==h){see.width=w;see.height=h}
+  const g=see.getContext('2d');g.clearRect(0,0,w,h);let s=0;while(s<1000&&!(wave[s]<=0&&wave[s+1]>0))s++;if(s>=1000)s=0;
+  g.strokeStyle='#ffb347';g.lineWidth=2*r;g.lineJoin='round';g.beginPath();for(let i=0;i<1040;i++){const y=h/2-wave[s+i]*h*.55,x=i/1039*w;i?g.lineTo(x,y):g.moveTo(x,y)}g.stroke()};
+knobs.forEach(([id])=>shown(id));flipped('way',2);flipped('master',1);plugs();marks();draw();
+const none=()=>0;
+WebAssembly.instantiate(Uint8Array.from(atob(window.COMPLEX),c=>c.charCodeAt(0)),{wasi_snapshot_preview1:{fd_write:none,fd_close:none,fd_seek:none,fd_read:none,fd_fdstat_get:none,proc_exit:none,environ_get:none,environ_sizes_get:none}}).then(r=>{lib=r.instance.exports;lib._initialize?.();send()}).catch(e=>{failed=true;$('bad').textContent='The sound could not start in this browser: '+e.message});
+}
+</script></body></html>

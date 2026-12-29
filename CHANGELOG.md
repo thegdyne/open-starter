@@ -7,8 +7,10 @@ The starter's releases: each heading is a tag, `starter-<version>`, on the merge
 
 - Library: a sketch can be played by the melody player: `lab.melody()`. `Melody.h` and `Hooks.h` are untouched.
 - Library: a small knob can be put anywhere on a dial's face, for a panel that spaces its own. Where it isn't told, nothing changed.
-- Library: a sketch can use the spring tank: `lab.spring()`, with `kick()` to knock it.
+- Library: a sketch can use the spring tank, `lab.spring()`, with `kick()` to knock it, and the complex oscillator, `lab.complex()`.
 - Library: a sketch can use Wash: `lab.wash()`, with every setting it has.
+- Library: `ComplexOscillator.h`, two oscillators that push, stack or burst, with Morph, Fold, Mod and Damp, built from measurements of a
+  hardware one. `sketch/complex.html` is it to play, laid out as the module is, with the module's own recordings beside it.
 - Library: `SpringTank.h`, a real spring tank built from measurements of one: two springs, the drip, the jangle and the ring, with
   Drive, Feedback up to a howl, and a knock. `sketch/spring.html` plays it beside the recording it was built from. `Spaces.h` is unchanged.
 - Library: `Wash.h`, a reverb to play like an instrument, built from measurements of a hardware module: Size, Dense (the same echoes moved

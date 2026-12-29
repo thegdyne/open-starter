@@ -21,6 +21,7 @@ scoped_lock (mutex&) -> scoped_lock<mutex>;
 #include "../sound/Buffer.h"
 #include "../sound/Capacitors.h"
 #include "../sound/Chorus.h"
+#include "../sound/ComplexOscillator.h"
 #include "../sound/Compressor.h"
 #include "../sound/Crush.h"
 #include "../sound/Deck.h"
@@ -125,6 +126,14 @@ struct LfoSketch
 using EchoSketch = Clocked<Echo>;
 using TapeSketch = Clocked<TapeEcho>;
 
+// The complex oscillator, its pitches gliding over a block, as they are given once a block.
+struct ComplexSketch
+{
+    ComplexOscillator voice;
+    ComplexOscillator::Settings now;
+    float hzA = 110.0f, hzB = 165.0f;   // where they are going
+};
+
 // The melody player, with a clock of its own to stand in for the host's.
 struct MelodySketch
 {
@@ -153,6 +162,35 @@ EXPORT ("wash_set") void washSet (Wash* b)
     b->set ({ .size = value (0), .dense = value (1), .regen = value (2), .tone = value (3), .index = value (4), .speed = value (5), .mix = value (6), .style = whole (7), .change = whole (8), .hold = isOn (9) });
 }
 EXPORT ("wash_run") void washRun (Wash* b, int n) { run (*b, n); }
+
+EXPORT ("complex_new") ComplexSketch* complexNew (double rate) { auto* b = new ComplexSketch; b->voice.prepare (rate); return b; }
+EXPORT ("complex_set") void complexSet (ComplexSketch* b)
+{
+    b->hzA = value (0);
+    b->hzB = value (1);
+    b->now.morph = value (2);
+    b->now.fold = value (3);
+    b->now.mod = value (4);
+    b->now.damp = value (5);
+    b->now.way = static_cast<ComplexOscillator::Way> (whole (6));
+    b->now.master = static_cast<ComplexOscillator::Master> (whole (7));
+}
+EXPORT ("complex_run") void complexRun (ComplexSketch* b, int n)
+{
+    const auto fromA = b->now.hzA, fromB = b->now.hzB;
+    for (int i = 0; i < n; ++i)
+    {
+        if (i % tickSamples == 0)
+        {
+            const auto far = std::min (1.0f, static_cast<float> (i + tickSamples) / static_cast<float> (n));
+            b->now.hzA = fromA * std::pow (b->hzA / fromA, far);
+            b->now.hzB = fromB * std::pow (b->hzB / fromB, far);
+            b->voice.set (b->now);
+        }
+        outL[i] = outR[i] = b->voice.tick();
+    }
+}
+EXPORT ("complex_restart") void complexRestart (ComplexSketch* b) { b->now.hzA = b->hzA; b->now.hzB = b->hzB; b->voice.set (b->now); b->voice.restart(); }
 
 EXPORT ("spring_new") SpringTank* springNew (double rate) { auto* b = new SpringTank; b->prepare (rate, Random { 1 }.stream ("spring")); return b; }
 EXPORT ("spring_set") void springSet (SpringTank* b) { b->set ({ .mix = value (0), .leak = value (1), .drive = value (2), .feedback = value (3) }); }

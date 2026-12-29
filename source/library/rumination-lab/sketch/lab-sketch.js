@@ -75,6 +75,14 @@ Lab.sketch = (() => {
       // The playable reverb (Wash.h): size, dense, regen and speed 0-1, tone and index -1 to 1, mix, style 0 limit 1 distort 2 shimmer,
       // change (what the tail does when size or dense moves) 0 blend 1 glide 2 jump, hold.
       wash: () => new Block("wash", { size: 0.5, dense: 0, regen: 0.3, tone: 0, index: 0, speed: 0.5, mix: 0.5, style: 0, change: 1, hold: false }),
+      // The complex oscillator (ComplexOscillator.h): hzA, hzB, morph, fold, mod and damp 0-1, way 0 push 1 stack 2 burst, master 0 none
+      // 1 A restarts B 2 B restarts A. It takes no sound: run() gives the next block. restart() starts both again, as a note can.
+      complex() {
+        const b = new Block("complex", { hzA: 110, hzB: 165, morph: 0, fold: 0, mod: 0, damp: 0, way: 0, master: 0 }), run = b.run.bind(b);
+        b.run = () => run(silent);
+        b.restart = () => wasm.complex_restart(b.self);
+        return b;
+      },
       // The spring tank (SpringTank.h). kick(force) knocks it: 0 a fingertip, 0.5 a knuckle, 1 a good shake.
       spring() {
         const b = new Block("spring", { mix: 0.5, leak: 1, drive: 0, feedback: 0 });
