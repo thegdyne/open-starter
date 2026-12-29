@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Voice, 24 models</title>
+<meta name="claude:search" content="A synth voice with 24 models to play and compare with a hardware module. Strike it from a keyboard or let it drone, pick a model from three coloured banks, turn Frequency, Harmonics, Timbre and Morph, and mark the models worth keeping.">
+<!-- The sound in this page is Rumination Lab's SynthVoice.h, whose engine is Emilie Gillet's: https://github.com/pichenettes/eurorack, folder plaits.
+Copyright 2016-2021 Emilie Gillet (emilie.o.gillet@gmail.com)
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"),
+to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense,
+and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS
+IN THE SOFTWARE. -->
+<style>
+:root{color-scheme:dark;--bg:#171419;--ink:#faf6ee;--dim:#c9c2cc;--cut:#29242d;--line:#6d6475;--a:#f2a65a;--b:#9ad8c6;--c0:#ffc233;--c1:#3fcf8e;--c2:#ff7480}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:18px/1.4 Outfit,"Avenir Next","Segoe UI",sans-serif;overflow-x:clip}
+header,main{max-width:1240px;margin:auto;padding:16px}
+header{display:flex;flex-wrap:wrap;gap:8px 32px;align-items:center;justify-content:space-between}
+h1{font-size:34px;line-height:1.05;margin:0}h2{font-size:21px;line-height:1.1;margin:0 0 10px}p{margin:0}
+main{display:grid;grid-template-columns:minmax(0,1fr);gap:22px;padding-top:0;padding-bottom:36px}
+button{font-family:inherit;font-size:18px;font-weight:600;line-height:1.1;min-height:52px;border-radius:10px;border:3px solid var(--ink);background:transparent;color:var(--ink);cursor:pointer;padding:0 8px;touch-action:manipulation}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+button:focus-visible,input:focus-visible,.dial:focus-visible{outline:4px solid var(--b);outline-offset:2px}
+label{display:flex;align-items:center;gap:14px;font-weight:600}input[type=range]{flex:1;max-width:220px;height:44px;margin:0;accent-color:var(--ink)}
+.bar{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px}.bar button{flex:1}
+#models{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+#models>div{display:grid;gap:5px;align-content:start}
+#models button{font-size:16px;min-height:44px;padding:3px 6px 3px 10px;border:2px solid var(--line);text-align:left;display:flex;align-items:center;gap:8px}
+#models button span{flex:1}
+#models button i{flex:none;width:11px;height:11px;border-radius:50%;background:var(--c);opacity:.35}
+#models button[aria-pressed=true]{background:var(--c);border-color:var(--c);color:#171419}
+#models button[aria-pressed=true] i{background:#171419;opacity:1}
+#models button.kept::after{content:"\2605";font-size:18px}
+#panel{background:var(--cut);border-radius:14px;padding:16px;display:grid;gap:18px;align-content:start}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px 6px}.three{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.one{text-align:center;line-height:1.15}.one b{display:block;font-size:19px;font-weight:600}
+.one span{display:block;font-size:17px}.one em{display:block;font-style:normal;font-size:16px;color:var(--dim);min-height:2.3em}
+.dial{display:block;margin:6px auto;touch-action:none;cursor:ns-resize;border-radius:50%;width:min(100%,128px)}.small .dial{width:min(100%,78px)}
+#sockets{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+#sockets button{border:0;padding:4px 0;display:flex;flex-direction:column;align-items:center;gap:7px;background:none;color:var(--ink);font-size:17px}
+#sockets i{width:46px;height:46px;border-radius:50%;border:6px solid var(--line);background:#0d0b0f}
+#sockets button[aria-pressed=true] i{background:var(--a);border-color:var(--ink)}
+#sockets small{font-size:15px;font-weight:400;color:var(--dim)}
+#sockets button.hit i{box-shadow:0 0 0 6px var(--b)}
+#keys{position:relative;height:150px;touch-action:none;user-select:none;-webkit-user-select:none}
+#keys div{position:absolute;top:0;border-radius:0 0 7px 7px;cursor:pointer}
+#keys .w{height:100%;background:#f4efe6;border:2px solid var(--bg)}#keys .k{height:60%;background:#171419;border:2px solid var(--bg);z-index:1}
+#keys .on{background:var(--a)}
+#now{min-height:4.2em;font-size:19px}
+main small{font-size:15px;color:var(--dim)}main p+p{margin-top:8px}
+@media(max-width:430px){#panel{padding:12px 10px}#models{gap:5px}#models button{font-size:14px;padding:3px 5px;gap:0}#models button i{display:none}.one b{font-size:17px}.one em{font-size:14px}}
+@media(min-width:900px){main{grid-template-columns:minmax(0,600px) minmax(0,1fr);gap:22px 30px;grid-auto-rows:min-content}#panel{grid-row:1/span 6}main>:not(#panel){grid-column:2}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+</style></head><body>
+<header><h1>Voice, 24 models</h1><label>Volume <input id="volume" type="range" min="0" max="1" step="0.01" value="0.6"></label></header>
+<main>
+<div id="panel">
+<div id="models" role="group" aria-label="Model. The three columns are the colours of the light on the module"></div>
+<div class="two" id="big"></div>
+<div class="three small" id="amounts"></div>
+<div id="sockets" role="group" aria-label="Sockets. Press one to plug or unplug its cable"></div>
+<div class="two small" id="hidden"></div>
+</div>
+<p id="now" role="status"></p>
+<div><h2>Keys</h2><div id="keys" role="group" aria-label="Keyboard, two octaves"></div>
+<div class="bar"><button id="keep" aria-pressed="false">Keep striking</button><button id="riff" aria-pressed="false">Riff</button></div></div>
+<div><h2 id="count">Your picks</h2><p id="picks"></p><div class="bar"><button id="star" aria-pressed="false">Keep this model</button><button id="copy">Copy my picks</button></div></div>
+<div><h2>To match your module</h2><p>Same light, same colour, every knob pointing the same way. Leave Model, Timbre, FM, Morph, Harmo and Level empty. Plug your keyboard into V/Oct and its gate into Trig. If the pitch is different, turn the module's Frequency until they match.</p>
+<p>Decay and Colour have no knob of their own. On the module, hold the left button and turn Morph for Decay, or Timbre for Colour.</p>
+<p>No amber lights on yours? It has older firmware, with only the green and red banks.</p>
+<p><small>Also plays from the computer keyboard: A to K and the row above. Hold Shift for fine turns, double click to put a knob back. This is the library's own part. Its engine is Emilie Gillet's (MIT licence).</small></p></div>
+</main>
+<script>/*SOUND*/</script>
+<script>
+{
+const $=i=>document.getElementById(i);
+const presets=[["Solid Bass","Mooger Low","LeaderTape","Morhol TB1","Bass 3","Bill Bass","Bass 1","Elec Bass","S.Bas 27.7","Resonances","Syn-Bass 2","Prc Synth1","Croma 2","Analog 4","Analog A","Analog 6","CS 80","Insert 1","Spiral","DX-Trott","Gashaus","Ring Ding","Papagayo","Wineglass","Amytal","Fairlight","PPG Vol.1","PPG Vol.2","Fairl. 3","Vocoder 2","Sequence","Bounce 4"],
+["E.Piano 1","Fender 1","WintRhodes","RS-EP C","Mark III","Clav-E.Pno","Syn-Clav","Clavinet","Piano 5","Grd Piano1","Steinway","Guit Acous","Sitar","Koto","Harpsich 1","Clav 3","Xylophone","Marimba","Vibe 1","Glokenspl","Bell C","Bells","Tub Bells","Gong 2","Kettle 6","Mid Drm 3","Ori Drum 1","Wood 6","Latn Drm 4","Cimbal","Syndm 25.8","B.Drm-Snar"],
+["Click 124","Hammond 1","E.Organ 3","60-S Organ","Optic 28","Pipes 1","Pipes 3","Pipes 2","JX-33-P","Soundtrack","Ice Pad 2","M1 Pads","Carlos 2","Soft Touch","Planets","Cirrus","Entrix","Mal Poly","Textures 6","Etherial5a","Airy","Boron A","Vangelis 1","Strings C","Strings 3","Strings 2","Strings 7","Full Strin","Syn-Orch","Brass 1","Brass 6 BC","Br Trumpet"]];
+const chords=['Octaves','Fifth','Sus 4','Minor','Minor 7','Minor 9','Minor 11','6/9','Major 9','Major 7','Major'];
+// Name, then what Harmonics, Timbre and Morph do, then what comes out of Aux.
+const models=[
+['Filtered','resonance','cutoff','wave and sub','the high-pass side'],
+['Bent phase','bend frequency','bend amount','lopsided','a second kind of bend'],
+['FM 1: bass, synth','preset','brightness','envelope length','the same as Out'],
+['FM 2: keys, bells','preset','brightness','envelope length','the same as Out'],
+['FM 3: organ, pads','preset','brightness','envelope length','the same as Out'],
+['Terrain','which terrain','size of the path','where the path is','the terrain, bent another way'],
+['String machine','chord','filter and chorus','waveform','the other half of the ensemble'],
+['Chip','chord','arpeggio, or inversion','pulse shape','the bass note'],
+['Two waves','detune','square, to sync','triangle to saw','two synced waves'],
+['Folder','starting wave','fold amount','lopsided','another fold'],
+['FM, two sines','ratio','FM amount','feedback','an octave below'],
+['Formants','gap between the two','formant frequency','formant width','a filtered wave'],
+['Harmonics','number of bumps','which harmonic','width of bump','organ drawbars'],
+['Wavetable','bank','row','column','the same, low quality'],
+['Chords','chord','inversion','waveform','the root note'],
+['Speech','kind, then words','size of speaker','sound or word','the vocal cords alone'],
+['Swarm','pitch spread','how many grains','grain length','the same in sines'],
+['Noise','low, band, high pass','grain of the noise','resonance','two band-passes'],
+['Dust','frequency spread','how much dust','rings or smears','the dust alone'],
+['Plucked string','out of tune overtones','brightness','how long it rings','the pluck alone'],
+['Struck bars','material','brightness','how long it rings','the strike alone'],
+['Bass drum','attack and drive','brightness','length','another bass drum'],
+['Snare drum','tone to noise','which tone','length','another snare'],
+['Hi-hat','metal to noise','high-pass','length','another hat']];
+const banks=['Amber','Green','Red'];
+const names=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+const signed=v=>v===.5?'Off':(v>.5?'+':'-')+Math.round(Math.abs(v-.5)*200)+'%',percent=v=>Math.round(v*100)+'%';
+const pitch=v=>{const m=12+v*96,n=Math.round(m),c=Math.round((m-n)*100);return names[((n%12)+12)%12]+(Math.floor(n/12)-1)+(c?` ${c>0?'+':'-'}${Math.abs(c)} cents`:'')};
+let model=8,cable=true,out=true,aux=false,keeping=false,riffing=0,lastKey=0,played=false,seen=null,strikes=0,fallback=false;
+const isFM=()=>model>=2&&model<=4,isChord=()=>model===6||model===7||model===14;
+const harmonics=v=>seen&&isFM()&&seen[2]>=0?presets[model-2][Math.min(31,seen[2])]:seen&&isChord()&&seen[1]>=0?chords[seen[1]]:percent(v);
+const sweep=()=>cable?'the strike moves it':'needs Trig';
+// Name, where it starts, what it says, what it does, where it sits.
+const dials=[['Frequency',.25,pitch,()=>'the lowest key','big'],['Harmonics',.5,harmonics,()=>models[model][1],'big'],['Timbre',.5,percent,()=>models[model][2],'big'],['Morph',.5,percent,()=>models[model][3],'big'],
+['Timbre',.5,signed,()=>model===7?(cable?'how it fades':'needs Trig'):sweep(),'amounts'],['FM',.5,signed,()=>model===15&&cable?'tune of the voice':cable?'the strike bends the pitch':'moves the pitch a little','amounts'],['Morph',.5,signed,()=>model===15&&cable?'speed of the words':sweep(),'amounts'],
+['Decay',.5,percent,()=>cable?'how long a strike lasts':'needs Trig','hidden'],['Colour',0,percent,()=>cable?'dark to bright fade':'needs Trig','hidden']];
+const value=dials.map(d=>d[1]);
+let picks=[];try{picks=JSON.parse(localStorage.getItem('voicePicks')||'[]').filter(n=>Number.isInteger(n)&&models[n])}catch{}
+let audio=null,gain=null,join=null,starting=null,post=()=>{};
+
+// Runs in the audio thread where the browser allows it, on the page where it doesn't.
+const makeEngine=(bytes,seed,first,show)=>{
+  const lib=new WebAssembly.Instance(new WebAssembly.Module(bytes),{wasi_snapshot_preview1:{fd_close:()=>0,fd_seek:()=>0,fd_write:()=>0}}).exports;lib._initialize?.();
+  first.forEach((v,k)=>lib.set(k,v));lib.prepare(seed);let since=0;
+  return{take(m){lib[m.do](...m.with)},
+    fill(l,r){lib.render(l.length);l.set(new Float32Array(lib.memory.buffer,lib.lefts(),l.length));r.set(new Float32Array(lib.memory.buffer,lib.rights(),l.length));
+      if((since+=l.length)>=1024){since=0;show(new Float32Array(lib.memory.buffer,lib.look(),3).slice())}}}};
+const unpack=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+const show=v=>{const other=!seen||v[1]!==seen[1]||v[2]!==seen[2];seen=v;if(v[0]!==strikes){strikes=v[0];const s=$('trig');s.classList.add('hit');clearTimeout(s.t);s.t=setTimeout(()=>s.classList.remove('hit'),110)}if(other)draw(1)};
+async function begin(){
+  audio=new (window.AudioContext||window.webkitAudioContext)({sampleRate:48000});audio.resume();
+  gain=audio.createGain();loud();gain.connect(audio.destination);
+  const bytes=unpack(window.VOICE),seed=crypto.getRandomValues(new Uint32Array(1))[0];
+  let node;
+  try{
+    const code=`const makeEngine=${makeEngine};registerProcessor('voice',class extends AudioWorkletProcessor{constructor(o){super();const p=o.processorOptions;this.e=makeEngine(p.bytes,p.seed,p.first,v=>this.port.postMessage(v,[v.buffer]));this.port.onmessage=m=>this.e.take(m.data);this.port.postMessage('ready')}process(_,[o]){this.e.fill(o[0],o[1]);return true}})`;
+    // Opened as a file, some browsers take only the second kind of address, and on a site only the first.
+    try{await audio.audioWorklet.addModule(URL.createObjectURL(new Blob([code],{type:'text/javascript'})))}
+    catch{await audio.audioWorklet.addModule('data:text/javascript,'+encodeURIComponent(code))}
+    node=new AudioWorkletNode(audio,'voice',{numberOfInputs:0,outputChannelCount:[2],processorOptions:{bytes,seed,first:value}});
+    await new Promise((ok,no)=>{node.port.onmessage=ok;node.onprocessorerror=()=>no(new Error('audio thread'));setTimeout(()=>no(new Error('audio thread')),6000)});
+    node.port.onmessage=m=>{if(m.data!=='ready')show(m.data)};
+    post=m=>node.port.postMessage(m);
+  }catch{
+    const e=makeEngine(bytes,seed,value,show);node=audio.createScriptProcessor(1024,0,2);fallback=true;
+    node.onaudioprocess=o=>e.fill(o.outputBuffer.getChannelData(0),o.outputBuffer.getChannelData(1));
+    post=m=>e.take(m);
+  }
+  window.keepNode=node;
+  // One cable: in the middle. Both: Out on the left, Aux on the right.
+  const split=audio.createChannelSplitter(2),merge=audio.createChannelMerger(2);node.connect(split);
+  join=[[0,0],[0,1],[1,0],[1,1]].map(([from,to])=>{const g=audio.createGain();g.gain.value=0;split.connect(g,from);g.connect(merge,0,to);return g});
+  merge.connect(gain);outs();
+  value.forEach((v,k)=>post({do:'set',with:[k,v]}));post({do:'model',with:[model]});post({do:'trig',with:[+cable]});
+}
+const start=()=>{audio?.resume();return starting??=begin()};
+const loud=()=>gain?.gain.setTargetAtTime($('volume').value**2,audio.currentTime,.02);
+const outs=()=>join?.forEach((g,i)=>g.gain.setTargetAtTime([out,out&&!aux,aux&&!out,aux][i]?1:0,audio.currentTime,.01));
+$('volume').oninput=loud;
+const say=t=>{$('now').textContent=t};
+
+// One line that is always true of what is heard.
+function tell(){
+  const m=models[model],hear=out&&aux?`Out is on the left. Aux, on the right, is ${m[4]}.`:aux?`You hear Aux: ${m[4]}.`:'You hear Out.';
+  let how=!starting?(cable?'Press a key to strike it.':'Press a key to start it.'):cable?'Each key strikes it.':'Trig is empty, so it plays without stopping. The keys set the note.';
+  if(cable&&model===7)how=value[4]===.5?'Each strike plays the next note of the chord, and it holds for ever. Turn the small Timbre knob either way to make it fade.':'Each strike plays the next note of the chord.';
+  if(cable&&model===15)how+=' Morph picks the sound or the word.';
+  if(!cable&&(model===3)&&starting)how='Trig is empty. These presets mostly die away without a strike.';
+  say(`${m[0]}. ${how} ${hear}`);
+}
+const pressed=(id,on)=>$(id).setAttribute('aria-pressed',!!on);
+const fail=e=>{starting=null;audio?.close?.();audio=null;gain=null;join=null;post=()=>{};quiet();panel();say('The sound could not start in this browser: '+e.message)};
+const ready=async()=>{if(!audio)say('Starting...');try{await start();return true}catch(e){fail(e);return false}};
+
+banks.forEach((b,k)=>$('models').insertAdjacentHTML('beforeend',`<div role="group" aria-label="${b} bank" style="--c:var(--c${k})">${models.slice(k*8,k*8+8).map((m,i)=>`<button id="m${k*8+i}"><i></i><span>${m[0]}</span></button>`).join('')}</div>`));
+[['trig','Trig'],['out','Out'],['aux','Aux']].forEach(([id,n])=>$('sockets').insertAdjacentHTML('beforeend',`<button id="${id}">${n}<i></i><small></small></button>`));
+function panel(){
+  models.forEach((_,i)=>{pressed('m'+i,i===model);$('m'+i).classList.toggle('kept',picks.includes(i));$('m'+i).setAttribute('aria-label',models[i][0]+(picks.includes(i)?', kept':''))});
+  const put=(id,on,t)=>{pressed(id,on);$(id).querySelector('small').textContent=t};
+  put('trig',cable,cable?'the keys':'empty: drones');put('out',out,out?(aux?'left':'plugged in'):'empty');put('aux',aux,aux?(out?'right':'plugged in'):'empty');
+  pressed('keep',keeping);pressed('riff',!!riffing);pressed('star',picks.includes(model));$('star').textContent=picks.includes(model)?'Kept':'Keep this model';
+  $('count').textContent='Your picks: '+picks.length;$('picks').textContent=picks.length?list():'None yet. About eight would suit the switch in Rack.';$('copy').disabled=!picks.length;$('copy').style.opacity=picks.length?1:.45;
+  dials.forEach((_,i)=>draw(i));tell();
+}
+const list=()=>[...picks].sort((a,b)=>a-b).map(i=>models[i][0]).join(', ');
+models.forEach((_,i)=>$('m'+i).onclick=()=>{model=i;seen=null;post({do:'model',with:[i]});panel()});
+$('star').onclick=()=>{picks=picks.includes(model)?picks.filter(i=>i!==model):[...picks,model];try{localStorage.setItem('voicePicks',JSON.stringify(picks))}catch{}panel()};
+$('copy').onclick=async()=>{try{await navigator.clipboard.writeText(list());$('copy').textContent='Copied'}catch{$('copy').textContent='Select the list above'}setTimeout(()=>{$('copy').textContent='Copy my picks'},1800)};
+$('trig').onclick=async()=>{cable=!cable;if(cable===false)quiet();panel();if(!await ready())return;post({do:'trig',with:[+cable]});tell()};
+const cableOut=which=>{if(which==='out')out=!out;else aux=!aux;if(!out&&!aux){if(which==='out')aux=true;else out=true}outs();panel()};
+$('out').onclick=()=>cableOut('out');$('aux').onclick=()=>cableOut('aux');
+
+// The keys.
+const keyAt=[],white=[0,2,4,5,7,9,11];
+{let w=0;for(let n=0;n<=24;n++){const isWhite=white.includes(n%12),wide=100/15,d=document.createElement('div');d.className=isWhite?'w':'k';d.dataset.n=n;
+  d.style.left=(isWhite?w*wide:w*wide-wide*.32)+'%';d.style.width=(isWhite?wide:wide*.64)+'%';if(isWhite)w++;$('keys').append(d);keyAt[n]=d}}
+const light=()=>keyAt.forEach((d,n)=>d.classList.toggle('on',n===lastKey&&played));
+let holding=false;
+async function press(n){lastKey=n;played=true;holding=true;light();if(!audio||!join){if(!await ready())return;tell()}audio.resume();post({do:'key',with:[n]});if(!holding)post({do:'release',with:[]})}
+const let_go=()=>{holding=false;post({do:'release',with:[]})};
+function quiet(){keeping=false;clearInterval(riffing);riffing=0;post({do:'repeat',with:[0]})}
+let sliding=null;
+$('keys').onpointerdown=e=>{const n=e.target.dataset.n;if(n===undefined)return;$('keys').setPointerCapture(e.pointerId);sliding=+n;press(+n)};
+$('keys').onpointermove=e=>{if(sliding===null)return;const n=document.elementFromPoint(e.clientX,e.clientY)?.dataset?.n;if(n!==undefined&&+n!==sliding){sliding=+n;press(+n)}};
+$('keys').onpointerup=$('keys').onpointercancel=()=>{if(sliding!==null){sliding=null;let_go()}};
+const putTrigBack=()=>{if(!cable){cable=true;post({do:'trig',with:[1]})}};
+$('keep').onclick=async()=>{const on=!keeping;quiet();keeping=on;if(on)putTrigBack();panel();if(!await ready())return;played=true;light();post({do:'trig',with:[+cable]});post({do:'repeat',with:[keeping?.8:0]});tell()};
+const tune=[0,12,7,null,10,7,null,15,0,null,12,7,5,3,null,5];
+$('riff').onclick=async()=>{const on=!riffing;quiet();if(on)putTrigBack();if(!on){let_go();panel();return}if(!await ready())return;post({do:'trig',with:[1]});let s=0;
+  const step=()=>{const n=tune[s++%tune.length];if(n===null)let_go();else press(n)};riffing=setInterval(step,190);step();panel()};
+const computer={KeyA:0,KeyW:1,KeyS:2,KeyE:3,KeyD:4,KeyF:5,KeyT:6,KeyG:7,KeyY:8,KeyH:9,KeyU:10,KeyJ:11,KeyK:12,KeyO:13,KeyL:14,KeyP:15};let heldCode='';
+addEventListener('keydown',e=>{if(e.repeat||e.metaKey||e.ctrlKey||e.altKey)return;if(e.code in computer){e.preventDefault();heldCode=e.code;press(computer[e.code])}});
+addEventListener('keyup',e=>{if(e.code===heldCode){heldCode='';let_go()}});
+addEventListener('blur',()=>{if(heldCode){heldCode='';let_go()}});
+
+const at=(deg,r)=>{const a=(deg-90)*Math.PI/180;return `${(60+r*Math.cos(a)).toFixed(2)} ${(60+r*Math.sin(a)).toFixed(2)}`};
+const centred=i=>i>=4&&i<=6;
+dials.forEach(([name,first,,,where],i)=>{
+  $(where).insertAdjacentHTML('beforeend',`<div class="one"><b>${name}</b><svg class="dial" id="d${i}" viewBox="0 0 120 120" role="slider" tabindex="0" aria-label="${name}${centred(i)?' amount':''}" aria-valuemin="0" aria-valuemax="1"></svg><span id="v${i}"></span><em id="w${i}"></em></div>`);
+  const d=$('d'+i),notch=i===0?1/96:.01;let y0=null,v0;
+  d.onpointerdown=e=>{d.setPointerCapture(e.pointerId);y0=e.clientY-e.clientX;v0=value[i]};
+  d.onpointermove=e=>{if(y0!==null)turn(i,v0+(y0-e.clientY+e.clientX)/(e.shiftKey?2400:i===0?480:240))};
+  d.onpointerup=d.onpointercancel=()=>{y0=null};
+  d.ondblclick=()=>turn(i,first);
+  d.onkeydown=e=>{const s={ArrowUp:1,ArrowRight:1,ArrowDown:-1,ArrowLeft:-1,PageUp:i===0?12:10,PageDown:i===0?-12:-10}[e.key];if(s){e.preventDefault();turn(i,value[i]+s*notch,true)}}});
+function draw(i){const v=value[i],to=v*300-150,c=dials[i][4]==='big'?'var(--a)':'var(--b)',says=dials[i][2](v),from=centred(i)?0:-150,lo=Math.min(from,to),hi=Math.max(from,to);
+  $('d'+i).innerHTML=`<path d="M${at(-150,54)}A54 54 0 1 1 ${at(150,54)}" fill="none" stroke="#6d6475" stroke-width="8"/>${hi-lo>.6?`<path d="M${at(lo,54)}A54 54 0 ${hi-lo>180?1:0} 1 ${at(hi,54)}" fill="none" stroke="${c}" stroke-width="8"/>`:''}<circle cx="60" cy="60" r="43" fill="${c}"/><path d="M${at(to,10)}L${at(to,39)}" stroke="#171419" stroke-width="9" stroke-linecap="round"/>`;
+  $('d'+i).setAttribute('aria-valuenow',v.toFixed(3));$('d'+i).setAttribute('aria-valuetext',says);$('v'+i).textContent=says;$('w'+i).textContent=dials[i][3]()}
+function turn(i,v,step){v=Math.min(1,Math.max(0,v));if(centred(i)&&Math.abs(v-.5)<(step?.004:.012))v=.5;if(i===0&&Math.abs(v*96-Math.round(v*96))<.06)v=Math.round(v*96)/96;value[i]=v;draw(i);post({do:'set',with:[i,v]});if(i===4||i===1)tell()}
+panel();
+}
+</script></body></html>

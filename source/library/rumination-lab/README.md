@@ -31,7 +31,7 @@ A panel must never take the processor from the music. On Linux nothing but the p
 
 ## Sound (`sound/`)
 
-Header-only C++ (`Grains` has a `.cpp` too), namespace `rumination`. Each has `prepare (sampleRate)` and can be used alone.
+Header-only C++ (`Grains` and `SynthVoice` have a `.cpp` too), namespace `rumination`. Each has `prepare (sampleRate)` and can be used alone.
 
 | File | What it is |
 |---|---|
@@ -93,6 +93,7 @@ Header-only C++ (`Grains` has a `.cpp` too), namespace `rumination`. Each has `p
 | `Reed.h` | An exciter: a moving reed with the tongue, its bite as it catches, and a slipping lip. A duduk's, or with other numbers a clarinet's |
 | `Tube.h` | A resonator: a straight tube open at the far end, with a vent. Slides or leaps to a new length |
 | `Resonator.h` | Rings when something hits it: a sound going in, or a note plucking it. Six types (bars and bells, sympathetic strings, one string, FM, strings in chords, a string in a room), 1 to 4 notes, Frequency, Structure, Brightness, Damping and Position. Written from Emilie Gillet's own engine (MIT licence, kept in the file) and identical to it: `sketch/check-resonator.sh` plays both and compares. Chords by Bryan Noll. The module's name isn't for a panel or a release. 24 samples late at 48 kHz. See The resonator below |
+| `SynthVoice.h` | A synth voice with 24 models: filtered and folded waves, three banks of FM presets, wavetables, chords, speech, grains, noise, a string, bars and drums. All played from the same four dials, and an instrument offers the ones it wants. `about` has each one's name and what its dials do, for a panel. The engine is Emilie Gillet's own code (MIT licence, `sound/synth-voice/`), and `sketch/check-voice.sh` compares the two. The module's name isn't for a panel or a release. See The synth voice below |
 | `OneRate.h` | Runs something that only works at 48 kHz in a plugin at any rate, so it sounds the same at all of them |
 | `Movement.h` | What moves a note: slurs, leaps, vibrato in surges, leaning in and giving way |
 | `Noise.h` | Air that isn't note: hiss in bursts with the reed, a puff, what is left at the end, and the breath in |
@@ -140,6 +141,7 @@ Sync says whether a part can keep time with the song: with the DAW's tempo, or t
 | **Sources** | | | |
 | `Hiss`, `Velvet`, `Crackle`, `Hum`, `Chip` |  | Sound, movement | No time |
 | `ComplexOscillator` | Pitch A and B in Hz, `restart()` | Sound | No time |
+| `SynthVoice` | Notes, movement | Sound | No time |
 | `Melody` |  | Notes | In time only |
 | `Lfo` |  | Movement | Free or in time |
 | `Lorenz`, `Rossler`, `Sloths`, `Wander` |  | Movement | Free only |
@@ -305,6 +307,27 @@ out = resonator.tick (in);
 - The type and the number of notes start it afresh, so they are not for modulation. The rest is.
 - It is big (about 220 KB). Keep it as a member of the plugin.
 - `sketch/resonator.html` is it to play, made by `sketch/build-resonator.sh`. `tests/Resonator.cpp` holds it to a take of the original.
+
+### The synth voice
+
+```cpp
+voice.prepare (rate, random.stream ("voice"));
+voice.set ({ .model = SynthVoice::Model::folder, .harmonics = 0.3 });
+voice.move ({ .bend = semitones });                // movement, added to the settings
+voice.strike (hz, force);                          // from Melody, or keys
+voice.release();                                   // only the three FM banks hear it
+out = voice.tick().left;                           // right is another side of the same sound, not the other half of a pair
+```
+
+- An instrument offers the models it wants: a switch with four, say, each a `Model`. They all load, about 220 KB in the plugin, and only the one chosen runs.
+- `about[model]` is its name, what Harmonics, Timbre and Morph do in it, and what comes out on the right.
+- `drones`: it plays without stopping and a strike only moves it to a note. Off, it is silent until struck.
+- Decay and Colour are how a strike dies away. `timbreByStrike`, `pitchByStrike` and `morphByStrike` are how far it moves each on the way.
+- Chip holds a struck note until the next unless `timbreByStrike` is off 0. A panel without that dial should set it.
+- `picked()` is the FM preset (0 to 31) or the chord (0 to 10), to show. In those Harmonics goes in steps.
+- Changing the model is a cut, as on the module. Turn it down first if it is sounding.
+- Silent for half a second, it rests and takes next to nothing. Struck bars takes the most: about ten times Two waves.
+- `sketch/voice.html` is it to play, with every model, made by `sketch/build-voice.sh`. `tests/SynthVoice.cpp` holds it to a take of the original.
 
 ## Panel (`page/`)
 

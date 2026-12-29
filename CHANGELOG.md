@@ -9,6 +9,9 @@ The starter's releases: each heading is a tag, `starter-<version>`, on the merge
 - Library: a small knob can be put anywhere on a dial's face, for a panel that spaces its own. Where it isn't told, nothing changed.
 - Library: a sketch can use the spring tank, `lab.spring()`, with `kick()` to knock it, and the complex oscillator, `lab.complex()`.
 - Library: a sketch can use Wash: `lab.wash()`, with every setting it has.
+- Library: `SynthVoice.h`, a synth voice with 24 models, all played from the same four dials: an instrument offers the ones it wants. Its engine is
+  Emilie Gillet's own code, whole (MIT licence, `sound/synth-voice/`), and identical to it at every setting, but that it can't read past its tables.
+  `sketch/voice.html` is it to play.
 - Library: `ComplexOscillator.h`, two oscillators that push, stack or burst, with Morph, Fold, Mod and Damp, built from measurements of a
   hardware one. `sketch/complex.html` is it to play, laid out as the module is, with the module's own recordings beside it.
 - Library: `SpringTank.h`, a real spring tank built from measurements of one: two springs, the drip, the jangle and the ring, with
