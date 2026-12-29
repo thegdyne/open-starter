@@ -152,3 +152,18 @@ TEST_CASE ("Complex oscillator: nothing it is given breaks it", "[complex]")
                 CHECK (most < 4.0f);   // and so not NaN either
             }
 }
+
+TEST_CASE ("Complex oscillator: B stops going up where the real one does", "[complex]")
+{
+    const Settings low { .hzA = 220.0f, .hzB = 1600.0f, .damp = 0.5f, .way = Way::burst }, high { .hzA = 220.0f, .hzB = 5000.0f, .damp = 0.5f, .way = Way::burst };
+    CHECK (play (low) == play (high));
+    // Lower down it still follows.
+    CHECK (play ({ .hzA = 220.0f, .hzB = 700.0f, .damp = 0.5f, .way = Way::burst }) != play (low));
+}
+
+TEST_CASE ("Complex oscillator: bursts can repeat over more than one cycle", "[complex]")
+{
+    // A at 220 and B at 562: a burst that is the same every time has nothing at half of B, up and down from A.
+    const auto x = play ({ .hzA = 111.0f, .hzB = 562.0f, .mod = 0.81f, .damp = 1.0f, .way = Way::burst }, 48000.0, 2.0);
+    CHECK (heard (x, 48000.0, 562.0 / 2.0 + 222.0) > -45.0);
+}

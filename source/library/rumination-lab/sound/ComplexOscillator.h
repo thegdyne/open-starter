@@ -29,8 +29,13 @@
 // oscillator gets wrong lands on or near its own notes. That is done here as it was measured, at any host rate. What isn't in the original, the
 // host's own false notes, is kept out: every step is drawn band limited.
 //
-// Measured with A at 111 Hz and B at 178. How many steps there are at other pitches is worked out from those two and the octaves above them that
-// it uses inside, and not measured. Everything is `latencySamples` late. It never allocates after prepare, locks or throws.
+// Its limits are part of it too. In burst, B goes no higher than 1527 Hz, and in stack no higher than 3055. Two moves can't come out less than
+// about three millionths of a second apart, so the second waits, and that adds false notes of its own. With Damp up, a burst goes a little past
+// the top before it falls, and the next starts from wherever that one got to. So bursts can settle into patterns of two, three or five.
+//
+// Measured from 55 to 3100 Hz for A, and 89 to 5000 for B. Two things the real one does are left out: its third oscillator sometimes stops for
+// about 21 seconds, and in burst it goes silent with B at its limit and Damp near 0. Everything is `latencySamples` late. It never allocates
+// after prepare, locks or throws.
 namespace rumination
 {
 class ComplexOscillator
@@ -83,8 +88,9 @@ public:
             for (std::size_t i = 0; i < taps; ++i)
                 table[p * taps + i] = static_cast<float> (one[i] / total);
         }
-        coming.assign (taps + 1, 0.0f);
+        coming.assign (taps + 1 + mostWait, 0.0f);
         settle = std::exp (-6.283185307179586 * lowEnd / rate);
+        apart = 3.1e-6 * rate;
         ease = glideOver (0.004, rate);
         for (auto* g : { &morph, &fold, &mod, &damp })
             g->jump();
@@ -131,6 +137,7 @@ public:
         std::fill (coming.begin(), coming.end(), 0.0f);
         at = 0;
         held = out = 0.0;
+        last = -1.0;
     }
 
     float tick() noexcept
@@ -143,6 +150,7 @@ public:
             due = tickSamples;
         }
         --due;
+        last -= 1.0;
         // Everything that falls before the next sample, in the order it falls.
         for (auto left = 1.0;;)
         {
@@ -163,7 +171,8 @@ public:
             third.wait -= gone;
             move (*next);
             next->wait = next->gap;
-            step (1.0 - left);
+            last = std::max (1.0 - left, last + apart);
+            step (last);
         }
         const auto change = static_cast<double> (coming[at]);
         coming[at] = 0.0f;
@@ -173,13 +182,15 @@ public:
     }
 
 private:
-    static constexpr std::size_t places = 256;
+    static constexpr std::size_t places = 256, mostWait = 8;   // samples
     static constexpr double lowEnd = 4.11;   // Hz
+    static constexpr double fastest = 100.0e6 / 1023.0;   // the most moves in a second
 
     // One oscillator. It moves `steps` times in a cycle, and `gap` samples go by between.
     struct One
     {
         double phase = 0.0, now = 0.0, push = 0.0, wait = 1.0, gap = 1.0, move = 0.01;
+        bool round = false;   // its last move began a new cycle
     };
 
     // The curve that nearly everything here is made with.
@@ -206,10 +217,10 @@ private:
         return points[i] + (points[i + 1] - points[i]) * (x * 4.0 - static_cast<double> (i));
     }
 
-    // How often one at this pitch moves: a power of two times its own pitch, always within the same octave.
+    // How often one at this pitch moves: a power of two times its own pitch, always within the same octave, and never fewer than 8.
     void pace (One& o, double hz, double most) const noexcept
     {
-        const auto steps = std::exp2 (std::clamp (std::floor (std::log2 (most / hz)), 1.0, 20.0));
+        const auto steps = std::exp2 (std::clamp (std::floor (std::log2 (most / hz)), 3.0, 20.0));
         o.move = 1.0 / steps;
         o.gap = rate / (hz * steps);
     }
@@ -219,8 +230,9 @@ private:
     {
         const auto m = morph.now, d = damp.now, q = mod.now;
         turn = 1.0 / (1.0 - 0.9 * fold.now);
-        const auto most = way == Way::stack ? 50000.0 : 100000.0;
-        const auto insideA = way == Way::burst ? 2.0 * hzA : hzA, insideB = way == Way::stack ? 4.0 * hzB : hzB;
+        const auto most = way == Way::stack ? 0.5 * fastest : fastest;
+        const auto insideA = std::min (fastest / 8.0, way == Way::burst ? 2.0 * hzA : hzA);
+        const auto insideB = std::min (fastest / (way == Way::burst ? 64.0 : 8.0), way == Way::stack ? 4.0 * hzB : hzB);
         pace (a, insideA, most);
         pace (b, insideB, most);
         if (way == Way::push)
@@ -232,7 +244,7 @@ private:
         }
         else if (way == Way::stack)
         {
-            pace (third, std::max (0.05, std::abs (insideB - insideA)), most);
+            pace (third, std::max (0.05, 1.0015 * std::abs (insideB - insideA)), most);   // a hair sharp, so it drifts
             onA = q;
             height = 0.875 * d;
             gain = (1.0 + 5.0 * m) / 3.0;
@@ -241,6 +253,11 @@ private:
         {
             onA = q;
             gain = 1.0 + 1.79 * m * (1.0 - d);
+            if (insideB >= fastest / 64.0)   // at its limit it moves half as often
+            {
+                b.move = 1.0 / 32.0;
+                b.gap = 2.0 * rate / fastest;
+            }
             // The burst's rise and fall, in cycles of B.
             const auto rise = 0.011 + 0.2137 * d - 0.035 * d * d, fall = 0.0394 + 2.277 * d * d;
             up = 1.0 - std::exp (-b.move / rise);
@@ -253,7 +270,7 @@ private:
 
     void hearA() noexcept
     {
-        const auto pushed = way == Way::push ? a.push : way == Way::stack ? onA * b.now : onA * (2.0 * burst - 1.0);
+        const auto pushed = way == Way::push ? a.push : way == Way::stack ? onA * b.now : onA * (2.0 * std::min (burst, 1.0) - 1.0);
         a.now = wave (a.phase + pushed);
     }
     void hearB() noexcept
@@ -262,58 +279,60 @@ private:
             b.now = wave (b.phase + (way == Way::push ? b.push : 0.25 + 0.5 * morph.now));
     }
 
-    // One of them moves a step on.
+    // One of them moves a step on. The master holds the other at its start until the master's next move.
     void move (One& o) noexcept
     {
+        if (way == Way::burst && &o == &a && a.round && master == Master::a)
+        {
+            b.phase = 0.0;
+            rising = true;
+        }
         o.phase += o.move;
-        const auto round = o.phase >= 1.0;
-        if (round)
+        o.round = o.phase >= 1.0;
+        if (o.round)
             o.phase -= 1.0;
         if (&o == &third)
             third.now = wave (third.phase);
         else if (&o == &a)
-        {
             hearA();
-            if (round && master == Master::a)
-            {
-                b.phase = 0.0;
-                rising = true;
-            }
-        }
         else
         {
             hearB();
-            if (round)
-            {
-                rising = true;
-                if (master == Master::b)
-                {
-                    a.phase = 0.0;
-                    if (way == Way::burst)
-                        hearA();
-                }
-            }
             if (way == Way::burst)
-            {
-                if (rising)
-                {
-                    burst += (1.5225 - burst) * up;
-                    if (burst >= 1.0)
-                    {
-                        burst = 1.0;
-                        rising = false;
-                    }
-                }
-                else
-                    burst *= down;
-            }
+                shape();
         }
+        if (master == Master::a && a.round && way != Way::burst)
+            b.phase = 0.0;
+        if (master == Master::b && b.round && (way != Way::burst || &o == &b))
+            a.phase = 0.0;
         if (way == Way::push)
         {
             a.push += (onA * b.now - a.push) * 0.125;
             b.push += (onB * a.now - b.push) * 0.125;
         }
         level();
+    }
+
+    // The burst, one move of B on. Up to 1, then down. With Damp high it goes one move past 1 and the next burst starts from where that led.
+    // Both are as measured, but where one gives way to the other is only known to be somewhere above half way.
+    void shape() noexcept
+    {
+        if (b.round)
+            rising = true;
+        if (! rising)
+        {
+            burst *= down;
+            return;
+        }
+        const auto past = burst >= 1.0;
+        burst += (1.5225 - burst) * up;
+        if (damp.now > 0.7)
+            rising = ! past;
+        else if (burst >= 1.0)
+        {
+            burst = 1.0;
+            rising = false;
+        }
     }
 
     // Up to 1, back down to -1, and so on.
@@ -338,19 +357,20 @@ private:
             now = kept (gain * burst * folded (a.now));
     }
 
-    // Draws the step from where the output was, `when` of the way from the last sample to the next.
+    // Draws the step from where the output was, `when` samples on from the last one.
     void step (double when) noexcept
     {
         const auto by = now - held;
         if (by == 0.0)
             return;
         held = now;
-        const auto place = std::clamp (when, 0.0, 1.0) * static_cast<double> (places);
+        const auto on = std::clamp (when, 0.0, static_cast<double> (mostWait)), whole = std::min (std::floor (on), static_cast<double> (mostWait - 1));
+        const auto place = (on - whole) * static_cast<double> (places);
         const auto p = std::min (places - 1, static_cast<std::size_t> (place));
         const auto between = static_cast<float> (place - static_cast<double> (p)), size = static_cast<float> (by);
         const auto* one = &table[p * taps];
         const auto* two = one + taps;
-        auto to = at;
+        auto to = (at + static_cast<std::size_t> (whole)) % coming.size();
         for (std::size_t i = 0; i < taps; ++i)
         {
             coming[to] += size * (one[i] + between * (two[i] - one[i]));
@@ -364,7 +384,7 @@ private:
     Glide morph, fold, mod, damp;
     One a, b, third;
     double onA = 0.0, onB = 0.0, partA = 1.0, partB = 0.0, height = 0.0, gain = 1.0, up = 0.1, down = 0.99, turn = 1.0;
-    double burst = 0.0, now = 0.0, held = 0.0, out = 0.0, settle = 0.9995, ease = 0.005;
+    double burst = 0.0, now = 0.0, held = 0.0, out = 0.0, settle = 0.9995, ease = 0.005, last = -1.0, apart = 0.15;
     bool rising = true;
     int due = 0, latency = 12;
     std::size_t taps = 24, at = 0;
