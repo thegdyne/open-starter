@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Spring tank</title>
+<meta name="claude:search" content="A page to hear a spring reverb rebuilt in code beside the real one it was measured from. Play drums, a voice, chords, a click or your own sound, and switch between no spring, the real spring and the new one as it plays. Has a blind test. It has drive, feedback up to a howl, and buttons that knock the tank. Two chrome springs move with the sound on a red ground.">
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Barlow:wght@500;600;700&display=swap');
+:root{color-scheme:dark;--red:#d13a22;--ground:#1c1311;--ink:#fff6ee;--soft:#e3cfc3;--line:#6a4d43}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--ground);color:var(--ink);font:500 19px/1.4 Barlow,"Avenir Next","Segoe UI",sans-serif;overflow-x:clip}
+h1,h2,p{margin:0}h1{font-size:40px;line-height:1.05}h2{font-size:28px;line-height:1.1}
+section{max-width:1000px;margin:auto;padding:26px 18px;display:grid;gap:14px}
+button,.file{font:inherit;font-size:21px;font-weight:600;min-height:58px;padding:0 20px;border-radius:12px;border:2px solid var(--line);background:#2d1f1b;color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;text-align:center}
+button:disabled{opacity:.4;cursor:default}
+:focus-visible,.file:focus-within{outline:3px solid var(--ink);outline-offset:3px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--ground)}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+.tank{background:var(--red)}.tank section{padding-bottom:18px}
+.top{display:flex;flex-wrap:wrap;gap:8px 24px;align-items:center;justify-content:space-between}
+canvas{width:100%;height:clamp(130px,24vw,210px);display:block}
+label{font-size:20px;font-weight:600;display:flex;align-items:center;gap:12px}
+input[type=range]{width:min(240px,46vw);height:44px;margin:0;accent-color:var(--ink)}
+#bad{font-weight:600}#bad:empty{display:none}
+</style>
+<div class="tank"><section>
+<div class="top"><h1>Spring tank</h1><label for="volume">Volume <input id="volume" type="range" min="0" max="1" step="0.01" value="0.75"></label></div>
+<canvas id="coils" role="img" aria-label="Two springs that move with the sound"></canvas>
+<p id="bad" role="status"></p>
+</section></div>
+<style>
+.three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.three button{min-height:92px;font-size:25px;padding:6px}
+#now{font-size:21px;min-height:4.2em}
+#own{position:absolute;opacity:0;width:1px;height:1px}
+@media(max-width:520px){.three button{font-size:20px;min-height:80px}#now{min-height:7em}}
+</style>
+<section>
+<h2>1. Pick a sound</h2>
+<div class="row" id="sounds"><button data-sound="drums" aria-pressed="false">Drums</button><button data-sound="voice" aria-pressed="false">Voice</button><button data-sound="chords" aria-pressed="false">Chords</button><button data-sound="click" aria-pressed="false">One click</button><label class="file" for="own">Your own<input id="own" type="file" accept="audio/*"></label><button id="stop">Stop</button></div>
+</section>
+<section>
+<h2>2. Switch while it plays</h2>
+<div class="three" role="group" aria-label="What you hear"><button data-hear="0" aria-pressed="false">No spring</button><button data-hear="1" aria-pressed="false">Your real spring</button><button data-hear="2" aria-pressed="true">The new one</button></div>
+<p id="now"></p>
+<label for="wet">How much spring <input id="wet" type="range" min="0" max="1" step="0.01" value="1"><span id="wetSays">Only spring</span></label>
+<div class="row"><button id="leak" aria-pressed="true">Dry leak: on</button><span>The sharp highs that get straight past the springs. Try it off.</span></div>
+</section>
+<style>
+.play{display:grid;gap:14px}.play label{display:grid;grid-template-columns:120px minmax(0,1fr) 210px;gap:14px}.play input{width:100%}
+.play .row button{min-width:150px;min-height:76px;font-size:24px}#kicks{gap:12px}
+@media(max-width:620px){.play label{grid-template-columns:minmax(0,1fr) auto;gap:2px 10px}.play input{grid-column:1/3;grid-row:2}}
+</style>
+<section class="play">
+<h2>3. Play the new one</h2>
+<p id="only"></p>
+<label for="drive">Drive <input id="drive" type="range" min="0" max="1" step="0.01" value="0"><span id="driveSays"></span></label>
+<label for="feedback">Feedback <input id="feedback" type="range" min="0" max="1" step="0.01" value="0"><span id="feedbackSays"></span></label>
+<div class="row" id="kicks"><button data-kick="0">Soft tap</button><button data-kick="0.5">Hard tap</button><button data-kick="1">Crash</button><span>Knocks the tank. No sound needs to be playing, and Drive doesn’t change them.</span></div>
+</section>
+<style>.blind{background:#2a1c18}</style>
+<div class="blind"><section>
+<h2>Blind test, when you want it</h2>
+<p id="ask">One of A and B is your real spring and the other is the new one. Press Start, and the names above are hidden until you choose.</p>
+<div class="row"><button id="begin">Start</button><button data-side="0" aria-pressed="false" disabled>Hear A</button><button data-side="1" aria-pressed="false" disabled>Hear B</button><button data-say="0" disabled>A is the real one</button><button data-say="1" disabled>B is the real one</button></div>
+</section></div>
+<script>/*WASM*/</script>
+<script>
+{
+const $=i=>document.getElementById(i),all=s=>[...document.querySelectorAll(s)];
+const bytes=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+const rate=48000,block=1024,peak=.13792;
+let lib=null,audio=null,volume=null,feed=null,player=null,playing='',hear=2,leak=true,test=null,right=0,done=0,busy=false;
+const heard={},trail=new Float32Array(400);
+const words=[
+ 'The sound by itself, with nothing done to it.',
+ 'Your own Big Room. This is the recording of your spring when nothing was breaking up, played back as a reverb. It’s the same clean sound as recording A.',
+ 'Built in code, from what your spring does, and running live.'];
+const pressed=(s,on)=>all(s).forEach(b=>b.setAttribute('aria-pressed',on(b)));
+const show=()=>{
+  pressed('[data-hear]',b=>!test&&+b.dataset.hear===hear);all('[data-hear]').forEach(b=>b.disabled=!!test);
+  pressed('[data-side]',b=>!!test&&+b.dataset.side===test.side);all('[data-side],[data-say]').forEach(b=>b.disabled=!test);
+  pressed('[data-sound]',b=>b.dataset.sound===playing);
+  $('now').textContent=test?'You’re in the blind test, so this doesn’t say which it is.':words[hear];
+  const w=+$('wet').value;$('wetSays').textContent=w>.995?'Only spring':w<.005?'None':Math.round(w*100)+'%';
+  $('leak').textContent='Dry leak: '+(leak?'on':'off');$('leak').setAttribute('aria-pressed',leak);
+  const mine=!test&&hear===2,d=+$('drive').value,f=+$('feedback').value;
+  $('only').textContent=mine?'These work on the new one, whatever is playing.':test?'These wait until the blind test is over.':'Choose “The new one” above to use these.';
+  ['drive','feedback'].forEach(i=>$(i).disabled=!mine);all('[data-kick]').forEach(b=>b.disabled=!mine);
+  $('driveSays').textContent=d<.02?'Clean':d<.4?'Hit harder':d<.6?'As hard as recording C':'Far past recording C';
+  $('feedbackSays').textContent=f<.02?'Off':f<.72?Math.round(f/.8*100)+'% of the way':f<.82?'On the edge':'Howling';
+  lib?.hear(test?(test.side===test.real?1:2):hear,w,leak?1:0,mine?d:0,mine?f:0)};
+const loud=()=>volume&&volume.gain.setTargetAtTime(1.2*$('volume').value**1.6,audio.currentTime,.02);
+async function start(){
+  if(audio){if(audio.state!=='running')audio.resume();return true}
+  if(!lib){$('bad').textContent='Still loading. Press again in a moment.';return false}
+  audio=new (window.AudioContext||window.webkitAudioContext)({sampleRate:rate});audio.resume();
+  $('bad').textContent='';lib.prepare(rate);show();
+  // The real spring's click. Its first 8 ms are what leaks straight across, and the rest is the springs.
+  const raw=bytes(window.REAL),n=raw.length/3|0,body=audio.createBuffer(1,n,rate),across=audio.createBuffer(1,384,rate),b=body.getChannelData(0),a=across.getChannelData(0);
+  for(let i=0;i<n;i++){const v=((raw[3*i]<<8|raw[3*i+1]<<16|raw[3*i+2]<<24)>>8)/8388607*peak;if(i<384)a[i]=v;else b[i]=v}
+  const springs=new ConvolverNode(audio,{buffer:body,disableNormalization:true}),past=new ConvolverNode(audio,{buffer:across,disableNormalization:true});
+  feed=audio.createGain();const join=audio.createChannelMerger(3),node=audio.createScriptProcessor(block,3,1);
+  feed.connect(join,0,0);feed.connect(springs).connect(join,0,1);feed.connect(past).connect(join,0,2);
+  node.onaudioprocess=e=>{const m=lib.memory.buffer,x=e.inputBuffer;
+    new Float32Array(m,lib.dry(),block).set(x.getChannelData(0));new Float32Array(m,lib.real(),block).set(x.getChannelData(1));new Float32Array(m,lib.realLeak(),block).set(x.getChannelData(2));
+    lib.render(block);const o=new Float32Array(m,lib.out(),block);e.outputBuffer.getChannelData(0).set(o);
+    trail.copyWithin(8,0);for(let k=0;k<8;k++){let top=0;for(let j=k*128;j<k*128+128;j++)if(Math.abs(o[j])>Math.abs(top))top=o[j];trail[7-k]=top}};
+  volume=audio.createGain();join.connect(node).connect(volume).connect(audio.destination);window.keepNode=node;loud();return true}
+const stop=()=>{try{player?.stop()}catch(e){}player=null;playing='';lib?.clear();show()};
+const play=(name,buffer)=>{stop();player=audio.createBufferSource();player.buffer=buffer;player.loop=true;player.connect(feed);player.start();playing=name;show()};
+const mono=(b,seconds,level)=>{const n=Math.min(b.length,seconds*rate|0),o=audio.createBuffer(1,n,rate),x=o.getChannelData(0);let top=1e-9;
+  for(let c=0;c<b.numberOfChannels;c++){const y=b.getChannelData(c);for(let i=0;i<n;i++)x[i]+=y[i]/b.numberOfChannels}
+  for(const v of x)top=Math.max(top,Math.abs(v));for(let i=0;i<n;i++)x[i]*=level/top;return o};
+const ready=async name=>{
+  if(name==='click'){const o=audio.createBuffer(1,4*rate,rate),x=o.getChannelData(0);for(let i=0;i<24;i++)x[i+48]=.9*Math.sin(Math.PI*(i+.5)/24);return o}
+  const b=await audio.decodeAudioData(bytes(window.SOUNDS[name]).buffer);
+  if(name==='voice'){const v=mono(b,60,.45),o=audio.createBuffer(1,v.length+2*rate,rate);o.getChannelData(0).set(v.getChannelData(0));return o}
+  return mono(b,name==='drums'?4:5,.45)};
+all('[data-sound]').forEach(b=>b.onclick=async()=>{const name=b.dataset.sound;if(busy||!await start())return;if(playing===name)return stop();
+  busy=true;try{heard[name]??=await ready(name);play(name,heard[name])}catch(e){$('bad').textContent='That sound could not be loaded here: '+e.message}busy=false});
+$('own').onchange=async e=>{const f=e.target.files[0];if(!f||!await start())return;try{play('own',mono(await audio.decodeAudioData(await f.arrayBuffer()),120,.45));$('bad').textContent='Playing '+f.name}catch(x){$('bad').textContent='That file could not be read as sound. WAV, MP3 and FLAC should work.'}e.target.value=''};
+$('stop').onclick=stop;
+all('[data-hear]').forEach(b=>b.onclick=()=>{hear=+b.dataset.hear;show()});
+$('wet').oninput=$('drive').oninput=$('feedback').oninput=show;all('[data-kick]').forEach(b=>b.onclick=async()=>{if(await start())lib.kick(+b.dataset.kick)});$('volume').oninput=loud;$('leak').onclick=()=>{leak=!leak;show()};
+const ask=t=>$('ask').textContent=t;
+$('begin').onclick=async()=>{if(!await start())return;test={real:Math.random()<.5?0:1,side:0};$('wet').value=1;lib.clear();show();$('begin').textContent='Another';ask('Swap between A and B as often as you like, then say which is the real spring.');if(!playing)document.querySelector('[data-sound=drums]').click()};
+all('[data-side]').forEach(b=>b.onclick=()=>{test.side=+b.dataset.side;show()});
+all('[data-say]').forEach(b=>b.onclick=()=>{const yes=+b.dataset.say===test.real,was='AB'[test.real];done++;right+=yes;test=null;show();ask((yes?'Right. ':'Wrong. ')+was+' was your real spring. You have '+right+' of '+done+'. Guessing gets about half.')});
+// The two springs, pushed about by the sound that has just been through them.
+const see=$('coils'),still=matchMedia('(prefers-reduced-motion:reduce)');let last='';
+const draw=()=>{requestAnimationFrame(draw);const r=devicePixelRatio,w=see.clientWidth*r|0,h=see.clientHeight*r|0;let sum=0;for(let i=0;i<400;i+=5)sum+=Math.abs(trail[i]);
+  const mark=w+' '+h+' '+(still.matches?0:sum.toFixed(4));if(mark===last)return;last=mark;if(see.width!==w||see.height!==h){see.width=w;see.height=h}
+  const g=see.getContext('2d');g.clearRect(0,0,w,h);g.lineCap=g.lineJoin='round';
+  const pad=26*r;g.fillStyle='#8f2213';g.beginPath();g.roundRect(0,h*.04,w,h*.92,18*r);g.fill();
+  [[.31,1],[.69,1.26]].forEach(([y,slow],k)=>{const turns=Math.max(26,Math.round((w/r)/15)),tall=h*.105,x0=pad,x1=w-pad;
+    const at=u=>{const v=still.matches?0:trail[Math.min(399,u*230*slow|0)];return h*y+Math.max(-1,Math.min(1,v*2.4))*h*.13*Math.sin(Math.PI*Math.min(1,u*8,(1-u)*8)/2)};
+    for(const [colour,wide,shift] of [['#4a0f07',7*r,3*r],['#b9c0c2',4.6*r,0],['#ffffff',1.6*r,-1.2*r]]){g.strokeStyle=colour;g.lineWidth=wide;g.beginPath();
+      for(let i=0;i<=turns*16;i++){const u=i/(turns*16),a=i/16*2*Math.PI,x=x0+(x1-x0)*u+Math.sin(a)*4*r,yy=at(u)+shift-Math.cos(a)*tall;i?g.lineTo(x,yy):g.moveTo(x,yy)}g.stroke()}
+    g.fillStyle='#fff6ee';for(const x of [x0-10*r,x1+4*r]){g.beginPath();g.roundRect(x,h*y-h*.15,7*r,h*.3,3*r);g.fill()}})};
+draw();show();
+const none=()=>0;
+WebAssembly.instantiate(bytes(window.SPRING),{wasi_snapshot_preview1:{fd_write:none,fd_close:none,fd_seek:none,fd_read:none,fd_fdstat_get:none,proc_exit:none,environ_get:none,environ_sizes_get:none}}).then(r=>{lib=r.instance.exports;lib._initialize?.();show()}).catch(e=>{$('bad').textContent='The sound could not start in this browser: '+e.message});
+}
+</script></body></html>
