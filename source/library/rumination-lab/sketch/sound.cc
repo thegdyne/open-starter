@@ -48,6 +48,7 @@ scoped_lock (mutex&) -> scoped_lock<mutex>;
 #include "../sound/Sloths.h"
 #include "../sound/SpringTank.h"
 #include "../sound/TapeEcho.h"
+#include "../sound/Wander.h"
 #include "../sound/Wash.h"
 #include "../sound/Whalesong.h"
 #include "../sound/Window.h"
@@ -200,6 +201,11 @@ EXPORT ("grains_set") void grainsSet (Grains* b)
     b->set ({ .density = value (0), .time = value (1), .size = value (2), .shape = value (3), .pitch = value (4), .timeRandom = value (5), .feedback = value (6), .mix = value (7), .frozen = isOn (8) });
 }
 EXPORT ("grains_run") void grainsRun (Grains* b, int n) { run (*b, n); }
+
+// Slow drift and a quick flicker (Wander.h): the seconds since last time, then its speed and shake.
+EXPORT ("wander_new") Wander* wanderNew (double seed) { auto* b = new Wander; b->start (Random { static_cast<std::uint32_t> (seed) }.stream ("wander")); return b; }
+EXPORT ("wander_run") double wanderRun (Wander* b, double seconds, double speed, double shake) { b->set ({ speed, shake }); b->advance (seconds); return b->now(); }
+EXPORT ("wander_free") void wanderFree (Wander* b) { delete b; }
 
 // For a page that swaps its parts while it plays: gives one's memory back.
 EXPORT ("wash_free") void washFree (Wash* b) { delete b; }

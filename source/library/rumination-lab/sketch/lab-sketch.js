@@ -85,6 +85,11 @@ Lab.sketch = (() => {
         b.restart = () => wasm.complex_restart(b.self);
         return b;
       },
+      // Slow drift with a quick flicker on top (Wander.h): run(speed 0-1, shake 0-1) gives where it is, -1 to 1.
+      wander(seed = 1) {
+        const self = wasm.wander_new(seed);
+        return { run: (speed = 0.4, shake = 0) => wasm.wander_run(self, 128 / sampleRate, speed, shake), free: () => wasm.wander_free(self) };
+      },
       // The grain cloud (Grains.h): density 0-1 (0.5 is none, left steady, right by chance), time, size, shape, pitch 0-1 (0.5 as it
       // was), timeRandom -1 to 1, feedback, mix, frozen.
       grains: () => new Block("grains", { density: 0.8, time: 0.25, size: 0.75, shape: 2 / 3, pitch: 0.5, timeRandom: 0, feedback: 0, mix: 1, frozen: false }),
