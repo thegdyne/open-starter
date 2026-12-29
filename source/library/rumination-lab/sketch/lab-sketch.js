@@ -54,6 +54,8 @@ Lab.sketch = (() => {
         this.out.left.set(at(2)); this.out.right.set(at(3));
         return this.out;
       }
+      // Gives its memory back, for a page that swaps parts while it plays. Don't use it after.
+      free() { wasm[this.name + "_free"]?.(this.self); }
     }
 
     const lab = {
@@ -83,6 +85,9 @@ Lab.sketch = (() => {
         b.restart = () => wasm.complex_restart(b.self);
         return b;
       },
+      // The grain cloud (Grains.h): density 0-1 (0.5 is none, left steady, right by chance), time, size, shape, pitch 0-1 (0.5 as it
+      // was), timeRandom -1 to 1, feedback, mix, frozen.
+      grains: () => new Block("grains", { density: 0.8, time: 0.25, size: 0.75, shape: 2 / 3, pitch: 0.5, timeRandom: 0, feedback: 0, mix: 1, frozen: false }),
       // The spring tank (SpringTank.h). kick(force) knocks it: 0 a fingertip, 0.5 a knuckle, 1 a good shake.
       spring() {
         const b = new Block("spring", { mix: 0.5, leak: 1, drive: 0, feedback: 0 });

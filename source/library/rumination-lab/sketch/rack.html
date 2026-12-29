@@ -1,0 +1,601 @@
+<!DOCTYPE html>
+<html lang="en">
+<!-- Rack: a small instrument to build. One source, three effects and two movers, wired through a 4 x 4 matrix and small knobs.
+     A sketch to play, not a plugin. Asked for by Gareth, 29 Dec 2026. Every part describes itself in PARTS, for the page and the
+     sound both, so a new part is one more entry there and nothing else. -->
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width">
+<title>Rack</title>
+<meta name="claude:search" content="Rack: a small modular instrument to build and play in the browser. Six slots hold one sound source, three effects and two movers, chosen from Tones, Complex, Wash, Spring, Whalesong, Grains, Echo, Heat, LFO, Envelope, Drift and Follower, wired through a 4 by 4 matrix. Walnut and enamel panel with black knobs.">
+<link rel="stylesheet" href="../page/lab.css">
+<link rel="stylesheet" href="sketch.css">
+<link rel="stylesheet" href="../vintage/vintage.css">
+<link rel="stylesheet" href="../vintage/patch-grid.css">
+<link rel="stylesheet" href="../vintage/small-knobs.css">
+<script src="../page/parts/strips.js"></script>
+<script src="../page/lab.js"></script>
+<script src="../vintage/strips.js"></script>
+<script src="../vintage/vintage.js"></script>
+<script src="../vintage/patch-grid.js"></script>
+<script src="../vintage/small-knobs.js"></script>
+<script src="sound.js"></script>
+<script src="lab-sketch.js"></script>
+<style>
+  body { padding-top: 40px; box-sizing: border-box; }
+  .panel { padding: 14px 44px 20px; gap: 14px; font: 600 20px/22px "Barlow Semi Condensed", sans-serif; }
+  .panel-header { height: 62px; }
+  .rk-bench { display: grid; grid-template-columns: 860px 700px 860px; gap: 16px; }
+  .rk-side { display: grid; grid-template-rows: repeat(3, 1fr); gap: 16px; }
+  .rk-mid { display: flex; flex-direction: column; gap: 14px; }
+  .pane { padding: 12px 20px 14px; gap: 8px; min-width: 0; }
+  .rk-head { display: flex; align-items: center; gap: 14px; height: 36px; margin: 0 6px; }
+  .rk-slot { opacity: 0.72; font-size: 20px; min-width: 76px; }
+  .pane h2.rk-name { font-size: 32px; line-height: 36px; margin: 0; text-align: left; letter-spacing: 0.02em; }
+  .rk-jacks { display: flex; gap: 14px; margin-left: auto; }
+  .rk-jack { display: flex; align-items: center; gap: 8px; padding: 4px 8px; border-radius: 6px; margin: 0 !important; }
+  .rk-jack i { width: 22px; height: 22px; border-radius: 50%; background: #2a1c10; box-shadow: 0 0 0 2px #17140f; flex: none; }
+  .rk-jack i::after { content: ""; display: block; width: 100%; height: 100%; border-radius: 50%; background: radial-gradient(circle at 40% 35%, #fff2cf, #ffab3d 45%, #e8761c); opacity: var(--rk-lit, 0); }
+  /* What is in the slot: the list while building, one line about it while playing. The row is always there and always as high. */
+  .rk-pick { display: flex; align-items: center; gap: 6px; height: 36px; margin: 0 6px; }
+  .rk-pick p { display: none; margin: 0; font-weight: 500; font-size: 21px; }
+  .rk-playing .rk-pick p { display: block; } .rk-playing .rk-pick button { display: none; }
+  .rk-key { font: inherit; height: 36px; padding: 0 12px; border-radius: 6px; border: 1px solid #0d0b08; background: linear-gradient(#3b352b, #231f19); color: #f2e6cc; cursor: pointer; white-space: nowrap; box-shadow: inset 0 1px 0 rgba(255,235,200,0.18), 0 1px 2px rgba(0,0,0,0.5); }
+  .rk-key:hover { background: linear-gradient(#4a4337, #2e2921); }
+  .rk-key:focus-visible, .v-name:focus-visible { outline: 3px solid #ffb53a; outline-offset: 2px; }
+  .rk-key.rk-on { background: linear-gradient(#ffd08a, #ffab3d); color: #2a1605; }
+  .rk-body { display: flex; align-items: center; flex: 1; }
+  .rk-pots { display: flex; flex: 1; justify-content: flex-start; gap: 2px; min-height: 176px; align-items: center; }
+  .rk-hands { display: flex; flex-direction: column; gap: 5px; width: 122px; flex: none; }
+  .rk-hands .rk-key { width: 100%; padding: 0 4px; height: 32px; }
+  .rk-hands .rk-hit { height: 40px; margin-top: 3px; background: linear-gradient(#8a3a22, #5b2414); color: #ffe9cf; }
+  .rk-hands .rk-hit.rk-on { background: linear-gradient(#ff9b5a, #e8561c); }
+  .rk-pot { position: relative; display: flex; flex-direction: column; } .rk-pot output { font-weight: 500; opacity: 0.88; font-variant-numeric: tabular-nums; }
+  .rk-pot div.rk-word, .rk-pot output { text-align: center; white-space: nowrap; }
+  .rk-face { position: relative; } .rk-face > .v-face { position: absolute; }
+  .rk-reads { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; }
+  .rk-gone { display: none !important; }
+  .rk-spare { visibility: hidden; }   /* a dial this part hasn't got: kept in place, so its picture is there when one has */
+  .rk-pots { position: relative; } .rk-nothing { position: absolute; left: 0; opacity: 0.75; font-weight: 500; font-size: 22px; margin-left: 12px; }
+  .rk-glass { height: 262px; box-sizing: border-box; }
+  #flow { width: 100%; height: 100%; }
+  #grid { display: flex; justify-content: center; margin-top: 2px; }
+  #grid .v-cross { position: relative; }
+  .v-grid .v-name { font-size: 20px; line-height: 21px; } .v-grid .v-name small { font-size: 19px; }
+  .v-grid .v-out .v-name { width: 128px; margin-left: 12px; padding: 6px 6px 6px 10px; }
+  .v-grid .v-in .v-name { width: 104px; font-size: 19px; }
+  .rk-under { display: flex; align-items: center; justify-content: space-between; margin: 0 6px; }
+  .rk-under > span i { display: inline-block; width: 26px; height: 7px; border-radius: 4px; margin-right: 8px; vertical-align: 2px; box-shadow: 0 0 0 2px #17140f; }
+  .rk-under .resets .pill-btn { font-size: 20px !important; height: 34px !important; padding: 0 14px; }
+  .rk-row { display: grid; grid-template-columns: 1fr 176px; gap: 14px; flex: 1; }
+  .rk-racks { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .rk-rack { position: relative; overflow: hidden; height: 56px; text-align: left; line-height: 21px; font-size: 19px; display: flex; align-items: center; gap: 10px; }
+  .rk-rack b { font-size: 24px; } .rk-rack span { white-space: normal; font-weight: 500; }
+  .rk-rack::after { content: ""; position: absolute; inset: 0; background: rgba(255,181,58,0.6); transform: scaleX(0); transform-origin: left; }
+  .rk-rack.rk-saving::after { transform: scaleX(1); transition: transform 0.8s linear; }
+  .pane.cream { background-position: 35% 20%; }
+  .rk-out .rk-jack i { width: 22px; height: 22px; margin: 0; box-shadow: 0 0 0 2px #17140f; border-radius: 50%; }
+  .rk-out { align-items: center; justify-content: space-between; }
+  .rk-top { display: flex; align-items: center; gap: 12px; } .rk-top .rk-key { height: 44px; padding: 0 20px; font-size: 22px; }
+  .panel-header .nameplate { font-size: 30px; }
+  .panel-header .pill-btn { font-size: 20px !important; height: 36px !important; }
+  .v-patching .rk-face .v-face:not(.small-knob), .v-patching .rk-jack[data-target] { border-radius: 50%; box-shadow: 0 0 0 4px #ffb53a, 0 0 18px 8px rgba(255,150,40,0.85); }
+  .v-patching .rk-jack[data-target] { border-radius: 6px; }
+  @media (prefers-reduced-motion: reduce) { .rk-rack.rk-saving::after { transition: none; } }
+</style>
+</head>
+<body>
+
+<!-- ===== PANEL ===== -->
+<div class="panel" id="panel" style="width: 2540px;">
+  <div class="panel-header">
+    <div class="rk-top" id="topLeft"></div>
+    <div class="nameplate">Rack</div>
+    <div><div id="fineButton"></div><div id="output"></div></div>
+  </div>
+  <div class="rk-bench">
+    <div class="rk-side" id="left"></div>
+    <div class="rk-mid">
+      <div class="display rk-glass"><canvas id="flow" width="1372" height="496"></canvas></div>
+      <section class="pane white"><div class="rk-under"><span><i style="background:#ff9a3c"></i>Sound</span><span><i style="background:#3fb4d6"></i>Movement</span><div id="resets"></div></div>
+        <div id="grid"></div>
+      </section>
+      <div class="rk-row">
+        <section class="pane metal"><div class="rk-under"><span>Racks</span><span style="font-weight:500">Click to load, hold to save</span></div><div class="rk-racks" id="racks"></div></section>
+        <section class="pane metal rk-out" id="out"></section>
+      </div>
+    </div>
+    <div class="rk-side" id="right"></div>
+  </div>
+</div>
+
+<!-- ===== PARTS ===== -->
+<!-- Read by the page and by the sound. A part: its name, its slot's kind, up to four dials, a switch, a button to press, and what it does.
+     A dial: name, where it starts (0 to 1), help, at (its travel into its own units), words, and reach (how far movement pushes it at full).
+     make(lab, rate) gives a thing with run(v, x): v is each dial in its own units. x: { sw, held, pressed, input, n, other, hears, bright }.
+     late: how many samples behind it is, so paths that meet can be kept in step. Sound parts give { left, right }, movers a number, -1 to 1, or 0 to 1 when rests is set. -->
+<script id="parts">
+const unit = x => Math.max(0, Math.min(1, x));
+const times = (low, high) => x => low * Math.pow(high / low, x), where = (low, high, v) => Math.log(v / low) / Math.log(high / low);
+const percent = v => Math.round(100 * v) + "%", either = v => (Math.round(100 * v) > 0 ? "+" : "") + Math.round(100 * v) + "%";
+const hertz = v => v >= 10000 ? (v / 1000).toFixed(1) + " kHz" : v >= 1000 ? (v / 1000).toFixed(2) + " kHz" : v.toFixed(v < 10 ? 2 : 0) + " Hz";
+const lasts = v => v < 0.1 ? (1000 * v).toFixed(v < 0.01 ? 1 : 0) + " ms" : v.toFixed(v < 10 ? 2 : 0) + " s";
+const noteOf = hz => { const at = 69 + 12 * Math.log2(hz / 440), near = Math.round(at), off = Math.round(100 * (at - near)); return ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"][(near % 12 + 12) % 12] + (Math.floor(near / 12) - 1) + (Math.abs(off) > 5 ? ` ${off > 0 ? "+" : ""}${off}c` : ""); };
+const dial = (name, def, help, at = x => x, words = percent, reach = 0.5) => ({ name, def, help, at, words, reach });
+const PITCH = () => dial("Pitch", where(32, 880, 82.407), "The note it plays", times(32, 880), noteOf, 0.122);
+// Grains' pitch rests on a few intervals, as the engine does (Grains.cpp, semitonesFor).
+const restsOn = knob => { const steps = [0, 1, 3, 4, 7, 12, 24, 24], turn = 2 * knob - 1, at = Math.min(Math.abs(turn) * 6, 6), i = Math.floor(at), p = unit((at - i - 1 / 3) * 1.5), s = p * p * (3 - 2 * p); return Math.sign(turn) * (steps[i] + ((steps[i + 1] ?? 24) - steps[i]) * s); };
+const stereo = () => ({ left: new Float32Array(128), right: new Float32Array(128) });
+// How loud a sound is against its own loudest lately, over 18 dB, 0 to 1.
+function hearing(rate) {
+  let now = 0, loudest = 0.0079;
+  return (sound, n) => {
+    for (let i = 0; i < n; i++) { const a = Math.max(Math.abs(sound.left[i]), Math.abs(sound.right[i])); now += (a - now) * (a > now ? 0.02 : 0.0007); }
+    loudest = Math.max(now, loudest * Math.pow(10, -3 / 20 * n / rate), 0.0079);
+    return unit(1 + 20 * Math.log10((now + 1e-9) / loudest) / 18);
+  };
+}
+
+const PARTS = {
+  source: [
+    { id: "complex", name: "Complex", says: "Two oscillators pushing each other", switch: { name: "Way", labels: ["Push", "Stack", "Burst"], help: "How the two meet" },
+      dials: [PITCH(), dial("Ratio", where(0.25, 8, 1.5), "The second oscillator, as a multiple of the first. Whole numbers ring, in between it clangs", times(0.25, 8), v => v.toFixed(2) + " x", 0.2),
+        dial("Fold", 0, "Turns the wave back on itself, for more overtones"), dial("Modulate", 0, "How much one pushes the other")],
+      make(lab, rate) { const o = lab.complex(), out = stereo(); return { own: [o], run([hz, ratio, fold, mod], { sw }) { const made = o.set({ hzA: hz, hzB: hz * ratio, fold, mod, way: sw }).run().left; for (let i = 0; i < 128; i++) out.left[i] = out.right[i] = 0.55 * made[i]; return out; } }; } },
+    { id: "tones", name: "Tones", says: "Three sines, two of them beating",
+      dials: [PITCH(), dial("Interval", where(1, 4, 1.5), "The third sine, as a multiple of the first", times(1, 4), v => v.toFixed(2) + " x", 0.25),
+        dial("Beat", where(0.02, 18, 0.5), "How fast the first two beat against each other", times(0.02, 18), hertz, 0.3), dial("Fold", 0, "Turns the wave back on itself, for more overtones")],
+      make(lab, rate) {
+        const out = stereo(), turn = 2 * Math.PI / rate / 2; let a = 0, b = 1.3, d = 2.1, f = 0, p = 0, was = [0, 0];
+        return { run([hz, interval, beat, fold], { n }) {
+          p ||= hz;
+          for (let i = 0; i < n; i++) {
+            f += (fold - f) * 0.001; p += (hz - p) * 0.002;
+            const on = Math.min(1, f * 20), deep = 0.25 + 13.2 * Math.pow(f, 0.95), folded = x => x + (0.72 * Math.sin(x * 1.266 * deep) / Math.min(deep, 1.35) - x) * on;
+            let l = 0, r = 0;
+            for (let o = 0; o < 2; o++) {   // twice over, as the fold makes overtones
+              a = (a + p * turn) % (2 * Math.PI); b = (b + (p + beat) * turn) % (2 * Math.PI); d = (d + p * interval * turn) % (2 * Math.PI);
+              const x = Math.sin(a), y = Math.sin(b), z = Math.sin(d), nl = folded(x * 0.3 + y * 0.36 + z * 0.13), nr = folded(x * 0.3 + y * 0.24 + z * 0.24);
+              l += 0.25 * (nl + was[0]); r += 0.25 * (nr + was[1]); was = [nl, nr];
+            }
+            out.left[i] = 0.8 * l; out.right[i] = 0.8 * r;
+          }
+          return out;
+        } };
+      } },
+    { id: "input", name: "Input", says: "What comes in: a microphone, a file or the test sounds",
+      dials: [dial("Level", 0.5, "How loud what comes in is. In the middle it is as it came", x => 4 * x * x, v => v < 0.001 ? "Off" : (20 * Math.log10(v)).toFixed(1) + " dB")],
+      make() { const out = stereo(); let g = 1; return { run([level], { bright, n }) { for (let i = 0; i < n; i++) { g += (level - g) * 0.002; out.left[i] = g * bright.left[i]; out.right[i] = g * bright.right[i]; } return out; } }; } }],
+  effect: [
+    { id: "wash", name: "Wash", says: "A reverb to play, from steps to a cloud", switch: { name: "Style", labels: ["Limit", "Distort", "Shimmer"], help: "What holds the tail back" }, button: { name: "Hold", help: "For as long as it is held, the tail is caught and builds" },
+      dials: [dial("Size", 0.55, "One step of the echoes"), dial("Dense", 0.6, "At the bottom separate echoes, at the top a reverb"), dial("Regen", 0.3, "How much comes round again. From the middle the tail never fades"),
+        dial("Index", 0.5, "How far the delays move, which bends the pitch. In the middle it is still", x => 2 * x - 1, either)],
+      make(lab) { const o = lab.wash().set({ mix: 1, speed: 0.25 }); return { own: [o], gain: 1.3, run: ([size, dense, regen, index], { sw, held, input }) => o.set({ size, dense, regen, index, style: sw, hold: held }).run(input) }; } },
+    { id: "spring", name: "Spring", late: 96, says: "A real spring tank", button: { name: "Crash", help: "Kicks the tank. It needs nothing going in" },
+      dials: [dial("Drive", 0, "How hard the springs are hit"), dial("Feedback", 0, "How much goes round again. Near 80% it hangs on, past that it howls")],
+      make(lab) { const o = lab.spring().set({ mix: 1 }); return { own: [o], run([drive, feedback], { pressed, input }) { if (pressed) o.kick(1); return o.set({ drive, feedback }).run(input); } }; } },
+    { id: "whalesong", name: "Whalesong", late: 48, says: "A filter that sings", switch: { name: "Type", labels: ["Low", "Band", "High", "Notch"], help: "Which part of the sound is kept" },
+      dials: [dial("Cutoff", where(20, 20000, 900), "Where it cuts, and the note it sings", times(20, 20000), hertz, 0.3), dial("Resonance", 0.25, "How much it rings. From about 90% it sings by itself"), dial("Drive", 0, "How hard it is fed")],
+      make(lab) { const o = lab.whalesong(), fed = stereo(); let g = 1; return { own: [o], gain: -1,   /* the circuit turns the sound upside down: turned back, so it adds to the sound it came from */
+        run([hz, resonance, drive], { sw, input, n }) {
+        const to = Math.pow(4, drive); for (let i = 0; i < n; i++) { g += (to - g) * 0.002; fed.left[i] = g * input.left[i]; fed.right[i] = g * input.right[i]; }
+        return o.set({ input: 0.75, hz, resonance, low: +(sw === 0), band: +(sw === 1), high: +(sw === 2), notch: +(sw === 3) }).run(fed); } }; } },
+    { id: "grains", name: "Grains", says: "The last four seconds, in pieces", switch: { name: "Memory", labels: ["Live", "Frozen"], help: "Frozen stops recording and plays what is there" },
+      dials: [dial("Density", 0.8, "How many grains. In the middle none, left steady, right by chance", x => x, v => v > 0.48 && v < 0.52 ? "None" : (v < 0.5 ? "Steady " : "Chance ") + Math.round(200 * Math.abs(v - 0.5)) + "%"),
+        dial("Size", 0.6, "How long each one is. Below a third they play backwards"), dial("Pitch", 0.5, "Higher or lower. It rests on a few intervals", x => x, v => { const s = restsOn(v); return (s > 0.05 ? "+" : "") + s.toFixed(Math.abs(s - Math.round(s)) < 0.05 ? 0 : 1).replace("-0", "0") + " st"; }),
+        dial("Time", 0.25, "How far back they are taken from", x => x, v => (4 * v).toFixed(1) + " s")],
+      make(lab) { const o = lab.grains(); return { own: [o], gain: 1.2, run: ([density, size, pitch, time], { sw, input }) => o.set({ density, size, pitch, time, frozen: sw === 1 }).run(input) }; } },
+    { id: "echo", name: "Echo", says: "A plain delay",
+      dials: [dial("Time", where(0.02, 2.5, 0.36), "How long before it comes back", times(0.02, 2.5), lasts, 0.144), dial("Feedback", 0.35, "How much of each repeat goes round again. At the top it hangs on"), dial("Tone", 0.8, "Turned down, every repeat is duller than the last")],
+      make(lab) { const o = lab.echo().set({ pingPong: 0, flutter: 0 }); return { own: [o], run: ([seconds, feedback, tone], { input }) => o.set({ seconds, feedback: 1.05 * feedback, tone }).run(input) }; } },
+    { id: "heat", name: "Heat", late: 48, says: "Dirt, from warm to broken", switch: { name: "Type", labels: ["Tape", "Valve", "Crunch", "Fuzz"], help: "Which circuit" },
+      dials: [dial("Drive", 0.5, "How hard the circuit is pushed"), dial("Break", 0, "Falls apart, as an early sampler does")],
+      make(lab) { const o = lab.heat(), k = lab.crush(); return { own: [o, k], run([drive, broken], { sw, input }) { return k.set({ hz: 26000 * Math.pow(0.07, broken), bits: 10 - 6.8 * broken, tone: 1, mix: Math.min(1, broken * 25) }).run(o.set({ circuit: sw, drive }).run(input)); } }; } },
+    { id: "empty", name: "Empty", says: "Nothing in this slot", dials: [], make() { const out = stereo(); return { run: () => out }; } }],
+  mover: [
+    { id: "lfo", name: "LFO", says: "A wave going round", colour: 0, switch: { name: "Wave", labels: ["Sine", "Triangle", "Square", "Random"], help: "Its shape" },
+      dials: [dial("Rate", where(0.01, 20, 0.3), "How often it goes round", times(0.01, 20), v => v < 1 ? (1 / v).toFixed(1) + " s" : hertz(v), 0.27), dial("Skew", 0.5, "Pushes the middle of the wave to one side", x => 2 * x - 1, either)],
+      make(lab, rate) { let turns = 0; return { run([hz, skew], { sw, n }) {
+        turns += hz * n / rate; const whole = Math.floor(turns), p = turns - whole, mid = 0.5 + 0.48 * skew, lean = p < mid ? 0.5 * p / mid : 0.5 + 0.5 * (p - mid) / (1 - mid);
+        if (sw === 3) { let x = Math.imul(whole + 77, 0x9e3779b1); x = Math.imul(x ^ x >>> 16, 0x85ebca6b); x = Math.imul(x ^ x >>> 13, 0xc2b2ae35); return ((x ^ x >>> 16) >>> 0) / 2147483648 - 1; }
+        return sw === 0 ? Math.sin(2 * Math.PI * lean) : sw === 1 ? 1 - 2 * Math.abs(2 * lean - 1) : lean < 0.5 ? 1 : -1; } }; } },
+    { id: "envelope", name: "Envelope", says: "Up, and back down", rests: true, switch: { name: "Set off by", labels: ["Cycle", "Input", "Other"], def: 0, help: "Cycle goes round by itself. Input is set off by what comes in. Other is set off by the other mover" }, button: { name: "Fire", help: "Sets it off now" },
+      dials: [dial("Rise", where(0.001, 20, 0.6), "How long it takes to go up", times(0.001, 20), lasts), dial("Fall", where(0.001, 20, 2), "How long it takes to come down", times(0.001, 20), lasts), dial("Curve", 0.5, "Bends both slopes. In the middle they are straight", x => 2 * x - 1, either)],
+      make(lab, rate) { let at = 0, up = false, armed = true; return { run([rise, fall, curve], { sw, pressed, hears, other, n }) {
+        const by = sw === 1 ? hears.input - 0.6 : other;
+        if (pressed) up = true; if (sw === 0 && at <= 0) up = true;
+        if (sw > 0) { if (by < 0) armed = true; else if (by > 0.05 && armed) { armed = false; up = true; } }
+        at += up ? n / rate / rise : -n / rate / fall;
+        if (at >= 1) { at = 1; up = false; } else if (at < 0) at = 0;
+        const b = 5 * curve; return Math.abs(b) < 0.01 ? at : Math.expm1(b * at) / Math.expm1(b); } }; } },
+    { id: "drift", name: "Drift", says: "Slow chaos that never repeats", dials: [dial("Speed", 0.5, "How fast it wanders", times(0.03, 3), v => v.toFixed(2) + " x", 0.3)],
+      make(lab) { const o = lab.lorenz(); return { run: ([speed]) => o.run(speed).q[0] }; } },
+    { id: "follower", name: "Follower", says: "How loud something is", rests: true, switch: { name: "Listens to", labels: ["Input", "Source", "Output"], help: "Which sound it follows" },
+      dials: [dial("Rise", where(0.001, 20, 0.01), "The quickest it can go up", times(0.001, 20), lasts), dial("Fall", where(0.001, 20, 0.3), "The quickest it can come down", times(0.001, 20), lasts)],
+      make(lab, rate) { let at = 0; return { run([rise, fall], { sw, hears, n }) { const to = [hears.input, hears.source, hears.output][sw]; return at = to > at ? Math.min(to, at + n / rate / rise) : Math.max(to, at - n / rate / fall); } }; } }]
+};
+const SLOTS = ["source", "effect", "effect", "effect", "mover", "mover"], DIALS = 4;
+const partIn = (slot, k) => PARTS[SLOTS[slot]][Math.min(PARTS[SLOTS[slot]].length - 1, Math.max(0, Math.round(k)))];
+</script>
+
+<!-- ===== CONTROLS ===== -->
+<script>
+const at = id => document.getElementById(id), make = (tag, name = "", text = "") => Object.assign(document.createElement(tag), { className: name, textContent: text });
+const ALL = [0, 1, 2, 3, 4, 5], FOUR = [0, 1, 2, 3], id = (slot, what) => `s${slot + 1}_${what}`;
+const place = { source: "Source", effect: "Effect", mover: "Mover" }, nameOfSlot = slot => slot === 0 ? "Source" : slot < 4 ? "Effect " + slot : "Mover " + (slot - 3);
+const start = ["complex", "spring", "wash", "grains", "lfo", "envelope"], startAt = slot => PARTS[SLOTS[slot]].findIndex(p => p.id === start[slot]);
+let c = null;
+const now = slot => partIn(slot, c ? c[id(slot, "part")].getScaledValue() : startAt(slot));
+// Two of the same are told apart by their slot.
+const called = slot => { const part = now(slot), same = ALL.filter(k => SLOTS[k] === SLOTS[slot] && now(k) === part); return same.length > 1 ? `${part.name} ${same.indexOf(slot) + 1}` : part.name; };
+
+// The matrix's two lists: what can feed a column, and where a row can go. Their names follow what is in the slots.
+const sources = ALL.map(slot => ({ id: "from_" + slot, get section() { return called(slot); }, what: slot < 4 ? "sound" : "moves", get help() { return now(slot).says; }, ...(slot < 4 && { carries: "sound" }) }));
+const targets = [{ id: "out_in", section: "Output", carries: "sound" }, ...[1, 2, 3].map(slot => ({ id: id(slot, "in"), get section() { return called(slot); }, carries: "sound" })),
+  ...ALL.flatMap(slot => FOUR.map(k => ({ id: id(slot, "d" + (k + 1)), get section() { return called(slot); } })))];
+const home = targets.slice(0, 4).map(t => t.id);
+const spec = { sources, targets, columns: FOUR.map(k => "from_" + k), rows: home, starts: { col1_row1: 0.5 },
+  cc: Object.fromEntries(FOUR.flatMap(col => FOUR.map(row => [`col${col + 1}_row${row + 1}`, [21, 25, 41, 45][row] + col]))) };
+const movers = [4, 5].map(slot => ({ id: "from_" + slot, get name() { return called(slot); }, colour: ["lfo", "envelope"][slot - 4], get rests() { return !!now(slot).rests; } }));
+const smallSpec = { movers, moved: targets.slice(4).map(t => t.id) };
+// The same faders whatever is in the slot: slot 1 on 51 to 54, 2 on 55 to 58, 3 on 71 to 74, 4 on 75 to 78.
+c = Lab.controls([
+  { id: "power", name: "Sound", kind: "toggle", help: "Switches the whole rack on and off" },
+  { id: "playing", name: "Play", kind: "toggle", help: "Playing, the parts are locked in their slots" },
+  ...ALL.flatMap(slot => [
+    { id: id(slot, "part"), name: nameOfSlot(slot), labels: PARTS[SLOTS[slot]].map(p => p.name), def: startAt(slot) },
+    ...FOUR.map(k => ({ id: id(slot, "d" + (k + 1)), name: "Dial " + (k + 1), def: partIn(slot, startAt(slot)).dials[k]?.def ?? 0, cc: slot < 4 ? [51, 55, 71, 75][slot] + k : null })),
+    { id: id(slot, "sw"), name: "Switch", labels: ["1", "2", "3", "4"], def: 0, cc: 81 + slot },
+    { id: id(slot, "hit"), name: "Button", kind: "trigger", cc: slot < 3 ? 101 + slot : null }]),
+  ...home.map(one => ({ id: one, name: one === "out_in" ? "main out" : "In", def: 1 })),
+  { id: "volume", name: "Volume", def: 0.8, unit: "%", cc: 59, help: "How loud it all is" },
+  { id: "fine", name: "Fine", kind: "toggle", cc: 99, help: "While it is on, or Shift is held, knobs move in small steps" },
+  ...Vintage.patchGrid.controls(spec), ...Vintage.smallKnobs.controls(smallSpec)]);
+c.s4_hit.cc = 106;   // 104 is the matrix's Reset
+const SAVED = Object.keys(c).filter(one => c[one].kind !== "trigger" && !["power", "playing", "fine", "volume", ...home].includes(one));
+</script>
+
+<!-- ===== WIRING ===== -->
+<script>
+Lab.look({ readable: "large" });
+at("fineButton").append(Lab.fineButton(c.fine).el);
+const meter = Lab.output(); at("output").append(meter.el);
+
+let said = "", saidAt = -1e9, live = null;
+const say = text => { said = text.startsWith("Press an Out first") ? "Press Out on a mover first, then turn this small knob" : text; saidAt = performance.now(); if (!live) draw(); };
+const surface = {};
+SLOTS.forEach((kind, k) => PARTS[kind].forEach((p, n) => { surface[p.name] = { source: "#d0ae6c", effect: "#8a5a34", mover: "#4a4f58" }[kind]; for (let i = 1; i < 4; i++) surface[`${p.name} ${i}`] = surface[p.name]; }));
+surface.Output = "#b4b6b8";
+
+// The matrix, with the black pointer knob.
+const plain = Vintage.matrix; Vintage.matrix = (sends, options) => plain(sends, { ...options, kind: "pointer" });
+const grid = Vintage.patchGrid(c, at("grid"), { ...spec, surface, cell: 112, size: 74, neon: 104, display: at("flow"), say, pick: e => e.target.closest?.("[data-source]")?.dataset.source ?? null,
+  direct: one => small.moves(one), changed: () => { if (grid.asking()) small.stop(); draw(); } });
+Vintage.matrix = plain;
+const small = Vintage.smallKnobs(c, { ...smallSpec, say, name: one => `${targets.find(t => t.id === one).section} ${c[one].name}`, through: one => grid.reaches(one), changed: () => { grid.refresh(); draw(); } });
+at("resets").append(grid.resets.el);
+
+const SOUND_LIT = ["rgba(255,130,30,0.45)", "#ff8a1f", "#fff0d2"], MOVES_LIT = ["rgba(40,170,235,0.45)", "#2aa7e0", "#c9f4ff"], DIAL_LIT = ["transparent", "#f0e2c0", "#fffaf0"];
+// The slot round a knob: lit as far as it is turned, and in blue from there to where it has been moved.
+function ring(state, box, r, glow) {
+  const over = document.createElement("canvas"), g = over.getContext("2d"), mid = box / 2, wide = r / 7.4;
+  over.className = "rk-reads"; over.width = over.height = 2 * box;
+  const turn = v => (-225 + 270 * v) * Math.PI / 180, arc = (a, b, colour, width, x = 0) => { g.strokeStyle = colour; g.lineWidth = width; g.beginPath(); g.arc(mid + x, mid + x, r, turn(a), turn(b)); g.stroke(); };
+  let moved = null, was = "";
+  const show = () => {
+    const v = state.getNormalisedValue(), to = moved ?? v, lit = glow(), key = v.toFixed(3) + to.toFixed(2) + lit[1];
+    if (key === was) return; was = key;
+    g.setTransform(2, 0, 0, 2, 0, 0); g.clearRect(0, 0, box, box); g.lineCap = "round";
+    arc(0, 1, "rgba(255,252,240,0.75)", wide * 1.15, 0.7); arc(0, 1, "#17140f", wide * 1.15); arc(0, 1, "#3a342a", wide * 0.65, 0.5);
+    if (v > 0.002) { arc(0, v, lit[0], wide * 1.7); arc(0, v, lit[1], wide * 0.85); arc(0, v, lit[2], wide * 0.32); }
+    if (Math.abs(to - v) > 0.006) { const [a, b] = [Math.min(v, to), Math.max(v, to)]; arc(a, b, "rgba(40,190,255,0.5)", wide * 1.9); arc(a, b, "#1f9fe0", wide * 1.05); arc(a, b, "#d6f6ff", wide * 0.36); }
+  };
+  state.valueChangedEvent.addListener(show); show();
+  return { el: over, show, to(v) { moved = v; show(); } };
+}
+at("grid").querySelectorAll(".v-cross").forEach(cross => {
+  const slot = ring(c[cross.dataset.param], 100, 43, () => cross.classList.contains("v-move") ? MOVES_LIT : SOUND_LIT);
+  Object.assign(slot.el.style, { width: "100px", height: "100px", left: "50%", top: "50%", transform: "translate(-50%, -50%)" });
+  cross.append(slot.el);
+  new MutationObserver(slot.show).observe(cross, { attributes: true, attributeFilter: ["class"] });
+});
+
+const BIG = 92;
+function pot(one, hasSmall) {
+  const state = c[one], box = Math.round(BIG * 1.34), half = 17, out = 0.62 * BIG + half + 7, x = box / 2 + 0.93 * out, y = box / 2 + 0.36 * out, spare = hasSmall ? Math.round(x + half + 2 - box) : 0;
+  const el = make("div", "rk-pot"), face = make("div", "rk-face"), word = make("div", "rk-word", state.name), value = make("output"), slot = ring(state, box, BIG * 0.575, () => DIAL_LIT);
+  const front = Vintage.knob(state, { size: BIG, kind: "pointer" }).el.querySelector(".v-face");
+  front.classList.add("v-lively");
+  el.style.width = box + spare + "px"; face.style.width = face.style.height = word.style.width = value.style.width = box + "px";
+  Object.assign(front.style, { left: (box - BIG) / 2 + "px", top: (box - BIG) / 2 + "px" });
+  face.append(front, slot.el); el.append(face, word, value); el.dataset.param = one;
+  if (hasSmall) small.beside(face, one, BIG, box, { x, y, half });
+  return { el, word, value, to: slot.to, front };
+}
+function key(text, press, help = "") { const el = make("button", "rk-key", text); el.type = "button"; el.title = help; el.addEventListener("click", press); return el; }
+
+// A slot's box. What is in it fills it in: show() reads everything from the part.
+const boxes = ALL.map(slot => {
+  const kind = SLOTS[slot], el = make("section", "pane " + { source: "cream", effect: "brown", mover: "dark" }[kind]), head = make("div", "rk-head"), title = make("h2", "rk-name"), jacks = make("div", "rk-jacks"), pick = make("div", "rk-pick"), about = make("p"), body = make("div", "rk-body"), pots = make("div", "rk-pots"), hands = make("div", "rk-hands");
+  const jack = (word, help) => { const j = make("div", "rk-jack"); j.append(make("i"), make("span", "", word)); j.title = help; jacks.append(j); return j; };
+  const into = kind === "effect" ? jack("In", "Lit by the sound going in") : null, out = jack("Out", "Lit by what comes out");
+  head.append(make("span", "rk-slot", nameOfSlot(slot)), title, jacks);
+  const picks = PARTS[kind].map((p, n) => { const b = key(p.name, () => swap(slot, n), p.says); pick.append(b); return b; });
+  pick.append(about);
+  el.dataset.source = "from_" + slot;
+  const dials = FOUR.map(k => { const one = id(slot, "d" + (k + 1)), made = pot(one, true); pots.append(made.el); grid.target(one, made.el, made.to); c[one].valueChangedEvent.addListener(() => words(k)); return made; });
+  const nothing = make("div", "rk-nothing", "Nothing in this slot"); pots.append(nothing);
+  if (into) grid.target(id(slot, "in"), into, () => {});
+  const words = k => { const d = now(slot).dials[k]; if (d) dials[k].value.textContent = d.words(d.at(c[id(slot, "d" + (k + 1))].getNormalisedValue())); };
+  const sw = c[id(slot, "sw")], hit = c[id(slot, "hit")];
+  const ways = FOUR.map(n => { const b = key("", () => sw.setScaledValue(n)); hands.append(b); return b; });
+  const press = make("button", "rk-key rk-hit"); press.type = "button"; hands.append(press);
+  press.addEventListener("pointerdown", e => { if (e.button) return; hit.setNormalisedValue(1); window.addEventListener("pointerup", () => setTimeout(() => hit.setNormalisedValue(0), 60), { once: true }); });
+  press.addEventListener("keydown", e => { if (e.key === " " && !e.repeat) { e.preventDefault(); hit.setNormalisedValue(1); } }); press.addEventListener("keyup", () => hit.setNormalisedValue(0));
+  hit.valueChangedEvent.addListener(() => press.classList.toggle("rk-on", hit.isOn()));
+  const lit = () => { const labels = now(slot).switch?.labels ?? []; ways.forEach((b, n) => b.classList.toggle("rk-on", labels.length > 0 && n === sw.getScaledValue() % labels.length)); };
+  sw.valueChangedEvent.addListener(lit);
+  body.append(pots, hands); el.append(head, pick, body); at(slot === 0 || slot > 3 ? "left" : "right").append(el);
+  if (kind === "mover") small.out(out, "from_" + slot);
+  return { el, into, out, lit, press, show() {
+    const part = now(slot);
+    title.textContent = part.name; about.textContent = part.says;
+    picks.forEach((b, n) => b.classList.toggle("rk-on", PARTS[kind][n] === part));
+    dials.forEach((made, k) => { const d = part.dials[k], state = c[id(slot, "d" + (k + 1))]; made.el.classList.toggle("rk-spare", !d); if (!d) return; state.name = made.word.textContent = d.name; state.help = made.el.title = d.help; words(k); });
+    nothing.classList.toggle("rk-gone", part.id !== "empty");
+    ways.forEach((b, n) => { const label = part.switch?.labels[n]; b.classList.toggle("rk-gone", !label); b.textContent = label ?? ""; b.title = part.switch ? `${part.switch.name}: ${part.switch.help}` : ""; });
+    press.classList.toggle("rk-gone", !part.button); press.textContent = part.button?.name ?? ""; press.title = part.button?.help ?? "";
+    lit();
+  } };
+});
+const refresh = () => { boxes.forEach(b => b.show()); grid.refresh(); small.light(); draw(); };
+
+// Another part in a slot. Each part keeps its own settings for when it comes back, and nothing is left moving a dial that is now something else.
+const kept = {}, ofSlot = slot => [...FOUR.flatMap(k => ["", "_amt", "_by"].map(end => id(slot, "d" + (k + 1)) + end)), id(slot, "sw")];
+let busy = false;
+function swap(slot, n) {
+  const was = now(slot), part = PARTS[SLOTS[slot]][n];
+  if (was === part) return;
+  if (c.playing.isOn()) return;
+  busy = true;
+  kept[slot + was.id] = Object.fromEntries(ofSlot(slot).map(one => [one, c[one].getNormalisedValue()]));
+  c[id(slot, "part")].setScaledValue(n);
+  const back = kept[slot + part.id];
+  FOUR.forEach(k => { const one = id(slot, "d" + (k + 1)); c[one + "_amt"].setScaledValue(0); c[one].setNormalisedValue(back?.[one] ?? part.dials[k]?.def ?? 0); if (back) setSmall(one, back[one + "_amt"], back[one + "_by"]); });
+  c[id(slot, "sw")].setNormalisedValue(back?.[id(slot, "sw")] ?? 0);
+  // A matrix row on one of its dials goes back to where it started, turned down.
+  let let_go = 0;
+  FOUR.forEach(row => { if (targets[c[`row${row + 1}_target`].getScaledValue()].id.startsWith(`s${slot + 1}_d`)) { FOUR.forEach(col => c[`col${col + 1}_row${row + 1}`].setNormalisedValue(0)); c[`row${row + 1}_target`].reset(); let_go++; } });
+  busy = false;
+  refresh();
+  say(`${part.name} is in ${nameOfSlot(slot)}${let_go ? ". The matrix row that moved the old part is unplugged" : ""}`);
+}
+// The small knob's own listener settles who moves it, so who comes last.
+function setSmall(one, amount, by) { small.stop(); c[one + "_by"].setNormalisedValue(by); c[one + "_amt"].setNormalisedValue(amount); }
+
+// ---- Racks: everything above, kept by the browser.
+const STORE = "rumination-rack-1", store = { get() { try { return JSON.parse(localStorage.getItem(STORE)) ?? {}; } catch { return {}; } }, set(all) { try { localStorage.setItem(STORE, JSON.stringify(all)); return true; } catch { return false; } } };
+const racks = Object.assign({ now: null, slots: [null, null, null, null] }, store.get());
+const first = Object.fromEntries(SAVED.map(one => [one, c[one].getScaledValue()]));
+const taken = () => Object.fromEntries(SAVED.map(one => [one, c[one].getScaledValue()]));
+// The parts go by name, so a rack still loads when the library has more of them.
+const wrap = () => ({ parts: ALL.map(slot => now(slot).id), set: taken() });
+function load(rack) {
+  busy = true;
+  const set = { ...first, ...rack.set };
+  ALL.forEach(slot => { const n = PARTS[SLOTS[slot]].findIndex(p => p.id === rack.parts[slot]); c[id(slot, "part")].setScaledValue(n < 0 ? startAt(slot) : n); });
+  for (const one of SAVED) if (!/_part$|_amt$|_by$/.test(one)) c[one].setScaledValue(set[one]);
+  for (const one of smallSpec.moved) { small.stop(); c[one + "_by"].setScaledValue(set[one + "_by"]); c[one + "_amt"].setScaledValue(set[one + "_amt"]); }
+  // Changing what a crossing carries turns it down, so the matrix's knobs come last.
+  for (const one of SAVED) if (/^col\d_row\d$/.test(one)) c[one].setScaledValue(set[one]);
+  busy = false;
+  refresh();
+}
+const fresh = { parts: start, set: first };
+const titleOf = rack => rack.parts.slice(0, 4).filter(p => p !== "empty").map(p => [...PARTS.source, ...PARTS.effect].find(q => q.id === p)?.name ?? p).join(" + ");
+const rackKeys = FOUR.map(n => {
+  const el = make("button", "rk-key rk-rack"), name = make("span"); el.type = "button"; el.append(make("b", "", n + 1), name); at("racks").append(el);
+  const show = () => { name.textContent = racks.slots[n] ? titleOf(racks.slots[n]) : "Empty"; };
+  let timer = 0, saved = false;
+  const letGo = () => { clearTimeout(timer); el.classList.remove("rk-saving"); };
+  el.addEventListener("pointerdown", e => { if (e.button) return; saved = false; el.classList.add("rk-saving"); timer = setTimeout(() => { saved = true; letGo(); racks.slots[n] = wrap(); show(); say(store.set(racks) ? `Saved in ${n + 1}` : "This browser won't keep it after the page is closed"); }, 800); });
+  for (const what of ["pointerup", "pointerleave", "pointercancel"]) el.addEventListener(what, letGo);
+  el.addEventListener("click", () => { if (saved) { saved = false; return; } if (!racks.slots[n]) return say(`${n + 1} is empty. Hold it to save this rack there`); load(racks.slots[n]); say(`${n + 1}: ${titleOf(racks.slots[n])}`); });
+  show();
+  return el;
+});
+
+// ---- The top, and the way out.
+let sketchSound = null;
+const soundKey = key("Sound off", async () => { const on = !c.power.isOn(); if (on) await sketchSound.start(); c.power.setNormalisedValue(on ? 1 : 0); }, "Switches the rack on and off");
+c.power.valueChangedEvent.addListener(() => { soundKey.textContent = c.power.isOn() ? "Sound on" : "Sound off"; soundKey.classList.toggle("rk-on", c.power.isOn()); draw(); });
+const modeKeys = [["Build", 0], ["Play", 1]].map(([word, v]) => key(word, () => c.playing.setNormalisedValue(v), v ? "Locks the parts in their slots" : "Choose what goes in each slot"));
+const mode = () => { modeKeys.forEach((b, v) => b.classList.toggle("rk-on", c.playing.isOn() === !!v)); document.body.classList.toggle("rk-playing", c.playing.isOn()); };
+c.playing.valueChangedEvent.addListener(mode); mode();
+at("topLeft").append(soundKey, ...modeKeys, key("New rack", () => { load(fresh); say("A new rack: only the source is heard"); }, "Back to the start: Complex into the output, everything else turned down"));
+const volume = pot("volume", false), outJack = make("div", "rk-jack"); outJack.append(make("i"), make("span", "", "In"));
+{ const head = make("div", "rk-under"); head.style.alignSelf = "stretch"; head.append(make("span", "", "Output"), outJack); at("out").append(head, volume.el); }
+grid.target("out_in", outJack, () => {});
+const loud = () => { volume.value.textContent = c.volume.text(); }; c.volume.valueChangedEvent.addListener(loud); loud();
+
+// ---- The glass: the rack as it is wired now.
+const glass = at("flow").getContext("2d"), LINE = 'px "Barlow Semi Condensed", sans-serif';
+const spots = [130, 408, 686, 964, 1242].map(x => [x, 196]), feet = [[408, 396], [964, 396]];
+function draw() {
+  const g = glass, sounds = live?.levels ?? [0, 0, 0, 0, 0], mv = live?.movers ?? [0, 0];
+  g.clearRect(0, 0, 1372, 496); g.lineCap = "round"; g.textAlign = "center";
+  // Every send that is turned up: over the top going on, underneath coming back.
+  const sent = {}, blue = new Set(), turned = {};
+  FOUR.forEach(col => FOUR.forEach(row => {
+    const amount = c[`col${col + 1}_row${row + 1}`].getScaledValue(); if (amount < 0.005) return;
+    const from = c[`col${col + 1}_source`].getScaledValue(), to = c[`row${row + 1}_target`].getScaledValue();
+    if (from < 4 && to < 4) sent[from + ">" + (to || 4)] = Math.max(amount, sent[from + ">" + (to || 4)] ?? 0);
+    else blue.add(from + ">" + (to < 4 ? to || 4 : Math.floor((to - 4) / 4)));
+  }));
+  for (const one of smallSpec.moved) if (small.moves(one)) blue.add(3 + small.by(one) + ">" + (Number(one[1]) - 1));
+  const spotOf = k => k < 4 ? spots[k] : feet[k - 4];
+  for (const [path, amount] of Object.entries(sent)) {
+    const [a, b] = path.split(">").map(Number), [x1, y] = spots[a], [x2] = spots[b], far = b - a, bright = 0.35 + 0.65 * (sounds[a] ?? 0);
+    g.strokeStyle = `rgba(255,150,50,${bright})`; g.fillStyle = `rgba(255,190,110,${bright})`; g.lineWidth = 3 + 9 * amount; g.beginPath();
+    let tip;
+    if (far === 1) { g.moveTo(x1 + 112, y); g.lineTo(x2 - 122, y); tip = [x2 - 112, y, 0]; }
+    else if (far === 0) { g.arc(x1, y - 48, 32, Math.PI * 0.9, Math.PI * 2.1); tip = [x1 + 31, y - 38, Math.PI / 2]; }
+    else { const s = far > 0 ? -1 : 1, top = y + s * (56 + 44 * Math.abs(far)), from = x1 + 30 * Math.sign(far), to = x2 - 30 * Math.sign(far); g.moveTo(from, y + s * 38); g.bezierCurveTo(from, top, to, top, to, y + s * 50); tip = [to, y + s * 42, s < 0 ? Math.PI / 2 : -Math.PI / 2]; }
+    g.stroke(); g.save(); g.translate(tip[0], tip[1]); g.rotate(tip[2]); g.beginPath(); g.moveTo(4, 0); g.lineTo(-18, -13); g.lineTo(-18, 13); g.fill(); g.restore();
+  }
+  g.setLineDash([4, 14]); g.lineWidth = 6;
+  for (const path of blue) {
+    const [a, b] = path.split(">").map(Number), [x1, y1] = spotOf(a), [x2, y2] = b === 4 && a < 6 ? spots[4] : spotOf(b), v = a < 4 ? sounds[a] : Math.abs(mv[a - 4]);
+    const onto = b === 4 && ![...blue].length ? spotOf(b) : [x2, y2];
+    g.strokeStyle = `rgba(95,208,234,${0.4 + 0.6 * v})`; g.beginPath(); g.moveTo(x1, y1 - (a > 3 ? 34 : -38)); g.lineTo(onto[0] + (a > 3 && onto[1] > 300 ? (a === 4 ? -112 : 112) : 0), onto[1] + (onto[1] > 300 ? 0 : 42)); g.stroke();
+  }
+  g.setLineDash([]);
+  const node = ([x, y], text, level, colour, high) => {
+    g.fillStyle = "#1d1b15"; g.strokeStyle = colour; g.lineWidth = 3; g.beginPath(); g.roundRect(x - 106, y - high / 2, 212, high, 10); g.fill(); g.stroke();
+    g.globalAlpha = 0.45; g.fillStyle = colour; g.beginPath(); g.roundRect(x - 104, y + high / 2 - 12, 208 * level, 10, 4); g.fill(); g.globalAlpha = 1;
+    g.fillStyle = "#f6ead0"; g.font = "600 36" + LINE; g.fillText(text, x, y + 11);
+  };
+  FOUR.forEach(k => node(spots[k], called(k), sounds[k], now(k).id === "empty" ? "#5d574a" : "#ff9a3c", 76)); node(spots[4], "Output", sounds[4], "#e9dcc0", 76);
+  [4, 5].forEach(k => node(feet[k - 4], called(k), now(k).rests ? unit(mv[k - 4]) : 0.5 + 0.5 * mv[k - 4], "#5fd0ea", 68));
+  const asking = grid?.asking?.() || small?.asking?.(), silent = c.col1_row1 && !Object.keys(sent).some(p => p.endsWith(">4"));
+  const line = asking || (performance.now() - saidAt < 4500 ? said : !c.power.isOn() ? "Press Sound to hear it" : silent ? "Nothing is sent to the output. Turn up a knob on the matrix's top row" : live?.unheard ? "Put Input in the source slot to hear what is coming in" : "");
+  g.font = "600 34" + LINE; g.fillStyle = asking ? "#ffb53a" : "#d9ccb0"; g.fillText(line, 686, 472);
+}
+
+grid.ready(); small.ready();
+for (const one of SAVED) c[one].valueChangedEvent.addListener(() => { if (!busy && !live) draw(); });
+// What is on the panel is still there next time.
+let keep = 0; for (const one of SAVED) c[one].valueChangedEvent.addListener(() => { clearTimeout(keep); keep = setTimeout(() => { racks.now = wrap(); store.set(racks); }, 400); });
+if (racks.now) { try { load(racks.now); } catch { load(fresh); } } else refresh();
+document.fonts.ready.then(draw);
+Lab.fit(at("panel"), 30, 60);
+</script>
+
+<!-- ===== SOUND ===== -->
+<script type="text/sound" id="sound">
+const ceiling = x => { const a = Math.abs(x); return a <= 0.7 ? x : Math.sign(x) * (0.7 + 0.28 * Math.tanh((a - 0.7) / 0.28)); };
+const loudness = v => 1.5 * v * v, SOUNDS = [0, 1, 2, 3];
+const SENDS = SOUNDS.map(row => SOUNDS.map(col => `col${col + 1}_row${row + 1}`)), COLS = SOUNDS.map(k => `col${k + 1}_source`), ROWS = SOUNDS.map(k => `row${k + 1}_target`);
+const IDS = SLOTS.map((_, s) => ({ part: `s${s + 1}_part`, sw: `s${s + 1}_sw`, hit: `s${s + 1}_hit`, d: [1, 2, 3, 4].map(k => ({ id: `s${s + 1}_d${k}`, amt: `s${s + 1}_d${k}_amt`, by: `s${s + 1}_d${k}_by` })) }));
+
+// Everything sent to one place (row b, whose sounds from slots before `before` are this block's), at sample i. A path that got here early waits for the
+// latest, or a sound mixed with its own filtered copy would cancel at some pitches. A sound coming back is a block old, and waits for nothing.
+function sent(s, b, before, i, into) {
+  let l = 0, r = 0;
+  for (let a = 0; a < 4; a++) {
+    const at = 4 * b + a, slot = s.slots[a], g = s.gains[at] += (s.wanted[at] - s.gains[at]) * 0.002;
+    s.waits[at] += (s.waitsTo[at] - s.waits[at]) * 0.001;
+    if (g < 1e-6) continue;
+    const d = s.waits[at];
+    if (a >= before || d < 0.01) { l += g * slot.sound.left[i]; r += g * slot.sound.right[i]; continue; }
+    const from = s.at + i - d + 1024, k = Math.floor(from), f = from - k;
+    l += g * (slot.left[k & 1023] * (1 - f) + slot.left[(k + 1) & 1023] * f); r += g * (slot.right[k & 1023] * (1 - f) + slot.right[(k + 1) & 1023] * f);
+  }
+  into[0] = l; into[1] = r;
+}
+
+function setup(lab, rate) {
+  return { lab, rate, power: 0, volume: 0.8, movers: [0, 0], places: new Float32Array(4 + 24).fill(1), levels: new Float32Array(5), hears: { input: 0, source: 0, output: 0 }, ears: { input: hearing(rate), source: hearing(rate), output: hearing(rate) }, gate: new Float32Array(4).fill(1), gateTo: new Float32Array(4),
+    gains: new Float32Array(16), wanted: new Float32Array(16), push: new Float32Array(28), out: stereo(), heard: stereo(), into: stereo(), quiet: 0, at: 0, waits: new Float32Array(20), waitsTo: new Float32Array(20),
+    slots: SLOTS.map(() => ({ part: null, box: null, fade: 0, v: [0, 0, 0, 0], sw: 0, was: false, awake: 10, sound: stereo(), left: new Float32Array(1024), right: new Float32Array(1024), offL: 0, offR: 0 })) };
+}
+
+function process(s, c, input, output, n) {
+  const { rate, slots, movers, push, wanted } = s, time = n / rate, two = [0, 0];
+  let coming = 0; for (let i = 0; i < n; i++) coming = Math.max(coming, Math.abs(input.left[i]), Math.abs(input.right[i]));
+  s.hears.input = coming > 1e-4 ? s.ears.input(input, n) : s.hears.input * 0.98;
+
+  // The matrix. Sound into a way in is a send. Movement into one opens and closes it. Anything into a dial pushes it.
+  const from = COLS.map(one => Math.round(c[one])), to = ROWS.map(one => Math.round(c[one]));
+  wanted.fill(0); push.fill(0); s.gateTo.fill(1);
+  const rests = k => partIn(4 + k, c[IDS[4 + k].part]).rests;
+  for (let row = 0; row < 4; row++) for (let col = 0; col < 4; col++) {
+    const k = c[SENDS[row][col]], a = from[col], b = to[row];
+    if (k <= 0) continue;
+    if (b < 4) { if (a < 4) wanted[4 * b + a] += loudness(k); else { const m = movers[a - 4]; s.gateTo[b] *= 1 - k * (1 - (rests(a - 4) ? m : 0.5 + 0.5 * m)); } }
+    else push[b] += k * (a < 4 ? s.levels[a] : movers[a - 4]);
+  }
+  for (let q = 0; q < 6; q++) for (let k = 0; k < 4; k++) { const { amt, by } = IDS[q].d[k], who = Math.round(c[by]); if (c[amt] && who) push[4 + 4 * q + k] += c[amt] * movers[who - 1]; }
+
+  // When each slot's sound gets there, and how long the others that meet it have to wait.
+  const reached = [0, 0, 0, 0];
+  for (const b of [1, 2, 3, 0]) {
+    const before = b || 4; let latest = 0;
+    for (let a = 0; a < before; a++) if (wanted[4 * b + a] > 0) latest = Math.max(latest, reached[a]);
+    for (let a = 0; a < before; a++) s.waitsTo[4 * b + a] = wanted[4 * b + a] > 0 ? latest - reached[a] : 0;
+    if (b) reached[b] = latest + (slots[b].part?.late ?? 0);
+  }
+
+  // What is in each slot. A change fades the old one out first, then the new one in.
+  const moved = [0, 0];
+  for (const q of [4, 5, 0, 1, 2, 3]) {
+    const slot = slots[q], ids = IDS[q], wants = partIn(q, c[ids.part]), changing = slot.part !== wants;
+    if (changing && (slot.fade <= 0 || !slot.part)) { slot.box?.own?.forEach(o => o.free()); slot.part = wants; slot.box = wants.make(s.lab, rate); slot.fade = 0; slot.sound.left.fill(0); slot.sound.right.fill(0); }
+    const same = slot.part === wants;
+    if (same) { slot.part.dials.forEach((d, k) => { const p = s.places[4 + 4 * q + k] = unit(c[ids.d[k].id] + push[4 + 4 * q + k] * d.reach); slot.v[k] = d.at(p); }); slot.sw = slot.part.switch ? Math.round(c[ids.sw]) % slot.part.switch.labels.length : 0; }
+    const held = c[ids.hit] >= 0.5, pressed = held && !slot.was; slot.was = held;
+    if (q > 3) { moved[q - 4] = slot.box.run(slot.v, { sw: slot.sw, held, pressed, hears: s.hears, other: movers[5 - q], n }); if (!same) slot.fade = 0; continue; }
+    // A part that nothing listens to sleeps after ten seconds, so an unplugged slot costs nothing.
+    let used = pressed || from.some((a, col) => a === q && SENDS.some(row => c[row[col]] > 0));
+    slot.awake = used ? 10 : Math.max(0, slot.awake - time);
+    const x = s.into;
+    for (let i = 0; i < n; i++) {
+      let l = 0, r = 0;
+      if (q) { const g = s.gate[q] += (s.gateTo[q] - s.gate[q]) * 0.004; sent(s, q, q, i, two); l = two[0] * g; r = two[1] * g; }
+      x.left[i] = ceiling(l); x.right[i] = ceiling(r);
+    }
+    if (q) s.lab.signal("slot" + q, "in", x);
+    if (!slot.awake) { slot.sound.left.fill(0); slot.sound.right.fill(0); slot.left.fill(0); slot.right.fill(0); s.levels[q] = 0; continue; }
+    const made = slot.box.run(slot.v, { sw: slot.sw, held, pressed, input: x, bright: input, n }), gain = slot.box.gain ?? 1, by = (same ? 1 : -1) / (0.012 * rate);
+    let top = 0;
+    for (let i = 0; i < n; i++) {
+      slot.fade = unit(slot.fade + by);
+      const l = made.left[i], r = made.right[i];
+      slot.offL += (l - slot.offL) * 0.0007; slot.offR += (r - slot.offR) * 0.0007;   // nothing stands still
+      const a = slot.sound.left[i] = ceiling(gain * slot.fade * (l - slot.offL)), b = slot.sound.right[i] = ceiling(gain * slot.fade * (r - slot.offR));
+      slot.left[(s.at + i) & 1023] = a; slot.right[(s.at + i) & 1023] = b;
+      top = Math.max(top, Math.abs(a), Math.abs(b));
+    }
+    s.levels[q] = Math.max(unit(1 + 20 * Math.log10(top + 1e-6) / 42), s.levels[q] - 0.01);
+    if (q === 0) s.hears.source = s.ears.source(slot.sound, n);
+  }
+  movers[0] = moved[0]; movers[1] = moved[1];
+
+  // The top row, and out.
+  const power = c.power >= 0.5 ? 1 : 0, volume = loudness(c.volume);
+  let top = 0;
+  for (let i = 0; i < n; i++) {
+    const g = s.gate[0] += (s.gateTo[0] - s.gate[0]) * 0.004;
+    sent(s, 0, 4, i, two); const l = two[0], r = two[1];
+    s.heard.left[i] = l * g; s.heard.right[i] = r * g;
+    s.power += (power - s.power) * 0.002; s.volume += (volume - s.volume) * 0.002;
+    output.left[i] = ceiling(l * g * s.volume) * s.power; output.right[i] = ceiling(r * g * s.volume) * s.power;
+    top = Math.max(top, Math.abs(output.left[i]), Math.abs(output.right[i]));
+  }
+  s.at = (s.at + n) & 1023;
+  s.levels[4] = Math.max(unit(1 + 20 * Math.log10(top + 1e-6) / 42), s.levels[4] - 0.01);
+  s.hears.output = s.ears.output(s.heard, n);
+  s.quiet = coming > 0.003 ? 2 : Math.max(0, s.quiet - time);
+  s.lab.show("rack", { levels: s.levels, movers, places: s.places, unheard: s.quiet > 0 && partIn(0, c.s1_part).id !== "input", turned: from.map(a => a < 4 ? s.levels[a] : movers[a - 4]) });
+}
+</script>
+<script>
+// The parts go to the sound as well as the page: one description, both places.
+at("sound").textContent = at("parts").textContent + at("sound").textContent;
+const lampOf = el => { const lamp = el.firstChild; return v => lamp.style.setProperty("--rk-lit", Math.pow(unit(v), 0.7).toFixed(2)); };
+const ins = boxes.map(b => b.into && lampOf(b.into)), outs = boxes.map(b => lampOf(b.out)), outLamp = lampOf(outJack);
+sketchSound = Lab.sketch(c, (shown, peak) => {
+  meter.hit(peak.out);
+  if (!shown.rack) return;
+  live = shown.rack;
+  boxes.forEach((b, k) => { outs[k](k < 4 ? live.levels[k] : now(k).rests ? live.movers[k - 4] : 0.5 + 0.5 * live.movers[k - 4]); ins[k]?.(shown.signals?.[`slot${k}_in`] ?? 0); });
+  outLamp(live.levels[4]);
+  grid.show({ turned: live.turned, places: live.places, silent: false });
+  small.show(live.movers);
+  draw();
+}, { test: ["riff", "drums", "voice"] });
+// A test sound, a file or the microphone switches the rack on too.
+document.querySelectorAll('.sketch-bar button:not([data-do="stop"])').forEach(b => b.addEventListener("click", () => c.power.setNormalisedValue(1)));
+</script>
+</body>
+</html>

@@ -32,6 +32,7 @@ scoped_lock (mutex&) -> scoped_lock<mutex>;
 #include "../sound/Flanger.h"
 #include "../sound/Fold.h"
 #include "../sound/Freeze.h"
+#include "../sound/Grains.h"
 #include "../sound/Heat.h"
 #include "../sound/Input.h"
 #include "../sound/Isolator.h"
@@ -191,6 +192,24 @@ EXPORT ("complex_run") void complexRun (ComplexSketch* b, int n)
     }
 }
 EXPORT ("complex_restart") void complexRestart (ComplexSketch* b) { b->now.hzA = b->hzA; b->now.hzB = b->hzB; b->voice.set (b->now); b->voice.restart(); }
+
+// The grain cloud. mix is 1 for only the grains.
+EXPORT ("grains_new") Grains* grainsNew (double rate) { auto* b = new Grains; b->prepare (rate, Random { 1 }.stream ("grains")); return b; }
+EXPORT ("grains_set") void grainsSet (Grains* b)
+{
+    b->set ({ .density = value (0), .time = value (1), .size = value (2), .shape = value (3), .pitch = value (4), .timeRandom = value (5), .feedback = value (6), .mix = value (7), .frozen = isOn (8) });
+}
+EXPORT ("grains_run") void grainsRun (Grains* b, int n) { run (*b, n); }
+
+// For a page that swaps its parts while it plays: gives one's memory back.
+EXPORT ("wash_free") void washFree (Wash* b) { delete b; }
+EXPORT ("grains_free") void grainsFree (Grains* b) { delete b; }
+EXPORT ("complex_free") void complexFree (ComplexSketch* b) { delete b; }
+EXPORT ("spring_free") void springFree (SpringTank* b) { delete b; }
+EXPORT ("whalesong_free") void whalesongFree (Whalesong* b) { delete b; }
+EXPORT ("heat_free") void heatFree (Heat* b) { delete b; }
+EXPORT ("crush_free") void crushFree (Crush* b) { delete b; }
+EXPORT ("echo_free") void echoFree (EchoSketch* b) { delete b; }
 
 EXPORT ("spring_new") SpringTank* springNew (double rate) { auto* b = new SpringTank; b->prepare (rate, Random { 1 }.stream ("spring")); return b; }
 EXPORT ("spring_set") void springSet (SpringTank* b) { b->set ({ .mix = value (0), .leak = value (1), .drive = value (2), .feedback = value (3) }); }
