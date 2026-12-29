@@ -113,7 +113,7 @@
 
 <!-- ===== PARTS ===== -->
 <!-- Read by the page and by the sound. A part: its name, its slot's kind, four dials, a switch, a button to press, and what it does.
-     Every part has four dials, as a strip of the MIDImix has, and the last is the one to ride: it is on the fader.
+     Every part has four dials, half a row of the MIDImix's knobs, and the last is the one to ride.
      A dial: name, where it starts (0 to 1), help, at (its travel into its own units), words, and reach (how far movement pushes it at full).
      make(lab, rate) gives a thing with run(v, x): v is each dial in its own units. x: { sw, held, pressed, input, n, other, hears, bright }.
      late: how many samples behind it is, so paths that meet can be kept in step. Sound parts give { left, right }, movers a number, -1 to 1, or 0 to 1 when rests is set. -->
@@ -236,7 +236,7 @@ const partIn = (slot, k) => PARTS[SLOTS[slot]][Math.min(PARTS[SLOTS[slot]].lengt
 <script>
 const at = id => document.getElementById(id), make = (tag, name = "", text = "") => Object.assign(document.createElement(tag), { className: name, textContent: text });
 const ALL = [0, 1, 2, 3, 4, 5], FOUR = [0, 1, 2, 3], id = (slot, what) => `s${slot + 1}_${what}`;
-const place = { source: "Source", effect: "Effect", mover: "Mover" }, nameOfSlot = slot => `${slot + 1} ${place[SLOTS[slot]]}`;   // the number is its strip on the MIDImix
+const place = { source: "Source", effect: "Effect", mover: "Mover" }, nameOfSlot = slot => `${slot + 1} ${place[SLOTS[slot]]}`;   // 1 to 6 as they are read, which is how they lie on the MIDImix
 const start = ["complex", "spring", "wash", "grains", "lfo", "envelope"], startAt = slot => PARTS[SLOTS[slot]].findIndex(p => p.id === start[slot]);
 let c = null;
 const now = slot => partIn(slot, c ? c[id(slot, "part")].getScaledValue() : startAt(slot));
@@ -364,7 +364,7 @@ const boxes = ALL.map(slot => {
     kept[mode] = state.getNormalisedValue(); mode = is;
     face(other.dial); state.setNormalisedValue(kept[is] ?? (is ? other.is : now(slot).dials[other.dial]).def); grid.refresh();
   });
-  body.append(pots, hands); el.append(head, pick, body); at(slot === 0 || slot > 3 ? "left" : "right").append(el);
+  body.append(pots, hands); el.append(head, pick, body); at(slot % 2 ? "right" : "left").append(el);   // two to a row, as they lie on the MIDImix
   if (kind === "mover") small.out(out, "from_" + slot);
   return { el, into, out, value: k => dials[k].value, words, lit, press, show() {
     const part = now(slot);
@@ -468,18 +468,21 @@ grid.target("out_in", outJack, () => {});
 const loud = () => { volume.value.textContent = c.volume.text(); }; c.volume.valueChangedEvent.addListener(loud); loud();
 
 // ---- The controllers. They go by slot, so nothing on them changes when a part does.
-// MIDImix, channel 6 (rig-ctl's patch "rack"): a strip is a slot. Three knobs and the fader are its dials, Mute steps its switch and Rec is
-// its red button. UC4, setup 15 as it is, on any of that setup's channels: the encoders are the matrix as it lies, the faders the small knobs
+// MIDImix, channel 6 (rig-ctl's patch "rack"): its three rows of eight knobs are the three rows of boxes, four knobs to a box. Faders 1 to 4 are
+// the matrix's top row, how loud each sound is in the output, and 5 to 7 how much of the source goes into each effect. Mute 1 to 6 steps a
+// box's switch and Rec 1 to 6 is its red button. UC4, setup 15 as it is, on any of that setup's channels: the encoders are the matrix as it lies, the faders the small knobs
 // of slots 1 to 4 with their middle at off, fader 9 the volume, and greens 5 and 6 press the movers' Outs.
 const HANDS = {};   // "channel:cc" to { id } for something turned, or { press }
 {
   const mix = (cc, what) => { HANDS["6:" + cc] = what; }, uc4 = (cc, what) => { for (const channel of [9, 12, 14, 15]) HANDS[channel + ":" + cc] = what; };
   ALL.forEach(slot => {
-    [[12, 13, 14, 15, 16, 17], [29, 30, 31, 33, 34, 35], [39, 40, 49, 50, 60, 61], [70, 79, 80, 88, 89, 90]].forEach((row, k) => mix(row[slot], { id: id(slot, "d" + (k + 1)), dial: [slot, k] }));
+    const row = [[12, 13, 14, 15, 16, 17, 18, 19], [29, 30, 31, 33, 34, 35, 36, 37], [39, 40, 49, 50, 60, 61, 62, 63]][slot >> 1];
+    FOUR.forEach(k => mix(row[4 * (slot % 2) + k], { id: id(slot, "d" + (k + 1)), dial: [slot, k] }));
     const step = on => { const n = now(slot).switch?.labels.length; if (on && n) c[id(slot, "sw")].setScaledValue((c[id(slot, "sw")].getScaledValue() % n + 1) % n); }, hit = on => { if (now(slot).button) c[id(slot, "hit")].setNormalisedValue(on ? 1 : 0); };
-    mix([18, 19, 36, 37, 62, 63][slot], { press: step }); mix([9, 20, 108, 109, 110, 119][slot], { press: hit });
+    mix([8, 9, 10, 11, 20, 110][slot], { press: step }); mix([65, 66, 67, 68, 69, 119][slot], { press: hit });
     if (slot < 4) FOUR.forEach(k => uc4([51, 55, 71, 75][slot] + k, { id: id(slot, "d" + (k + 1)) + "_amt", dial: [slot, k], small: true }));
   });
+  [70, 79, 80, 88].forEach((cc, k) => mix(cc, { id: `col${k + 1}_row1` })); [89, 90, 108].forEach((cc, k) => mix(cc, { id: `col1_row${k + 2}` }));
   mix(7, { id: "volume" }); uc4(59, { id: "volume" });
   FOUR.forEach(row => FOUR.forEach(col => uc4([21, 25, 41, 45][row] + col, { id: `col${col + 1}_row${row + 1}` })));
   [85, 86].forEach((cc, k) => uc4(cc, { press: on => { if (on) boxes[4 + k].out.click(); } }));
