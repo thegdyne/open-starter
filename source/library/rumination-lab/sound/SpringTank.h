@@ -242,10 +242,10 @@ private:
     // How much a ceiling is taking away, worked out from the last half second or so, so that it can be put back. In silence it stays put.
     struct Taken
     {
-        void tick (double went, double came, double step) noexcept
+        void tick (double went, double came, double by) noexcept
         {
-            in += (went * went - in) * step;
-            out += (came * came - out) * step;
+            in += (went * went - in) * by;
+            out += (came * came - out) * by;
         }
         double back (double most) const noexcept { return std::clamp (std::sqrt ((in + 1.0e-16) / (out + 1.0e-16)), 1.0, most); }
         double in = 0.0, out = 0.0;
@@ -391,13 +391,13 @@ private:
             moveBefore.fill (0.0f);
             ends.fill ({});
         }
-        // hit goes in at the driver's end, shaken all along it, and struck at one place.
-        float tick (float hit, float shaken, float struck) noexcept
+        // sent goes in at the driver's end, shaken all along it, and struck at one place.
+        float tick (float sent, float shaken, float struck) noexcept
         {
             std::array<Both, sections> from, to;
             for (std::size_t i = 0; i < sections; ++i)
                 from[i] = parts[i].line[parts[i].at];
-            to[0].on = hit - ends[0].bounce (*shape, lowStep, from[0].back);
+            to[0].on = sent - ends[0].bounce (*shape, lowStep, from[0].back);
             to[joins].back = ends[1].bounce (*shape, lowStep, from[joins].on);
             // Each join is a step, which sends some of everything back, and a lump just after it, which sends back the highs.
             for (std::size_t j = 0; j < joins; ++j)
@@ -454,13 +454,13 @@ private:
         };
         struct End
         {
-            float bounce (const Measured& m, float lowStep, float x) noexcept
+            float bounce (const Measured& m, float lowBy, float x) noexcept
             {
                 one += (1.0f - m.dull) * (x - one);
                 const auto y = m.duller * (one + three) + (1.0f - 2.0f * m.duller) * two;
                 three = two;
                 two = one;
-                low += lowStep * (y - low);
+                low += lowBy * (y - low);
                 return m.kept * y + m.moreLow * low;
             }
             float one = 0.0f, two = 0.0f, three = 0.0f, low = 0.0f;
@@ -481,8 +481,8 @@ private:
 
     struct Filter
     {
-        void highPass (double hz, double q, double rate) noexcept { shape (hz, q, rate, true); }
-        void lowPass (double hz, double q, double rate) noexcept { shape (hz, q, rate, false); }
+        void highPass (double hz, double q, double at) noexcept { shape (hz, q, at, true); }
+        void lowPass (double hz, double q, double at) noexcept { shape (hz, q, at, false); }
         void clear() noexcept { one = two = 0.0; }
         double tick (double x) noexcept
         {
@@ -491,9 +491,9 @@ private:
             two = b0 * x - a2 * y;
             return y;
         }
-        void shape (double hz, double q, double rate, bool high) noexcept
+        void shape (double hz, double q, double at, bool high) noexcept
         {
-            const auto w = 6.283185307179586 * std::min (hz / rate, 0.45), c = std::cos (w), a = std::sin (w) / (2.0 * q), n = 1.0 / (1.0 + a);
+            const auto w = 6.283185307179586 * std::min (hz / at, 0.45), c = std::cos (w), a = std::sin (w) / (2.0 * q), n = 1.0 / (1.0 + a);
             b0 = 0.5 * (high ? 1.0 + c : 1.0 - c) * n;
             b1 = (high ? -2.0 : 2.0) * b0;
             a1 = -2.0 * c * n;

@@ -3,6 +3,7 @@
 // recordings isn't tested here: sketch/spring.html is for that.
 
 #include "../source/library/rumination-lab/sound/SpringTank.h"
+#include <functional>
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <cmath>
@@ -114,8 +115,9 @@ TEST_CASE ("Spring tank: Mix at 0 is the sound untouched, only late, the leak is
     {
         const auto at = [] (int k) { return k < 0 ? 0.0f : static_cast<float> (std::sin (0.05 * k)); };
         const auto out = tank.tick ({ at (i), -at (i) });
-        REQUIRE (out.left == at (i - SpringTank::latencySamples));
-        REQUIRE (out.right == -out.left);
+        const std::equal_to<float> same; // to the last bit, on purpose
+        REQUIRE (same (out.left, at (i - SpringTank::latencySamples)));
+        REQUIRE (same (out.right, -out.left));
     }
     const auto with = click (48000.0, 0.01, 1.0f), without = click (48000.0, 0.01, 0.0f);
     constexpr auto now = static_cast<std::size_t> (SpringTank::latencySamples);
