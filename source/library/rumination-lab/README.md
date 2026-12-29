@@ -139,6 +139,7 @@ Sync says whether a part can keep time with the song: with the DAW's tempo, or t
 |---|---|---|---|
 | **Sources** | | | |
 | `Hiss`, `Velvet`, `Crackle`, `Hum`, `Chip` |  | Sound, movement | No time |
+| `ComplexOscillator` | Pitch A and B in Hz, `restart()` | Sound | No time |
 | `Melody` |  | Notes | In time only |
 | `Lfo` |  | Movement | Free or in time |
 | `Lorenz`, `Rossler`, `Sloths`, `Wander` |  | Movement | Free only |
@@ -146,7 +147,6 @@ Sync says whether a part can keep time with the song: with the DAW's tempo, or t
 | `Drive`, `Heat`, `Fold`, `Crush`, `Breakup` | Sound | Sound | No time |
 | `Echo`, `TapeEcho` | Sound | Sound | Free or in time |
 | `Reverb` | Sound | Sound | No time |
-| `ComplexOscillator` | Pitch A and B in Hz, `restart()` | Sound | No time |
 | `SpringTank` | Sound | Sound | No time |
 | `Wash` | Sound, movement | Sound | Free only |
 | `DelayNoMore3` | Three sounds | Three sounds | Free only |
