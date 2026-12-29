@@ -48,6 +48,7 @@ scoped_lock (mutex&) -> scoped_lock<mutex>;
 #include "../sound/Sloths.h"
 #include "../sound/SpringTank.h"
 #include "../sound/TapeEcho.h"
+#include "../sound/SynthVoice.h"
 #include "../sound/Wander.h"
 #include "../sound/Wash.h"
 #include "../sound/Whalesong.h"
@@ -206,6 +207,18 @@ EXPORT ("grains_run") void grainsRun (Grains* b, int n) { run (*b, n); }
 EXPORT ("wander_new") Wander* wanderNew (double seed) { auto* b = new Wander; b->start (Random { static_cast<std::uint32_t> (seed) }.stream ("wander")); return b; }
 EXPORT ("wander_run") double wanderRun (Wander* b, double seconds, double speed, double shake) { b->set ({ speed, shake }); b->advance (seconds); return b->now(); }
 EXPORT ("wander_free") void wanderFree (Wander* b) { delete b; }
+
+// The synth voice (SynthVoice.h): one struck note at a time, the same on both sides.
+struct VoiceSketch { SynthVoice voice; };
+EXPORT ("voice_new") VoiceSketch* voiceNew (double rate) { auto* b = new VoiceSketch; b->voice.prepare (rate, Random { 1 }.stream ("voice")); return b; }
+EXPORT ("voice_set") void voiceSet (VoiceSketch* b)
+{
+    b->voice.set ({ .model = static_cast<SynthVoice::Model> (whole (0)), .frequency = value (1), .harmonics = value (2), .timbre = value (3), .morph = value (4), .decay = value (5), .colour = value (6) });
+}
+EXPORT ("voice_strike") void voiceStrike (VoiceSketch* b, double hz, double force) { b->voice.strike (hz, force); }
+EXPORT ("voice_release") void voiceRelease (VoiceSketch* b) { b->voice.release(); }
+EXPORT ("voice_run") void voiceRun (VoiceSketch* b, int n) { for (int i = 0; i < n; ++i) outL[i] = outR[i] = b->voice.tick().left; }
+EXPORT ("voice_free") void voiceFree (VoiceSketch* b) { delete b; }
 
 // For a page that swaps its parts while it plays: gives one's memory back.
 EXPORT ("wash_free") void washFree (Wash* b) { delete b; }
@@ -598,6 +611,7 @@ EXPORT ("melody_new") MelodySketch* melodyNew (double rate, std::uint32_t seed)
     b->thrower = hooks::Thrower { seed };
     return b;
 }
+EXPORT ("melody_free") void melodyFree (MelodySketch* b) { delete b; }
 EXPORT ("melody_set") void melodySet (MelodySketch* b, std::uint32_t seed)
 {
     b->melody.set ({ .seed = seed, .style = whole (0), .part = whole (1), .key = whole (2), .scale = whole (3), .octave = whole (4), .busy = value (5), .change = value (6), .repeat = isOn (7), .bars = whole (8), .rest = whole (9) });

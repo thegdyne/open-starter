@@ -90,6 +90,14 @@ Lab.sketch = (() => {
         const self = wasm.wander_new(seed);
         return { run: (speed = 0.4, shake = 0) => wasm.wander_run(self, 128 / sampleRate, speed, shake), free: () => wasm.wander_free(self) };
       },
+      // The synth voice (SynthVoice.h): model 0-23, frequency as a MIDI note, harmonics, timbre, morph, decay, colour 0-1. strike(hz, force)
+      // plays a note and release() lets it go. Silent until it is struck.
+      voice() {
+        const b = new Block("voice", { model: 8, frequency: 48, harmonics: 0.5, timbre: 0.5, morph: 0.5, decay: 0.5, colour: 0 });
+        const run = b.run.bind(b), nothing = pair(), tell = () => { if (b.changed) { Object.values(b.settings).forEach((v, i) => { at(5)[i] = number(v); }); wasm.voice_set(b.self); b.changed = false; } };
+        b.run = () => run(nothing); b.strike = (hz, force = 1) => { tell(); wasm.voice_strike(b.self, hz, force); }; b.release = () => wasm.voice_release(b.self);
+        return b;
+      },
       // The grain cloud (Grains.h): density 0-1 (0.5 is none, left steady, right by chance), time, size, shape, pitch 0-1 (0.5 as it
       // was), timeRandom -1 to 1, feedback, mix, frozen.
       grains: () => new Block("grains", { density: 0.8, time: 0.25, size: 0.75, shape: 2 / 3, pitch: 0.5, timeRandom: 0, feedback: 0, mix: 1, frozen: false }),
@@ -436,6 +444,7 @@ Lab.sketch = (() => {
             if (changed) { Object.values(settings).forEach((v, i) => { at(5)[i] = number(v); }); wasm.melody_set(self, riff >>> 0); changed = false; }
             return this;
           },
+          free: () => wasm.melody_free(self),
           play(on) { wasm.melody_play(self, on ? 1 : 0); return this; },
           dice: () => wasm.melody_throw(self) >>> 0,
           line() { const n = wasm.melody_line(self), v = at(5); return Array.from({ length: n }, (_, i) => ({ beat: v[3 * i], midi: v[3 * i + 1], isOwn: v[3 * i + 2] > 0.5 })); },
