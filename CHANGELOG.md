@@ -6,6 +6,8 @@ The starter's releases: each heading is a tag, `starter-<version>`, on the merge
 ## Unreleased
 
 - Library: a sketch can be played by the melody player: `lab.melody()`. `Melody.h` and `Hooks.h` are untouched.
+- Library: a small knob can be put anywhere on a dial's face, for a panel that spaces its own. Where it isn't told, nothing changed.
+- Library: a sketch can use the spring tank: `lab.spring()`, with `kick()` to knock it.
 - Library: a sketch can use Wash: `lab.wash()`, with every setting it has.
 - Library: `SpringTank.h`, a real spring tank built from measurements of one: two springs, the drip, the jangle and the ring, with
   Drive, Feedback up to a howl, and a knock. `sketch/spring.html` plays it beside the recording it was built from. `Spaces.h` is unchanged.

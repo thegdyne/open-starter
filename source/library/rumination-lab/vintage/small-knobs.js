@@ -10,6 +10,8 @@
 //   const c = Lab.controls([...own, ...Vintage.smallKnobs.controls(spec)]);      // <id>_amt, -1 to 1, and <id>_by, 0 for nothing
 //   const small = Vintage.smallKnobs(c, { ...spec, name, say, through, held, changed });
 //   small.beside(face, "cutoff", size);             // on a dial's face, `size` across: puts it at the lower right, clear of the dial
+//                                                   // where another panel wants it elsewhere: beside(face, id, size, box, { x, y, half }), its
+//                                                   // middle and half its width, on the face. Then the room is yours to see to.
 //   small.out(lamps.out, "from_lfo1");              // what is pressed to pick a mover. small.sound(el) is for an Out that is a sound
 //   small.ready();
 //   small.show(levels);                             // about 30 times a second: what each mover sends now, -1 to 1, in movers' order
@@ -93,10 +95,10 @@
     return {
       light, by,
       // A small knob on a dial's face, a box `box` wide with a dial `size` across in its middle. Gives the room it takes at the right.
-      beside(face, id, size, box = face.offsetWidth) {
-        const { x, y, spare } = place(box, size), el = Vintage.knob(c[id + "_amt"], { size: 2 * half, kind: "pointer" }).el.querySelector(".v-face");
+      beside(face, id, size, box = face.offsetWidth, at = null) {
+        const usual = place(box, size), { x, y } = at ?? usual, spare = at ? 0 : usual.spare, wide = at?.half ?? half, el = Vintage.knob(c[id + "_amt"], { size: 2 * wide, kind: "pointer" }).el.querySelector(".v-face");
         el.classList.add("v-lively", "small-knob");
-        Object.assign(el.style, { left: x - half + "px", top: y - half + "px" });
+        Object.assign(el.style, { left: x - wide + "px", top: y - wide + "px" });
         el.dataset.param = id + "_amt";
         knobs[id] = el;
         face.classList.add("small-box");

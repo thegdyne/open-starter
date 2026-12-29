@@ -44,6 +44,7 @@ scoped_lock (mutex&) -> scoped_lock<mutex>;
 #include "../sound/Rossler.h"
 #include "../sound/Slip.h"
 #include "../sound/Sloths.h"
+#include "../sound/SpringTank.h"
 #include "../sound/TapeEcho.h"
 #include "../sound/Wash.h"
 #include "../sound/Whalesong.h"
@@ -152,6 +153,11 @@ EXPORT ("wash_set") void washSet (Wash* b)
     b->set ({ .size = value (0), .dense = value (1), .regen = value (2), .tone = value (3), .index = value (4), .speed = value (5), .mix = value (6), .style = whole (7), .change = whole (8), .hold = isOn (9) });
 }
 EXPORT ("wash_run") void washRun (Wash* b, int n) { run (*b, n); }
+
+EXPORT ("spring_new") SpringTank* springNew (double rate) { auto* b = new SpringTank; b->prepare (rate, Random { 1 }.stream ("spring")); return b; }
+EXPORT ("spring_set") void springSet (SpringTank* b) { b->set ({ .mix = value (0), .leak = value (1), .drive = value (2), .feedback = value (3) }); }
+EXPORT ("spring_run") void springRun (SpringTank* b, int n) { run (*b, n); }
+EXPORT ("spring_kick") void springKick (SpringTank* b, float force) { b->kick (force); }
 
 // The echoes: their settings in order, then the tempo. seconds and playing: the time it is going to, and which length that is.
 EXPORT ("echo_new") EchoSketch* echoNew (double rate) { return clocked<Echo> (rate); }
