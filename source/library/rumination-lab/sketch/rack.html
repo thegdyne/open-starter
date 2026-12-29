@@ -297,7 +297,7 @@ const partIn = (slot, k) => PARTS[SLOTS[slot]][Math.min(PARTS[SLOTS[slot]].lengt
 const at = id => document.getElementById(id), make = (tag, name = "", text = "") => Object.assign(document.createElement(tag), { className: name, textContent: text });
 const ALL = [0, 1, 2, 3, 4, 5], FOUR = [0, 1, 2, 3], id = (slot, what) => `s${slot + 1}_${what}`;
 const place = { source: "Source", effect: "Effect", mover: "Mover" }, nameOfSlot = slot => `${slot + 1} ${place[SLOTS[slot]]}`;   // 1 to 6 as they are read, which is how they lie on the MIDImix
-const start = ["complex", "spring", "wash", "grains", "lfo", "envelope"], startAt = slot => PARTS[SLOTS[slot]].findIndex(p => p.id === start[slot]);
+const start = ["voice", "wash", "whalesong", "echo", "melody", "envelope"], startAt = slot => PARTS[SLOTS[slot]].findIndex(p => p.id === start[slot]);
 let c = null;
 const now = slot => partIn(slot, c ? c[id(slot, "part")].getScaledValue() : startAt(slot));
 // Two of the same are told apart by their slot.
@@ -545,7 +545,9 @@ function load(kept) {
   busy = false;
   refresh();
 }
-const fresh = { v: 5, parts: start, set: first };
+// The built-in start is Gareth's own, 29 Dec 2026: a plucked riff into the output, and three effects ready to turn up.
+const fresh = { v: 5, parts: start, set: { ...first, tempo: 117, col1_row1: 0.4, s1_sw: 4, s1_d1: where(32, 880, 164.81), s1_d2: 0.2, s1_d3: 0.5, s1_d4: 0.45, s2_d1: 0.65, s2_d2: 0.55, s2_d3: 0.5, s2_d4: 0.36,
+  s3_d1: where(20, 20000, 765), s3_d2: 0.85, s3_d3: 0, s3_d4: 0, s4_d1: where(0.02, 2.5, 0.065), s4_d2: 0.49, s4_d3: 0, s4_d4: 0.77, s5_d1: 0.5, s5_d2: 0, s5_d3: 0, s5_d4: 0.125, s6_d1: where(0.001, 20, 1.41), s6_d2: where(0.001, 20, 0.1), s6_d3: 0.62, s6_d4: 0.61 } };
 const titleOf = rack => rack.parts.slice(0, 4).filter(p => p !== "empty").map(p => [...PARTS.source, ...PARTS.effect].find(q => q.id === p)?.name ?? p).join(" + ");
 // A button that does one thing when clicked and another when held.
 function holds(el, click, hold) {
@@ -571,7 +573,7 @@ let sketchSound = null;
 const soundKey = key("Sound off", async () => { const on = !c.power.isOn(); if (on) await sketchSound.start(); c.power.setNormalisedValue(on ? 1 : 0); }, "Switches the rack on and off");
 c.power.valueChangedEvent.addListener(() => { soundKey.textContent = c.power.isOn() ? "Sound on" : "Sound off"; soundKey.classList.toggle("rk-on", c.power.isOn()); draw(); });
 // A new rack is his own init when one is saved, and the built-in one otherwise.
-const startBuiltIn = () => { load(fresh); say("The built-in start: only the source is heard"); };
+const startBuiltIn = () => { load(fresh); say("The built-in start: a plucked riff. Turn up the matrix to send it through the effects"); };
 const startAgain = () => { if (!racks.init) return startBuiltIn(); load(racks.init); say("A new rack, from your init"); };
 const saveInit = () => { racks.init = wrap(); say(store.set(racks) ? "Saved as your init: New rack starts here" : NOT_KEPT); };
 const newKey = key("New rack", () => {}, "Click to start again from your init. Hold to save what is on the panel as your init. Shift and click for the built-in start");
@@ -724,7 +726,7 @@ grid.ready(); small.ready();
 for (const one of SAVED) c[one].valueChangedEvent.addListener(() => { if (!busy && !live) draw(); });
 // What is on the panel is still there next time.
 let keep = 0; for (const one of SAVED) c[one].valueChangedEvent.addListener(() => { clearTimeout(keep); keep = setTimeout(() => { racks.now = wrap(); store.set(racks); }, 400); });
-if (racks.now) { try { load(racks.now); } catch { load(fresh); } } else refresh();
+if (racks.now) { try { load(racks.now); } catch { load(fresh); } } else load(fresh);
 document.fonts.ready.then(draw);
 Lab.fit(at("panel"), 30, 60);
 </script>
