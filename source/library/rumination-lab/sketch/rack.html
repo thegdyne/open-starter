@@ -178,9 +178,9 @@ const PARTS = {
       make(lab) { const o = lab.isolator(), out = stereo(); let g = 1; return { own: [o], run([low, mid, high, level], { bright, n }) { const made = o.set({ low, mid, high }).run(bright); for (let i = 0; i < n; i++) { g += (level - g) * 0.002; out.left[i] = g * made.left[i]; out.right[i] = g * made.right[i]; } return out; } }; } }],
   effect: [
     { id: "wash", name: "Wash", says: "A reverb to play, from steps to a cloud", switch: { name: "Style", labels: ["Limit", "Distort", "Shimmer"], help: "What holds the tail back" }, button: { name: "Hold", help: "For as long as it is held, the tail is caught and builds" },
-      dials: [dial("Size", 0.55, "One step of the echoes"), dial("Dense", 0.6, "At the bottom separate echoes, at the top a reverb"), dial("Index", 0.5, "How far the delays move, which bends the pitch. In the middle it is still", x => 2 * x - 1, either),
+      dials: [dial("Size", 0.55, "One step of the echoes"), dial("Dense", 0.6, "At the bottom separate echoes, at the top a reverb"), dial("Tone", 0.5, "What is taken out every time round: left the highs, right the lows. In the middle nothing", x => 2 * x - 1, either),
         dial("Regen", 0.3, "How much comes round again. From the middle the tail never fades")],
-      make(lab) { const o = lab.wash().set({ mix: 1, speed: 0.25 }); return { own: [o], gain: 1.3, run: ([size, dense, index, regen], { sw, held, input }) => o.set({ size, dense, regen, index, style: sw, hold: held }).run(input) }; } },
+      make(lab) { const o = lab.wash().set({ mix: 1 }); return { own: [o], gain: 1.3, run: ([size, dense, tone, regen], { sw, held, input }) => o.set({ size, dense, regen, tone, style: sw, hold: held }).run(input) }; } },
     { id: "spring", name: "Spring", late: 96, says: "A real spring tank", button: { name: "Crash", help: "Kicks the tank, as hard as Crash force. It needs nothing going in" },
       dials: [dial("Drive", 0, "How hard the springs are hit"), dial("Leak", 0.5, "How much dry top end gets straight across. In the middle it is as measured", x => 4 * x * x, v => v.toFixed(1) + " x"), dial("Crash force", 1, "How hard Crash kicks it, from a fingertip to a good shake"), dial("Feedback", 0, "How much goes round again. Near 80% it hangs on, past that it howls")],
       make(lab) { const o = lab.spring().set({ mix: 1 }); return { own: [o], run([drive, leak, force, feedback], { pressed, input }) { if (pressed) o.kick(force); return o.set({ drive, leak, feedback }).run(input); } }; } },
@@ -408,11 +408,20 @@ const racks = Object.assign({ now: null, slots: [null, null, null, null] }, stor
 const first = Object.fromEntries(SAVED.map(one => [one, c[one].getScaledValue()]));
 const taken = () => Object.fromEntries(SAVED.map(one => [one, c[one].getScaledValue()]));
 // The parts go by name, so a rack still loads when the library has more of them.
-const wrap = () => ({ v: 3, parts: ALL.map(slot => now(slot).id), set: taken() });
+const wrap = () => ({ v: 4, parts: ALL.map(slot => now(slot).id), set: taken() });
 // A rack saved by the first version, whose parts had fewer dials and in another order: where each one is now, from 0.
 const MOVED = { complex: [0, 1, 3, 2], input: [3], wash: [0, 1, 3, 2], spring: [0, 3], whalesong: [0, 1, 2], grains: [3, 0, 1, 2], echo: [0, 3, 1], heat: [3, 2] };
 function brought(rack) {
-  if (rack.v === 3) return rack;
+  if (rack.v === 4) return rack;
+  if (rack.v === 3) {   // Wash's third dial was Index until 29 Dec 2026, and is Tone now: it starts in the middle, with nothing moving it
+    const set = { ...rack.set };
+    ALL.forEach(slot => {
+      if (rack.parts[slot] !== "wash") return;
+      const third = id(slot, "d3"); set[third] = 0.5; set[third + "_amt"] = set[third + "_by"] = 0;
+      FOUR.forEach(row => { if (rack.set[`row${row + 1}_target`] === 4 + 4 * slot + 2) { set[`row${row + 1}_target`] = row; FOUR.forEach(col => { set[`col${col + 1}_row${row + 1}`] = 0; }); } });
+    });
+    return { ...rack, v: 4, set };
+  }
   if (rack.v === 2) {   // Whalesong was Resonance, Drive, Shape, Cutoff until 29 Dec 2026
     const set = { ...rack.set }, to = [1, 2, 3, 0];
     ALL.forEach(slot => {
@@ -420,7 +429,7 @@ function brought(rack) {
       to.forEach((now, was) => { for (const end of ["", "_amt", "_by"]) set[id(slot, "d" + (now + 1)) + end] = rack.set[id(slot, "d" + (was + 1)) + end]; });
       FOUR.forEach(row => { const at = rack.set[`row${row + 1}_target`] - 4 - 4 * slot; if (at >= 0 && at < 4) set[`row${row + 1}_target`] = 4 + 4 * slot + to[at]; });
     });
-    return { ...rack, v: 3, set };
+    return brought({ ...rack, v: 3, set });
   }
   const set = { ...rack.set }, dialsFrom = 4;
   ALL.forEach(slot => {
@@ -434,7 +443,7 @@ function brought(rack) {
     if (part.id === "whalesong") { set[id(slot, "d4")] = rack.set[id(slot, "sw")] / 3; set[id(slot, "sw")] = 0; }
     if (part.id === "complex" && rack.set[id(slot, "sw")] > 0) set[id(slot, "d3")] = 0;   // Damp was at 0 then
   });
-  return { ...rack, v: 3, set };
+  return brought({ ...rack, v: 3, set });
 }
 const oldCount = part => MOVED[part.id]?.length ?? { lfo: 2, envelope: 3, drift: 1, follower: 2, tones: 4 }[part.id] ?? 0;
 function load(kept) {
@@ -449,7 +458,7 @@ function load(kept) {
   busy = false;
   refresh();
 }
-const fresh = { v: 3, parts: start, set: first };
+const fresh = { v: 4, parts: start, set: first };
 const titleOf = rack => rack.parts.slice(0, 4).filter(p => p !== "empty").map(p => [...PARTS.source, ...PARTS.effect].find(q => q.id === p)?.name ?? p).join(" + ");
 const rackKeys = FOUR.map(n => {
   const el = make("button", "rk-key rk-rack"), name = make("span"); el.type = "button"; el.title = "Click to load this rack. Hold to save the one on the panel here"; el.append(make("b", "", n + 1), name); at("racks").append(el);
