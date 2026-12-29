@@ -45,6 +45,7 @@
     const amountOf = id => c[id + "_amt"].getScaledValue(), by = id => c[id + "_by"].getScaledValue(), whose = k => movers[k - 1];
     let aim = 0;                 // the mover whose Out is pressed, from 1; 0 is none
     let marked = [];
+    const first = `Press an Out first, such as ${(movers.find(m => m.colour === "lfo") ?? movers[0]).name}'s, then turn this small knob`;
     let hand = null;             // the small knob being turned, and what moved it as the hand took it
 
     const numberOf = mover => { const at = movers.findIndex(m => m.id === mover); if (at < 0) throw new Error(`smallKnobs: ${mover} isn't in movers`); return at + 1; };
@@ -83,7 +84,7 @@
         if (!far) mover.setScaledValue(0);
         else if (aim) mover.setScaledValue(aim);
         else if (!by(id) && same) mover.setScaledValue(same);
-        else if (!by(id)) { amount.reset(); say("Press an Out first, such as LFO 1's, then turn this small knob"); return; }
+        else if (!by(id)) { amount.reset(); say(first); return; }
         const k = by(id);
         amount.name = k ? `${whose(k).name} > ${name(id)}` : `Small knob for ${name(id)}`;
         say(k ? tell(id) : `Nothing moves ${name(id)} by its small knob`);
@@ -113,7 +114,7 @@
         el.addEventListener("click", () => {
           const k = by(id);
           if (before !== amountOf(id)) return;
-          if (!k) { say(aim ? `Turn this and ${whose(aim).name} moves ${name(id)}` : "Press an Out first, such as LFO 1's, then turn this small knob"); return; }
+          if (!k) { say(aim ? `Turn this and ${whose(aim).name} moves ${name(id)}` : first); return; }
           if (aim && aim !== k) say(`${whose(k).name} moves ${name(id)}. Turn this to give it to ${whose(aim).name}`);
           else { aimAt(aim ? 0 : k); say(tell(id)); }
         });
