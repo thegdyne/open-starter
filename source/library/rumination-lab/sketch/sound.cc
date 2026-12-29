@@ -87,12 +87,42 @@ void run (Block& block, int n)
     }
 }
 
-// With a clock of its own, as a sketch has no host.
+// One clock for a whole page, when it asks for one (lab.clock): its ticks for this block, for every part that follows it.
+struct Song
+{
+    Clock clock;
+    Clock::Now ticks[most / tickSamples];
+};
+Song song;
+
+// A part's clock, as a sketch has no host: its own at its own tempo, or the page's one, at a tempo of 0.
+struct Timekeeper
+{
+    void prepare (double rate) { clock.prepare (rate); }
+    void alone (double bpm)
+    {
+        together = bpm <= 0.0;
+        if (! together)
+            clock.alone (bpm);
+    }
+    void block (const engine::HostTime& host, bool sync)
+    {
+        next = 0;
+        if (! together)
+            clock.block (host, sync);
+    }
+    Clock::Now tick (int n) { return together ? song.ticks[next++] : clock.tick (n); }
+
+    Clock clock;
+    bool together = false;
+    std::size_t next = 0;
+};
+
 template <typename Block>
 struct Clocked
 {
     Block filter;
-    Clock clock;
+    Timekeeper clock;
     double rate = 48000.0;
 };
 template <typename Block>
@@ -123,7 +153,7 @@ using FlangerSketch = Clocked<Flanger>;
 struct LfoSketch
 {
     Lfo lfo;
-    Clock clock;
+    Timekeeper clock;
     double rate = 48000.0;
 };
 using EchoSketch = Clocked<Echo>;
@@ -141,7 +171,7 @@ struct ComplexSketch
 struct MelodySketch
 {
     Melody melody;
-    Clock clock;
+    Timekeeper clock;
     hooks::Thrower thrower { 1 };
     double rate = 48000.0;
 };
@@ -602,6 +632,17 @@ EXPORT ("breakup_run") void breakupRun (Breakups* b, int n)
 
 // delay-no-more-3.h: for each delay in turn its ms, feedback, back, pass, in and level, then Grit, Width, Mix, Chip and Faults. Back:
 // where each one's time has got to, how loud each is, and how fast its chip's clock runs.
+// The page's one clock, once a block, before the parts that follow it. Back: where the song is, in quarter notes.
+EXPORT ("clock_new") void clockNew (double rate) { song.clock.prepare (rate); }
+EXPORT ("clock_run") double clockRun (double bpm, int n)
+{
+    song.clock.alone (bpm);
+    song.clock.block ({}, true);
+    for (int done = 0; done < n; done += tickSamples)
+        song.ticks[done / tickSamples] = song.clock.tick (tickSamples);
+    return song.ticks[0].beat;
+}
+
 EXPORT ("melody_new") MelodySketch* melodyNew (double rate, std::uint32_t seed)
 {
     auto* b = new MelodySketch;

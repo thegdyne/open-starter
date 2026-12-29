@@ -107,6 +107,9 @@ Lab.sketch = (() => {
         b.kick = force => wasm.spring_kick(b.self, force);
         return b;
       },
+      // One clock for the whole page: run(bpm) once a block, before the parts, gives where the song is in quarter notes. A part whose bpm is 0
+      // follows it, so all of them are on the same beat.
+      clock() { wasm.clock_new(sampleRate); return { run: bpm => wasm.clock_run(bpm, 128) }; },
       // The echoes keep time with bpm when every is into Lab.DIVISIONS; -1 is free, at seconds. seconds() is the time it is going
       // to, and playing() which length that is: one over 3 s is halved until it fits.
       echo() {

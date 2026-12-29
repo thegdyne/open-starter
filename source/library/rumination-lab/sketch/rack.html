@@ -50,6 +50,8 @@
   .rk-hands .rk-key { width: 100%; padding: 0 4px; height: 32px; }
   .rk-hands .rk-hit { height: 40px; margin-top: 3px; background: linear-gradient(#8a3a22, #5b2414); color: #ffe9cf; }
   .rk-hands .rk-hit.rk-on { background: linear-gradient(#ff9b5a, #e8561c); }
+  .rk-timing { display: grid; grid-template-columns: 1fr 1.25fr; gap: 4px; margin-top: 3px; }
+  .rk-two { display: flex; gap: 0; }
   .rk-pot { position: relative; display: flex; flex-direction: column; } .rk-pot output { font-weight: 500; opacity: 0.88; font-variant-numeric: tabular-nums; }
   .rk-pot div.rk-word, .rk-pot output { text-align: center; white-space: nowrap; }
   .rk-face { position: relative; } .rk-face > .v-face { position: absolute; }
@@ -67,7 +69,7 @@
   .rk-under { display: flex; align-items: center; justify-content: space-between; margin: 0 6px; }
   .rk-under > span i { display: inline-block; width: 26px; height: 7px; border-radius: 4px; margin-right: 8px; vertical-align: 2px; box-shadow: 0 0 0 2px #17140f; }
   .rk-under .resets .pill-btn { font-size: 20px !important; height: 34px !important; padding: 0 14px; }
-  .rk-row { display: grid; grid-template-columns: 1fr 176px; gap: 14px; flex: 1; }
+  .rk-row { display: grid; grid-template-columns: 1fr 286px; gap: 14px; flex: 1; }
   .rk-racks { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   .rk-rack b { line-height: 28px; }
   .rk-rack { position: relative; overflow: hidden; height: 56px; text-align: left; line-height: 21px; font-size: 19px; display: flex; align-items: center; gap: 10px; }
@@ -115,7 +117,8 @@
 <!-- Read by the page and by the sound. A part: its name, its slot's kind, four dials, a switch, a button to press, and what it does.
      Every part has four dials, half a row of the MIDImix's knobs, and the last is the one to ride.
      A dial: name, where it starts (0 to 1), help, at (its travel into its own units), words, and reach (how far movement pushes it at full).
-     make(lab, rate) gives a thing with run(v, x): v is each dial in its own units. x: { sw, held, pressed, input, n, other, hears, bright }.
+     make(lab, rate) gives a thing with run(v, x): v is each dial in its own units. x: { sw, held, pressed, input, n, other, hears, bright, beat, sync, pushes }.
+     beat is where the song is, in quarter notes, by the rack's one clock. timed: it has a Free / In time switch (sync) as well as its own. pushes: how far each dial is moved.
      late: how many samples behind it is, so paths that meet can be kept in step. Sound parts give { left, right }, movers a number, -1 to 1, or 0 to 1 when rests is set. -->
 <script id="parts">
 const unit = x => Math.max(0, Math.min(1, x));
@@ -142,6 +145,14 @@ function hearing(rate) {
     return unit(1 + 20 * Math.log10((now + 1e-9) / loudest) / 18);
   };
 }
+
+// A dial in time with the song: it steps through note lengths. Movement doesn't step it: the part is given how far it is pushed.
+const NOTES = { "4 bars": [1, 16], "2 bars": [2, 8], "1 bar": [3, 4], "1/2": [4, 2], "1/4 dot": [5, 1.5], "1/4": [6, 1], "1/8 dot": [7, 0.75], "1/4 trip": [8, 2 / 3], "1/8": [9, 0.5], "1/8 trip": [10, 1 / 3], "1/16": [11, 0.25] };   // its place in Division.h, and how many quarter notes
+const inTime = (name, lengths, start, help, reach) => ({ ...dial(name, (lengths.indexOf(start) + 0.5) / lengths.length, help, x => lengths[Math.min(lengths.length - 1, Math.floor(x * lengths.length))],
+  (v, bpm) => { const s = NOTES[v][1] * 60 / bpm; return `${v} = ${s < 1 ? Math.round(1000 * s) + " ms" : s.toFixed(1) + " s"}`; }, reach), steps: true });
+const ECHO_NOTES = inTime("Time", ["1/16", "1/8 trip", "1/8", "1/4 trip", "1/8 dot", "1/4", "1/4 dot", "1/2"], "1/4", "How long before it comes back, as a note length. Movement bends it off the beat", 0.144);
+const LFO_NOTES = inTime("Rate", ["4 bars", "2 bars", "1 bar", "1/2", "1/4", "1/8", "1/8 trip", "1/16"], "1 bar", "How often it goes round, as a note length. Nothing moves it until it is Free", 0);
+const SCALES = [["Minor", 2], ["Dorian", 1], ["Phrygian", 3], ["Mixolydian", 0]];
 
 const DAMP = dial("Damp", 0.5, "Stack: how tall the stack is. Burst: how soon each burst dies");
 // Voice's models: the ones whose notes die away as Decay says, of the 24 in SynthVoice.h. The two dials in the middle are each one's own.
@@ -227,18 +238,20 @@ const PARTS = {
         dial("Time", 0.25, "How far back they are taken from", x => x, v => (4 * v).toFixed(1) + " s"),
         dial("Density", 0.8, "How many grains. In the middle none, left steady, right by chance", x => x, v => v > 0.48 && v < 0.52 ? "None" : (v < 0.5 ? "Steady " : "Chance ") + Math.round(200 * Math.abs(v - 0.5)) + "%")],
       make(lab) { const o = lab.grains(); return { own: [o], gain: 1.2, run: ([size, pitch, time, density], { sw, input }) => o.set({ density, size, pitch, time, frozen: sw === 1 }).run(input) }; } },
-    { id: "echo", name: "Echo", says: "A plain delay",
+    { id: "echo", name: "Echo", says: "A plain delay", switch: { name: "Time is", labels: ["Free", "In time"], help: "Free, Time is in seconds. In time, it is a note length at the rack's Tempo" }, ways: [null, { 0: ECHO_NOTES }],
       dials: [dial("Time", where(0.02, 2.5, 0.36), "How long before it comes back", times(0.02, 2.5), lasts, 0.144), dial("Tone", 0.8, "Turned down, every repeat is duller than the last"), dial("Flutter", 0, "The wobble of a worn tape"), dial("Feedback", 0.35, "How much of each repeat goes round again. At the top it hangs on")],
-      make(lab) { const o = lab.echo().set({ pingPong: 0 }); return { own: [o], run: ([seconds, tone, flutter, feedback], { input }) => o.set({ seconds, feedback: 1.05 * feedback, tone, flutter }).run(input) }; } },
+      make(lab) { const o = lab.echo().set({ pingPong: 0 }); return { own: [o], run([time, tone, flutter, feedback], { sw, pushes, input }) {
+        if (sw) o.set({ every: NOTES[time][0], bend: pushes[0] * Math.log2(2.5 / 0.02) }); else o.set({ every: -1, bend: 0, seconds: time });
+        return o.set({ bpm: 0, feedback: 1.05 * feedback, tone, flutter }).run(input); } }; } },
     { id: "heat", name: "Heat", late: 48, says: "Dirt, from warm to broken", switch: { name: "Type", labels: ["Tape", "Valve", "Crunch", "Fuzz"], help: "Which circuit" },
       dials: [dial("Low", 0.5, "The bass, 12 dB either way", x => 24 * x - 12, decibels), dial("High", 0.5, "The top, 12 dB either way", x => 24 * x - 12, decibels), dial("Break", 0, "Falls apart, as an early sampler does"), dial("Drive", 0.5, "How hard the circuit is pushed")],
       make(lab) { const o = lab.heat(), k = lab.crush(); return { own: [o, k], run([low, high, broken, drive], { sw, input }) { return k.set({ hz: 26000 * Math.pow(0.07, broken), bits: 10 - 6.8 * broken, tone: 1, mix: Math.min(1, broken * 25) }).run(o.set({ circuit: sw, drive, low, high }).run(input)); } }; } },
     { id: "empty", name: "Empty", says: "Nothing in this slot", dials: [], make() { const out = stereo(); return { run: () => out }; } }],
   mover: [
-    { id: "lfo", name: "LFO", says: "A wave going round", colour: 0, switch: { name: "Wave", labels: ["Sine", "Triangle", "Square", "Random"], help: "Its shape" },
+    { id: "lfo", name: "LFO", says: "A wave going round", colour: 0, switch: { name: "Wave", labels: ["Sine", "Triangle", "Square", "Random"], help: "Its shape" }, timed: "Rate", ways: [null, { 0: LFO_NOTES }],
       dials: [dial("Rate", where(0.01, 20, 0.3), "How often it goes round", times(0.01, 20), v => v < 1 ? (1 / v).toFixed(1) + " s" : hertz(v), 0.27), dial("Skew", 0.5, "Pushes the middle of the wave to one side", x => 2 * x - 1, either), OFFSET(), AMOUNT()],
-      make(lab, rate) { let turns = 0; const wave = ([hz, skew], { sw, n }) => {
-        turns += hz * n / rate; const whole = Math.floor(turns), p = turns - whole, mid = 0.5 + 0.48 * skew, lean = p < mid ? 0.5 * p / mid : 0.5 + 0.5 * (p - mid) / (1 - mid);
+      make(lab, rate) { let turns = 0; const wave = ([speed, skew], { sw, sync, beat, n }) => {
+        if (sync) turns = beat / NOTES[speed][1]; else turns += speed * n / rate; const whole = Math.floor(turns), p = turns - whole, mid = 0.5 + 0.48 * skew, lean = p < mid ? 0.5 * p / mid : 0.5 + 0.5 * (p - mid) / (1 - mid);
         if (sw === 3) { let x = Math.imul(whole + 77, 0x9e3779b1); x = Math.imul(x ^ x >>> 16, 0x85ebca6b); x = Math.imul(x ^ x >>> 13, 0xc2b2ae35); return ((x ^ x >>> 16) >>> 0) / 2147483648 - 1; }
         return sw === 0 ? Math.sin(2 * Math.PI * lean) : sw === 1 ? 1 - 2 * Math.abs(2 * lean - 1) : lean < 0.5 ? 1 : -1; }; return { run: (v, x) => held(wave(v, x) * v[3] + v[2]) }; } },
     { id: "envelope", name: "Envelope", says: "Up, and back down", rests: true, switch: { name: "Set off by", labels: ["Cycle", "Input", "Other"], def: 0, help: "Cycle goes round by itself. Input is set off by what comes in. Other is set off by the other mover" }, button: { name: "Fire", help: "Sets it off now" },
@@ -258,10 +271,10 @@ const PARTS = {
     // Its notes go to the source by themselves. Its Out is up while a note is on, so it can move or set off anything else.
     { id: "melody", name: "Melody", says: "Plays the source: a riff in time", rests: true, plays: true, switch: { name: "Style", labels: ["Rolling", "Riffs"], help: "Rolling runs round a chord. Riffs are hooks with room between" }, button: { name: "Dice", help: "Another riff" },
       dials: [dial("Busy", 0.5, "How many notes. Turning it up only adds"), dial("Change", 0, "How often a note wanders from the riff and stays there. At the bottom the riff comes back"),
-        dial("Bars off", 0, "How long it rests after every two bars", x => Math.round(7 * x), v => v ? v + (v > 1 ? " bars" : " bar") : "None"), dial("Tempo", 0.4, "How fast it goes", x => Math.round(50 + 150 * x), v => v + " BPM", 0.2)],
+        dial("Bars off", 0, "How long it rests after every two bars", x => Math.round(7 * x), v => v ? v + (v > 1 ? " bars" : " bar") : "None"), dial("Scale", 0.125, "Which notes it may use", x => SCALES[Math.min(3, Math.floor(4 * x))], v => v[0])],
       make(lab) {
-        const o = lab.melody().set({ part: 0, key: 0, octave: 0, scale: 2 }).play(true), box = { own: [o], notes: [], run([busy, change, rest, bpm], { sw, seed }) {
-          const { events } = o.set({ seed, style: sw === 0 ? 1 : 0, busy, change, rest, bpm }).run();
+        const o = lab.melody().set({ part: 0, key: 0, octave: 0 }).play(true), box = { own: [o], notes: [], run([busy, change, rest, scale], { sw, seed }) {
+          const { events } = o.set({ seed, style: sw === 0 ? 1 : 0, busy, change, rest, scale: scale[1], bpm: 0 }).run();
           box.notes = events.map(e => ({ isOn: e.isOn, up: e.midi - 48, force: e.force }));
           const was = on; let struck = false;
           for (const e of events) { on = e.isOn ? Math.max(0.5, e.force) : 0; struck ||= e.isOn; }
@@ -271,6 +284,8 @@ const PARTS = {
       } }]
 };
 const SLOTS = ["source", "effect", "effect", "effect", "mover", "mover"], DIALS = 4;
+// Which of its ways a part is in: what its switch says, or for one with a Free / In time switch as well, what that says.
+const wayOf = (part, sw, sync) => part.timed ? sync : part.switch ? sw % part.switch.labels.length : 0;
 // What a dial is just now: one part has a dial that is something else on some settings of its switch.
 const dialOf = (part, k, way) => part.ways?.[way]?.[k] ?? part.dials[k];
 const partIn = (slot, k) => PARTS[SLOTS[slot]][Math.min(PARTS[SLOTS[slot]].length - 1, Math.max(0, Math.round(k)))];
@@ -303,9 +318,10 @@ c = Lab.controls([
     { id: id(slot, "part"), name: nameOfSlot(slot), labels: PARTS[SLOTS[slot]].map(p => p.name), def: startAt(slot) },
     ...FOUR.map(k => ({ id: id(slot, "d" + (k + 1)), name: "Dial " + (k + 1), def: partIn(slot, startAt(slot)).dials[k]?.def ?? 0 })),
     { id: id(slot, "sw"), name: "Switch", labels: ["1", "2", "3", "4", "5", "6", "7", "8"], def: 0 },
-    ...(slot > 3 ? [{ id: id(slot, "seed"), name: "Riff", min: 0, max: 1048575, def: 247 }] : []),   // Melody's riff is a number. 247 is the test riff
+    ...(slot > 3 ? [{ id: id(slot, "sync"), name: "Timing", labels: ["Free", "In time"], def: 0 }, { id: id(slot, "seed"), name: "Riff", min: 0, max: 1048575, def: 247 }] : []),   // Melody's riff is a number. 247 is the test riff
     { id: id(slot, "hit"), name: "Button", kind: "trigger" }]),
   ...home.map(one => ({ id: one, name: one === "out_in" ? "main out" : "In", def: 1 })),
+  { id: "tempo", name: "Tempo", min: 50, max: 200, def: 110, unit: "BPM", help: "How fast the whole rack goes: Melody, and any Echo or LFO that is in time" },
   { id: "volume", name: "Volume", def: 0.8, unit: "%", help: "How loud it all is" },
   { id: "fine", name: "Fine", kind: "toggle", cc: 99, help: "While it is on, or Shift is held, knobs move in small steps" },
   ...Vintage.patchGrid.controls(spec), ...Vintage.smallKnobs.controls(smallSpec)]);
@@ -375,6 +391,7 @@ function pot(one, hasSmall) {
 }
 function key(text, press, help = "") { const el = make("button", "rk-key", text); el.type = "button"; el.title = help; el.addEventListener("click", press); return el; }
 
+const beatsPerMinute = () => Math.round(c.tempo.getScaledValue());
 let busy = false;   // a swap or a load is putting everything in place
 // A slot's box. What is in it fills it in: show() reads everything from the part.
 const boxes = ALL.map(slot => {
@@ -388,9 +405,9 @@ const boxes = ALL.map(slot => {
   const dials = FOUR.map(k => { const one = id(slot, "d" + (k + 1)), made = pot(one, true); pots.append(made.el); grid.target(one, made.el, made.to); c[one].valueChangedEvent.addListener(() => words(k)); return made; });
   const nothing = make("div", "rk-nothing", "Nothing in this slot"); pots.append(nothing);
   if (into) grid.target(id(slot, "in"), into, () => {});
-  const nowDial = k => dialOf(now(slot), k, sw.getScaledValue() % (now(slot).switch?.labels.length ?? 1));
-  const words = k => { const d = now(slot).dials[k] && nowDial(k); if (d) dials[k].value.textContent = d.words(d.at(c[id(slot, "d" + (k + 1))].getNormalisedValue())); };
-  const sw = c[id(slot, "sw")], hit = c[id(slot, "hit")];
+  const nowDial = k => dialOf(now(slot), k, wayNow());
+  const words = k => { const d = now(slot).dials[k] && nowDial(k); if (d) dials[k].value.textContent = d.words(d.at(c[id(slot, "d" + (k + 1))].getNormalisedValue()), beatsPerMinute()); };
+  const sw = c[id(slot, "sw")], hit = c[id(slot, "hit")], sync = c[id(slot, "sync")];
   const ways = FOUR.map(n => { const b = key("", () => sw.setScaledValue(n)); hands.append(b); return b; });
   // A switch with more than four has a row of its own.
   const more = make("div", "rk-pick rk-more"), many = kind === "source" ? VOICES.map((_, n) => { const b = key("", () => sw.setScaledValue(n)); more.append(b); return b; }) : [];
@@ -398,12 +415,14 @@ const boxes = ALL.map(slot => {
   press.addEventListener("pointerdown", e => { if (e.button) return; hit.setNormalisedValue(1); window.addEventListener("pointerup", () => setTimeout(() => hit.setNormalisedValue(0), 60), { once: true }); });
   press.addEventListener("keydown", e => { if (e.key === " " && !e.repeat) { e.preventDefault(); hit.setNormalisedValue(1); } }); press.addEventListener("keyup", () => hit.setNormalisedValue(0));
   hit.valueChangedEvent.addListener(() => press.classList.toggle("rk-on", hit.isOn()));
-  const lit = () => { const labels = now(slot).switch?.labels ?? []; [ways, many].forEach(set => set.forEach((b, n) => b.classList.toggle("rk-on", labels.length > 0 && n === sw.getScaledValue() % labels.length))); };
+  const timing = make("div", "rk-timing"), timings = sync ? sync.labels.map((label, n) => { const b = key(label, () => sync.setScaledValue(n), "Free, its Rate takes no notice of the Tempo. In time, it is a note length"); timing.append(b); return b; }) : [];
+  if (sync) hands.append(timing);
+  const lit = () => { timings.forEach((b, n) => b.classList.toggle("rk-on", n === sync.getScaledValue())); const labels = now(slot).switch?.labels ?? []; [ways, many].forEach(set => set.forEach((b, n) => b.classList.toggle("rk-on", labels.length > 0 && n === sw.getScaledValue() % labels.length))); };
   const face = k => { const d = nowDial(k), state = c[id(slot, "d" + (k + 1))]; state.name = dials[k].word.textContent = d.name; state.help = dials[k].el.title = d.help; words(k); };
   // A dial that is something else after the switch has moved keeps a setting for each thing it is.
-  const wayNow = () => sw.getScaledValue() % (now(slot).switch?.labels.length ?? 1);
+  const wayNow = () => wayOf(now(slot), sw.getScaledValue(), sync?.getScaledValue() ?? 0);
   let way = 0; const settings = new Map();
-  sw.valueChangedEvent.addListener(() => {
+  for (const one of [sw, sync]) one?.valueChangedEvent.addListener(() => {
     lit();
     const part = now(slot), was = way; way = wayNow();
     if (busy || !part.ways || way === was) return;
@@ -427,14 +446,15 @@ const boxes = ALL.map(slot => {
     const long = (part.switch?.labels.length ?? 0) > 4; more.classList.toggle("rk-gone", !long);
     many.forEach((b, n) => { b.textContent = long ? part.switch.labels[n] : ""; b.title = part.switch?.help ?? ""; });
     ways.forEach((b, n) => { const label = long ? null : part.switch?.labels[n]; b.classList.toggle("rk-gone", !label); b.textContent = label ?? ""; b.title = part.switch ? `${part.switch.name}: ${part.switch.help}` : ""; });
-    press.classList.toggle("rk-gone", !part.button); press.textContent = part.button?.name ?? ""; press.title = part.button?.help ?? "";
+    timing.classList.toggle("rk-gone", !part.timed); press.classList.toggle("rk-gone", !part.button); press.textContent = part.button?.name ?? ""; press.title = part.button?.help ?? "";
     lit();
   } };
 });
+c.tempo.valueChangedEvent.addListener(() => boxes.forEach(b => FOUR.forEach(b.words)));
 const refresh = () => { boxes.forEach(b => b.show()); grid.refresh(); small.light(); draw(); };
 
 // Another part in a slot. Each part keeps its own settings for when it comes back, and nothing is left moving a dial that is now something else.
-const kept = {}, ofSlot = slot => [...FOUR.flatMap(k => ["", "_amt", "_by"].map(end => id(slot, "d" + (k + 1)) + end)), id(slot, "sw")];
+const kept = {}, ofSlot = slot => [...FOUR.flatMap(k => ["", "_amt", "_by"].map(end => id(slot, "d" + (k + 1)) + end)), id(slot, "sw"), ...(slot > 3 ? [id(slot, "sync")] : [])];
 function swap(slot, n) {
   const was = now(slot), part = PARTS[SLOTS[slot]][n];
   if (was === part) return;
@@ -444,7 +464,7 @@ function swap(slot, n) {
   c[id(slot, "part")].setScaledValue(n);
   const back = kept[slot + part.id];
   FOUR.forEach(k => { const one = id(slot, "d" + (k + 1)); c[one + "_amt"].setScaledValue(0); c[one].setNormalisedValue(back?.[one] ?? part.dials[k]?.def ?? 0); if (back) setSmall(one, back[one + "_amt"], back[one + "_by"]); });
-  c[id(slot, "sw")].setNormalisedValue(back?.[id(slot, "sw")] ?? 0);
+  for (const one of [id(slot, "sw"), id(slot, "sync")]) c[one]?.setNormalisedValue(back?.[one] ?? 0);
   // A matrix row on one of its dials goes back to where it started, turned down.
   let let_go = 0;
   FOUR.forEach(row => { if (targets[c[`row${row + 1}_target`].getScaledValue()].id.startsWith(`s${slot + 1}_d`)) { FOUR.forEach(col => c[`col${col + 1}_row${row + 1}`].setNormalisedValue(0)); c[`row${row + 1}_target`].reset(); let_go++; } });
@@ -461,19 +481,32 @@ const racks = Object.assign({ now: null, slots: [null, null, null, null] }, stor
 const first = Object.fromEntries(SAVED.map(one => [one, c[one].getScaledValue()]));
 const taken = () => Object.fromEntries(SAVED.map(one => [one, c[one].getScaledValue()]));
 // The parts go by name, so a rack still loads when the library has more of them.
-const wrap = () => ({ v: 4, parts: ALL.map(slot => now(slot).id), set: taken() });
+const wrap = () => ({ v: 5, parts: ALL.map(slot => now(slot).id), set: taken() });
 // A rack saved by the first version, whose parts had fewer dials and in another order: where each one is now, from 0.
 const MOVED = { complex: [0, 1, 3, 2], input: [3], wash: [0, 1, 3, 2], spring: [0, 3], whalesong: [0, 1, 2], grains: [3, 0, 1, 2], echo: [0, 3, 1], heat: [3, 2] };
+// In a saved rack: nothing moves this dial any more, as it is something else now.
+function letGoOf(set, slot, k) {
+  const one = id(slot, "d" + (k + 1)); set[one + "_amt"] = set[one + "_by"] = 0;
+  FOUR.forEach(row => { if (set[`row${row + 1}_target`] === 4 + 4 * slot + k) { set[`row${row + 1}_target`] = row; FOUR.forEach(col => { set[`col${col + 1}_row${row + 1}`] = 0; }); } });
+}
 function brought(rack) {
-  if (rack.v === 4) return rack;
+  if (rack.v === 5) return rack;
+  if (rack.v === 4) {   // Melody's fourth dial was its own Tempo until 29 Dec 2026, and is Scale now. The rack has one Tempo: the first Melody's
+    const set = { ...rack.set, tempo: first.tempo }; let told = false;
+    ALL.forEach(slot => {
+      if (rack.parts[slot] !== "melody") return;
+      const fourth = id(slot, "d4"); if (!told) { set.tempo = Math.round(50 + 150 * rack.set[fourth]); told = true; }
+      letGoOf(set, slot, 3); set[fourth] = 0.125;
+    });
+    return { ...rack, v: 5, set };
+  }
   if (rack.v === 3) {   // Wash's third dial was Index until 29 Dec 2026, and is Tone now: it starts in the middle, with nothing moving it
     const set = { ...rack.set };
     ALL.forEach(slot => {
       if (rack.parts[slot] !== "wash") return;
-      const third = id(slot, "d3"); set[third] = 0.5; set[third + "_amt"] = set[third + "_by"] = 0;
-      FOUR.forEach(row => { if (rack.set[`row${row + 1}_target`] === 4 + 4 * slot + 2) { set[`row${row + 1}_target`] = row; FOUR.forEach(col => { set[`col${col + 1}_row${row + 1}`] = 0; }); } });
+      set[id(slot, "d3")] = 0.5; letGoOf(set, slot, 2);
     });
-    return { ...rack, v: 4, set };
+    return brought({ ...rack, v: 4, set });
   }
   if (rack.v === 2) {   // Whalesong was Resonance, Drive, Shape, Cutoff until 29 Dec 2026
     const set = { ...rack.set }, to = [1, 2, 3, 0];
@@ -511,7 +544,7 @@ function load(kept) {
   busy = false;
   refresh();
 }
-const fresh = { v: 4, parts: start, set: first };
+const fresh = { v: 5, parts: start, set: first };
 const titleOf = rack => rack.parts.slice(0, 4).filter(p => p !== "empty").map(p => [...PARTS.source, ...PARTS.effect].find(q => q.id === p)?.name ?? p).join(" + ");
 const rackKeys = FOUR.map(n => {
   const el = make("button", "rk-key rk-rack"), name = make("span"); el.type = "button"; el.title = "Click to load this rack. Hold to save the one on the panel here"; el.append(make("b", "", n + 1), name); at("racks").append(el);
@@ -536,15 +569,16 @@ const modeKeys = [["Build", 0], ["Play", 1]].map(([word, v]) => key(word, () => 
 const mode = () => { modeKeys.forEach((b, v) => b.classList.toggle("rk-on", c.playing.isOn() === !!v)); document.body.classList.toggle("rk-playing", c.playing.isOn()); };
 c.playing.valueChangedEvent.addListener(mode); mode();
 at("topLeft").append(soundKey, ...modeKeys, key("New rack", () => startAgain(), "Back to the start: Complex into the output, everything else turned down"));
-const volume = pot("volume", false), outJack = make("div", "rk-jack"); outJack.append(make("i"), make("span", "", "In"));
-{ const head = make("div", "rk-under"); head.style.alignSelf = "stretch"; head.append(make("span", "", "Output"), outJack); at("out").append(head, volume.el); }
+const tempo = pot("tempo", false), volume = pot("volume", false), outJack = make("div", "rk-jack"); outJack.append(make("i"), make("span", "", "In"));
+{ const head = make("div", "rk-under"); head.style.alignSelf = "stretch"; head.append(make("span", "", "Output"), outJack); const two = make("div", "rk-two"); two.append(tempo.el, volume.el); at("out").append(head, two); }
 grid.target("out_in", outJack, () => {});
 const loud = () => { volume.value.textContent = c.volume.text(); }; c.volume.valueChangedEvent.addListener(loud); loud();
+const pace = () => { tempo.value.textContent = beatsPerMinute() + " BPM"; }; c.tempo.valueChangedEvent.addListener(pace); pace();
 
 // ---- The controllers. They go by slot, so nothing on them changes when a part does.
 // MIDImix, channel 6 (rig-ctl's patch "rack"): its three rows of eight knobs are the three rows of boxes, four knobs to a box. Faders 1 to 4 are
-// the matrix's top row, how loud each sound is in the output, and 5 to 7 how much of the source goes into each effect. Mute 1 to 6 steps a
-// box's switch and Rec 1 to 6 is its red button. With Solo held they put the next part, or the one before, in the box. Mute 7 is Build or Play,
+// the matrix's top row, how loud each sound is in the output, and 5 to 7 how much of the source goes into each effect, and 8 is the Tempo. Mute 1 to 6 steps a
+// box's switch and Rec 1 to 6 is its red button, or an LFO's Free and In time. With Solo held they put the next part, or the one before, in the box. Mute 7 is Build or Play,
 // Mute 8 the sound, and Rec 7 and 8 the movers' Outs. Solo changes what Mute sends; for Rec, the page watches Solo's own note.
 // UC4, setup 15 as it is. Encoder group 1 is the matrix's top two rows and fader group 1 its bottom two, so all of it is under the hands at once.
 // Fader groups 2, 3 and 4 are the small knobs of boxes 1 and 2, 3 and 4, 5 and 6, with their middle at off. Encoder group 2 is the matrix's
@@ -577,14 +611,14 @@ for (const one of [...FOUR.flatMap(k => [`row${k + 1}_patch`, `col${k + 1}_patch
   ALL.forEach(slot => {
     const row = [[12, 13, 14, 15, 16, 17, 18, 19], [29, 30, 31, 33, 34, 35, 36, 37], [39, 40, 49, 50, 60, 61, 62, 63]][slot >> 1];
     FOUR.forEach(k => mix(row[4 * (slot % 2) + k], { id: id(slot, "d" + (k + 1)), dial: [slot, k] }));
-    const step = on => { if (on && patchingRow()) { if (slot > 0 && slot < 4) touch(id(slot, "in")); else say("Only an effect has a way in"); return; } const n = now(slot).switch?.labels.length; if (on && n) c[id(slot, "sw")].setScaledValue((c[id(slot, "sw")].getScaledValue() % n + 1) % n); }, hit = on => { if (on && solo) return nextPart(slot, -1); if (now(slot).button) c[id(slot, "hit")].setNormalisedValue(on ? 1 : 0); };
+    const step = on => { if (on && patchingRow()) { if (slot > 0 && slot < 4) touch(id(slot, "in")); else say("Only an effect has a way in"); return; } const n = now(slot).switch?.labels.length; if (on && n) c[id(slot, "sw")].setScaledValue((c[id(slot, "sw")].getScaledValue() % n + 1) % n); }, hit = on => { if (on && solo) return nextPart(slot, -1); if (on && now(slot).timed) { const sync = c[id(slot, "sync")]; sync.setScaledValue(1 - sync.getScaledValue()); return say(`${called(slot)} is ${sync.getScaledValue() ? "in time with the Tempo" : "free"}`); } if (now(slot).button) c[id(slot, "hit")].setNormalisedValue(on ? 1 : 0); };
     mix([8, 9, 10, 11, 20, 110][slot], { press: step }); mix([65, 66, 67, 68, 69, 119][slot], { press: hit }); mix(21 + slot, { press: on => { if (on) nextPart(slot, 1); } });
     const [cc, on] = [[71, GROUPS[0]], [51, GROUPS[1]], [71, GROUPS[1]]][slot >> 1];
     FOUR.forEach(k => uc4(cc + 4 * (slot % 2) + k, { id: id(slot, "d" + (k + 1)) + "_amt", dial: [slot, k], small: true }, on));
   });
   mix(27, { press: buildOrPlay }); mix(28, { press: soundOnOff });
   [70, 79, 80, 88].forEach((cc, k) => mix(cc, { id: `col${k + 1}_row1` })); [89, 90, 108].forEach((cc, k) => mix(cc, { id: `col1_row${k + 2}` }));
-  mix(7, { id: "volume" }); uc4(59, { id: "volume" });
+  mix(3, { id: "tempo" }); mix(7, { id: "volume" }); uc4(59, { id: "volume" });
   FOUR.forEach(row => FOUR.forEach(col => { uc4([21, 25, 41, 45][row] + col, { id: `col${col + 1}_row${row + 1}` }); if (row > 1) uc4([51, 55][row - 2] + col, { id: `col${col + 1}_row${row + 1}` }, GROUPS[0]); }));
   const outs = [0, 1].map(k => ({ press: on => { if (on) boxes[4 + k].out.click(); } }));
   [85, 105].forEach(cc => { uc4(cc, outs[0]); uc4(cc + 1, outs[1]); uc4(cc + 2, { press: buildOrPlay }); });
@@ -689,7 +723,7 @@ Lab.fit(at("panel"), 30, 60);
 const ceiling = x => { const a = Math.abs(x); return a <= 0.7 ? x : Math.sign(x) * (0.7 + 0.28 * Math.tanh((a - 0.7) / 0.28)); };
 const loudness = v => 1.5 * v * v, SOUNDS = [0, 1, 2, 3];
 const SENDS = SOUNDS.map(row => SOUNDS.map(col => `col${col + 1}_row${row + 1}`)), COLS = SOUNDS.map(k => `col${k + 1}_source`), ROWS = SOUNDS.map(k => `row${k + 1}_target`);
-const IDS = SLOTS.map((_, s) => ({ part: `s${s + 1}_part`, sw: `s${s + 1}_sw`, seed: `s${s + 1}_seed`, hit: `s${s + 1}_hit`, d: [1, 2, 3, 4].map(k => ({ id: `s${s + 1}_d${k}`, amt: `s${s + 1}_d${k}_amt`, by: `s${s + 1}_d${k}_by` })) }));
+const IDS = SLOTS.map((_, s) => ({ part: `s${s + 1}_part`, sw: `s${s + 1}_sw`, seed: `s${s + 1}_seed`, sync: `s${s + 1}_sync`, hit: `s${s + 1}_hit`, d: [1, 2, 3, 4].map(k => ({ id: `s${s + 1}_d${k}`, amt: `s${s + 1}_d${k}_amt`, by: `s${s + 1}_d${k}_by` })) }));
 
 // Everything sent to one place (row b, whose sounds from slots before `before` are this block's), at sample i. A path that got here early waits for the
 // latest, or a sound mixed with its own filtered copy would cancel at some pitches. A sound coming back is a block old, and waits for nothing.
@@ -708,13 +742,13 @@ function sent(s, b, before, i, into) {
 }
 
 function setup(lab, rate) {
-  return { lab, rate, power: 0, volume: 0.8, movers: [0, 0], places: new Float32Array(4 + 24).fill(1), levels: new Float32Array(5), hears: { input: 0, source: 0, output: 0 }, ears: { input: hearing(rate), source: hearing(rate), output: hearing(rate) }, gate: new Float32Array(4).fill(1), gateTo: new Float32Array(4),
+  return { lab, rate, clock: lab.clock(), power: 0, volume: 0.8, movers: [0, 0], places: new Float32Array(4 + 24).fill(1), levels: new Float32Array(5), hears: { input: 0, source: 0, output: 0 }, ears: { input: hearing(rate), source: hearing(rate), output: hearing(rate) }, gate: new Float32Array(4).fill(1), gateTo: new Float32Array(4),
     gains: new Float32Array(16), wanted: new Float32Array(16), push: new Float32Array(28), out: stereo(), heard: stereo(), into: stereo(), quiet: 0, at: 0, note: 1, up: 0, strike: 0, isHeld: false, holds: Math.exp(-1 / (0.45 * rate)), lets: Math.exp(-1 / (0.09 * rate)), waits: new Float32Array(20), waitsTo: new Float32Array(20),
-    slots: SLOTS.map(() => ({ part: null, box: null, fade: 0, v: [0, 0, 0, 0], sw: 0, was: false, awake: 10, sound: stereo(), left: new Float32Array(1024), right: new Float32Array(1024), offL: 0, offR: 0 })) };
+    slots: SLOTS.map(() => ({ part: null, box: null, fade: 0, v: [0, 0, 0, 0], pushes: [0, 0, 0, 0], sw: 0, was: false, awake: 10, sound: stereo(), left: new Float32Array(1024), right: new Float32Array(1024), offL: 0, offR: 0 })) };
 }
 
 function process(s, c, input, output, n) {
-  const { rate, slots, movers, push, wanted } = s, time = n / rate, two = [0, 0];
+  const { rate, slots, movers, push, wanted } = s, time = n / rate, two = [0, 0], beat = s.clock.run(Math.round(c.tempo));
   let coming = 0; for (let i = 0; i < n; i++) coming = Math.max(coming, Math.abs(input.left[i]), Math.abs(input.right[i]));
   s.hears.input = coming > 1e-4 ? s.ears.input(input, n) : s.hears.input * 0.98;
 
@@ -744,10 +778,10 @@ function process(s, c, input, output, n) {
   for (const q of [4, 5, 0, 1, 2, 3]) {
     const slot = slots[q], ids = IDS[q], wants = partIn(q, c[ids.part]), changing = slot.part !== wants;
     if (changing && (slot.fade <= 0 || !slot.part)) { slot.box?.own?.forEach(o => o.free()); slot.part = wants; slot.box = wants.make(s.lab, rate); slot.fade = 0; slot.sound.left.fill(0); slot.sound.right.fill(0); }
-    const same = slot.part === wants;
-    if (same) { slot.sw = slot.part.switch ? Math.round(c[ids.sw]) % slot.part.switch.labels.length : 0; slot.part.dials.forEach((_, k) => { const d = dialOf(slot.part, k, slot.sw), p = s.places[4 + 4 * q + k] = unit(c[ids.d[k].id] + push[4 + 4 * q + k] * d.reach); slot.v[k] = d.at(p); }); }
+    const same = slot.part === wants, sync = Math.round(c[ids.sync] ?? 0);
+    if (same) { slot.sw = slot.part.switch ? Math.round(c[ids.sw]) % slot.part.switch.labels.length : 0; const way = wayOf(slot.part, slot.sw, sync); slot.part.dials.forEach((_, k) => { const d = dialOf(slot.part, k, way), is = c[ids.d[k].id], by = slot.pushes[k] = push[4 + 4 * q + k] * d.reach, p = s.places[4 + 4 * q + k] = unit(is + by); slot.v[k] = d.at(d.steps ? is : p); }); }
     const held = c[ids.hit] >= 0.5, pressed = held && !slot.was; slot.was = held;
-    if (q > 3) { moved[q - 4] = slot.box.run(slot.v, { sw: slot.sw, held, pressed, hears: s.hears, other: movers[5 - q], otherRests: rests(5 - q), seed: Math.round(c[ids.seed]), n }); if (!same) slot.fade = 0; continue; }
+    if (q > 3) { moved[q - 4] = slot.box.run(slot.v, { sw: slot.sw, held, pressed, hears: s.hears, other: movers[5 - q], otherRests: rests(5 - q), seed: Math.round(c[ids.seed]), sync, beat, n }); if (!same) slot.fade = 0; continue; }
     // A part that nothing listens to sleeps after ten seconds, so an unplugged slot costs nothing.
     const player = q === 0 ? slots.slice(4).find(m => m.part?.plays) : null, notes = player?.box.notes, isPlayed = player && slot.part.pitched;
     if (isPlayed) { for (const e of notes) { s.isHeld = e.isOn; if (e.isOn) { s.up = e.up; s.strike = 0.6 + 0.4 * e.force; } } slot.v[0] *= Math.pow(2, s.up / 12); }
@@ -761,7 +795,7 @@ function process(s, c, input, output, n) {
     }
     if (q) s.lab.signal("slot" + q, "in", x);
     if (!slot.awake) { slot.sound.left.fill(0); slot.sound.right.fill(0); slot.left.fill(0); slot.right.fill(0); s.levels[q] = 0; continue; }
-    const made = slot.box.run(slot.v, { sw: slot.sw, held, pressed, input: x, bright: input, notes, n }), gain = slot.box.gain ?? 1, by = (same ? 1 : -1) / (0.012 * rate);
+    const made = slot.box.run(slot.v, { sw: slot.sw, held, pressed, input: x, bright: input, notes, pushes: slot.pushes, n }), gain = slot.box.gain ?? 1, by = (same ? 1 : -1) / (0.012 * rate);
     let top = 0;
     for (let i = 0; i < n; i++) {
       slot.fade = unit(slot.fade + by);
