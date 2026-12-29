@@ -11,4 +11,4 @@ Don't edit or tidy these files: the sound is right because they are hers. What w
 - Her random number is one for each thread, so two copies in a project can't disturb each other. `Grains.cpp` keeps each copy's own.
 - `resources.cc` has only the table that is used. Her synth voice isn't here.
 
-Nothing but `../Grains.cpp` includes them.
+`stmlib` is also used by `../SynthVoice.cpp` (`limiter.h`, `polyblep.h`, `rsqrt.h` and `buffer_allocator.h` by it alone). Nothing else includes any of this.

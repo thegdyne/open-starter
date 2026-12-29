@@ -2,7 +2,7 @@
 <html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Voice, 24 models</title>
 <meta name="claude:search" content="A synth voice with 24 models to play and compare with a hardware module. Strike it from a keyboard or let it drone, pick a model from three coloured banks, turn Frequency, Harmonics, Timbre and Morph, and mark the models worth keeping.">
-<!-- The sound engine in this page is Emilie Gillet's, unchanged: https://github.com/pichenettes/eurorack, folder plaits.
+<!-- The sound in this page is Rumination Lab's SynthVoice.h, whose engine is Emilie Gillet's: https://github.com/pichenettes/eurorack, folder plaits.
 Copyright 2016-2021 Emilie Gillet (emilie.o.gillet@gmail.com)
 Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"),
 to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense,
@@ -70,7 +70,7 @@ main small{font-size:15px;color:var(--dim)}main p+p{margin-top:8px}
 <div><h2>To match your module</h2><p>Same light, same colour, every knob pointing the same way. Leave Model, Timbre, FM, Morph, Harmo and Level empty. Plug your keyboard into V/Oct and its gate into Trig. If the pitch is different, turn the module's Frequency until they match.</p>
 <p>Decay and Colour have no knob of their own. On the module, hold the left button and turn Morph for Decay, or Timbre for Colour.</p>
 <p>No amber lights on yours? It has older firmware, with only the green and red banks.</p>
-<p><small>Also plays from the computer keyboard: A to K and the row above. Hold Shift for fine turns, double click to put a knob back. The engine is Emilie Gillet's own, unchanged (MIT licence).</small></p></div>
+<p><small>Also plays from the computer keyboard: A to K and the row above. Hold Shift for fine turns, double click to put a knob back. This is the library's own part. Its engine is Emilie Gillet's (MIT licence).</small></p></div>
 </main>
 <script>/*SOUND*/</script>
 <script>
@@ -124,7 +124,7 @@ let audio=null,gain=null,join=null,starting=null,post=()=>{};
 
 // Runs in the audio thread where the browser allows it, on the page where it doesn't.
 const makeEngine=(bytes,seed,first,show)=>{
-  const lib=new WebAssembly.Instance(new WebAssembly.Module(bytes),{}).exports;lib._initialize?.();
+  const lib=new WebAssembly.Instance(new WebAssembly.Module(bytes),{wasi_snapshot_preview1:{fd_close:()=>0,fd_seek:()=>0,fd_write:()=>0}}).exports;lib._initialize?.();
   first.forEach((v,k)=>lib.set(k,v));lib.prepare(seed);let since=0;
   return{take(m){lib[m.do](...m.with)},
     fill(l,r){lib.render(l.length);l.set(new Float32Array(lib.memory.buffer,lib.lefts(),l.length));r.set(new Float32Array(lib.memory.buffer,lib.rights(),l.length));
