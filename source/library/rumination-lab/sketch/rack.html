@@ -447,21 +447,24 @@ const rackKeys = FOUR.map(n => {
   const show = () => { name.textContent = racks.slots[n] ? titleOf(racks.slots[n]) : "Empty"; };
   let timer = 0, saved = false;
   const letGo = () => { clearTimeout(timer); el.classList.remove("rk-saving"); };
-  el.addEventListener("pointerdown", e => { if (e.button) return; saved = false; el.classList.add("rk-saving"); timer = setTimeout(() => { saved = true; letGo(); racks.slots[n] = wrap(); show(); say(store.set(racks) ? `Saved in ${n + 1}` : "This browser won't keep it after the page is closed"); }, 800); });
+  const save = () => { racks.slots[n] = wrap(); show(); say(store.set(racks) ? `Saved in ${n + 1}` : "This browser won't keep it after the page is closed"); };
+  const pick = () => { if (!racks.slots[n]) return say(`${n + 1} is empty. Hold it to save this rack there`); load(racks.slots[n]); say(`${n + 1}: ${titleOf(racks.slots[n])}`); };
+  el.addEventListener("pointerdown", e => { if (e.button) return; saved = false; el.classList.add("rk-saving"); timer = setTimeout(() => { saved = true; letGo(); save(); }, 800); });
   for (const what of ["pointerup", "pointerleave", "pointercancel"]) el.addEventListener(what, letGo);
-  el.addEventListener("click", () => { if (saved) { saved = false; return; } if (!racks.slots[n]) return say(`${n + 1} is empty. Hold it to save this rack there`); load(racks.slots[n]); say(`${n + 1}: ${titleOf(racks.slots[n])}`); });
+  el.addEventListener("click", () => { if (saved) { saved = false; return; } pick(); });
   show();
-  return el;
+  return { el, save, pick };
 });
 
 // ---- The top, and the way out.
 let sketchSound = null;
 const soundKey = key("Sound off", async () => { const on = !c.power.isOn(); if (on) await sketchSound.start(); c.power.setNormalisedValue(on ? 1 : 0); }, "Switches the rack on and off");
 c.power.valueChangedEvent.addListener(() => { soundKey.textContent = c.power.isOn() ? "Sound on" : "Sound off"; soundKey.classList.toggle("rk-on", c.power.isOn()); draw(); });
+const startAgain = () => { load(fresh); say("A new rack: only the source is heard"); };
 const modeKeys = [["Build", 0], ["Play", 1]].map(([word, v]) => key(word, () => c.playing.setNormalisedValue(v), v ? "Locks the parts in their slots" : "Choose what goes in each slot"));
 const mode = () => { modeKeys.forEach((b, v) => b.classList.toggle("rk-on", c.playing.isOn() === !!v)); document.body.classList.toggle("rk-playing", c.playing.isOn()); };
 c.playing.valueChangedEvent.addListener(mode); mode();
-at("topLeft").append(soundKey, ...modeKeys, key("New rack", () => { load(fresh); say("A new rack: only the source is heard"); }, "Back to the start: Complex into the output, everything else turned down"));
+at("topLeft").append(soundKey, ...modeKeys, key("New rack", () => startAgain(), "Back to the start: Complex into the output, everything else turned down"));
 const volume = pot("volume", false), outJack = make("div", "rk-jack"); outJack.append(make("i"), make("span", "", "In"));
 { const head = make("div", "rk-under"); head.style.alignSelf = "stretch"; head.append(make("span", "", "Output"), outJack); at("out").append(head, volume.el); }
 grid.target("out_in", outJack, () => {});
@@ -470,22 +473,55 @@ const loud = () => { volume.value.textContent = c.volume.text(); }; c.volume.val
 // ---- The controllers. They go by slot, so nothing on them changes when a part does.
 // MIDImix, channel 6 (rig-ctl's patch "rack"): its three rows of eight knobs are the three rows of boxes, four knobs to a box. Faders 1 to 4 are
 // the matrix's top row, how loud each sound is in the output, and 5 to 7 how much of the source goes into each effect. Mute 1 to 6 steps a
-// box's switch and Rec 1 to 6 is its red button. UC4, setup 15 as it is, on any of that setup's channels: the encoders are the matrix as it lies, the faders the small knobs
-// of slots 1 to 4 with their middle at off, fader 9 the volume, and greens 5 and 6 press the movers' Outs.
+// box's switch and Rec 1 to 6 is its red button. With Solo held they put the next part, or the one before, in the box. Mute 7 is Build or Play,
+// Mute 8 the sound, and Rec 7 and 8 the movers' Outs. Solo changes what Mute sends; for Rec, the page watches Solo's own note.
+// UC4, setup 15 as it is. Encoder group 1 is the matrix's top two rows and fader group 1 its bottom two, so all of it is under the hands at once.
+// Fader groups 2, 3 and 4 are the small knobs of boxes 1 and 2, 3 and 4, 5 and 6, with their middle at off. Encoder group 2 is the matrix's
+// bottom rows again. Groups 5 to 8 are the same as 1 to 4. In every encoder group, pushes 1 to 4 give a column the next thing to follow, and 5 to
+// 8 wait for where a row should go. In every fader group, fader 9 is the volume, greens 5 and 6 press the movers' Outs, 7 is Build or Play and 8
+// Fine. Greens 1 to 4 of an odd group are the racks: press to load, hold to save. Of an even one, the sound, Build or Play, a new rack and Reset,
+// the last two held.
 const HANDS = {};   // "channel:cc" to { id } for something turned, or { press }
+let solo = false;   // held on the MIDImix
+const patchingRow = () => document.body.classList.contains("v-patching");
+// While a row waits for where to go, touching a control picks it, and leaves it where it was.
+const touch = one => { const v = c[one].getNormalisedValue(); c[one].setNormalisedValue(v > 0.5 ? v - 0.02 : v + 0.02); c[one].setNormalisedValue(v); };
+const nudged = trigger => { c[trigger].setNormalisedValue(1); c[trigger].setNormalisedValue(0); };
+function nextPart(slot, by) {
+  if (c.playing.isOn()) return say("The parts are locked. Press Mute 7 for Build");
+  const all = PARTS[SLOTS[slot]]; swap(slot, (all.indexOf(now(slot)) + by + all.length) % all.length);
+}
+const buildOrPlay = on => { if (!on) return; c.playing.setNormalisedValue(c.playing.isOn() ? 0 : 1); say(c.playing.isOn() ? "Play: the parts are locked" : "Build: the parts can be changed"); };
+const soundOnOff = on => { if (!on) return; if (!live) return say("The browser wants one click first: press Sound off with the mouse"); c.power.setNormalisedValue(c.power.isOn() ? 0 : 1); say(c.power.isOn() ? "Sound on" : "Sound off"); };
+// One that does a thing when pressed and another when held for most of a second.
+function pressOrHold(press, hold, el = null) {
+  let timer = 0, down = false;
+  const stop = () => { clearTimeout(timer); down = false; el?.classList.remove("rk-saving"); };
+  return on => { if (on) { stop(); down = true; el?.classList.add("rk-saving"); timer = setTimeout(() => { stop(); hold(); }, 800); } else if (down) { stop(); press(); } };
+}
+for (const one of [...FOUR.flatMap(k => [`row${k + 1}_patch`, `col${k + 1}_patch`]), "web_reset"]) c[one].cc = null;   // these are in HANDS
 {
-  const mix = (cc, what) => { HANDS["6:" + cc] = what; }, uc4 = (cc, what) => { for (const channel of [9, 12, 14, 15]) HANDS[channel + ":" + cc] = what; };
+  const mix = (cc, what) => { HANDS["6:" + cc] = what; }, uc4 = (cc, what, on = [15, 14, 12, 9]) => { for (const channel of on) HANDS[channel + ":" + cc] = what; };
+  const GROUPS = [[15, 12], [14, 9]];   // the channels of groups 1, 2, 5 and 6, then of 3, 4, 7 and 8
   ALL.forEach(slot => {
     const row = [[12, 13, 14, 15, 16, 17, 18, 19], [29, 30, 31, 33, 34, 35, 36, 37], [39, 40, 49, 50, 60, 61, 62, 63]][slot >> 1];
     FOUR.forEach(k => mix(row[4 * (slot % 2) + k], { id: id(slot, "d" + (k + 1)), dial: [slot, k] }));
-    const step = on => { const n = now(slot).switch?.labels.length; if (on && n) c[id(slot, "sw")].setScaledValue((c[id(slot, "sw")].getScaledValue() % n + 1) % n); }, hit = on => { if (now(slot).button) c[id(slot, "hit")].setNormalisedValue(on ? 1 : 0); };
-    mix([8, 9, 10, 11, 20, 110][slot], { press: step }); mix([65, 66, 67, 68, 69, 119][slot], { press: hit });
-    if (slot < 4) FOUR.forEach(k => uc4([51, 55, 71, 75][slot] + k, { id: id(slot, "d" + (k + 1)) + "_amt", dial: [slot, k], small: true }));
+    const step = on => { if (on && patchingRow()) { if (slot > 0 && slot < 4) touch(id(slot, "in")); else say("Only an effect has a way in"); return; } const n = now(slot).switch?.labels.length; if (on && n) c[id(slot, "sw")].setScaledValue((c[id(slot, "sw")].getScaledValue() % n + 1) % n); }, hit = on => { if (on && solo) return nextPart(slot, -1); if (now(slot).button) c[id(slot, "hit")].setNormalisedValue(on ? 1 : 0); };
+    mix([8, 9, 10, 11, 20, 110][slot], { press: step }); mix([65, 66, 67, 68, 69, 119][slot], { press: hit }); mix(21 + slot, { press: on => { if (on) nextPart(slot, 1); } });
+    const [cc, on] = [[71, GROUPS[0]], [51, GROUPS[1]], [71, GROUPS[1]]][slot >> 1];
+    FOUR.forEach(k => uc4(cc + 4 * (slot % 2) + k, { id: id(slot, "d" + (k + 1)) + "_amt", dial: [slot, k], small: true }, on));
   });
+  mix(27, { press: buildOrPlay }); mix(28, { press: soundOnOff });
   [70, 79, 80, 88].forEach((cc, k) => mix(cc, { id: `col${k + 1}_row1` })); [89, 90, 108].forEach((cc, k) => mix(cc, { id: `col1_row${k + 2}` }));
   mix(7, { id: "volume" }); uc4(59, { id: "volume" });
-  FOUR.forEach(row => FOUR.forEach(col => uc4([21, 25, 41, 45][row] + col, { id: `col${col + 1}_row${row + 1}` })));
-  [85, 86].forEach((cc, k) => uc4(cc, { press: on => { if (on) boxes[4 + k].out.click(); } }));
+  FOUR.forEach(row => FOUR.forEach(col => { uc4([21, 25, 41, 45][row] + col, { id: `col${col + 1}_row${row + 1}` }); if (row > 1) uc4([51, 55][row - 2] + col, { id: `col${col + 1}_row${row + 1}` }, GROUPS[0]); }));
+  const outs = [0, 1].map(k => ({ press: on => { if (on) boxes[4 + k].out.click(); } }));
+  [85, 105].forEach(cc => { uc4(cc, outs[0]); uc4(cc + 1, outs[1]); uc4(cc + 2, { press: buildOrPlay }); });
+  outs.forEach((out, k) => mix(41 + k, out));
+  FOUR.forEach(k => uc4(81 + k, { press: pressOrHold(rackKeys[k].pick, rackKeys[k].save, rackKeys[k].el) }));
+  uc4(101, { press: soundOnOff }); uc4(102, { press: buildOrPlay });
+  uc4(103, { press: pressOrHold(() => say("Hold it to start a new rack"), startAgain) }); uc4(104, { press: pressOrHold(() => say("Hold it to reset the matrix"), () => { at("resets").querySelector(".pill-btn, button").click(); say("The matrix is back to its start"); }) });
+  for (const from of [111, 91]) FOUR.forEach(k => { uc4(from + k, { press: on => { if (on) nudged(`col${k + 1}_patch`); } }); uc4(from + 4 + k, { press: on => { if (on) nudged(`row${k + 1}_patch`); } }); });
 }
 // Pickup: a knob or fader does nothing until it reaches where its dial is, so nothing jumps after a swap, a load or a turn with the mouse.
 let waits = null;   // the one being turned that hasn't met its dial: { id, said, until }
@@ -495,6 +531,7 @@ function letWait(next) {
   waits = next;
 }
 function turnedTo(hand, value) {
+  if (patchingRow()) { if (hand.id === "volume") touch("out_in"); else if (hand.dial && !hand.small && now(hand.dial[0]).dials[hand.dial[1]]) touch(hand.id); return; }
   if (hand.dial && !now(hand.dial[0]).dials[hand.dial[1]]) return;
   const state = c[hand.id], at = value === 64 ? 0.5 : value / 127, is = state.getNormalisedValue(), before = hand.at;   // 64 is exactly the middle
   hand.at = at;
@@ -512,11 +549,13 @@ function turnedTo(hand, value) {
   if (box) box.value(hand.dial[1]).textContent = way === "up" ? "Turn up" : "Turn down";
 }
 setInterval(() => { if (waits && performance.now() > waits.until) { letWait(null); if (!live) draw(); } }, 250);
-function hear({ data: [status, cc, value] }) {
+function hear({ data: [status, cc, value], target }) {
+  if (cc === 27 && /midi ?mix/i.test(target?.name ?? "")) { const kind = status & 0xf0; if (kind === 0x90 || kind === 0x80) { solo = kind === 0x90 && value > 0; return; } }
   if ((status & 0xf0) !== 0xb0) return;
   const hand = HANDS[((status & 15) + 1) + ":" + cc];
   if (!hand) return;
-  if (hand.press) hand.press(value >= 64); else turnedTo(hand, value);
+  if (hand.press) hand.press(value >= 64);
+  else turnedTo(hand, value);
   if (!live) draw();
 }
 navigator.requestMIDIAccess?.().then(access => { const listen = () => access.inputs.forEach(input => { input.removeEventListener("midimessage", hear); input.addEventListener("midimessage", hear); }); access.addEventListener("statechange", listen); listen(); }, () => {});
@@ -560,7 +599,7 @@ function draw() {
   };
   FOUR.forEach(k => node(spots[k], called(k), sounds[k], now(k).id === "empty" ? "#5d574a" : "#ff9a3c", 76)); node(spots[4], "Output", sounds[4], "#e9dcc0", 76);
   [4, 5].forEach(k => node(feet[k - 4], called(k), now(k).rests ? unit(mv[k - 4]) : 0.5 + 0.5 * mv[k - 4], "#5fd0ea", 68));
-  const asking = waiting() || grid?.asking?.() || small?.asking?.(), silent = c.col1_row1 && !Object.keys(sent).some(p => p.endsWith(">4"));
+  const asking = waiting() || grid?.asking?.().replace("click what it should move", "touch or click where it should go") || small?.asking?.(), silent = c.col1_row1 && !Object.keys(sent).some(p => p.endsWith(">4"));
   const line = asking || (performance.now() - saidAt < 4500 ? said : !c.power.isOn() ? "Press Sound to hear it" : silent ? "Nothing is sent to the output. Turn up a knob on the matrix's top row" : live?.unheard ? "Put Input in the source slot to hear what is coming in" : "");
   g.font = "600 34" + LINE; g.fillStyle = asking ? "#ffb53a" : "#d9ccb0"; g.fillText(line, 686, 472);
 }
