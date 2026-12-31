@@ -1,0 +1,720 @@
+PASSED spectral-five
+PASSED bad-channel
+PASSED sloth-no-more
+PASSED forehead-looper
+PASSED melodymkr
+######## spectral-five
+Preparing worktree (detached HEAD 88366c0)
+HEAD is now at 88366c0 Drive rests at 0 dB, where it changes nothing (open-starter c17d859) [skip ci]
+88366c0 Drive rests at 0 dB, where it changes nothing (open-starter c17d859) [skip ci]
+Cloning into '~/src/spectral-five-performance/JUCE'...
+Cloning into '~/src/spectral-five-performance/cmake'...
+Cloning into '~/src/spectral-five-performance/modules/clap-juce-extensions'...
+Cloning into '~/src/spectral-five-performance/modules/melatonin_inspector'...
+Submodule path 'JUCE': checked out '620b879ef7aaba832c5a36d9040ac54ed29025c1'
+Submodule path 'cmake': checked out '5d75b1f77180c181fc0a85d8d80d7d34341fda51'
+Submodule path 'modules/clap-juce-extensions': checked out 'c1a5ad025f95d01e03267857fa8276ebeed16500'
+Submodule 'clap-libs/clap' (https://github.com/free-audio/clap.git) registered for path 'modules/clap-juce-extensions/clap-libs/clap'
+Submodule 'clap-libs/clap-helpers' (https://github.com/free-audio/clap-helpers.git) registered for path 'modules/clap-juce-extensions/clap-libs/clap-helpers'
+Cloning into '~/src/spectral-five-performance/modules/clap-juce-extensions/clap-libs/clap'...
+Cloning into '~/src/spectral-five-performance/modules/clap-juce-extensions/clap-libs/clap-helpers'...
+Submodule path 'modules/clap-juce-extensions/clap-libs/clap': checked out '29ffcc273be7c7c651f6c9953b99e69700e2387a'
+Submodule path 'modules/clap-juce-extensions/clap-libs/clap-helpers': checked out 'a61bcdf0ecc2c8db1e80bfe8bf9cb7e8d9fd2bbc'
+Submodule path 'modules/melatonin_inspector': checked out '9c483f865854d83fe9873e1c20e3fd772f695f80'
+==> Building 88366c0 Drive rests at 0 dB, where it changes nothing (open-starter c17d859) [skip ci]
+-- Version: 0.2.1
+-- The C compiler identification is AppleClang 21.0.0.21000401
+-- The CXX compiler identification is AppleClang 21.0.0.21000401
+-- Detecting C compiler ABI info
+-- Detecting C compiler ABI info - done
+-- Check for working C compiler: /usr/bin/cc - skipped
+-- Detecting C compile features
+-- Detecting C compile features - done
+-- Detecting CXX compiler ABI info
+-- Detecting CXX compiler ABI info - done
+-- Check for working CXX compiler: /usr/bin/c++ - skipped
+-- Detecting CXX compile features
+-- Detecting CXX compile features - done
+-- CMake version: 4.5.1
+-- CMAKE_BUILD_TYPE: Release
+-- Compiler: AppleClang 21.0.0.21000401
+-- System: Darwin arm64
+-- Generator: Ninja
+-- CPM: Adding package Catch2@3.8.1 (v3.8.1)
+-- Performing Test HAVE_FLAG__ffile_prefix_map__Users_user_src_spectral_five_performance_Builds_local__deps_catch2_src__
+-- Performing Test HAVE_FLAG__ffile_prefix_map__Users_user_src_spectral_five_performance_Builds_local__deps_catch2_src__ - Success
+-- Configuring juceaide
+-- Building juceaide
+-- Exporting juceaide
+-- Testing juceaide
+-- Finished setting up juceaide
+-- Building CLAP with CLAP_CXX_STANDARD=17
+-- CLAP version: 1.2.7
+-- Creating CLAP Pamplejuce_CLAP from Pamplejuce
+-- Setting Misbehaviour handler level to 'Ignore'
+-- Setting Checking handler level to 'Minimal'
+-- Setting event resolution to 0 samples (no sample-accurate automation)
+-- Setting "Always split block" to OFF
+-- Setting "Use JUCE parameter ranges" to OFF
+-- Copy After Build
+-- Configuring done (11.1s)
+-- Generating done (0.2s)
+-- Build files have been written to: ~/src/spectral-five-performance/Builds/local
+-- The CXX compiler identification is AppleClang 21.0.0.21000401
+-- Detecting CXX compiler ABI info
+-- Detecting CXX compiler ABI info - done
+-- Check for working CXX compiler: /usr/bin/c++ - skipped
+-- Detecting CXX compile features
+-- Detecting CXX compile features - done
+-- Configuring done (0.3s)
+-- Generating done (0.0s)
+-- Build files have been written to: ~/src/spectral-five-performance/Builds/local/vst3_helpers/Pamplejuce
+~/src/spectral-five-performance/Builds/local/Pamplejuce_artefacts/Release/AU/Spectral Five.component: code has no resources but signature indicates they must be present
+-- Replacing invalid signature with ad-hoc signature
+~/src/spectral-five-performance/Builds/local/Pamplejuce_artefacts/Release/AU/Spectral Five.component: replacing existing signature
+-- Destination ~/Library/Audio/Plug-Ins/Components/Spectral Five.component exists, overwriting
+-- Installing: ~/Library/Audio/Plug-Ins/Components/Spectral Five.component
+-- Installing: ~/Library/Audio/Plug-Ins/Components/Spectral Five.component/Contents
+-- Installing: ~/Library/Audio/Plug-Ins/Components/Spectral Five.component/Contents/_CodeSignature
+-- Installing: ~/Library/Audio/Plug-Ins/Components/Spectral Five.component/Contents/_CodeSignature/CodeResources
+-- Installing: ~/Library/Audio/Plug-Ins/Components/Spectral Five.component/Contents/MacOS
+-- Installing: ~/Library/Audio/Plug-Ins/Components/Spectral Five.component/Contents/MacOS/Spectral Five
+-- Installing: ~/Library/Audio/Plug-Ins/Components/Spectral Five.component/Contents/Resources
+-- Installing: ~/Library/Audio/Plug-Ins/Components/Spectral Five.component/Contents/Resources/AppIcon.icns
+-- Installing: ~/Library/Audio/Plug-Ins/Components/Spectral Five.component/Contents/Info.plist
+-- Installing: ~/Library/Audio/Plug-Ins/Components/Spectral Five.component/Contents/PkgInfo
+~/src/spectral-five-performance/Builds/local/Pamplejuce_artefacts/Release/VST3/Spectral Five.vst3: code has no resources but signature indicates they must be present
+-- Replacing invalid signature with ad-hoc signature
+~/src/spectral-five-performance/Builds/local/Pamplejuce_artefacts/Release/VST3/Spectral Five.vst3: replacing existing signature
+removing moduleinfo.json
+creating ~/src/spectral-five-performance/Builds/local/Pamplejuce_artefacts/Release/VST3/Spectral Five.vst3/Contents/Resources/moduleinfo.json
+~/src/spectral-five-performance/Builds/local/Pamplejuce_artefacts/Release/VST3/Spectral Five.vst3: a sealed resource is missing or invalid
+-- Replacing invalid signature with ad-hoc signature
+~/src/spectral-five-performance/Builds/local/Pamplejuce_artefacts/Release/VST3/Spectral Five.vst3: replacing existing signature
+-- Destination ~/Library/Audio/Plug-Ins/VST3/Spectral Five.vst3 exists, overwriting
+-- Installing: ~/Library/Audio/Plug-Ins/VST3/Spectral Five.vst3
+-- Installing: ~/Library/Audio/Plug-Ins/VST3/Spectral Five.vst3/Contents
+-- Installing: ~/Library/Audio/Plug-Ins/VST3/Spectral Five.vst3/Contents/_CodeSignature
+-- Installing: ~/Library/Audio/Plug-Ins/VST3/Spectral Five.vst3/Contents/_CodeSignature/CodeResources
+-- Installing: ~/Library/Audio/Plug-Ins/VST3/Spectral Five.vst3/Contents/MacOS
+-- Installing: ~/Library/Audio/Plug-Ins/VST3/Spectral Five.vst3/Contents/MacOS/Spectral Five
+-- Installing: ~/Library/Audio/Plug-Ins/VST3/Spectral Five.vst3/Contents/Resources
+-- Installing: ~/Library/Audio/Plug-Ins/VST3/Spectral Five.vst3/Contents/Resources/AppIcon.icns
+-- Installing: ~/Library/Audio/Plug-Ins/VST3/Spectral Five.vst3/Contents/Resources/moduleinfo.json
+-- Installing: ~/Library/Audio/Plug-Ins/VST3/Spectral Five.vst3/Contents/Info.plist
+-- Installing: ~/Library/Audio/Plug-Ins/VST3/Spectral Five.vst3/Contents/PkgInfo
+==> Installed ~/Library/Audio/Plug-Ins/Components/Spectral Five.component
+==> Installed ~/Library/Audio/Plug-Ins/VST3/Spectral Five.vst3
+==> Running auval aumf Spc5 Rmlb (try 1)
+==> PASS. Quit and reopen your DAW to load the new build.
+Test project ~/src/spectral-five-performance/Builds/local
+
+100% tests passed out of 124
+
+Total Test time (real) =  11.03 sec
+Cloning into '~/src/open-starter-tests/JUCE'...
+Cloning into '~/src/open-starter-tests/cmake'...
+Cloning into '~/src/open-starter-tests/modules/clap-juce-extensions'...
+Cloning into '~/src/open-starter-tests/modules/melatonin_inspector'...
+Submodule path 'JUCE': checked out '620b879ef7aaba832c5a36d9040ac54ed29025c1'
+Submodule path 'cmake': checked out '5d75b1f77180c181fc0a85d8d80d7d34341fda51'
+Submodule path 'modules/clap-juce-extensions': checked out 'c1a5ad025f95d01e03267857fa8276ebeed16500'
+Submodule 'clap-libs/clap' (https://github.com/free-audio/clap.git) registered for path 'modules/clap-juce-extensions/clap-libs/clap'
+Submodule 'clap-libs/clap-helpers' (https://github.com/free-audio/clap-helpers.git) registered for path 'modules/clap-juce-extensions/clap-libs/clap-helpers'
+Cloning into '~/src/open-starter-tests/modules/clap-juce-extensions/clap-libs/clap'...
+Cloning into '~/src/open-starter-tests/modules/clap-juce-extensions/clap-libs/clap-helpers'...
+Submodule path 'modules/clap-juce-extensions/clap-libs/clap': checked out '29ffcc273be7c7c651f6c9953b99e69700e2387a'
+Submodule path 'modules/clap-juce-extensions/clap-libs/clap-helpers': checked out 'a61bcdf0ecc2c8db1e80bfe8bf9cb7e8d9fd2bbc'
+Submodule path 'modules/melatonin_inspector': checked out '9c483f865854d83fe9873e1c20e3fd772f695f80'
+==> Building the test host
+In file included from ~/src/open-starter-tests/tools/play-test/Main.cpp:13:
+In file included from ~/src/open-starter-tests/tools/play-test/Script.h:3:
+In file included from ~/src/open-starter-tests/tools/play-test/Listen.h:3:
+In file included from ~/src/open-starter-tests/tools/play-test/Song.h:3:
+In file included from ~/src/open-starter-tests/JUCE/modules/juce_audio_processors/juce_audio_processors.h:64:
+In file included from ~/src/open-starter-tests/JUCE/modules/juce_audio_processors_headless/juce_audio_processors_headless.h:66:
+In file included from ~/src/open-starter-tests/JUCE/modules/juce_audio_basics/juce_audio_basics.h:114:
+~/src/open-starter-tests/JUCE/modules/juce_audio_basics/audio_play_head/juce_AudioPlayHead.h:57:13: warning: definition of implicit copy constructor for 'AudioPlayHead' is deprecated because it has a user-declared destructor [-Wdeprecated-copy-with-dtor]
+   57 |     virtual ~AudioPlayHead() = default;
+      |             ^
+~/src/open-starter-tests/tools/play-test/Song.h:11:7: note: in implicit copy constructor for 'juce::AudioPlayHead' first required here
+   11 | class Song final : public juce::AudioPlayHead
+      |       ^
+~/src/open-starter-tests/tools/play-test/Rig.h:212:22: note: in implicit copy constructor for 'playtest::Song' first required here
+  212 |         auto ahead = song;
+      |                      ^
+1 warning generated.
+==> Playing Spectral Five, installed 31 Dec 22:34, 1 script(s) of its own
+Spectral Five 0.2.1, AudioUnit, 31 Dec 2026 10:36:16pm
+      Every plugin: opens, and drums come through
+PASS  Every plugin: opens, and drums come through
+      Every plugin: any sample rate and block size
+PASS  Every plugin: any sample rate and block size
+      Every plugin: play, stop, cycle, jump, tempo, meter
+PASS  Every plugin: play, stop, cycle, jump, tempo, meter
+      Every plugin: each control, end to end
+PASS  Every plugin: each control, end to end
+      Every plugin: controls thrown about at once
+PASS  Every plugin: controls thrown about at once
+      Every plugin: a project saved and opened again
+PASS  Every plugin: a project saved and opened again
+        note: switches not saved, fine if they are only presses: Freeze
+      Every plugin: a project loaded while it is playing
+PASS  Every plugin: a project loaded while it is playing
+        note: turned off: nothing; the project is 1 KB
+
+7 passed, 0 failed
+==> ALL PASSED
+######## bad-channel
+Preparing worktree (detached HEAD 63f61c0)
+HEAD is now at 63f61c0 It is weighed while it plays, with its knobs turning (open-starter ecf7dbe) [skip ci]
+63f61c0 It is weighed while it plays, with its knobs turning (open-starter ecf7dbe) [skip ci]
+Cloning into '~/src/bad-channel-performance/JUCE'...
+Cloning into '~/src/bad-channel-performance/cmake'...
+Cloning into '~/src/bad-channel-performance/modules/clap-juce-extensions'...
+Cloning into '~/src/bad-channel-performance/modules/melatonin_inspector'...
+Submodule path 'JUCE': checked out '620b879ef7aaba832c5a36d9040ac54ed29025c1'
+Submodule path 'cmake': checked out '5d75b1f77180c181fc0a85d8d80d7d34341fda51'
+Submodule path 'modules/clap-juce-extensions': checked out 'c1a5ad025f95d01e03267857fa8276ebeed16500'
+Submodule 'clap-libs/clap' (https://github.com/free-audio/clap.git) registered for path 'modules/clap-juce-extensions/clap-libs/clap'
+Submodule 'clap-libs/clap-helpers' (https://github.com/free-audio/clap-helpers.git) registered for path 'modules/clap-juce-extensions/clap-libs/clap-helpers'
+Cloning into '~/src/bad-channel-performance/modules/clap-juce-extensions/clap-libs/clap'...
+Cloning into '~/src/bad-channel-performance/modules/clap-juce-extensions/clap-libs/clap-helpers'...
+Submodule path 'modules/clap-juce-extensions/clap-libs/clap': checked out '29ffcc273be7c7c651f6c9953b99e69700e2387a'
+Submodule path 'modules/clap-juce-extensions/clap-libs/clap-helpers': checked out 'a61bcdf0ecc2c8db1e80bfe8bf9cb7e8d9fd2bbc'
+Submodule path 'modules/melatonin_inspector': checked out '9c483f865854d83fe9873e1c20e3fd772f695f80'
+==> Building 63f61c0 It is weighed while it plays, with its knobs turning (open-starter ecf7dbe) [skip ci]
+-- Version: 0.1.1
+-- The C compiler identification is AppleClang 21.0.0.21000401
+-- The CXX compiler identification is AppleClang 21.0.0.21000401
+-- Detecting C compiler ABI info
+-- Detecting C compiler ABI info - done
+-- Check for working C compiler: /usr/bin/cc - skipped
+-- Detecting C compile features
+-- Detecting C compile features - done
+-- Detecting CXX compiler ABI info
+-- Detecting CXX compiler ABI info - done
+-- Check for working CXX compiler: /usr/bin/c++ - skipped
+-- Detecting CXX compile features
+-- Detecting CXX compile features - done
+-- CMake version: 4.5.1
+-- CMAKE_BUILD_TYPE: Release
+-- Compiler: AppleClang 21.0.0.21000401
+-- System: Darwin arm64
+-- Generator: Ninja
+-- CPM: Adding package Catch2@3.8.1 (v3.8.1)
+-- Performing Test HAVE_FLAG__ffile_prefix_map__Users_user_src_bad_channel_performance_Builds_local__deps_catch2_src__
+-- Performing Test HAVE_FLAG__ffile_prefix_map__Users_user_src_bad_channel_performance_Builds_local__deps_catch2_src__ - Success
+-- Configuring juceaide
+-- Building juceaide
+-- Exporting juceaide
+-- Testing juceaide
+-- Finished setting up juceaide
+-- Building CLAP with CLAP_CXX_STANDARD=17
+-- CLAP version: 1.2.7
+-- Creating CLAP Pamplejuce_CLAP from Pamplejuce
+-- Setting Misbehaviour handler level to 'Ignore'
+-- Setting Checking handler level to 'Minimal'
+-- Setting event resolution to 0 samples (no sample-accurate automation)
+-- Setting "Always split block" to OFF
+-- Setting "Use JUCE parameter ranges" to OFF
+-- Copy After Build
+-- Configuring done (10.5s)
+-- Generating done (0.2s)
+-- Build files have been written to: ~/src/bad-channel-performance/Builds/local
+-- The CXX compiler identification is AppleClang 21.0.0.21000401
+-- Detecting CXX compiler ABI info
+-- Detecting CXX compiler ABI info - done
+-- Check for working CXX compiler: /usr/bin/c++ - skipped
+-- Detecting CXX compile features
+-- Detecting CXX compile features - done
+-- Configuring done (0.3s)
+-- Generating done (0.0s)
+-- Build files have been written to: ~/src/bad-channel-performance/Builds/local/vst3_helpers/Pamplejuce
+~/src/bad-channel-performance/Builds/local/Pamplejuce_artefacts/Release/AU/Bad Channel.component: code has no resources but signature indicates they must be present
+-- Replacing invalid signature with ad-hoc signature
+~/src/bad-channel-performance/Builds/local/Pamplejuce_artefacts/Release/AU/Bad Channel.component: replacing existing signature
+-- Destination ~/Library/Audio/Plug-Ins/Components/Bad Channel.component exists, overwriting
+-- Installing: ~/Library/Audio/Plug-Ins/Components/Bad Channel.component
+-- Installing: ~/Library/Audio/Plug-Ins/Components/Bad Channel.component/Contents
+-- Installing: ~/Library/Audio/Plug-Ins/Components/Bad Channel.component/Contents/_CodeSignature
+-- Installing: ~/Library/Audio/Plug-Ins/Components/Bad Channel.component/Contents/_CodeSignature/CodeResources
+-- Installing: ~/Library/Audio/Plug-Ins/Components/Bad Channel.component/Contents/MacOS
+-- Installing: ~/Library/Audio/Plug-Ins/Components/Bad Channel.component/Contents/MacOS/Bad Channel
+-- Installing: ~/Library/Audio/Plug-Ins/Components/Bad Channel.component/Contents/Resources
+-- Installing: ~/Library/Audio/Plug-Ins/Components/Bad Channel.component/Contents/Resources/AppIcon.icns
+-- Installing: ~/Library/Audio/Plug-Ins/Components/Bad Channel.component/Contents/Info.plist
+-- Installing: ~/Library/Audio/Plug-Ins/Components/Bad Channel.component/Contents/PkgInfo
+~/src/bad-channel-performance/Builds/local/Pamplejuce_artefacts/Release/VST3/Bad Channel.vst3: code has no resources but signature indicates they must be present
+-- Replacing invalid signature with ad-hoc signature
+~/src/bad-channel-performance/Builds/local/Pamplejuce_artefacts/Release/VST3/Bad Channel.vst3: replacing existing signature
+removing moduleinfo.json
+creating ~/src/bad-channel-performance/Builds/local/Pamplejuce_artefacts/Release/VST3/Bad Channel.vst3/Contents/Resources/moduleinfo.json
+~/src/bad-channel-performance/Builds/local/Pamplejuce_artefacts/Release/VST3/Bad Channel.vst3: a sealed resource is missing or invalid
+-- Replacing invalid signature with ad-hoc signature
+~/src/bad-channel-performance/Builds/local/Pamplejuce_artefacts/Release/VST3/Bad Channel.vst3: replacing existing signature
+-- Destination ~/Library/Audio/Plug-Ins/VST3/Bad Channel.vst3 exists, overwriting
+-- Installing: ~/Library/Audio/Plug-Ins/VST3/Bad Channel.vst3
+-- Installing: ~/Library/Audio/Plug-Ins/VST3/Bad Channel.vst3/Contents
+-- Installing: ~/Library/Audio/Plug-Ins/VST3/Bad Channel.vst3/Contents/_CodeSignature
+-- Installing: ~/Library/Audio/Plug-Ins/VST3/Bad Channel.vst3/Contents/_CodeSignature/CodeResources
+-- Installing: ~/Library/Audio/Plug-Ins/VST3/Bad Channel.vst3/Contents/MacOS
+-- Installing: ~/Library/Audio/Plug-Ins/VST3/Bad Channel.vst3/Contents/MacOS/Bad Channel
+-- Installing: ~/Library/Audio/Plug-Ins/VST3/Bad Channel.vst3/Contents/Resources
+-- Installing: ~/Library/Audio/Plug-Ins/VST3/Bad Channel.vst3/Contents/Resources/AppIcon.icns
+-- Installing: ~/Library/Audio/Plug-Ins/VST3/Bad Channel.vst3/Contents/Resources/moduleinfo.json
+-- Installing: ~/Library/Audio/Plug-Ins/VST3/Bad Channel.vst3/Contents/Info.plist
+-- Installing: ~/Library/Audio/Plug-Ins/VST3/Bad Channel.vst3/Contents/PkgInfo
+==> Installed ~/Library/Audio/Plug-Ins/Components/Bad Channel.component
+==> Installed ~/Library/Audio/Plug-Ins/VST3/Bad Channel.vst3
+==> Running auval aumf BdCh Rmlb (try 1)
+==> PASS. Quit and reopen your DAW to load the new build.
+In file included from ~/src/bad-channel-performance/tests/Library.cpp:8:
+~/src/bad-channel-performance/tests/../source/library/rumination-lab/sound/Freeze.h:242:20: warning: declaration shadows a field of 'rumination::Freeze' [-Wshadow]
+  242 |         const auto begin = shownBegin(), length = shownLength();
+      |                    ^
+~/src/bad-channel-performance/tests/../source/library/rumination-lab/sound/Freeze.h:342:12: note: previous declaration is here
+  342 |     double begin = 0.0, length = 1.0, join = 1.0, head = 0.0, old = -1.0, fade = 1.0;
+      |            ^
+~/src/bad-channel-performance/tests/../source/library/rumination-lab/sound/Freeze.h:242:42: warning: declaration shadows a field of 'rumination::Freeze' [-Wshadow]
+  242 |         const auto begin = shownBegin(), length = shownLength();
+      |                                          ^
+~/src/bad-channel-performance/tests/../source/library/rumination-lab/sound/Freeze.h:342:25: note: previous declaration is here
+  342 |     double begin = 0.0, length = 1.0, join = 1.0, head = 0.0, old = -1.0, fade = 1.0;
+      |                         ^
+2 warnings generated.
+Test project ~/src/bad-channel-performance/Builds/local
+
+100% tests passed out of 101
+
+Total Test time (real) =   9.46 sec
+==> Building the test host
+ninja: no work to do.
+==> Playing Bad Channel, installed 31 Dec 22:37, 1 script(s) of its own
+Bad Channel 0.1.1, AudioUnit, 31 Dec 2026 10:38:36pm
+      Every plugin: opens, and drums come through
+PASS  Every plugin: opens, and drums come through
+      Every plugin: any sample rate and block size
+PASS  Every plugin: any sample rate and block size
+      Every plugin: play, stop, cycle, jump, tempo, meter
+PASS  Every plugin: play, stop, cycle, jump, tempo, meter
+      Every plugin: each control, end to end
+PASS  Every plugin: each control, end to end
+      Every plugin: controls thrown about at once
+PASS  Every plugin: controls thrown about at once
+      Every plugin: a project saved and opened again
+PASS  Every plugin: a project saved and opened again
+        note: switches not saved, fine if they are only presses: 4-Track Reset, 8-Bus Reset
+      Every plugin: a project loaded while it is playing
+PASS  Every plugin: a project loaded while it is playing
+        note: turned off: Tape, 8-Bus EQ In; the project is 1 KB
+
+7 passed, 0 failed
+==> ALL PASSED
+######## sloth-no-more
+Preparing worktree (detached HEAD fce63aa)
+HEAD is now at fce63aa It is weighed while it plays, with its knobs turning (open-starter ecf7dbe) [skip ci]
+fce63aa It is weighed while it plays, with its knobs turning (open-starter ecf7dbe) [skip ci]
+Cloning into '~/src/sloth-no-more-performance/JUCE'...
+Cloning into '~/src/sloth-no-more-performance/cmake'...
+Cloning into '~/src/sloth-no-more-performance/modules/clap-juce-extensions'...
+Cloning into '~/src/sloth-no-more-performance/modules/melatonin_inspector'...
+Submodule path 'JUCE': checked out '620b879ef7aaba832c5a36d9040ac54ed29025c1'
+Submodule path 'cmake': checked out '5d75b1f77180c181fc0a85d8d80d7d34341fda51'
+Submodule path 'modules/clap-juce-extensions': checked out 'c1a5ad025f95d01e03267857fa8276ebeed16500'
+Submodule 'clap-libs/clap' (https://github.com/free-audio/clap.git) registered for path 'modules/clap-juce-extensions/clap-libs/clap'
+Submodule 'clap-libs/clap-helpers' (https://github.com/free-audio/clap-helpers.git) registered for path 'modules/clap-juce-extensions/clap-libs/clap-helpers'
+Cloning into '~/src/sloth-no-more-performance/modules/clap-juce-extensions/clap-libs/clap'...
+Cloning into '~/src/sloth-no-more-performance/modules/clap-juce-extensions/clap-libs/clap-helpers'...
+Submodule path 'modules/clap-juce-extensions/clap-libs/clap': checked out '29ffcc273be7c7c651f6c9953b99e69700e2387a'
+Submodule path 'modules/clap-juce-extensions/clap-libs/clap-helpers': checked out 'a61bcdf0ecc2c8db1e80bfe8bf9cb7e8d9fd2bbc'
+Submodule path 'modules/melatonin_inspector': checked out '9c483f865854d83fe9873e1c20e3fd772f695f80'
+==> Building fce63aa It is weighed while it plays, with its knobs turning (open-starter ecf7dbe) [skip ci]
+-- Version: 0.1.1
+-- The C compiler identification is AppleClang 21.0.0.21000401
+-- The CXX compiler identification is AppleClang 21.0.0.21000401
+-- Detecting C compiler ABI info
+-- Detecting C compiler ABI info - done
+-- Check for working C compiler: /usr/bin/cc - skipped
+-- Detecting C compile features
+-- Detecting C compile features - done
+-- Detecting CXX compiler ABI info
+-- Detecting CXX compiler ABI info - done
+-- Check for working CXX compiler: /usr/bin/c++ - skipped
+-- Detecting CXX compile features
+-- Detecting CXX compile features - done
+-- CMake version: 4.5.1
+-- CMAKE_BUILD_TYPE: Release
+-- Compiler: AppleClang 21.0.0.21000401
+-- System: Darwin arm64
+-- Generator: Ninja
+-- CPM: Adding package Catch2@3.8.1 (v3.8.1)
+-- Performing Test HAVE_FLAG__ffile_prefix_map__Users_user_src_sloth_no_more_performance_Builds_local__deps_catch2_src__
+-- Performing Test HAVE_FLAG__ffile_prefix_map__Users_user_src_sloth_no_more_performance_Builds_local__deps_catch2_src__ - Success
+-- Configuring juceaide
+-- Building juceaide
+-- Exporting juceaide
+-- Testing juceaide
+-- Finished setting up juceaide
+-- Building CLAP with CLAP_CXX_STANDARD=17
+-- CLAP version: 1.2.7
+-- Creating CLAP Pamplejuce_CLAP from Pamplejuce
+-- Setting Misbehaviour handler level to 'Ignore'
+-- Setting Checking handler level to 'Minimal'
+-- Setting event resolution to 0 samples (no sample-accurate automation)
+-- Setting "Always split block" to OFF
+-- Setting "Use JUCE parameter ranges" to OFF
+-- Copy After Build
+-- Configuring done (10.4s)
+-- Generating done (0.2s)
+-- Build files have been written to: ~/src/sloth-no-more-performance/Builds/local
+-- The CXX compiler identification is AppleClang 21.0.0.21000401
+-- Detecting CXX compiler ABI info
+-- Detecting CXX compiler ABI info - done
+-- Check for working CXX compiler: /usr/bin/c++ - skipped
+-- Detecting CXX compile features
+-- Detecting CXX compile features - done
+-- Configuring done (0.3s)
+-- Generating done (0.0s)
+-- Build files have been written to: ~/src/sloth-no-more-performance/Builds/local/vst3_helpers/Pamplejuce
+~/src/sloth-no-more-performance/Builds/local/Pamplejuce_artefacts/Release/AU/Sloth No More.component: code has no resources but signature indicates they must be present
+-- Replacing invalid signature with ad-hoc signature
+~/src/sloth-no-more-performance/Builds/local/Pamplejuce_artefacts/Release/AU/Sloth No More.component: replacing existing signature
+-- Destination ~/Library/Audio/Plug-Ins/Components/Sloth No More.component exists, overwriting
+-- Installing: ~/Library/Audio/Plug-Ins/Components/Sloth No More.component
+-- Installing: ~/Library/Audio/Plug-Ins/Components/Sloth No More.component/Contents
+-- Installing: ~/Library/Audio/Plug-Ins/Components/Sloth No More.component/Contents/_CodeSignature
+-- Installing: ~/Library/Audio/Plug-Ins/Components/Sloth No More.component/Contents/_CodeSignature/CodeResources
+-- Installing: ~/Library/Audio/Plug-Ins/Components/Sloth No More.component/Contents/MacOS
+-- Installing: ~/Library/Audio/Plug-Ins/Components/Sloth No More.component/Contents/MacOS/Sloth No More
+-- Installing: ~/Library/Audio/Plug-Ins/Components/Sloth No More.component/Contents/Resources
+-- Installing: ~/Library/Audio/Plug-Ins/Components/Sloth No More.component/Contents/Resources/AppIcon.icns
+-- Installing: ~/Library/Audio/Plug-Ins/Components/Sloth No More.component/Contents/Info.plist
+-- Installing: ~/Library/Audio/Plug-Ins/Components/Sloth No More.component/Contents/PkgInfo
+~/src/sloth-no-more-performance/Builds/local/Pamplejuce_artefacts/Release/VST3/Sloth No More.vst3: code has no resources but signature indicates they must be present
+-- Replacing invalid signature with ad-hoc signature
+~/src/sloth-no-more-performance/Builds/local/Pamplejuce_artefacts/Release/VST3/Sloth No More.vst3: replacing existing signature
+removing moduleinfo.json
+creating ~/src/sloth-no-more-performance/Builds/local/Pamplejuce_artefacts/Release/VST3/Sloth No More.vst3/Contents/Resources/moduleinfo.json
+~/src/sloth-no-more-performance/Builds/local/Pamplejuce_artefacts/Release/VST3/Sloth No More.vst3: a sealed resource is missing or invalid
+-- Replacing invalid signature with ad-hoc signature
+~/src/sloth-no-more-performance/Builds/local/Pamplejuce_artefacts/Release/VST3/Sloth No More.vst3: replacing existing signature
+-- Destination ~/Library/Audio/Plug-Ins/VST3/Sloth No More.vst3 exists, overwriting
+-- Installing: ~/Library/Audio/Plug-Ins/VST3/Sloth No More.vst3
+-- Installing: ~/Library/Audio/Plug-Ins/VST3/Sloth No More.vst3/Contents
+-- Installing: ~/Library/Audio/Plug-Ins/VST3/Sloth No More.vst3/Contents/_CodeSignature
+-- Installing: ~/Library/Audio/Plug-Ins/VST3/Sloth No More.vst3/Contents/_CodeSignature/CodeResources
+-- Installing: ~/Library/Audio/Plug-Ins/VST3/Sloth No More.vst3/Contents/MacOS
+-- Installing: ~/Library/Audio/Plug-Ins/VST3/Sloth No More.vst3/Contents/MacOS/Sloth No More
+-- Installing: ~/Library/Audio/Plug-Ins/VST3/Sloth No More.vst3/Contents/Resources
+-- Installing: ~/Library/Audio/Plug-Ins/VST3/Sloth No More.vst3/Contents/Resources/AppIcon.icns
+-- Installing: ~/Library/Audio/Plug-Ins/VST3/Sloth No More.vst3/Contents/Resources/moduleinfo.json
+-- Installing: ~/Library/Audio/Plug-Ins/VST3/Sloth No More.vst3/Contents/Info.plist
+-- Installing: ~/Library/Audio/Plug-Ins/VST3/Sloth No More.vst3/Contents/PkgInfo
+==> Installed ~/Library/Audio/Plug-Ins/Components/Sloth No More.component
+==> Installed ~/Library/Audio/Plug-Ins/VST3/Sloth No More.vst3
+==> Running auval aumf SlNM Rmlb (try 1)
+==> PASS. Quit and reopen your DAW to load the new build.
+Test project ~/src/sloth-no-more-performance/Builds/local
+
+100% tests passed out of 81
+
+Total Test time (real) =  18.74 sec
+==> Building the test host
+ninja: no work to do.
+==> Playing Sloth No More, installed 31 Dec 22:40, 0 script(s) of its own
+Sloth No More 0.1.1, AudioUnit, 31 Dec 2026 10:41:08pm
+      Every plugin: opens, and drums come through
+PASS  Every plugin: opens, and drums come through
+      Every plugin: any sample rate and block size
+PASS  Every plugin: any sample rate and block size
+      Every plugin: play, stop, cycle, jump, tempo, meter
+PASS  Every plugin: play, stop, cycle, jump, tempo, meter
+      Every plugin: each control, end to end
+PASS  Every plugin: each control, end to end
+      Every plugin: controls thrown about at once
+PASS  Every plugin: controls thrown about at once
+      Every plugin: a project saved and opened again
+PASS  Every plugin: a project saved and opened again
+        note: switches not saved, fine if they are only presses: Freeze Mod Reset, Output Mod Reset, Kick
+      Every plugin: a project loaded while it is playing
+PASS  Every plugin: a project loaded while it is playing
+        note: turned off: Sloths On; the project is 2 KB
+
+7 passed, 0 failed
+==> ALL PASSED
+######## forehead-looper
+Preparing worktree (detached HEAD 917b722)
+HEAD is now at 917b722 It is weighed while it plays, with its knobs turning (open-starter ecf7dbe) [skip ci]
+917b722 It is weighed while it plays, with its knobs turning (open-starter ecf7dbe) [skip ci]
+Cloning into '~/src/forehead-looper-performance/JUCE'...
+Cloning into '~/src/forehead-looper-performance/cmake'...
+Cloning into '~/src/forehead-looper-performance/modules/clap-juce-extensions'...
+Cloning into '~/src/forehead-looper-performance/modules/melatonin_inspector'...
+Submodule path 'JUCE': checked out '620b879ef7aaba832c5a36d9040ac54ed29025c1'
+Submodule path 'cmake': checked out '5d75b1f77180c181fc0a85d8d80d7d34341fda51'
+Submodule path 'modules/clap-juce-extensions': checked out 'c1a5ad025f95d01e03267857fa8276ebeed16500'
+Submodule 'clap-libs/clap' (https://github.com/free-audio/clap.git) registered for path 'modules/clap-juce-extensions/clap-libs/clap'
+Submodule 'clap-libs/clap-helpers' (https://github.com/free-audio/clap-helpers.git) registered for path 'modules/clap-juce-extensions/clap-libs/clap-helpers'
+Cloning into '~/src/forehead-looper-performance/modules/clap-juce-extensions/clap-libs/clap'...
+Cloning into '~/src/forehead-looper-performance/modules/clap-juce-extensions/clap-libs/clap-helpers'...
+Submodule path 'modules/clap-juce-extensions/clap-libs/clap': checked out '29ffcc273be7c7c651f6c9953b99e69700e2387a'
+Submodule path 'modules/clap-juce-extensions/clap-libs/clap-helpers': checked out 'a61bcdf0ecc2c8db1e80bfe8bf9cb7e8d9fd2bbc'
+Submodule path 'modules/melatonin_inspector': checked out '9c483f865854d83fe9873e1c20e3fd772f695f80'
+==> Building 917b722 It is weighed while it plays, with its knobs turning (open-starter ecf7dbe) [skip ci]
+-- Version: 1.2.1
+-- The C compiler identification is AppleClang 21.0.0.21000401
+-- The CXX compiler identification is AppleClang 21.0.0.21000401
+-- Detecting C compiler ABI info
+-- Detecting C compiler ABI info - done
+-- Check for working C compiler: /usr/bin/cc - skipped
+-- Detecting C compile features
+-- Detecting C compile features - done
+-- Detecting CXX compiler ABI info
+-- Detecting CXX compiler ABI info - done
+-- Check for working CXX compiler: /usr/bin/c++ - skipped
+-- Detecting CXX compile features
+-- Detecting CXX compile features - done
+-- CMake version: 4.5.1
+-- CMAKE_BUILD_TYPE: Release
+-- Compiler: AppleClang 21.0.0.21000401
+-- System: Darwin arm64
+-- Generator: Ninja
+-- CPM: Adding package Catch2@3.8.1 (v3.8.1)
+-- Performing Test HAVE_FLAG__ffile_prefix_map__Users_user_src_forehead_looper_performance_Builds_local__deps_catch2_src__
+-- Performing Test HAVE_FLAG__ffile_prefix_map__Users_user_src_forehead_looper_performance_Builds_local__deps_catch2_src__ - Success
+-- Configuring juceaide
+-- Building juceaide
+-- Exporting juceaide
+-- Testing juceaide
+-- Finished setting up juceaide
+-- Building CLAP with CLAP_CXX_STANDARD=17
+-- CLAP version: 1.2.7
+-- Creating CLAP Pamplejuce_CLAP from Pamplejuce
+-- Setting Misbehaviour handler level to 'Ignore'
+-- Setting Checking handler level to 'Minimal'
+-- Setting event resolution to 0 samples (no sample-accurate automation)
+-- Setting "Always split block" to OFF
+-- Setting "Use JUCE parameter ranges" to OFF
+-- Copy After Build
+-- Configuring done (12.8s)
+-- Generating done (0.2s)
+-- Build files have been written to: ~/src/forehead-looper-performance/Builds/local
+-- The CXX compiler identification is AppleClang 21.0.0.21000401
+-- Detecting CXX compiler ABI info
+-- Detecting CXX compiler ABI info - done
+-- Check for working CXX compiler: /usr/bin/c++ - skipped
+-- Detecting CXX compile features
+-- Detecting CXX compile features - done
+-- Configuring done (0.3s)
+-- Generating done (0.0s)
+-- Build files have been written to: ~/src/forehead-looper-performance/Builds/local/vst3_helpers/Pamplejuce
+~/src/forehead-looper-performance/Builds/local/Pamplejuce_artefacts/Release/AU/ForeHead Looper.component: code has no resources but signature indicates they must be present
+-- Replacing invalid signature with ad-hoc signature
+~/src/forehead-looper-performance/Builds/local/Pamplejuce_artefacts/Release/AU/ForeHead Looper.component: replacing existing signature
+-- Destination ~/Library/Audio/Plug-Ins/Components/ForeHead Looper.component exists, overwriting
+-- Installing: ~/Library/Audio/Plug-Ins/Components/ForeHead Looper.component
+-- Installing: ~/Library/Audio/Plug-Ins/Components/ForeHead Looper.component/Contents
+-- Installing: ~/Library/Audio/Plug-Ins/Components/ForeHead Looper.component/Contents/_CodeSignature
+-- Installing: ~/Library/Audio/Plug-Ins/Components/ForeHead Looper.component/Contents/_CodeSignature/CodeResources
+-- Installing: ~/Library/Audio/Plug-Ins/Components/ForeHead Looper.component/Contents/MacOS
+-- Installing: ~/Library/Audio/Plug-Ins/Components/ForeHead Looper.component/Contents/MacOS/ForeHead Looper
+-- Installing: ~/Library/Audio/Plug-Ins/Components/ForeHead Looper.component/Contents/Resources
+-- Installing: ~/Library/Audio/Plug-Ins/Components/ForeHead Looper.component/Contents/Resources/AppIcon.icns
+-- Installing: ~/Library/Audio/Plug-Ins/Components/ForeHead Looper.component/Contents/Info.plist
+-- Installing: ~/Library/Audio/Plug-Ins/Components/ForeHead Looper.component/Contents/PkgInfo
+~/src/forehead-looper-performance/Builds/local/Pamplejuce_artefacts/Release/VST3/ForeHead Looper.vst3: code has no resources but signature indicates they must be present
+-- Replacing invalid signature with ad-hoc signature
+~/src/forehead-looper-performance/Builds/local/Pamplejuce_artefacts/Release/VST3/ForeHead Looper.vst3: replacing existing signature
+removing moduleinfo.json
+creating ~/src/forehead-looper-performance/Builds/local/Pamplejuce_artefacts/Release/VST3/ForeHead Looper.vst3/Contents/Resources/moduleinfo.json
+~/src/forehead-looper-performance/Builds/local/Pamplejuce_artefacts/Release/VST3/ForeHead Looper.vst3: a sealed resource is missing or invalid
+-- Replacing invalid signature with ad-hoc signature
+~/src/forehead-looper-performance/Builds/local/Pamplejuce_artefacts/Release/VST3/ForeHead Looper.vst3: replacing existing signature
+-- Destination ~/Library/Audio/Plug-Ins/VST3/ForeHead Looper.vst3 exists, overwriting
+-- Installing: ~/Library/Audio/Plug-Ins/VST3/ForeHead Looper.vst3
+-- Installing: ~/Library/Audio/Plug-Ins/VST3/ForeHead Looper.vst3/Contents
+-- Installing: ~/Library/Audio/Plug-Ins/VST3/ForeHead Looper.vst3/Contents/_CodeSignature
+-- Installing: ~/Library/Audio/Plug-Ins/VST3/ForeHead Looper.vst3/Contents/_CodeSignature/CodeResources
+-- Installing: ~/Library/Audio/Plug-Ins/VST3/ForeHead Looper.vst3/Contents/MacOS
+-- Installing: ~/Library/Audio/Plug-Ins/VST3/ForeHead Looper.vst3/Contents/MacOS/ForeHead Looper
+-- Installing: ~/Library/Audio/Plug-Ins/VST3/ForeHead Looper.vst3/Contents/Resources
+-- Installing: ~/Library/Audio/Plug-Ins/VST3/ForeHead Looper.vst3/Contents/Resources/AppIcon.icns
+-- Installing: ~/Library/Audio/Plug-Ins/VST3/ForeHead Looper.vst3/Contents/Resources/moduleinfo.json
+-- Installing: ~/Library/Audio/Plug-Ins/VST3/ForeHead Looper.vst3/Contents/Info.plist
+-- Installing: ~/Library/Audio/Plug-Ins/VST3/ForeHead Looper.vst3/Contents/PkgInfo
+==> Installed ~/Library/Audio/Plug-Ins/Components/ForeHead Looper.component
+==> Installed ~/Library/Audio/Plug-Ins/VST3/ForeHead Looper.vst3
+==> Running auval aumf Fhlp Rmlb (try 1)
+==> PASS. Quit and reopen your DAW to load the new build.
+Test project ~/src/forehead-looper-performance/Builds/local
+
+100% tests passed out of 82
+
+Total Test time (real) =  12.10 sec
+==> Building the test host
+ninja: no work to do.
+==> Playing ForeHead Looper, installed 31 Dec 22:42, 0 script(s) of its own
+ForeHead Looper 1.2.1, AudioUnit, 31 Dec 2026 10:43:41pm
+      Every plugin: opens, and drums come through
+PASS  Every plugin: opens, and drums come through
+      Every plugin: any sample rate and block size
+PASS  Every plugin: any sample rate and block size
+      Every plugin: play, stop, cycle, jump, tempo, meter
+PASS  Every plugin: play, stop, cycle, jump, tempo, meter
+      Every plugin: each control, end to end
+PASS  Every plugin: each control, end to end
+      Every plugin: controls thrown about at once
+PASS  Every plugin: controls thrown about at once
+      Every plugin: a project saved and opened again
+PASS  Every plugin: a project saved and opened again
+        note: switches not saved, fine if they are only presses: C1 Trig, C3 Trig, C4 Trig, H3 Reset Knobs, Trig 1, Trig 3, Clear, H1 Reset Mods, H3 Reset Mods, Rec, Fine
+      Every plugin: a project loaded while it is playing
+PASS  Every plugin: a project loaded while it is playing
+        note: turned off: Dly Wet On, Rev Wet On, H1 Loop, Slip Wet On; the project is 5 KB
+
+7 passed, 0 failed
+==> ALL PASSED
+######## melodymkr
+Preparing worktree (detached HEAD f597fdc)
+HEAD is now at f597fdc It is weighed while it plays, with its knobs turning (open-starter ecf7dbe) [skip ci]
+f597fdc It is weighed while it plays, with its knobs turning (open-starter ecf7dbe) [skip ci]
+Cloning into '~/src/melodymkr-performance/JUCE'...
+Cloning into '~/src/melodymkr-performance/cmake'...
+Cloning into '~/src/melodymkr-performance/modules/clap-juce-extensions'...
+Cloning into '~/src/melodymkr-performance/modules/melatonin_inspector'...
+Submodule path 'JUCE': checked out '620b879ef7aaba832c5a36d9040ac54ed29025c1'
+Submodule path 'cmake': checked out '5d75b1f77180c181fc0a85d8d80d7d34341fda51'
+Submodule path 'modules/clap-juce-extensions': checked out 'c1a5ad025f95d01e03267857fa8276ebeed16500'
+Submodule 'clap-libs/clap' (https://github.com/free-audio/clap.git) registered for path 'modules/clap-juce-extensions/clap-libs/clap'
+Submodule 'clap-libs/clap-helpers' (https://github.com/free-audio/clap-helpers.git) registered for path 'modules/clap-juce-extensions/clap-libs/clap-helpers'
+Cloning into '~/src/melodymkr-performance/modules/clap-juce-extensions/clap-libs/clap'...
+Cloning into '~/src/melodymkr-performance/modules/clap-juce-extensions/clap-libs/clap-helpers'...
+Submodule path 'modules/clap-juce-extensions/clap-libs/clap': checked out '29ffcc273be7c7c651f6c9953b99e69700e2387a'
+Submodule path 'modules/clap-juce-extensions/clap-libs/clap-helpers': checked out 'a61bcdf0ecc2c8db1e80bfe8bf9cb7e8d9fd2bbc'
+Submodule path 'modules/melatonin_inspector': checked out '9c483f865854d83fe9873e1c20e3fd772f695f80'
+==> Building f597fdc It is weighed while it plays, with its knobs turning (open-starter ecf7dbe) [skip ci]
+-- Version: 0.1.0
+-- The C compiler identification is AppleClang 21.0.0.21000401
+-- The CXX compiler identification is AppleClang 21.0.0.21000401
+-- Detecting C compiler ABI info
+-- Detecting C compiler ABI info - done
+-- Check for working C compiler: /usr/bin/cc - skipped
+-- Detecting C compile features
+-- Detecting C compile features - done
+-- Detecting CXX compiler ABI info
+-- Detecting CXX compiler ABI info - done
+-- Check for working CXX compiler: /usr/bin/c++ - skipped
+-- Detecting CXX compile features
+-- Detecting CXX compile features - done
+-- CMake version: 4.5.1
+-- CMAKE_BUILD_TYPE: Release
+-- Compiler: AppleClang 21.0.0.21000401
+-- System: Darwin arm64
+-- Generator: Ninja
+-- CPM: Adding package Catch2@3.8.1 (v3.8.1)
+-- Performing Test HAVE_FLAG__ffile_prefix_map__Users_user_src_melodymkr_performance_Builds_local__deps_catch2_src__
+-- Performing Test HAVE_FLAG__ffile_prefix_map__Users_user_src_melodymkr_performance_Builds_local__deps_catch2_src__ - Success
+-- Configuring juceaide
+-- Building juceaide
+-- Exporting juceaide
+-- Testing juceaide
+-- Finished setting up juceaide
+-- Building CLAP with CLAP_CXX_STANDARD=17
+-- CLAP version: 1.2.7
+-- Creating CLAP Pamplejuce_CLAP from Pamplejuce
+-- Setting Misbehaviour handler level to 'Ignore'
+-- Setting Checking handler level to 'Minimal'
+-- Setting event resolution to 0 samples (no sample-accurate automation)
+-- Setting "Always split block" to OFF
+-- Setting "Use JUCE parameter ranges" to OFF
+-- Copy After Build
+-- Configuring done (11.8s)
+-- Generating done (0.2s)
+-- Build files have been written to: ~/src/melodymkr-performance/Builds/local
+-- The CXX compiler identification is AppleClang 21.0.0.21000401
+-- Detecting CXX compiler ABI info
+-- Detecting CXX compiler ABI info - done
+-- Check for working CXX compiler: /usr/bin/c++ - skipped
+-- Detecting CXX compile features
+-- Detecting CXX compile features - done
+-- Configuring done (0.3s)
+-- Generating done (0.0s)
+-- Build files have been written to: ~/src/melodymkr-performance/Builds/local/vst3_helpers/Pamplejuce
+~/src/melodymkr-performance/Builds/local/Pamplejuce_artefacts/Release/AU/MelodyMKR.component: code has no resources but signature indicates they must be present
+-- Replacing invalid signature with ad-hoc signature
+~/src/melodymkr-performance/Builds/local/Pamplejuce_artefacts/Release/AU/MelodyMKR.component: replacing existing signature
+-- Destination ~/Library/Audio/Plug-Ins/Components/MelodyMKR.component exists, overwriting
+-- Installing: ~/Library/Audio/Plug-Ins/Components/MelodyMKR.component
+-- Installing: ~/Library/Audio/Plug-Ins/Components/MelodyMKR.component/Contents
+-- Installing: ~/Library/Audio/Plug-Ins/Components/MelodyMKR.component/Contents/_CodeSignature
+-- Installing: ~/Library/Audio/Plug-Ins/Components/MelodyMKR.component/Contents/_CodeSignature/CodeResources
+-- Installing: ~/Library/Audio/Plug-Ins/Components/MelodyMKR.component/Contents/MacOS
+-- Installing: ~/Library/Audio/Plug-Ins/Components/MelodyMKR.component/Contents/MacOS/MelodyMKR
+-- Installing: ~/Library/Audio/Plug-Ins/Components/MelodyMKR.component/Contents/Resources
+-- Installing: ~/Library/Audio/Plug-Ins/Components/MelodyMKR.component/Contents/Resources/AppIcon.icns
+-- Installing: ~/Library/Audio/Plug-Ins/Components/MelodyMKR.component/Contents/Info.plist
+-- Installing: ~/Library/Audio/Plug-Ins/Components/MelodyMKR.component/Contents/PkgInfo
+~/src/melodymkr-performance/Builds/local/Pamplejuce_artefacts/Release/VST3/MelodyMKR.vst3: code has no resources but signature indicates they must be present
+-- Replacing invalid signature with ad-hoc signature
+~/src/melodymkr-performance/Builds/local/Pamplejuce_artefacts/Release/VST3/MelodyMKR.vst3: replacing existing signature
+removing moduleinfo.json
+creating ~/src/melodymkr-performance/Builds/local/Pamplejuce_artefacts/Release/VST3/MelodyMKR.vst3/Contents/Resources/moduleinfo.json
+~/src/melodymkr-performance/Builds/local/Pamplejuce_artefacts/Release/VST3/MelodyMKR.vst3: a sealed resource is missing or invalid
+-- Replacing invalid signature with ad-hoc signature
+~/src/melodymkr-performance/Builds/local/Pamplejuce_artefacts/Release/VST3/MelodyMKR.vst3: replacing existing signature
+-- Destination ~/Library/Audio/Plug-Ins/VST3/MelodyMKR.vst3 exists, overwriting
+-- Installing: ~/Library/Audio/Plug-Ins/VST3/MelodyMKR.vst3
+-- Installing: ~/Library/Audio/Plug-Ins/VST3/MelodyMKR.vst3/Contents
+-- Installing: ~/Library/Audio/Plug-Ins/VST3/MelodyMKR.vst3/Contents/_CodeSignature
+-- Installing: ~/Library/Audio/Plug-Ins/VST3/MelodyMKR.vst3/Contents/_CodeSignature/CodeResources
+-- Installing: ~/Library/Audio/Plug-Ins/VST3/MelodyMKR.vst3/Contents/MacOS
+-- Installing: ~/Library/Audio/Plug-Ins/VST3/MelodyMKR.vst3/Contents/MacOS/MelodyMKR
+-- Installing: ~/Library/Audio/Plug-Ins/VST3/MelodyMKR.vst3/Contents/Resources
+-- Installing: ~/Library/Audio/Plug-Ins/VST3/MelodyMKR.vst3/Contents/Resources/AppIcon.icns
+-- Installing: ~/Library/Audio/Plug-Ins/VST3/MelodyMKR.vst3/Contents/Resources/moduleinfo.json
+-- Installing: ~/Library/Audio/Plug-Ins/VST3/MelodyMKR.vst3/Contents/Info.plist
+-- Installing: ~/Library/Audio/Plug-Ins/VST3/MelodyMKR.vst3/Contents/PkgInfo
+==> Installed ~/Library/Audio/Plug-Ins/Components/MelodyMKR.component
+==> Installed ~/Library/Audio/Plug-Ins/VST3/MelodyMKR.vst3
+==> Running auval aumf Mmkr Rmlb (try 1)
+==> PASS. Quit and reopen your DAW to load the new build.
+Test project ~/src/melodymkr-performance/Builds/local
+
+100% tests passed out of 191
+
+Total Test time (real) =  35.92 sec
+==> Building the test host
+ninja: no work to do.
+==> Playing MelodyMKR, installed 31 Dec 22:45, 1 script(s) of its own
+MelodyMKR 0.1.0, AudioUnit, 31 Dec 2026 10:46:39pm
+      Every plugin: opens, and drums come through
+PASS  Every plugin: opens, and drums come through
+      Every plugin: any sample rate and block size
+PASS  Every plugin: any sample rate and block size
+      Every plugin: play, stop, cycle, jump, tempo, meter
+PASS  Every plugin: play, stop, cycle, jump, tempo, meter
+      Every plugin: each control, end to end
+PASS  Every plugin: each control, end to end
+      Every plugin: controls thrown about at once
+PASS  Every plugin: controls thrown about at once
+      Every plugin: a project saved and opened again
+PASS  Every plugin: a project saved and opened again
+        note: switches not saved, fine if they are only presses: Dice, Gut, Wind, String, Mixolydian, Dorian, Minor, Answer
+      Every plugin: a project loaded while it is playing
+PASS  Every plugin: a project loaded while it is playing
+        note: turned off: nothing; the project is 1 KB
+      A melody starts at once and End takes it home
+PASS  A melody starts at once and End takes it home
+      Both, with the host stopped
+PASS  Both, with the host stopped
+      The voice goes through
+PASS  The voice goes through
+
+10 passed, 0 failed
+==> ALL PASSED
+PASSED spectral-five
+PASSED bad-channel
+PASSED sloth-no-more
+PASSED forehead-looper
+PASSED melodymkr
