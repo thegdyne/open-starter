@@ -280,6 +280,37 @@ TEST_CASE ("Library: drive is untouched at 0 dB, turns down below it, and stays 
     CHECK (loud.peak < 1.3f);   // the filter overshoots a little on an almost square wave
 }
 
+TEST_CASE ("Library: the drive wakes and rests without a click", "[library]")
+{
+    // A loud low tone, 0 dB for long enough to rest, then 12 dB, then back. What it held from before is not heard.
+    rumination::Drive drive;
+    drive.prepare (rate);
+    auto last = 0.0f, resting = 0.0f, waking = 0.0f, loudest = 0.0f, after = 0.0f;
+    engine::DryDelay dry;
+    dry.prepare (rumination::Drive::latencySamples);
+    for (int i = 0; i < 4 * second; ++i)
+    {
+        drive.set ({ i / second == 1 || i / second == 3 ? 12.0f : 0.0f });
+        const auto in = 0.8f * std::sin (6.2831853f * 100.0f * static_cast<float> (i % 480) / 48000.0f);
+        const auto out = drive.tick ({ in, in }).left;
+        const auto plain = dry.tick (in, in).first;
+        const auto step = std::abs (out - last);
+        last = out;
+        const auto at = i % second;
+        if (i / second == 0 && at > 100)
+            resting = std::max (resting, step);
+        if (i / second == 3 && at < 400)
+            waking = std::max (waking, step);
+        if (i / second == 3 && at > second / 2)
+            loudest = std::max (loudest, std::abs (out));
+        if (i / second == 2 && at > second / 2)
+            after = std::max (after, std::abs (out - plain));
+    }
+    CHECK (after < 0.00001f);               // back at 0 dB: the sound itself, as near as its level settles
+    CHECK (loudest > 0.95f);                // driven again after the rest
+    CHECK (waking < 4.0f * resting);        // 12 dB is 4 times as steep, and nothing jumps further than that
+}
+
 TEST_CASE ("Library: the drive's harmonics don't fold back as wrong notes", "[library]")
 {
     // 7 kHz, 12 dB up. Its fifth harmonic, 35 kHz, would fold to 13 kHz.

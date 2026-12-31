@@ -5,6 +5,7 @@ The starter's releases: each heading is a tag, `starter-<version>`, on the merge
 
 ## Unreleased
 
+- Library: `Drive.h` rests at 0 dB and below, where it changes nothing. Turned up it sounds as it did.
 - A plugin with many controls spends much less time finding their values (`engine/ControlValues.h`).
 - Linux: a message to the panel is always sent whole. One cut short by a signal could kill the panel (from Rack, 31 December 2026).
 - Library: a sketch can have one clock for the whole page, `lab.clock()`: any part whose `bpm` is 0 follows it, so they are all on the same beat.
