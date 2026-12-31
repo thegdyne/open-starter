@@ -34,7 +34,21 @@ pluginval and auval on macOS for pull requests and pushes to `main`.
 
 ## Branches
 
-Before changing anything, check the branch. Never edit on `main` or on a plugin branch such as `reel`: start a new branch named for the idea first (`git switch -c <plugin>-<idea>`), commit there, and push it.
+One job, one branch, and every job has an end. Asked for on 31 December 2026, when 405 branches had built up.
+
+1. **Look before starting.** `git fetch --prune`, then
+   `git branch -r --no-merged origin/main --sort=-committerdate | head -5`. If a job there isn't finished, say so in one
+   line and ask whether to finish it first. `*-next`, `results`, `test-results` and `linux-results` don't count.
+2. **One branch for the whole job,** made from `main`. Each step is a commit on it, never a new branch. Never edit on
+   `main` or a `-next` branch. Only a small fix or a change of wording can go straight to `main`.
+3. **"It works" is the end of the job.** When the owner says so, finish it there and then: run the tests, merge to
+   `main`, push, and delete the branch on GitHub and here. Don't start the next thing first.
+4. **Not wanted? Close it too.** Write one line on what was tried and why it was dropped, then ask before deleting.
+5. **Delete a branch only if all of it is in `main`:** `git merge-base --is-ancestor origin/<branch> origin/main`.
+   Being inside another branch isn't enough. If it isn't in `main`, ask first.
+
+New ideas in the middle of a job go in a note or an issue, not on a branch. An agent that isn't able to delete branches
+on GitHub gives the owner the command, as part of finishing.
 
 ## Doc ownership
 

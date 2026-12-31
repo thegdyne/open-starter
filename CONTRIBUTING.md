@@ -25,8 +25,9 @@ Try ideas on a branch freely; SPEC changes only when a behaviour is merged, in t
 
 ## Changes
 
-1. One short branch per change off `main`, named for the plugin and the change (`<plugin>-<change>`).
-2. Merge it to `main` when it builds, the tests pass and it has been tried in a host. No PR or approval
+1. One branch for the whole job, off `main`, named for the plugin and the job (`<plugin>-<job>`). Its steps are
+   commits, not more branches. The full rules are under Branches in [CLAUDE.md](CLAUDE.md).
+2. Merge it to `main` when it builds, the tests pass and it has been tried in a host, then delete it. No PR or approval
    is needed; open one only if a CI run on the branch is wanted first.
 3. A small fix can go straight to `main`.
 4. Say in the commit or PR what changed and how it was tested.
