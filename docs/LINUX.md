@@ -58,6 +58,8 @@ Exit codes: 0, every change reached the host on the audio thread (through `proce
 ## Why the build script edits JUCE
 JUCE opens WebKit and GTK by their development file names (`libwebkit2gtk-4.1.so`), which only exist when the `-dev` packages are installed. `scripts/container/cmake-build.sh` switches those to the runtime names (`.so.0`) for the build and puts the JUCE file back afterwards, so the submodule stays clean.
 
+JUCE sends the panel everything through a pipe, and when a signal comes half way through a message the rest of it is lost. The panel understands nothing after that, and dies. The same script mends it, so all of every message is sent. It stops the build if JUCE no longer has the line it changes.
+
 JUCE also has the panel never draw with the graphics card. The same script makes it read `PLUGIN_PANEL_GPU` from the environment when the panel opens: `1` always, `0` on demand (deprecated in WebKitGTK 2.54), anything else or unset never, as JUCE has it. The panel runs in a child process that gets the plugin's environment, so set it for the host or the Standalone:
 
 ```bash
