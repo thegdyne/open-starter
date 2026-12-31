@@ -11,12 +11,14 @@ class PluginEditor : public juce::AudioProcessorEditor
 {
 public:
     explicit PluginEditor (PluginProcessor&);
+    ~PluginEditor() override;
     void resized() override;
 
 private:
     // The capsule's live values that changed since the page last had them (PluginProcessor::liveValues).
     int sendLive (PluginProcessor&, bool all);
 
+    PluginProcessor& plugin;
     bool pageWantsLive = false;
     std::map<juce::String, std::vector<float>> liveSent;
     std::vector<std::unique_ptr<juce::WebSliderRelay>> relays;

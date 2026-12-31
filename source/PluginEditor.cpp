@@ -28,7 +28,7 @@ std::optional<juce::WebBrowserComponent::Resource> loadResource (const juce::Str
 }
 
 PluginEditor::PluginEditor (PluginProcessor& owner)
-    : AudioProcessorEditor (owner)
+    : AudioProcessorEditor (owner), plugin (owner)
 {
     auto options = juce::WebBrowserComponent::Options{}
                        .withNativeIntegrationEnabled()
@@ -88,6 +88,7 @@ PluginEditor::PluginEditor (PluginProcessor& owner)
                        .withEventListener ("pluginLiveWanted",
                                            [this] (const juce::var&) {
                                                pageWantsLive = true;
+                                               plugin.pageOpen (true);
                                                liveSent.clear();
                                            })
                        // The page has handled the last frame of parameter values (WebParameterSync).
@@ -168,6 +169,8 @@ PluginEditor::PluginEditor (PluginProcessor& owner)
     setSize (width, height);
     browser->goToURL (juce::WebBrowserComponent::getResourceProviderRoot());
 }
+
+PluginEditor::~PluginEditor() { plugin.pageOpen (false); }
 
 int PluginEditor::sendLive (PluginProcessor& owner, bool all)
 {

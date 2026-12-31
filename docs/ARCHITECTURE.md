@@ -154,6 +154,11 @@ each frame (30 a second), and `PluginEditor::sendLive` sends the lists that chan
 4 decimals. The page gets them with `plugin.onLive((values, changed) => ...)`. Nothing is sent
 until the page asks, and everything is sent again after a frame the page never answered.
 
+A capsule that makes pictures in `process` (a waveform, bars) should make them only while someone can see them. With
+`pageOpen (bool)` it is told, on the message thread, when its page starts taking `live` and when the window closes: keep
+that in an atomic, false to begin with, and leave the pictures out while it is false. Hold Music drew its waveform on the
+sound thread with the window shut, and its slowest blocks took 16% of their time instead of 2%. A debug build always says open.
+
 ## Debug sessions
 
 A play test, recorded: `scripts/build-local.sh --debug` builds and installs the plugin with a log in it, and
