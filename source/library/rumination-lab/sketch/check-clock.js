@@ -1,4 +1,4 @@
-// Plays made-up MIDI clocks to Lab.midiClock and to Rack's clock and Melody, as the sound thread runs them, and says how far off the beat they are.
+// Plays made-up MIDI clocks to Lab.midiClock and to a page's clock and Melody (lab.clock), as the sound thread runs them, and says how far off the beat they are.
 // node check-clock.js
 const fs = require("fs"), path = require("path"), RATE = 48000, HEARD = 20;   // HEARD: ms from made to heard
 const page = fs.readFileSync(path.join(__dirname, "lab-sketch.js"), "utf8");
