@@ -337,3 +337,67 @@ TEST_CASE ("PatchGrid: a small knob at 0, or Coupling at 0, moves nothing, and a
         CHECK (near (grid.value (k), s.set[k]));
     CHECK_FALSE (grid.reaches (s, toFold));
 }
+
+TEST_CASE ("PatchGrid: a small knob on one of its own knobs turns that up and down, and at 0 isn't there", "[library][grid][direct]")
+{
+    Grid grid { travels, toCoupling };
+    grid.prepare (375.0);
+    const auto at = [&] (const Grid::Settings& s, double level) {
+        grid.follow (s, { { { level }, {}, {} } });
+        grid.move (s);
+        return grid.value (toFold);
+    };
+    auto s = opening(), turned = opening();
+    s.set[toCoupling] = turned.set[toCoupling] = 0.7;
+    s.sends[0][1] = 0.2;
+    s.sendDirect[0][1] = { 0.5, fromPlain };
+    turned.sends[0][1] = 0.2 + 0.5 * 0.6 * 0.7;   // as far as Coupling is set
+    CHECK (near (at (s, 0.6), at (turned, 0.6)));
+    grid.follow (s, { { { 0.6 }, {}, {} } });
+    CHECK (near (grid.send (s, 0, 1), turned.sends[0][1]));
+
+    s.sends[0][1] = 0.0;
+    CHECK (grid.reaches (s, toFold));
+    s.sendDirect[0][1].amount = 0.0;
+    CHECK_FALSE (grid.reaches (s, toFold));
+    CHECK (near (at (s, 1.0), s.set[toFold]));
+    s.sendDirect[0][1] = { 1.0, 99 };   // past the end is the last, and a bad number does no harm
+    CHECK (near (at (s, std::numeric_limits<double>::quiet_NaN()), s.set[toFold]));
+}
+
+TEST_CASE ("PatchButtons: the grid's own small knobs are read, and let go by Reset and by a new job", "[library][grid][direct]")
+{
+    static constexpr params::FloatParameter amount { "a11", "", -1.0f, 1.0f, 0.0f, 1.0f, "", 1 };
+    static constexpr params::SteppedParameter by { "b11", "", { "Nothing", "B", "C" }, 3, 0, 1 };
+    auto mixing = patch;
+    mixing.sounds = 1;
+    mixing.firstMover = 1;
+    mixing.amounts[0][0] = &amount;
+    mixing.movedBy[0][0] = &by;
+    std::map<std::string, float> values { { "k11", 30.0f }, { "a11", -0.5f }, { "b11", 2.0f }, { "s1", 0.0f }, { "s2", 1.0f }, { "t1", 0.0f }, { "t2", 1.0f }, { "coupling", 50.0f } };
+    const auto get = [&values] (const auto& parameter) { return values[parameter.id]; };
+    const auto out = [&values] (const auto& parameter, float value) { values[parameter.id] = value; };
+    rumination::PatchGrid<3, 2, 2, 2>::Settings settings;
+    mixing.read (get, settings);
+    CHECK (near (settings.sendDirect[0][0].amount, -0.5));
+    CHECK (settings.sendDirect[0][0].source == 2);
+    CHECK (near (settings.sendDirect[1][1].amount, 0.0));
+    values["b11"] = 0.0f;   // nobody has it, so it does nothing
+    mixing.read (get, settings);
+    CHECK (near (settings.sendDirect[0][0].amount, 0.0));
+
+    for (const auto* button : { "n1", "reset" })
+    {
+        values["a11"] = -0.5f;
+        values["b11"] = 2.0f;
+        params::PatchButtons<2, 2> buttons { mixing };
+        buttons.start (params::PatchButtons<2, 2>::read (mixing, get));
+        values[button] = 1.0f;
+        buttons.take (params::PatchButtons<2, 2>::read (mixing, get));
+        values[button] = 0.0f;
+        buttons.moves (out);
+        CHECK (near (static_cast<double> (values["a11"]), 0.0));
+        CHECK (near (static_cast<double> (values["b11"]), 0.0));
+        values["s1"] = 0.0f;
+    }
+}

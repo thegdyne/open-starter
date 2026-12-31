@@ -36,6 +36,10 @@
 // small knob), so it shows where it has got to; call grid.refresh() when that changes. grid.reaches (source id) is the elements that source
 // is patched to: its columns' names, and the controls they move.
 //
+// A small knob on each of the grid's own knobs, so a mover opens and closes a send (PatchGrid.h, Settings::sendDirect): give
+// Vintage.smallKnobs moved: [...targets, ...Vintage.patchGrid.sends(spec)], name them with grid.joins (id), put them on with
+// small.onGrid (grid.el, { cell }), and light a knob's ring to where its send is now. A knob whose job changes lets go of it here.
+//
 // grid.asking() is what it is waiting for, to show on the screen, and grid.idle is for Lab.working's idle.
 //
 // In a plugin, give { sound: true }: the capsule then steps the columns' sources (params/PatchButtons.h), as well as doing
@@ -45,6 +49,8 @@
   const Vintage = window.Vintage;
   const send = (col, row) => `col${col + 1}_row${row + 1}`, sourceOf = col => `col${col + 1}_source`, targetOf = row => `row${row + 1}_target`;
   const nextOf = col => `col${col + 1}_patch`, patchOf = row => `row${row + 1}_patch`;
+  // Every knob in the grid, a column at a time, as the sound has them.
+  const sendsOf = ({ columns, rows }) => columns.flatMap((_, col) => rows.map((_, row) => send(col, row)));
   const indexIn = (list, id) => {
     const at = list.findIndex(one => one.id === id);
     if (at < 0) throw new Error(`patchGrid: ${id} isn't in its list`);
@@ -149,7 +155,7 @@
     // left where it was, an echo's level would become a push on the volume.
     const jobs = () => sends.map((column, col) => column.map((_, row) => passes(follows(col), patchedTo(row))));
     function startAgain(was) {
-      if (carries) jobs().forEach((column, col) => column.forEach((now, row) => { if (now !== was[col][row]) sends[col][row].setScaledValue(0); }));
+      if (carries) jobs().forEach((column, col) => column.forEach((now, row) => { if (now === was[col][row]) return; sends[col][row].setScaledValue(0); c[sends[col][row].id + "_amt"]?.setScaledValue(0); }));
     }
     // The rest of a click that patched something would work the control under it as well.
     const swallow = () => {
@@ -278,11 +284,14 @@
         return turnedQuiet;
       },
       refresh: patched,
-      reaches: source => columns.flatMap((_, col) => follows(col).id !== source ? [] : [columnNames[col], ...rows.flatMap((_, row) => sends[col][row].getScaledValue() > 0.005 && !passes(follows(col), patchedTo(row)) ? [moving[patchedTo(row).id].el] : [])]),
+      // What one of the grid's knobs joins now, in words: "Input into Echo", or with the control where it moves one.
+      joins(id) { const [, col, row] = id.match(/^col(\d+)_row(\d+)$/), from = follows(col - 1), to = patchedTo(row - 1); return `${from.section} into ${to.section}${passes(from, to) ? "" : " " + c[to.id].name}`; },
+      reaches: source => columns.flatMap((_, col) => follows(col).id !== source ? [] : [columnNames[col], ...rows.flatMap((_, row) => (sends[col][row].getScaledValue() > 0.005 || c[send(col, row) + "_amt"]?.getScaledValue()) && !passes(follows(col), patchedTo(row)) ? [moving[patchedTo(row).id].el] : [])]),
       asking: () => patching >= 0 ? `Row ${patching + 1}: now click what it should move` : choosing >= 0 ? `Column ${choosing + 1}: now click ${carries ? "the panel" : "the display"} it should follow` : ""
     };
   }
 
   patchGrid.controls = controls;
+  patchGrid.sends = sendsOf;
   Vintage.patchGrid = patchGrid;
 })();

@@ -1062,6 +1062,9 @@ window.Lab = (() => {
   const barBeats = [32, 16, 8, 4, 2, 1.5, 1, 0.75, 2 / 3, 0.5, 1 / 3, 0.25, 1 / 6, 0.125, 0.0625, 0.03125];   // in 4/4, as DIVISIONS
   const usual = { time: [4, 5, 6, 7, 8, 9, 10, 11], turns: [1, 2, 3, 4, 6, 9, 10, 11] };   // an echo's; an LFO's or a sweep's
 
+  // Every length an LFO is offered, down to 1/128: lengths for one that is played, where a sweep (a chorus) stops at 1/16.
+  const LFO_LENGTHS = [...usual.turns, 12, 13, 14, 15];
+
   // Its controls, for the list given to Lab.controls: <id>, the free one; <id>_note, the length; and <id>_sync, the switch.
   // unit "Hz" turns up to go quicker, anything else to last longer, in both. lengths and length (where it starts) are places
   // in DIVISIONS. only: "time" is for a part that can't be free: no <id>, and no switch. In SOUND, lab.every(c, id) is the
@@ -1154,7 +1157,7 @@ window.Lab = (() => {
   // { <id>_in: 0 to 1, <id>_out: 0 to 1 }. A sketch does this by itself; a plugin's page gives it the levels it is sent.
   function showSignals(levels) { for (const id in levels) lamps[id]?.forEach(show => show(levels[id])); }
 
-  return { DIVISIONS, timedControls, timed, signals, showSignals, eachFrame, write, working, look: parts => {
+  return { DIVISIONS, LFO_LENGTHS, timedControls, timed, signals, showSignals, eachFrame, write, working, look: parts => {
     Object.assign(look, parts);
     const root = document.documentElement.classList;
     root.toggle("lab-readable", !!look.readable);

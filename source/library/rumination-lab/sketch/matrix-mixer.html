@@ -154,7 +154,7 @@ const spec = { sources, targets, columns: ["from_input", "from_echo", "from_filt
 
 // What can move a dial by its small knob, in matrix-mixer.h's order from Drift on, and every dial has one.
 const smallSpec = { movers: [["drift", "Drift", "drift"], ["lfo1", "LFO 1", "lfo"], ["lfo2", "LFO 2", "lfo2"], ["envelope", "Envelope", "envelope", true], ["follower", "Follower", "follower", true], ["gate", "Gate", "gate", true],
-  ["adj_a", "Adjust A", "adjustA"], ["adj_b", "Adjust B", "adjustB"]].map(([id, name, colour, rests]) => ({ id: "from_" + id, name, colour, rests })), moved: targets.map(t => t.id) };
+  ["adj_a", "Adjust A", "adjustA"], ["adj_b", "Adjust B", "adjustB"]].map(([id, name, colour, rests]) => ({ id: "from_" + id, name, colour, rests })), moved: [...targets.map(t => t.id), ...Vintage.patchGrid.sends(spec)] };   // the dials, then the grid's own knobs
 
 const fullName = s => s.section === "Env" ? "Envelope" : s.section, isAdjust = s => s.section.startsWith("Adjust");
 const adjustTakes = sources.filter(s => !isAdjust(s)), followTakes = sources.filter(s => s.carries);
@@ -181,7 +181,7 @@ const c = Lab.controls([
     { id: id + "_amount", name: "Amount", min: -1, max: 1, def: 1, unit: "%", help: "How much of it comes out. At 0 nothing does. Below 0 it is upside down: what went up goes down" },
     { id: id + "_offset", name: "Offset", min: -1, max: 1, def: 0, unit: "%", help: "Moves the whole swing up or down. With Amount at 0 it is a steady push" }]),
   ...[1, 2].flatMap(n => [
-    ...Lab.timedControls({ id: `lfo${n}_rate`, name: "Rate", min: 0.002, max: 20, def: n === 1 ? 1 : 0.7, unit: "Hz", skew: 0.25, help: "How often it goes round. At the bottom, once in eight minutes. In time, it goes by the test drums' 90 BPM" }),
+    ...Lab.timedControls({ id: `lfo${n}_rate`, name: "Rate", min: 0.002, max: 100, def: n === 1 ? 1 : 0.7, unit: "Hz", skew: 0.25, lengths: Lab.LFO_LENGTHS, help: "How often it goes round. At the bottom, once in eight minutes. In time, it goes by the test drums' 90 BPM" }),
     { id: `lfo${n}_skew`, name: "Skew", min: -1, max: 1, def: 0, unit: "%", help: "Pushes the middle of the wave to one side: a triangle becomes a ramp, a square a thin pulse, a sine leans. Random takes no notice" },
     { id: `lfo${n}_shape`, name: "Wave", labels: ["Sine", "Triangle", "Square", "Random", "Step"], def: 0, help: `Triangle with Skew makes both ramps. Random holds a new level each time round. Step is this one's own sine, caught and held each time LFO ${3 - n} comes round` }]),
   { id: "env_from", name: "Trigger", labels: triggers.map(fullName), def: triggers.findIndex(s => s.id === "from_gate"), help: "What sets the envelope off, each time it comes up through 0. Press here, then click its panel" },
@@ -224,7 +224,7 @@ const surface = { Input: "#8a5a34", Echo: "#d0ae6c", Filter: "#b4b6b8", Freeze: 
 const grid = Vintage.patchGrid(c, at("grid"), { ...spec, surface, cell: 100, size: 78, neon: 126, pick: laneAt, display: glass, say, also: Vintage.smallKnobs.ids(smallSpec), direct: id => small.moves(id), changed: () => { if (grid.asking()) small.stop(); } });
 // The small knobs. An LFO that is in time can't have its Rate moved.
 const small = Vintage.smallKnobs(c, { ...smallSpec, say, through: id => grid.reaches(id), changed: () => { grid.refresh(); works.show(); },
-  name: id => `${targets.find(t => t.id === id).section.replace(/^Env$/, "Envelope")} ${c[id].name}`,
+  name: id => /^col/.test(id) ? grid.joins(id) : `${targets.find(t => t.id === id).section.replace(/^Env$/, "Envelope")} ${c[id].name}`,
   held: id => { const n = /^lfo(\d)_rate$/.exec(id)?.[1]; return n && c[id + "_sync"].getScaledValue() ? `LFO ${n} is in time, so nothing moves its Rate until it is Free` : ""; } });
 const seat = (box, id) => { const el = document.createElement("div"); el.className = "small-seat"; box.append(el); return small.beside(el, id, 76, 94); };
 // One kind of knob everywhere. It is lit from 0 to where it is set, and orange from there to where the grid has moved it. One that
@@ -286,16 +286,20 @@ function timedRing(row, id, inTimeAt, options) {
   return part;
 }
 // The grid's own knobs the same way: orange where they pass sound, blue where they move something.
+const sent = {};
 at("grid").querySelectorAll(".v-cross").forEach(cross => {
   const state = c[cross.dataset.param], over = document.createElement("canvas"), k = over.getContext("2d");
   over.width = over.height = 200;
   Object.assign(over.style, { width: "100px", height: "100px", left: "0", top: "0" });
   cross.append(over);
-  const show = () => { k.setTransform(2, 0, 0, 2, 0, 0); k.clearRect(0, 0, 100, 100); ring(k, 50, 50, 39, { set: state.getNormalisedValue(), ...(cross.classList.contains("v-move") ? { lit: "#5fd0ea", bed: "#1b5261" } : { lit: "#ffa148", bed: "#8a4310" }), wide: 8 }); };
+  let to = null;   // where a mover has taken it
+  const show = () => { k.setTransform(2, 0, 0, 2, 0, 0); k.clearRect(0, 0, 100, 100); ring(k, 50, 50, 39, { set: state.getNormalisedValue(), to: to ?? state.getNormalisedValue(), ...(cross.classList.contains("v-move") ? { lit: "#5fd0ea", bed: "#1b5261" } : { lit: "#ffa148", bed: "#8a4310" }), wide: 8 }); };
   state.valueChangedEvent.addListener(show);
   new MutationObserver(show).observe(cross, { attributes: true, attributeFilter: ["class"] });
+  sent[state.id] = v => { const at = small.moves(state.id) ? v : null; if (at === to) return; to = at; show(); };
   show();
 });
+small.onGrid(grid.el, { cell: 100 });
 ringed("echo", "echo_in");
 // In time, the grid bends Time off the beat: v is then how far the middle of its travel has been moved (matrix-mixer.h).
 timedRing("echo", "echo_time", (v, part) => part.along(part.playing().seconds * (10 + 2990 * Math.pow(v, 1 / 0.4)) / 173), { most: 3, beside: true });
@@ -395,15 +399,16 @@ document.querySelectorAll(".pane").forEach(pane => Vintage.screws(pane, { size: 
 
 // What a dial does nothing for, and why.
 const list = (kind, id) => (kind === "row" ? targets : sources)[c[id].getScaledValue()];
+const isUp = send => c[send].getNormalisedValue() > 0.005 || small.moves(send);
 const fed = place => spec.rows.some((_, row) => list("row", `row${row + 1}_target`).id === place && spec.columns.some((_, col) =>
-  list("col", `col${col + 1}_source`).carries === "sound" && c[`col${col + 1}_row${row + 1}`].getNormalisedValue() > 0.005));
+  list("col", `col${col + 1}_source`).carries === "sound" && isUp(`col${col + 1}_row${row + 1}`)));
 // What takes this in: an Adjust, or the envelope unless it goes round by itself. They can take in each other.
 const takenBy = id => Object.keys(takers).filter(x => takers[x].list[c[x + "_from"].getScaledValue()].id === id && !(x === "env" && c.env_cycle.getScaledValue())).map(x => ({ env: "from_envelope", follow: "from_follower" })[x] ?? "from_" + x)
   .concat(id === "from_follower" ? ["from_gate"] : []);   // the gate comes from the follower's level
 const onward = (id, test, seen = []) => takenBy(id).some(x => !seen.includes(x) && (test(x) || onward(x, test, [...seen, x])));
 const followed = id => onward(id, x => followed1(x)) || followed1(id), leaves = id => onward(id, x => leaves1(x)) || leaves1(id);
 const followed1 = id => (smallSpec.movers.some(m => m.id === id) && small.uses(id)) || spec.columns.some((_, col) => list("col", `col${col + 1}_source`).id === id);
-const leaves1 = id => (smallSpec.movers.some(m => m.id === id) && small.uses(id)) || spec.columns.some((_, col) => list("col", `col${col + 1}_source`).id === id && spec.rows.some((_, row) => c[`col${col + 1}_row${row + 1}`].getNormalisedValue() > 0.005));
+const leaves1 = id => (smallSpec.movers.some(m => m.id === id) && small.uses(id)) || spec.columns.some((_, col) => list("col", `col${col + 1}_source`).id === id && spec.rows.some((_, row) => isUp(`col${col + 1}_row${row + 1}`)));
 // Near the top of Resonance the filter sings by itself.
 const alone = place => place === "filter_in" && c.resonance.getScaledValue() > 0.89;
 const hungry = (place, name) => () => {
@@ -545,6 +550,7 @@ Lab.sketch(c, (shown, peak) => {
   [...past.slice(4), heard].forEach((list, k) => remember(list, shown.moving.map(one => one[k])));
   if (grid.show({ turned, places, silent: performance.now() - heardAt > 1500 })) works.show();
   small.show(shown.moving.at(-1));
+  Vintage.patchGrid.sends(spec).forEach((id, k) => sent[id](shown.now.sends[k]));
 }, { test: ["voice", "drums", "riff"] });
 
 // Something in the input from the start: the first press on the page plays the drums, as a browser allows no sound before one.
@@ -559,6 +565,7 @@ window.addEventListener("pointerdown", e => {
 <script type="text/sound" id="sound">
 const CONTROLS = ["out_in", "echo_in", "filter_in", "freeze_in", "echo_time", "echo_repeats", "echo_spring", "cutoff", "resonance", "drive", "size", "pitch", "speed",
   "lfo1_rate", "lfo1_skew", "lfo2_rate", "lfo2_skew", "env_rise", "env_fall", "env_curve", "follow_rise", "follow_fall", "gate_at", "adj_a_amount", "adj_a_offset", "adj_b_amount", "adj_b_offset"];
+const SENDS = [1, 2, 3, 4].flatMap(col => [1, 2, 3, 4].map(row => `col${col}_row${row}`));
 const WAVE = [0, 1, 3, 5, 6], TRIGGERS = [4, 5, 6, 9, 10, 11];   // into Division, Lfo::Shape and Source
 
 function setup(lab, rate) { return { lab, all: lab.matrixMixer(), count: 0 }; }
@@ -573,9 +580,12 @@ function process(s, c, input, output, n) {
   // The small knobs: how far each, then what moves it. The movers start at Drift, the sound's fourth source.
   for (const id of CONTROLS) settings.push(c[id + "_amt"]);
   for (const id of CONTROLS) settings.push(c[id + "_by"] ? 3 + c[id + "_by"] : 0);
-  const { left, right, loud, turned, places, moving, lfos, envelope, entering } = s.all.run(input, settings);
+  // And the grid's own, a column at a time.
+  for (const id of SENDS) settings.push(c[id + "_amt"]);
+  for (const id of SENDS) settings.push(c[id + "_by"] ? 3 + c[id + "_by"] : 0);
+  const { left, right, loud, turned, places, sends, moving, lfos, envelope, entering } = s.all.run(input, settings);
   output.left.set(left); output.right.set(right);
-  s.lab.show("now", { loud, turned, places });
+  s.lab.show("now", { loud, turned, places, sends });
   // The lamps. moving is Drift, LFO 1, LFO 2, the envelope, the follower, its gate, Adjust A and B. The envelope, the follower and the gate rest at 0.
   const lamp = s.lab.signal, [drift, lfo1, lfo2, env, follow, , adjA, adjB] = moving;
   ["outs", "echo", "filter", "freeze"].forEach((id, k) => { lamp(id, "in", { level: entering[k] }); if (k) lamp(id, "out", { level: loud[k] }); });

@@ -741,7 +741,7 @@ EXPORT ("dnm3_run") void dnm3Run (DelaysSketch* b, int n)
 
 // matrix-mixer.h: 16 sends a column at a time, 4 sources, 4 targets, the controls in Target's order, the filter's type, Freeze,
 // each LFO's length and shape, what triggers the envelope, its Cycle, what the follower follows, what each Adjust takes in, and the echo's length.
-// Then the small knobs, in Target's order: all their amounts, then what moves each, into Source.
+// Then the small knobs, in Target's order: all their amounts, then what moves each, into Source. Then the grid's own small knobs the same way, a column at a time.
 EXPORT ("mixer_new") MixerSketch* mixerNew (double rate) { auto* b = new MixerSketch; b->prepare (rate); return b; }
 EXPORT ("mixer_run") void mixerRun (MixerSketch* b, int n)
 {
@@ -773,11 +773,17 @@ EXPORT ("mixer_run") void mixerRun (MixerSketch* b, int n)
         one.amount = static_cast<double> (*v++);
     for (auto& one : s.grid.direct)
         one.source = static_cast<std::size_t> (*v++);
+    for (auto& column : s.grid.sendDirect)
+        for (auto& one : column)
+            one.amount = static_cast<double> (*v++);
+    for (auto& column : s.grid.sendDirect)
+        for (auto& one : column)
+            one.source = static_cast<std::size_t> (*v++);
     b->set (s);
     run (*b, n);
     // Back: how loud the four sounds are, what the columns send, where the controls are, what the movements send, and for each LFO
     // where it is, how fast, and a picture of one turn. Then the envelope's place, what goes into the follower, and the envelope's picture. Last, how loud
-    // what goes into the output, the echo, the filter and the freeze is.
+    // what goes into the output, the echo, the filter and the freeze is, and where the grid's knobs are, a column at a time.
     v = values;
     for (std::size_t k = 0; k < MixerSketch::soundCount; ++k)
         *v++ = static_cast<float> (b->where().loudness (k));
@@ -800,6 +806,9 @@ EXPORT ("mixer_run") void mixerRun (MixerSketch* b, int n)
     v += MixerSketch::pictureSize;
     for (std::size_t k = 0; k < MixerSketch::soundCount; ++k)
         *v++ = static_cast<float> (b->entering (k));
+    for (const auto& column : b->where().sends())
+        for (const auto knob : column)
+            *v++ = static_cast<float> (knob);
 }
 
 EXPORT ("input_new") Input* inputNew (double rate) { auto* b = new Input; b->prepare (rate); return b; }

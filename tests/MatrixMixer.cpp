@@ -11,6 +11,7 @@
 #include <initializer_list>
 #include <limits>
 #include <utility>
+#include <vector>
 
 namespace
 {
@@ -341,4 +342,86 @@ TEST_CASE ("MatrixMixer: a small knob moves a dial or a way in, by a movement or
     rig.settings.direct[toOutput] = { 1.0, fromInput };
     rig.loudest (0.2, 0.5f);
     CHECK (rig.loudest (0.1, 0.5f) < 0.001f);
+}
+
+TEST_CASE ("MatrixMixer: a small knob on a send opens and closes it, from where its knob is set", "[library][mixer][direct]")
+{
+    Rig rig;
+    rig.settings.sendDirect[0][0] = { 1.0, fromDrift };   // the input into the output, from shut
+    const auto heard = [&] (double drift) {
+        rig.drift = drift;
+        rig.loudest (0.1, 0.5f);
+        return static_cast<double> (rig.loudest (0.1, 0.5f));
+    };
+    CHECK (heard (0.0) < 0.001);
+    CHECK (close (heard (0.6), 0.3, 0.003));
+    CHECK (close (rig.mixer.sends()[0][0], 0.6, 1.0e-9));
+    CHECK (heard (-1.0) < 0.001);
+    rig.settings.sends[0][0] = 0.8;
+    rig.settings.sendDirect[0][0].amount = -0.5;   // and upside down, from open
+    CHECK (close (heard (1.0), 0.15, 0.003));
+    CHECK (close (heard (-1.0), 0.5, 0.003));   // it stops at full
+
+    // On a knob that moves a dial it turns that up and down.
+    rig.settings.sendDirect = {};
+    rig.settings.sources[1] = fromDrift;
+    rig.settings.sends[1][3] = 0.2;
+    rig.settings.sendDirect[1][3] = { 0.5, fromDrift };
+    heard (1.0);
+    CHECK (close (rig.mixer.value (toDial), 0.4 + 0.5 * 0.7, 1.0e-9));
+}
+
+TEST_CASE ("MatrixMixer: a send that a mover has keeps up with a fast one", "[library][mixer][direct]")
+{
+    // A steady level through one send, half open, moved right up and down 60 times a second.
+    Rig rig;
+    rig.settings.sends[0][0] = 0.5;
+    rig.settings.sendDirect[0][0] = { 0.5, fromDrift };
+    auto low = 1.0f, high = 0.0f;
+    for (int i = 0; i < 48000; ++i)
+    {
+        rig.drift = std::sin (6.283185307179586 * 60.0 * i / rate);
+        const auto out = rig.tick (0.5f);
+        if (i > 24000)
+        {
+            low = std::min (low, out);
+            high = std::max (high, out);
+        }
+    }
+    INFO ("from " << low << " to " << high);
+    CHECK (high - low > 0.35f);   // all of it is 0.5
+}
+
+TEST_CASE ("MatrixMixer: a send that opens and shuts doesn't shift what is held back to meet it", "[library][mixer][direct]")
+{
+    // The dry sound waits for A, which is 48 samples late, while A's way in is opened and shut. Alone, the dry sound has to come out the same all through.
+    using Late = rumination::MatrixMixer<sourceCount, targetCount, soundCount>;
+    Late mixer { travels, { 0, 48, 0 } };
+    mixer.prepare (rate);
+    auto s = opening();
+    s.sends[0][2] = 1.0;                       // in > B > out, beside A > B
+    s.sends[2][0] = 1.0;
+    s.sendDirect[1][2] = { 1.0, fromDrift };   // A into B, from shut
+    s.sends[0][1] = 0.0;                       // and nothing goes into A, so only the timing can be heard
+    std::vector<float> all;
+    for (int i = 0; i < 24000; ++i)
+    {
+        if (i % rumination::tickSamples == 0)
+        {
+            Signals signals {};
+            signals[fromDrift].now = i / 2400 % 2 == 0 ? 1.0 : -1.0;
+            mixer.control (s, signals);
+        }
+        const auto x = 0.4f * std::sin (0.2f * static_cast<float> (i));
+        mixer.arrives (fromInput, { x, x });
+        const auto& into = mixer.mix();
+        const auto b = into[toB];
+        all.push_back (into[toOutput].left);
+        mixer.returns (fromA, {});
+        mixer.returns (fromB, b);
+    }
+    auto most = 0.0f;
+    for (std::size_t i = 12001; i < all.size(); ++i)
+        most = std::max (most, std::abs (all[i] - 2.0f * std::cos (0.2f) * all[i - 1] + all[i - 2]));   // 0 for a steady sine
+    CHECK (most < 0.002f);
 }

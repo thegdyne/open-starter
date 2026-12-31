@@ -469,11 +469,11 @@ Sine of Our Times still has its own copy, from before this one.
 ## The small knobs
 
 Moving a dial with no column or row used up, from Times of Our Sines. The standard for any panel with more than one mover.
-`sketch/matrix-mixer.html` has one on all 27 of its dials.
+`sketch/matrix-mixer.html` has one on all 27 of its dials, and on all 16 of its grid's knobs.
 
 | File | What it does |
 |---|---|
-| `sound/PatchGrid.h` | `Settings::direct`, one to a target: how far, -1 to 1, and which source. `MatrixMixer.h` has it too. At 0 the sound is exactly what it was |
+| `sound/PatchGrid.h` | `Settings::direct`, one to a target: how far, -1 to 1, and which source. `MatrixMixer.h` has it too. `Settings::sendDirect` is the same for each of the grid's own knobs. At 0 the sound is exactly what it was |
 | `vintage/small-knobs.js`, `small-knobs.css` | `Vintage.smallKnobs.controls (spec)` its controls, `<id>_amt` and `<id>_by`; `Vintage.smallKnobs (c, spec)` the small knobs and the Outs that are pressed |
 
 The rules, from Gareth playing it:
@@ -487,6 +487,11 @@ The rules, from Gareth playing it:
 - A dial that can't be moved just now (a rate that is in time) shows a dotted ring and says why (`held`).
 - Its lit ring stays clear of the dial's own. `beside` puts it there, and gives the room it takes.
 - The grid's Reset lets go of all of them (`also`). In a plugin, give the capsule's Reset the same list.
+- **On a grid's own knobs too** (Gareth, 31 Dec 2026, from Rack: "feels perfect"): one mover opens and closes several sends, with no column used up. They
+  sit in the corner between four knobs, and the knob's ring shows where its send is now. One on a knob whose job changes, sound to movement or back, lets go.
+  `Vintage.patchGrid.sends`, `grid.joins` and `small.onGrid` do the panel's side, `Patch::amounts` and `movedBy` (`params/PatchButtons.h`) the capsule's.
+- **An LFO that is played goes to 100 Hz, or 1/128 in time** (Gareth, 31 Dec 2026): `lengths: Lab.LFO_LENGTHS`, and its `Travel` up to 100. A sweep, such as
+  a chorus's, stays at 1/16. A send that a small knob moves is smoothed over 2 ms, not 10, or a fast LFO would be lost in it.
 - With Coupling, they go as far as it is set. A mover can move another: each is moved by where the others were a moment before, and all stop at -1 and 1.
 
 ## The matrix mixer

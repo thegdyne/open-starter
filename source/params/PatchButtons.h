@@ -24,6 +24,9 @@
 //       .example = &param::webExample,                        .pattern = { { { 0.5f, ... }, ... } },   // 0 to 1
 //       .coupling = &param::coupling };                       // example and coupling can be left out
 //
+// Where the grid's own knobs have small knobs (PatchGrid::Settings::sendDirect), give those too: .amounts, -1 to 1, and .movedBy, whose
+// first place is Nothing and the next the source at .firstMover. Reset lets go of them, and so does a knob whose job changes.
+//
 //   static constexpr auto notSaved = params::withPatch (std::array { param::fine.id }, patch);
 //   params::PatchButtons<4, 5> patchButtons { patch };
 //   read:      patch.read (get, settings.grid);                 // a PatchGrid::Settings: all but its set
@@ -45,6 +48,9 @@ struct Patch
     const BoolParameter* example = nullptr;
     std::array<std::array<float, rows>, columns> pattern {};
     const FloatParameter* coupling = nullptr;
+    std::array<std::array<const FloatParameter*, rows>, columns> amounts {};
+    std::array<std::array<const SteppedParameter*, rows>, columns> movedBy {};
+    int firstMover = 0;
     int sounds = 0;   // how many of the first sources and targets carry sound
 
     template <typename Get>
@@ -65,6 +71,10 @@ struct Patch
             {
                 const auto& knob = *knobs[column][row];
                 grid.sends[column][row] = static_cast<double> ((get (knob) - knob.minimum) / (knob.maximum - knob.minimum));
+                if (amounts[column][row] == nullptr || movedBy[column][row] == nullptr)
+                    continue;
+                const auto by = indexOf (get, *movedBy[column][row]);
+                grid.sendDirect[column][row] = { by > 0 ? static_cast<double> (get (*amounts[column][row])) : 0.0, static_cast<std::size_t> (std::max (0, firstMover + by - 1)) };
             }
             grid.sources[column] = static_cast<std::size_t> (indexOf (get, *sources[column]));
         }
@@ -140,6 +150,7 @@ public:
                 {
                     const auto& knob = *list.knobs[column][row];
                     out (knob, exampleNext ? Patch<columns, rows>::between (knob, list.pattern[column][row]) : knob.defaultValue);
+                    letGo (column, row, out);
                 }
             if (list.coupling != nullptr && (resetNext || held.couplingLow))
                 out (*list.coupling, list.coupling->defaultValue);
@@ -153,11 +164,23 @@ public:
                 if ((stepTo[column] < list.sounds) != (held.sources[column] < list.sounds))
                     for (std::size_t row = 0; row < rows; ++row)
                         if (held.targets[row] < list.sounds)
+                        {
                             out (*list.knobs[column][row], list.knobs[column][row]->minimum);
+                            letGo (column, row, out);
+                        }
             }
     }
 
 private:
+    template <typename Out>
+    void letGo (std::size_t column, std::size_t row, Out&& out) const noexcept
+    {
+        if (list.amounts[column][row] != nullptr)
+            out (*list.amounts[column][row], 0.0f);
+        if (list.movedBy[column][row] != nullptr)
+            out (*list.movedBy[column][row], 0.0f);
+    }
+
     Patch<columns, rows> list;
     Pressed held;
     bool resetNext = false, exampleNext = false;

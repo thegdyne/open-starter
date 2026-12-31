@@ -18,6 +18,8 @@
 //     as its own setting lets it, so at 0 everything stays exactly where it is set.
 //   - A target can also be moved without the grid: Settings::direct is the small knob beside its dial, with one source and
 //     how far, -1 to 1. It adds to what the grid does. Its page is vintage/small-knobs.js.
+//   - Each of the grid's own knobs can have a small knob too, Settings::sendDirect: a source then turns that knob up or down
+//     from where it is set, so one can open and close several sends with no column used up. send() is where a knob is now.
 //
 // In the instrument:
 //
@@ -78,6 +80,7 @@ public:
         std::array<std::size_t, columnCount> sources {};                     // what each column follows
         std::array<std::size_t, rowCount> targets {};                        // what each row moves
         std::array<Direct, targetCount> direct {};                           // the small knobs, one to a target
+        std::array<std::array<Direct, rowCount>, columnCount> sendDirect {}; // and one to each of the grid's knobs
     };
 
     constexpr explicit PatchGrid (const std::array<Travel, targetCount>& targetTravels, std::size_t couplingTarget = none) noexcept
@@ -146,6 +149,16 @@ public:
                 behind[k][behindAt] = isSane (signals[k].now) ? signals[k].now : 0.0;
     }
 
+    // Where one of the grid's knobs is, with what its small knob does to it, 0 to 1. After follow. Untouched, it is exactly as set.
+    double send (const Settings& s, std::size_t column, std::size_t row) const noexcept
+    {
+        const auto& small = s.sendDirect[column][row];
+        if (small.amount == 0.0)
+            return s.sends[column][row];
+        const auto most = coupling < targetCount ? s.set[coupling] : 1.0;
+        return std::clamp (s.sends[column][row] + small.amount * levels[std::min (small.source, sourceCount - 1)] * most, 0.0, 1.0);
+    }
+
     // Where that takes every target.
     void move (const Settings& s) noexcept
     {
@@ -156,8 +169,9 @@ public:
             const auto target = std::min (s.targets[row], targetCount - 1);
             for (std::size_t column = 0; column < columnCount; ++column)
             {
-                pushes[target] += s.sends[column][row] * columns[column];
-                weights[target] += s.sends[column][row];
+                const auto knob = send (s, column, row);
+                pushes[target] += knob * columns[column];
+                weights[target] += knob;
             }
         }
         const auto nudge = [&] (std::size_t target, double most) {
@@ -211,8 +225,8 @@ public:
             return true;
         for (std::size_t row = 0; row < rowCount; ++row)
             if (s.targets[row] == target)
-                for (const auto& column : s.sends)
-                    if (column[row] > 0.0)
+                for (std::size_t column = 0; column < columnCount; ++column)
+                    if (s.sends[column][row] > 0.0 || s.sendDirect[column][row].amount != 0.0)
                         return true;
         return false;
     }

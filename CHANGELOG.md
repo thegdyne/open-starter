@@ -5,6 +5,9 @@ The starter's releases: each heading is a tag, `starter-<version>`, on the merge
 
 ## Unreleased
 
+- Library: a small knob on each of a patchable grid's own knobs, so a mover opens and closes a send (`Settings::sendDirect` in `PatchGrid.h` and
+  `MatrixMixer.h`). With them at 0 both sound exactly as they did. `sketch/matrix-mixer.html` has all 16, and its LFOs go to 100 Hz, or 1/128 in time
+  (`Lab.LFO_LENGTHS`).
 - `scripts/weight.sh` weighs a plugin while it plays, with its knobs turning, and in silence. Idle was too easy: Rack passed at 34% and took far more in use.
 - A capsule with `pageOpen (bool)` is told when its window opens and closes, so it can leave out pictures nobody sees.
 - Library: `Drive.h` rests at 0 dB and below, where it changes nothing. Turned up it sounds as it did.

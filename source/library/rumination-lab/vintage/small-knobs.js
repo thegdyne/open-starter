@@ -12,6 +12,7 @@
 //   small.beside(face, "cutoff", size);             // on a dial's face, `size` across: puts it at the lower right, clear of the dial
 //                                                   // where another panel wants it elsewhere: beside(face, id, size, box, { x, y, half }), its
 //                                                   // middle and half its width, on the face. Then the room is yours to see to.
+//   small.onGrid(grid.el, { cell: 100 });           // on every knob of a patchGrid that is in moved, in the corner between four of them
 //   small.out(lamps.out, "from_lfo1");              // what is pressed to pick a mover. small.sound(el) is for an Out that is a sound
 //   small.ready();
 //   small.show(levels);                             // about 30 times a second: what each mover sends now, -1 to 1, in movers' order
@@ -120,6 +121,12 @@
         });
         return spare;
       },
+      // On the grid's own knobs. The corner of a cell is as far from all four knobs round it as it can be, so it is as big as stays clear of
+      // their rings there. reach: how far a knob's ring goes from its middle.
+      onGrid(el, { cell, reach = 0.48 * cell }) {
+        const wide = Math.min(half, Math.floor(cell * Math.SQRT1_2 - reach - 5));
+        el.querySelectorAll(".v-cross").forEach(cross => { if (moved.includes(cross.dataset.param)) this.beside(cross, cross.dataset.param, 0, cell, { x: cell, y: cell, half: wide }); });
+      },
       out(el, mover) {
         const k = numberOf(mover), lamp = el.firstElementChild;
         el.classList.add("small-out");
@@ -129,7 +136,7 @@
         (outs[mover] ??= []).push(el);
         el.addEventListener("click", () => {
           aimAt(aim === k ? 0 : k);
-          say(aim ? `${whose(k).name}: now turn the small knob beside a dial` : `${whose(k).name} is let go. What it moves stays as it is`);
+          say(aim ? `${whose(k).name}: now turn a small knob` : `${whose(k).name} is let go. What it moves stays as it is`);
         });
       },
       // An Out that carries sound can't move a dial by itself, so it says what it is for.
@@ -160,7 +167,7 @@
       asking: () => {
         if (!aim) return "";
         const list = goes(aim).map(name);
-        return `${whose(aim).name} moves ${list.length > 3 ? list.length + " dials" : list.join(", ") || "nothing yet"}. Turn a small knob to add one`;
+        return `${whose(aim).name} moves ${list.length > 3 ? list.length + " things" : list.join(", ") || "nothing yet"}. Turn a small knob to add one`;
       }
     };
   }

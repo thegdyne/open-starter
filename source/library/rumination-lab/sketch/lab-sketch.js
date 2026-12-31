@@ -437,6 +437,7 @@ Lab.sketch = (() => {
           const [place, hears] = next(2);
           out.envelope = { place, hears, picture: next(128) };
           out.entering = next(4);
+          out.sends = next(16);
           return out;
         };
         return out;

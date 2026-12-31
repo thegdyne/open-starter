@@ -17,6 +17,8 @@
 //   - A movement into a sound's way in: it moves that way in's own level.
 //   - A movement into any other control: it moves it.
 //   - The small knob beside a dial (Settings::direct): one source moves that dial, with no column or row used up.
+//   - The small knob beside one of the grid's knobs (Settings::sendDirect): one source opens and closes that send. It keeps up
+//     with a fast LFO, and still counts as patched while it is shut, so what is held back to meet it doesn't shift.
 //
 // An effect hears the others' last sample, so a loop has no block of delay in it. What comes back from each is kept centred
 // and never passes 1, so a loop can sing but not run away. Keep it to 4 columns and 4 rows: more is too much to follow, and
@@ -76,6 +78,7 @@ public:
     {
         grid.prepare (rate / tickSamples);
         step = glideOver (0.01, rate);
+        quick = glideOver (0.002, rate);
         centre = glideOver (0.03, rate);
         fall = glideOver (0.15, rate);
         back = into = {};
@@ -84,6 +87,7 @@ public:
         taps = {};
         blend = 1.0 / std::max (1.0, 0.01 * rate);
         routes = sent = {};
+        isPatched = isMoved = {};
         opened = loud = {};
         leans = {};
     }
@@ -94,23 +98,29 @@ public:
         for (std::size_t k = 0; k < soundCount; ++k)
             signals[k] = { loudness (k), 0.0, Signal::Shape::loop };
 
+        for (std::size_t c = 0; c < columnCount; ++c)
+            if (const auto from = std::min (settings.sources[c], sourceCount - 1); from < soundCount)
+                looped[c] = signals[from].now;   // two columns on one sound read it alike
+        grid.follow (settings, signals, looped);
+
         // The knobs that pass sound are taken out of the movement.
         auto moves = settings;
         routes = {};
+        isPatched = isMoved = {};
         for (std::size_t c = 0; c < columnCount; ++c)
-        {
-            const auto from = std::min (settings.sources[c], sourceCount - 1);
-            if (from >= soundCount)
-                continue;
-            looped[c] = signals[from].now;   // two columns on one sound read it alike
             for (std::size_t r = 0; r < rowCount; ++r)
-                if (const auto to = std::min (settings.targets[r], targetCount - 1); to < soundCount)
-                {
-                    routes[from][to] = std::min (1.0, routes[from][to] + moves.sends[c][r]);
-                    moves.sends[c][r] = 0.0;
-                }
-        }
-        grid.follow (moves, signals, looped);
+            {
+                const auto from = std::min (settings.sources[c], sourceCount - 1), to = std::min (settings.targets[r], targetCount - 1);
+                knobs[c][r] = grid.send (settings, c, r);
+                if (from >= soundCount || to >= soundCount)
+                    continue;
+                const auto hasMover = settings.sendDirect[c][r].amount != 0.0;
+                routes[from][to] = std::min (1.0, routes[from][to] + knobs[c][r]);
+                isPatched[from][to] = isPatched[from][to] || hasMover || knobs[c][r] > 0.0;
+                isMoved[from][to] = isMoved[from][to] || hasMover;
+                moves.sends[c][r] = 0.0;
+                moves.sendDirect[c][r] = {};
+            }
         grid.move (moves);
         lineUp();
     }
@@ -133,7 +143,7 @@ public:
             for (std::size_t from = 0; from < soundCount; ++from)
             {
                 auto& send = sent[from][to];
-                send += (routes[from][to] - send) * step;
+                send += (routes[from][to] - send) * (isMoved[from][to] ? quick : step);
                 const auto amount = static_cast<float> (send * opened[to]);
                 const auto x = read (from, taps[from][to]);
                 into[to].left += x.left * amount;
@@ -170,6 +180,8 @@ public:
     double value (std::size_t target) const noexcept { return grid.value (target); }
     double place (std::size_t target) const noexcept { return grid.place (target); }
     const std::array<double, columnCount>& sending() const noexcept { return grid.sending(); }
+    // Where each of the grid's knobs is, with what its small knob does to it: [column][row].
+    const std::array<std::array<double, rowCount>, columnCount>& sends() const noexcept { return knobs; }
     // How loud a sound is, 0 (-48 dB) to 1 (-6 dB).
     double loudness (std::size_t source) const noexcept { return std::clamp ((20.0 * std::log10 (loud[source] + 1.0e-6) + 48.0) / 42.0, 0.0, 1.0); }
 
@@ -205,7 +217,7 @@ private:
         auto latest = 0;
         visiting |= 1u << target;
         for (std::size_t from = 0; from < soundCount; ++from)
-            if (routes[from][target] > 0.0 && (visiting & (1u << from)) == 0)
+            if (isPatched[from][target] && (visiting & (1u << from)) == 0)
                 latest = std::max (latest, leaves (from, visiting));
         return latest;
     }
@@ -214,7 +226,7 @@ private:
         for (std::size_t from = 0; from < soundCount; ++from)
             for (std::size_t to = 0; to < soundCount; ++to)
             {
-                if (routes[from][to] <= 0.0)
+                if (! isPatched[from][to])
                     continue;
                 auto& tap = taps[from][to];
                 const auto wanted = static_cast<std::size_t> (std::clamp (meets (to, 0) - leaves (from, 0), 0, latencySamples()));
@@ -241,8 +253,10 @@ private:
     double blend = 1.0;
     std::array<Frame, soundCount> back {}, into {};
     std::array<std::array<double, soundCount>, soundCount> routes {}, sent {};
+    std::array<std::array<bool, soundCount>, soundCount> isPatched {}, isMoved {};   // a send that a mover has is patched even while it is shut
+    std::array<std::array<double, rowCount>, columnCount> knobs {};
     std::array<double, soundCount> opened {}, loud {};
     std::array<std::array<double, 2>, soundCount> leans {};
-    double step = 1.0, centre = 0.0, fall = 0.0;
+    double step = 1.0, quick = 1.0, centre = 0.0, fall = 0.0;
 };
 }
