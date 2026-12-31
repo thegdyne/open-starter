@@ -415,7 +415,7 @@ waits for the bar. `Reading::restarting` (RTZ), `joining` (Speed back at 1) and 
 Every new control needs the question asked: when does moving this change nothing?
 **Grey means it can't be used**, and nothing else: a slice's controls before there are any slices (`dim-key`). What can be set ready for later
 stays bright, and says in words what it is waiting for. And whatever a grid can pick is never blocked while it is being patched, grey or not;
-`?check` fails a panel where it is.
+`?check` fails a panel where it is. A part can bring a check of its own: `Lab.check.also (fn)`.
 
 **MIDI.** The fixed set (UC4 setup 15, the plugin's two groups) in panel order. First group: encoders 21 to 28 the
 window (Position, Size, Speed, Pitch, Grain, Pan, FX Send, then Input), faders 51 to 57 Level, the Space's Size, Decay,
@@ -459,7 +459,8 @@ The rules, all from Gareth playing it:
 - Coupling is how much of it is at work. At 0 nothing moves. It can be moved by the grid, but never up from 0.
 - Each source has an amount, -1 to 1, and an offset (`Signal::amount`, `offset`): turn it down, upside down, or move its whole swing.
   They belong to the source, on its own pane, so the grid stays one knob to a crossing.
-- A control shows where it has been moved to only while a row is patched to it. Each source has its own display on the screen.
+- A control shows movement only while something moves it: a send or a small knob is turned up into it. `moved (null)` says nothing does, and every mark
+  then draws nothing; a number is where it has been moved to. `?check` turns every one, moved and not, and looks. Each source has its own display on the screen.
 - A column whose source has nothing coming in says so.
 
 A pushed target stops at the end of its `Travel`; it doesn't turn back, as the standard modulation does.

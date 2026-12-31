@@ -2,7 +2,8 @@
 //
 //   Vintage.dial(state, { kind })              a knob on its 0 to 10 dial: the burgundy one, or kind "bar", black. With
 //                                              moves: true it has a slot round it that lights from where it is set to
-//                                              where modulation has taken it: call its moved(0 to 1)
+//                                              where modulation has taken it: call its moved(0 to 1),
+//                                              or moved(null) when nothing moves it, and there is no mark
 //   Vintage.knob(state, { kind, size })        a knob on its own: "spun", "scallop", "split", "mini", "pointer" (the
 //                                              easiest to read when small), "amp" (its numbers
 //                                              turn, and are read against the mark above it) or "" for the burgundy one

@@ -17,6 +17,7 @@
 //   const grid = Vintage.patchGrid(c, document.getElementById("web"), { ...spec, surface: { Tones: "#d0ae6c" }, pick, say });
 //   grid.target("pitch", dial.el, dial.moved);      // once for every target: a Vintage.dial made with moves: true, a
 //                                                   // Lab.fader (its ghost), or your own: v => ..., and what is to glow
+//                                                   // moved (null) is "nothing moves this": draw no mark. A number is where it has been moved to
 //   document.getElementById("webHead").append(grid.resets.el);
 //   grid.ready();                                   // when every target has been given
 //   grid.show({ turned, places, silent });          // about 30 times a second: from the sound's sending() and place()
@@ -38,7 +39,8 @@
 //
 // A small knob on each of the grid's own knobs, so a mover opens and closes a send (PatchGrid.h, Settings::sendDirect): give
 // Vintage.smallKnobs moved: [...targets, ...Vintage.patchGrid.sends(spec)], name them with grid.joins (id), put them on with
-// small.onGrid (grid.el, { cell }), and light a knob's ring to where its send is now. A knob whose job changes lets go of it here.
+// small.onGrid (grid.el, { cell }). To light a knob's ring to where its send is now, grid.send (id, moved) for each, as target() has it, and
+// give show() the sound's sends as well, in the order of patchGrid.sends. A knob whose job changes lets go of it here.
 //
 // grid.asking() is what it is waiting for, to show on the screen, and grid.idle is for Lab.working's idle.
 //
@@ -83,12 +85,11 @@
     const rowNames = all(".v-out .v-name"), columnNames = all(".v-in .v-name");
     const choices = [...rows.map((_, row) => targetOf(row)), ...columns.map((_, col) => sourceOf(col))];
 
-    const moving = {};      // each target's element, and what shows where it has been moved to
+    const moving = {};      // each target's element, and what shows where it has been moved to. The grid's own knobs too, given to send()
     const settled = {};     // each target as it was, so the move that picks it doesn't also move it
     const held = {};        // one just picked by moving it: kept still until the hand stops
     let patching = -1, choosing = -1;   // the row waiting for a target, the column waiting for a source
     let silent = true;      // nothing is coming in
-    let shown = [];         // the targets that something can be moving
 
     const patchedTo = row => targets[c[targetOf(row)].getScaledValue()];
     const follows = col => sources[c[sourceOf(col)].getScaledValue()];
@@ -144,11 +145,46 @@
         state.help = `${source.help}.${spread} To follow something else, press here, then click ${carries ? "its panel, or its line on the screen" : "one of the displays on the screen"}`;
       });
       const used = new Set([...rows.map((_, row) => patchedTo(row).id), ...targets.map(t => t.id).filter(direct)]);
-      shown = [...used];
+      for (const { id } of targets) moving[id].el.classList.toggle("patched", used.has(id));
+      marks();
+    }
+
+    // Which of them something moves now: a send or a small knob is turned up into it. The others are told null, and draw no mark.
+    function marks() {
+      const works = !coupling || c[coupling].getScaledValue() > 0, moved = new Set(works ? Object.keys(moving).filter(direct) : []);
+      if (works) rows.forEach((_, row) => {
+        const target = patchedTo(row);
+        if (columns.some((_, col) => !passes(follows(col), target) && (sends[col][row].getScaledValue() !== 0 || c[send(col, row) + "_amt"]?.getScaledValue()))) moved.add(target.id);
+      });
       for (const [id, part] of Object.entries(moving)) {
-        part.el.classList.toggle("patched", used.has(id));
-        if (!used.has(id)) part.moved(c[id].getNormalisedValue());
+        if (part.moves === moved.has(id)) continue;
+        part.moves = moved.has(id);
+        part.stale = false;
+        part.el.classList.toggle("v-moved", part.moves);
+        if (!part.moves) part.moved(null);
       }
+    }
+    // Where the sound says one has got to. Not every frame has a new place: a plugin sends only what changed.
+    function placed(id, place) {
+      const part = moving[id];
+      if (place !== part.place) { part.place = place; part.placedAt = performance.now(); part.stale = false; }
+      if (part.moves && !part.stale) part.moved(place);
+    }
+    // Its knob is turned, and the place it was moved to doesn't follow: the sound is off, so that place is an old one. One held at an
+    // end of its travel stays there however its knob is turned.
+    function turnedBy(part) {
+      part.turnedAt = performance.now();
+      if (!part.moves || part.stale || part.waiting) return;
+      part.waiting = setTimeout(() => {
+        part.waiting = 0;
+        if (!part.moves || !(part.place > 0 && part.place < 1) || part.placedAt > part.turnedAt - 300) return;
+        part.stale = true;
+        part.moved(null);
+      }, 300);
+    }
+    function register(id, part, moved) {
+      const one = moving[id] = { el: part, moves: null, stale: false, last: null, moved(v) { one.last = v; moved(v); } };
+      c[id].valueChangedEvent.addListener(() => turnedBy(one));
     }
 
     // A knob that now does another job, passing sound where it moved a control or the other way round, starts again from 0:
@@ -261,26 +297,94 @@
       : deaf(col) ? "Nothing is coming in, so this column moves nothing" : "";
     const idle = Object.fromEntries(sends.flatMap((column, col) => column.map(state => [state.id, () => why(col)])));
 
-    return {
+
+    // For ?check (Lab.check.also): turns every control, and each of the grid's own knobs given to send(), with nothing moving it, and looks for
+    // a mark. Then moves each one, and looks that its mark does show. A picture with no mark is one of the part told it is moved to
+    // exactly where it is set. Everything goes back where it was.
+    async function checkMarks() {
+      const found = new Map(), ids = targets.map(t => t.id), was = Object.values(c).map(state => [state, state.getNormalisedValue()]);
+      const at = id => c[id].getNormalisedValue(), turnTo = (list, v) => list.forEach(id => c[id].setNormalisedValue(v));
+      const rest = ms => new Promise(done => setTimeout(done, ms)), sendIds = sends.flat().map(state => state.id), own = sendIds.filter(id => moving[id]);
+      const amounts = [...ids, ...sendIds].filter(id => c[id + "_amt"]);
+      const letGo = () => { sendIds.forEach(id => c[id].setNormalisedValue(0)); amounts.forEach(id => c[id + "_amt"].setScaledValue(0)); };
+      const drawn = one => { try { return one.toDataURL(); } catch { return ""; } };   // one with a photo on it, off the disk: a browser won't let it be read
+      const picture = async list => { await Lab.settled(); return list.map(id => moving[id].el.outerHTML + [...moving[id].el.querySelectorAll("canvas")].map(drawn).join()); };
+      const report = (far, sent = far) => grid.show({ turned: columns.map(() => 0.5), places: ids.map(far), sends: sendIds.map(sent) });
+      const away = id => at(id) > 0.5 ? at(id) - 0.4 : at(id) + 0.4;
+      const look = async (list, marked, when) => {
+        const now = await picture(list), last = list.map(id => moving[id].last);
+        list.forEach(id => moving[id].moved(at(id)));
+        const bare = await picture(list);
+        list.forEach((id, k) => {
+          moving[id].moved(last[k]);
+          if ((now[k] !== bare[k]) !== marked) found.set(id + when, { el: moving[id].el, what: c[id].name, why: marked ? `doesn't show that it is moved ${when}` : `shows movement with nothing moving it ${when}` });
+        });
+      };
+      // With nothing moving them. The grid's own knobs are turned after, as a send turned up moves something.
+      const nothing = async (when, reports) => {
+        letGo();
+        for (const list of [ids, own]) {
+          turnTo(list, 0.8);
+          if (reports) report(at);
+          turnTo(list, 0.35);
+          await look(list, false, when);
+        }
+        letGo();
+      };
+      ids.forEach(id => c[id + "_sync"]?.setScaledValue(0));   // in time, a rate can't be moved
+      if (coupling) c[coupling].setNormalisedValue(1);
+      await nothing("before the sound is on", false);
+      await nothing("with the sound on", true);
+      c[sourceOf(0)].setScaledValue(sources.findIndex(one => one.carries !== "sound"));
+      for (let from = 0; from < ids.length; from += rows.length) {
+        const some = ids.slice(from, from + rows.length).filter(id => id !== coupling), up = () => some.forEach((id, row) => { c[targetOf(row)].setScaledValue(ids.indexOf(id)); sends[0][row].setScaledValue(0.5); });
+        up(); turnTo(some, 0.35); report(away);
+        await look(some, true, "by the grid");
+        sends[0].forEach(state => state.setScaledValue(0)); turnTo(some, 0.6);
+        await look(some, false, "after its send is turned down");
+        up(); report(away); await rest(320);
+        turnTo(some, 0.35); await rest(340);
+        await look(some, false, "with the sound off");
+        up(); report(away); resets.parts[0].button.click(); turnTo(some, 0.6);
+        await look(some, false, "after Reset");
+      }
+      letGo();
+      const small = own.filter(id => c[id + "_amt"]);
+      small.forEach(id => { c[id + "_by"].setScaledValue(1); c[id + "_amt"].setScaledValue(0.5); });
+      if (small.length) { report(at, away); await look(small, true, "by its small knob"); }
+      letGo(); turnTo(small, 0.6);
+      await look(small, false, "after its small knob is let go");
+      was.forEach(([state, v]) => state.setNormalisedValue(v));
+      was.forEach(([state, v]) => state.setNormalisedValue(v));   // twice: a knob whose job changed was put to 0 on the way
+      report(at);
+      return [...found.values()];
+    }
+
+    const grid = {
       el: matrix.el, resets, idle, choices, why,
       target(id, part, moved, glows = null) {
         indexIn(targets, id);
         part.dataset.target = id;
         glows?.classList.add("glows");
-        moving[id] = { el: part, moved };
+        register(id, part, moved);
       },
+      // One of the grid's own knobs, where a small knob moves its send: the element it is drawn on, and what shows where it is.
+      send: (id, part, moved) => register(id, part, moved),
       ready() {
         const missing = targets.filter(({ id }) => !moving[id]).map(({ id }) => id);
         if (missing.length) throw new Error(`patchGrid: no target() for ${missing.join(", ")}`);
         choices.forEach(id => c[id].valueChangedEvent.addListener(patched));
+        for (const state of [...sends.flat(), ...sends.flat().map(state => c[state.id + "_amt"]), coupling && c[coupling]]) state?.valueChangedEvent.addListener(marks);
         patched();
+        Lab.check.also(checkMarks);
       },
       // True when silent has changed, so the page can call its own Lab.working's show.
-      show({ turned, places, silent: quiet = silent }) {
+      show({ turned, places, sends: sent = null, silent: quiet = silent }) {
         bars.forEach((bar, col) => bar.show(follows(col).carries === "sound" ? 2 * turned[col] - 1 : turned[col]));
         const turnedQuiet = quiet !== silent;
         if (turnedQuiet) { silent = quiet; patched(); }
-        shown.forEach(id => moving[id].moved(places[indexIn(targets, id)]));
+        targets.forEach(({ id }, k) => placed(id, places[k]));
+        if (sent) sends.flat().forEach(({ id }, k) => { if (moving[id]) placed(id, sent[k]); });
         return turnedQuiet;
       },
       refresh: patched,
@@ -289,6 +393,7 @@
       reaches: source => columns.flatMap((_, col) => follows(col).id !== source ? [] : [columnNames[col], ...rows.flatMap((_, row) => (sends[col][row].getScaledValue() > 0.005 || c[send(col, row) + "_amt"]?.getScaledValue()) && !passes(follows(col), patchedTo(row)) ? [moving[patchedTo(row).id].el] : [])]),
       asking: () => patching >= 0 ? `Row ${patching + 1}: now click what it should move` : choosing >= 0 ? `Column ${choosing + 1}: now click ${carries ? "the panel" : "the display"} it should follow` : ""
     };
+    return grid;
   }
 
   patchGrid.controls = controls;

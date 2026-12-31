@@ -11,11 +11,11 @@
 .v-grid .v-name:hover { background: rgba(255,252,240,0.85); }
 .v-grid .v-name.on { background: #ffb53a; box-shadow: 0 0 12px 3px rgba(255,150,40,0.85); }
 
-/* A control shows where it has been moved to only while a row is patched to it. */
+/* A dial has its slot while a row is patched to it, and a mark only while something moves it: v-moved is on it then. */
 [data-target] .v-moves { display: none; }
 [data-target].patched .v-moves { display: block; }
 .fader-ctrl[data-target] .fader-cap.mod-ghost { opacity: 0; }
-.fader-ctrl[data-target].patched .fader-cap.mod-ghost { opacity: 0.75; box-shadow: 0 0 0 2px #ff7a2e, 0 0 8px 2px rgba(255,90,24,0.7); }
+.fader-ctrl[data-target].v-moved .fader-cap.mod-ghost { opacity: 0.75; box-shadow: 0 0 0 2px #ff7a2e, 0 0 8px 2px rgba(255,90,24,0.7); }
 
 /* While a row waits for its target, everything it could move is lit. .glows is for one that is neither a dial nor a fader. */
 .v-patching [data-target], .v-patching [data-target] * { cursor: crosshair !important; }

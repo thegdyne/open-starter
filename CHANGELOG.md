@@ -5,6 +5,9 @@ The starter's releases: each heading is a tag, `starter-<version>`, on the merge
 
 ## Unreleased
 
+- Library: a control on a patchable grid shows movement only while something moves it. The grid says `moved (null)` when nothing does (it sent an old
+  place before, and that was drawn), and `Vintage.dial`, `Lab.knob` and `Lab.fader` draw no mark for it. A ring of your own must take null too.
+  `grid.send` does the same for the grid's own knobs. `?check` proves it on any panel with a grid. No sound changed.
 - Library: a small knob on each of a patchable grid's own knobs, so a mover opens and closes a send (`Settings::sendDirect` in `PatchGrid.h` and
   `MatrixMixer.h`). With them at 0 both sound exactly as they did. `sketch/matrix-mixer.html` has all 16, and its LFOs go to 100 Hz, or 1/128 in time
   (`Lab.LFO_LENGTHS`).

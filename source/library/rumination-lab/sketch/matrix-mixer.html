@@ -258,9 +258,9 @@ function ringed(row, id, says = true, target = true) {
   if (row) at(row).append(box);
   let now = null;
   const show = () => {
-    const set = state.getNormalisedValue(), patched = box.closest(".patched");
+    const set = state.getNormalisedValue();
     k.setTransform(2, 0, 0, 2, 0, 0); k.clearRect(0, 0, WIDE, HIGH);
-    ring(k, WIDE / 2, 19 + SIZE / 2, SIZE / 2, { set, zero, to: patched ? now ?? set : set });
+    ring(k, WIDE / 2, 19 + SIZE / 2, SIZE / 2, { set, zero, to: now ?? set });
     if (low < 0) {
       const dark = !box.closest(".dark, .brown");
       k.fillStyle = dark ? "#1f1a15" : "#f2e6c9"; k.fillRect(WIDE / 2 - 1.5, 9, 3, 11);
@@ -282,11 +282,10 @@ function timedRing(row, id, inTimeAt, options) {
   const made = [], part = Lab.timed(c, id, { bpm: () => 90, words: shownAs, make: state => { const one = ringed(null, state.id, false, false); made.push(one); return one; }, ...options });
   at(row).append(part.el);
   seat(part.knobs, id);
-  grid.target(id, part.knobs, v => { made[0].moved(v); made[1].moved(part.inTime() ? inTimeAt(v, part) : null); });
+  grid.target(id, part.knobs, v => { made[0].moved(v); made[1].moved(v !== null && part.inTime() ? inTimeAt(v, part) : null); });
   return part;
 }
 // The grid's own knobs the same way: orange where they pass sound, blue where they move something.
-const sent = {};
 at("grid").querySelectorAll(".v-cross").forEach(cross => {
   const state = c[cross.dataset.param], over = document.createElement("canvas"), k = over.getContext("2d");
   over.width = over.height = 200;
@@ -296,7 +295,7 @@ at("grid").querySelectorAll(".v-cross").forEach(cross => {
   const show = () => { k.setTransform(2, 0, 0, 2, 0, 0); k.clearRect(0, 0, 100, 100); ring(k, 50, 50, 39, { set: state.getNormalisedValue(), to: to ?? state.getNormalisedValue(), ...(cross.classList.contains("v-move") ? { lit: "#5fd0ea", bed: "#1b5261" } : { lit: "#ffa148", bed: "#8a4310" }), wide: 8 }); };
   state.valueChangedEvent.addListener(show);
   new MutationObserver(show).observe(cross, { attributes: true, attributeFilter: ["class"] });
-  sent[state.id] = v => { const at = small.moves(state.id) ? v : null; if (at === to) return; to = at; show(); };
+  grid.send(state.id, cross, v => { if (v === to) return; to = v; show(); });
   show();
 });
 small.onGrid(grid.el, { cell: 100 });
@@ -548,9 +547,8 @@ Lab.sketch(c, (shown, peak) => {
   envelope = shown.envelope;
   loud.forEach((v, k) => remember(past[k], [v]));
   [...past.slice(4), heard].forEach((list, k) => remember(list, shown.moving.map(one => one[k])));
-  if (grid.show({ turned, places, silent: performance.now() - heardAt > 1500 })) works.show();
+  if (grid.show({ turned, places, sends: shown.now.sends, silent: performance.now() - heardAt > 1500 })) works.show();
   small.show(shown.moving.at(-1));
-  Vintage.patchGrid.sends(spec).forEach((id, k) => sent[id](shown.now.sends[k]));
 }, { test: ["voice", "drums", "riff"] });
 
 // Something in the input from the start: the first press on the page plays the drums, as a browser allows no sound before one.
