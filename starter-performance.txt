@@ -1,0 +1,10 @@
+ecf7dbe A plugin is weighed while it plays, with its knobs turning [skip ci]
+        Start  35: Deck in time: Rec let go of late ends on the bar just passed
+ 35/363 Test  #35: Deck in time: Rec let go of late ends on the bar just passed ..........................................................   Passed    0.07 sec
+        Start 202: MIDI learn: works while the plugin is bypassed
+202/363 Test #202: MIDI learn: works while the plugin is bypassed ........................................................................   Passed    0.01 sec
+        Start 286: Bypassed, the plugin passes the dry input and duplicates mono
+286/363 Test #286: Bypassed, the plugin passes the dry input and duplicates mono .........................................................   Passed    0.01 sec
+        Start 348: UI sync: the next frame waits until the page has handled the last, or a second has passed
+348/363 Test #348: UI sync: the next frame waits until the page has handled the last, or a second has passed .............................   Passed    1.07 sec
+100% tests passed out of 363
