@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Builds plugins' Linux files on the workstation and weighs them, ready for scripts/publish.sh. Run it there, over ssh or not,
-# with someone logged in to its desktop and the screen unlocked: each app opens for 16 seconds and may make a sound.
+# with someone logged in to its desktop and the screen unlocked: each app opens for half a minute and plays itself, silently.
 #
 #   scripts/build-linux.sh <plugin>...     hold-music, say. A plugin new to this machine is cloned
 #   scripts/build-linux.sh                 every plugin it has built before

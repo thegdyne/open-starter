@@ -5,6 +5,7 @@ The starter's releases: each heading is a tag, `starter-<version>`, on the merge
 
 ## Unreleased
 
+- `scripts/weight.sh` weighs a plugin while it plays, with its knobs turning, and in silence. Idle was too easy: Rack passed at 34% and took far more in use.
 - A capsule with `pageOpen (bool)` is told when its window opens and closes, so it can leave out pictures nobody sees.
 - Library: `Drive.h` rests at 0 dB and below, where it changes nothing. Turned up it sounds as it did.
 - A plugin with many controls spends much less time finding their values (`engine/ControlValues.h`).

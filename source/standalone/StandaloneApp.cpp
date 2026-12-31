@@ -19,6 +19,8 @@
 
 #include <juce_audio_plugin_client/Standalone/juce_StandaloneFilterWindow.h>
 
+#include "Exercise.h"
+
 namespace
 {
 constexpr double usualRate = 48000.0, lowestRate = 44100.0;
@@ -52,10 +54,13 @@ public:
         window = std::make_unique<juce::StandaloneFilterWindow> (
             getApplicationName(), juce::LookAndFeel::getDefaultLookAndFeel().findColour (juce::ResizableWindow::backgroundColourId), createHolder());
         window->setVisible (true);
+        if (Exercise::wanted())
+            exercise = std::make_unique<Exercise> (*window->pluginHolder->processor, window->pluginHolder->player);
     }
 
     void shutdown() override
     {
+        exercise = nullptr;
         holder = nullptr;
         window = nullptr;
         properties.saveIfNeeded();
@@ -63,6 +68,7 @@ public:
 
     void systemRequestedQuit() override
     {
+        exercise = nullptr;   // the knobs go back before they are saved
         if (holder != nullptr)
             holder->savePluginState();
         if (window != nullptr)
@@ -111,6 +117,7 @@ private:
     juce::ApplicationProperties properties;
     std::unique_ptr<juce::StandaloneFilterWindow> window;
     std::unique_ptr<juce::StandalonePluginHolder> holder;   // without a window
+    std::unique_ptr<Exercise> exercise;                     // for scripts/weight.sh. Last, so it goes before what it plays
 };
 }
 

@@ -27,7 +27,7 @@ A panel must never take the processor from the music. On Linux nothing but the p
 - Move things with `transform`, never `left`, `bottom` or `width`: those make the browser measure the whole page again.
 - No `filter` on anything big, and no wide soft `box-shadow` on or under anything that moves. A shadow that never moves belongs in the rendered picture.
 - Rendered pictures are kept no bigger than twice the size they are shown at.
-- `?check` on the sketch, then `scripts/weight.sh` on the built plugin, before it goes to anyone: panel 60% of a core at most, sound 30%.
+- `?check` on the sketch, then `scripts/weight.sh` on the built plugin, before it goes to anyone: panel 60% of a core at most, sound 30%. It is weighed while it plays and its knobs turn: what a page draws of its own (lamps, rings, numbers) has to follow these rules too, or it fails there.
 
 ## Sound (`sound/`)
 

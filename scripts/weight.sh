@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
 # How much of one processor core the built Standalone takes while it runs: the panel, and the
-# rest (the sound). Fails when either is over its limit. Linux. It opens on the machine's own screen, over ssh too.
+# rest (the sound). Fails when either is over its limit. While it is weighed the app plays itself, silently, and turns its
+# own knobs (source/standalone/Exercise.h): one weighed with nothing going on passed at 34% and took far more in use. Linux. It opens on the machine's own screen, over ssh too.
 #
 #   scripts/weight.sh                      the release build
 #   BUILD=build-linux scripts/weight.sh    the dev build, when it has a Standalone
+#   IDLE=1 scripts/weight.sh             with nothing playing, to compare. A pass that way is not a pass
 #   PANEL_LIMIT=60 SOUND_LIMIT=30 are the limits, in percent of a core at its full speed
 #
 # A processor with little to do runs slower, and the same work is then a bigger part of its time. So each
@@ -23,13 +25,20 @@ if [ -z "${DISPLAY:-}" ]; then
     [ -n "${DISPLAY:-}" ] || { echo "error: no screen to open it on: log in to this machine's desktop first" >&2; exit 1; }
 fi
 
+HOW="playing, its knobs turning"
+if [ "${IDLE:-0}" = 1 ]; then HOW="idle"
+elif grep -q PLUGIN_EXERCISE "$APP"; then export PLUGIN_EXERCISE=1
+else HOW="idle: it was built from an older starter, so it can't play itself. It takes more in use"; fi
+
 "$APP" >/dev/null 2>&1 &
 APP_PID=$!
 trap 'kill "$APP_PID" 2>/dev/null || true' EXIT
 
-python3 - "$APP_PID" "$(basename "$APP")" "${PANEL_LIMIT:-60}" "${SOUND_LIMIT:-30}" <<'PY'
+python3 - "$APP_PID" "$(basename "$APP")" "${PANEL_LIMIT:-60}" "${SOUND_LIMIT:-30}" "$HOW" <<'PY'
 import glob, os, sys, time
 root, name, panel_limit, sound_limit = int(sys.argv[1]), sys.argv[2], int(sys.argv[3]), int(sys.argv[4])
+how = sys.argv[5]
+SECONDS = 8 if how.startswith("idle") else 20   # two knobs every two seconds
 TICK = os.sysconf("SC_CLK_TCK")
 
 def read(path):
@@ -72,7 +81,7 @@ if not read(f"/proc/{root}/stat") or ") Z " in read(f"/proc/{root}/stat"):
     sys.exit("error: it closed by itself")
 pids, used, plain = family(), {}, 0
 last, start = threads(pids), time.time()
-while time.time() - start < 8:
+while time.time() - start < SECONDS:
     time.sleep(0.2)
     now, speeds = threads(pids), {}
     for path, (process, thread, ticks, core) in now.items():
@@ -89,6 +98,7 @@ if not any(process.startswith("WebKit") for process, _ in used):
     sys.exit("error: no panel was running")
 print(f"{name}: panel {panel}% of a core (limit {panel_limit}), sound {sound}% (limit {sound_limit})")
 top = sorted(used.items(), key=lambda x: -x[1])[:6]
+print(f"  {how}")
 print("  most of it: " + ", ".join(f"{process} / {thread} {v * scale:.0f}%" for (process, thread), v in top if v * scale >= 1))
 print(f"  the cores were going at {100 * sum(used.values()) / max(1, plain):.0f}% of full speed")
 if panel > panel_limit or sound > sound_limit:
