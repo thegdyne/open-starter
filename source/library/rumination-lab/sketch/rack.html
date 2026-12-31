@@ -395,8 +395,8 @@ function pot(one, hasSmall) {
 function key(text, press, help = "") { const el = make("button", "rk-key", text); el.type = "button"; el.title = help; el.addEventListener("click", press); return el; }
 
 // The drums' clock, when it is playing: the whole rack follows it, and Tempo is what it goes back to. LATE is how long after its note is sent the
-// drumlogue is heard, in ms, and anything the browser doesn't say about its own sound: more puts Rack later. ?late=12 in the address tries another.
-const LATE = Number(new URLSearchParams(location.search).get("late") ?? 7) || 0, drums = Lab.midiClock();
+// drumlogue is heard, in ms (8.4 as measured through the M6), and anything the browser doesn't say about its own sound: more puts Rack later. ?late=12 in the address tries another.
+const LATE = Number(new URLSearchParams(location.search).get("late") ?? 8.4) || 0, drums = Lab.midiClock();
 let drumsBpm = 0;   // 0 on its own Tempo
 const beatsPerMinute = () => drumsBpm || Math.round(c.tempo.getScaledValue());
 let busy = false;   // a swap or a load is putting everything in place
