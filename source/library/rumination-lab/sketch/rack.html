@@ -80,6 +80,8 @@
   .pane.cream { background-position: 35% 20%; }
   .rk-out .rk-jack i { width: 22px; height: 22px; margin: 0; box-shadow: 0 0 0 2px #17140f; border-radius: 50%; }
   .rk-out { align-items: center; justify-content: space-between; }
+  .rk-boss { display: flex; align-items: center; justify-content: center; gap: 10px; align-self: stretch; margin: 0 6px; height: 34px; border-radius: 6px; background: #1d1b15; color: #d9ccb0; }
+  .rk-boss i { width: 14px; height: 14px; border-radius: 50%; background: #4a4030; } .rk-boss.rk-following { color: #c9f4ff; } .rk-boss.rk-following i { background: #5fd0ea; box-shadow: 0 0 10px 3px rgba(40,170,235,0.7); }
   .rk-top { display: flex; align-items: center; gap: 12px; } .rk-top .rk-key { height: 44px; padding: 0 20px; font-size: 22px; }
   .panel-header .nameplate { font-size: 30px; }
   .panel .cc-badge { font-size: 19px !important; line-height: 18px; top: -16px !important; }
@@ -322,7 +324,7 @@ c = Lab.controls([
     ...(slot > 3 ? [{ id: id(slot, "sync"), name: "Timing", labels: ["Free", "In time"], def: 0 }, { id: id(slot, "seed"), name: "Riff", min: 0, max: 1048575, def: 247 }] : []),   // Melody's riff is a number. 247 is the test riff
     { id: id(slot, "hit"), name: "Button", kind: "trigger" }]),
   ...home.map(one => ({ id: one, name: one === "out_in" ? "main out" : "In", def: 1 })),
-  { id: "tempo", name: "Tempo", min: 50, max: 200, def: 110, unit: "BPM", help: "How fast the whole rack goes: Melody, and any Echo or LFO that is in time" },
+  { id: "tempo", name: "Tempo", min: 50, max: 200, def: 110, unit: "BPM", help: "How fast the whole rack goes: Melody, and any Echo or LFO that is in time. While the drums play, theirs is used" },
   { id: "volume", name: "Volume", def: 0.8, unit: "%", help: "How loud it all is" },
   { id: "fine", name: "Fine", kind: "toggle", cc: 99, help: "While it is on, or Shift is held, knobs move in small steps" },
   ...Vintage.patchGrid.controls(spec), ...Vintage.smallKnobs.controls(smallSpec)]);
@@ -392,7 +394,11 @@ function pot(one, hasSmall) {
 }
 function key(text, press, help = "") { const el = make("button", "rk-key", text); el.type = "button"; el.title = help; el.addEventListener("click", press); return el; }
 
-const beatsPerMinute = () => Math.round(c.tempo.getScaledValue());
+// The drums' clock, when it is playing: the whole rack follows it, and Tempo is what it goes back to. LATE is how long after its note is sent the
+// drumlogue is heard, in ms, and anything the browser doesn't say about its own sound: more puts Rack later. ?late=12 in the address tries another.
+const LATE = Number(new URLSearchParams(location.search).get("late") ?? 7) || 0, drums = Lab.midiClock();
+let drumsBpm = 0;   // 0 on its own Tempo
+const beatsPerMinute = () => drumsBpm || Math.round(c.tempo.getScaledValue());
 let busy = false;   // a swap or a load is putting everything in place
 // A slot's box. What is in it fills it in: show() reads everything from the part.
 const boxes = ALL.map(slot => {
@@ -451,7 +457,7 @@ const boxes = ALL.map(slot => {
     lit();
   } };
 });
-c.tempo.valueChangedEvent.addListener(() => boxes.forEach(b => FOUR.forEach(b.words)));
+const lengths = () => boxes.forEach(b => FOUR.forEach(b.words)); c.tempo.valueChangedEvent.addListener(lengths);
 const refresh = () => { boxes.forEach(b => b.show()); grid.refresh(); small.light(); draw(); };
 
 // Another part in a slot. Each part keeps its own settings for when it comes back, and nothing is left moving a dial that is now something else.
@@ -586,7 +592,22 @@ const tempo = pot("tempo", false), volume = pot("volume", false), outJack = make
 { const head = make("div", "rk-under"); head.style.alignSelf = "stretch"; head.append(make("span", "", "Output"), outJack); const two = make("div", "rk-two"); two.append(tempo.el, volume.el); at("out").append(head, two); }
 grid.target("out_in", outJack, () => {});
 const loud = () => { volume.value.textContent = c.volume.text(); }; c.volume.valueChangedEvent.addListener(loud); loud();
-const pace = () => { tempo.value.textContent = beatsPerMinute() + " BPM"; }; c.tempo.valueChangedEvent.addListener(pace); pace();
+const boss = make("div", "rk-boss"); boss.append(make("i"), make("span")); at("out").querySelector(".rk-under").after(boss);
+const pace = () => {
+  tempo.value.textContent = (drumsBpm ? Number(beatsPerMinute().toFixed(1)) : beatsPerMinute()) + " BPM"; tempo.to(drumsBpm ? unit((drumsBpm - 50) / 150) : null);
+  boss.classList.toggle("rk-following", drumsBpm > 0); boss.lastChild.textContent = drumsBpm ? "Following the drums" : "On its own Tempo";
+  boss.title = drumsBpm ? "Tempo and bar 1 come from the drums. When they stop, it goes back to its own Tempo" : "Start the drums and it follows them by itself";
+};
+c.tempo.valueChangedEvent.addListener(() => { pace(); if (drumsBpm && !busy) say(`Following the drums. When they stop, Tempo will be ${Math.round(c.tempo.getScaledValue())}`); }); pace();
+// After each of the drums' messages, and now and then in case they went without a Stop.
+function follow(when = performance.now()) {
+  const on = drums.following(when), bpm = on ? drums.bpm : 0, at = on ? sketchSound?.heardAt(when + LATE) : null;
+  if (at !== null && at !== undefined) sketchSound.tell("drums", { beat: drums.beatAt(when), at, bpm }); else if (!on && drumsBpm) sketchSound?.tell("drums", null);
+  if (bpm === drumsBpm) return;
+  const was = drumsBpm; drumsBpm = bpm; pace(); lengths();
+  if (!was !== !bpm) say(bpm ? "Following the drums" : `The drums stopped. Back on its own Tempo, ${beatsPerMinute()}`);
+}
+setInterval(follow, 250, undefined);
 
 // ---- The controllers. They go by slot, so nothing on them changes when a part does.
 // MIDImix, channel 6 (rig-ctl's patch "rack"): its three rows of eight knobs are the three rows of boxes, four knobs to a box. Faders 1 to 4 are
@@ -667,7 +688,9 @@ function turnedTo(hand, value) {
   if (box) box.value(hand.dial[1]).textContent = way === "up" ? "Turn up" : "Turn down";
 }
 setInterval(() => { if (waits && performance.now() > waits.until) { letWait(null); if (!live) draw(); } }, 250);
-function hear({ data: [status, cc, value], target }) {
+function hear(e) {
+  if (drums.hear(e)) return follow(e.timeStamp || undefined);
+  const { data: [status, cc, value], target } = e;
   if (cc === 27 && /midi ?mix/i.test(target?.name ?? "")) { const kind = status & 0xf0; if (kind === 0x90 || kind === 0x80) { solo = kind === 0x90 && value > 0; return; } }
   if ((status & 0xf0) !== 0xb0) return;
   const hand = HANDS[((status & 15) + 1) + ":" + cc];
@@ -761,7 +784,7 @@ function setup(lab, rate) {
 }
 
 function process(s, c, input, output, n) {
-  const { rate, slots, movers, push, wanted } = s, time = n / rate, two = [0, 0], beat = s.clock.run(Math.round(c.tempo));
+  const { rate, slots, movers, push, wanted } = s, time = n / rate, two = [0, 0], beat = s.clock.run(Math.round(c.tempo), c.drums);
   let coming = 0; for (let i = 0; i < n; i++) coming = Math.max(coming, Math.abs(input.left[i]), Math.abs(input.right[i]));
   s.hears.input = coming > 1e-4 ? s.ears.input(input, n) : s.hears.input * 0.98;
 

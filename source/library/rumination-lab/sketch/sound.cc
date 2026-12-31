@@ -634,13 +634,25 @@ EXPORT ("breakup_run") void breakupRun (Breakups* b, int n)
 // where each one's time has got to, how loud each is, and how fast its chip's clock runs.
 // The page's one clock, once a block, before the parts that follow it. Back: where the song is, in quarter notes.
 EXPORT ("clock_new") void clockNew (double rate) { song.clock.prepare (rate); }
+static double songTicks (int n)
+{
+    for (int done = 0; done < n; done += tickSamples)
+        song.ticks[done / tickSamples] = song.clock.tick (tickSamples);
+    return song.ticks[0].beat;
+}
 EXPORT ("clock_run") double clockRun (double bpm, int n)
 {
     song.clock.alone (bpm);
     song.clock.block ({}, true);
-    for (int done = 0; done < n; done += tickSamples)
-        song.ticks[done / tickSamples] = song.clock.tick (tickSamples);
-    return song.ticks[0].beat;
+    return songTicks (n);
+}
+// The same, told where the song is by something else that keeps time, as a DAW would. Its bars are given in pairs, so a two bar riff
+// starts on the first of a pair and not on whichever bar it joined.
+EXPORT ("clock_follow") double clockFollow (double bpm, double beat, int n)
+{
+    song.clock.alone (bpm);
+    song.clock.block ({ .playing = true, .bpm = bpm, .beats = beat, .meter = engine::HostTime::Meter { 8, 4 } }, true);
+    return songTicks (n);
 }
 
 EXPORT ("melody_new") MelodySketch* melodyNew (double rate, std::uint32_t seed)
