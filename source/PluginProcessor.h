@@ -1,6 +1,7 @@
 #pragma once
 
 #include <Capsule.h>
+#include "engine/ControlValues.h"
 #include "engine/DebugLog.h"
 #include "engine/DryDelay.h"
 #include "engine/MidiLearn.h"
@@ -90,8 +91,8 @@ private:
     }
 
     juce::AudioProcessorValueTreeState parameters;
-    // (parameter table entry, its atomic value), built once in the constructor.
-    std::vector<std::pair<const void*, const std::atomic<float>*>> values;
+    // Each parameter table entry's atomic value, built once in the constructor.
+    engine::ControlValues values;
     // For each parameter, the ones a CC for it may move instead, by the selector's position (a
     // capsule's midiShared); empty for most.
     std::vector<std::vector<int>> sharedTargets;
