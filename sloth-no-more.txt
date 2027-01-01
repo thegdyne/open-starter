@@ -1,0 +1,6 @@
+fce63aa It is weighed while it plays, with its knobs turning (open-starter ecf7dbe) [skip ci]
+Sloth No More: panel 96% of a core (limit 60), sound 8% (limit 30)
+  playing, its knobs turning
+  most of it: WebKitWebProces / WebKitWebProces 96%, Sloth No More / Sloth No More 7%
+  the cores were going at 96% of full speed
+TOO HEAVY
