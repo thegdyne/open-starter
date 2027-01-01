@@ -24,6 +24,9 @@ A panel must never take the processor from the music. On Linux nothing but the p
 
 - Nothing is drawn again unless it has changed. A page that draws by itself uses `Lab.eachFrame(draw)`, and returns early when nothing is new.
 - What moves by itself goes through `Lab.inTurn(el, draw)`; words and numbers that change by themselves through `Lab.write(el, text)`, in an `.own-box` of a fixed size.
+- The screen (a canvas in `.display` or `.screen`) and the rest of the panel are never drawn in the same frame, or Linux paints everything between them: that took Sloth No More to 96% of a core. Never draw one from your own `requestAnimationFrame`: `?check` fails it.
+- How fast is set on the page. Nothing: about 15 times a second each, or 30 for a screen that moves alone. `<html data-turn="14">`: twice that. `data-screen-turns="3"` as well: the screen three times for each of the panel's. Start with nothing, and raise it only while `scripts/weight.sh` passes.
+- A mark that follows the sound (a dot on a ring, a fader's line) is drawn through `Lab.onlyNew(draw)`, so one that hasn't moved costs nothing.
 - Move things with `transform`, never `left`, `bottom` or `width`: those make the browser measure the whole page again.
 - No `filter` on anything big, and no wide soft `box-shadow` on or under anything that moves. A shadow that never moves belongs in the rendered picture.
 - Rendered pictures are kept no bigger than twice the size they are shown at.
