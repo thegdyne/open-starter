@@ -1,0 +1,19 @@
+512c41e On Linux the screen moves about twice as often or more, and still never in the same frame as the rest [skip ci]
+Sloth No More: panel 66% of a core (limit 60), sound 10% (limit 30)
+  playing, its knobs turning
+  most of it: WebKitWebProces / WebKitWebProces 65%, Sloth No More / Sloth No More 9%
+  the cores were going at 89% of full speed
+TOO HEAVY
+Sloth No More: panel 66% of a core (limit 60), sound 11% (limit 30)
+  playing, its knobs turning
+  most of it: WebKitWebProces / WebKitWebProces 66%, Sloth No More / Sloth No More 10%
+  the cores were going at 90% of full speed
+TOO HEAVY
+Sloth No More: panel 67% of a core (limit 60), sound 10% (limit 30)
+  playing, its knobs turning
+  most of it: WebKitWebProces / WebKitWebProces 67%, Sloth No More / Sloth No More 9%
+  the cores were going at 91% of full speed
+TOO HEAVY
+crashes since 10:45:
+No coredumps found.
+NOT PASSED
