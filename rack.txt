@@ -1,0 +1,6 @@
+2c1e63c Changelog: the library's marks and the two starter fixes [skip ci]
+Rack: panel 36% of a core (limit 60), sound 8% (limit 30)
+  playing, its knobs turning
+  most of it: WebKitWebProces / WebKitWebProces 35%, Rack / Rack 7%
+  the cores were going at 64% of full speed
+light enough
