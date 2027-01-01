@@ -1,5 +1,6 @@
-83490d2 1.2.1: the panel redraws only what has changed [package]
-ForeHead Looper: panel 28% of a core (limit 60), sound 6% (limit 30)
-  most of it: WebKitWebProces / WebKitWebProces 27%, ForeHead Looper / ForeHead Looper 5%
-  the cores were going at 61% of full speed
+917b722 It is weighed while it plays, with its knobs turning (open-starter ecf7dbe) [skip ci]
+ForeHead Looper: panel 57% of a core (limit 60), sound 7% (limit 30)
+  playing, its knobs turning
+  most of it: WebKitWebProces / WebKitWebProces 56%, ForeHead Looper / ForeHead Looper 6%
+  the cores were going at 82% of full speed
 light enough
