@@ -1,0 +1,6 @@
+63f61c0 It is weighed while it plays, with its knobs turning (open-starter ecf7dbe) [skip ci]
+Bad Channel: panel 58% of a core (limit 60), sound 8% (limit 30)
+  playing, its knobs turning
+  most of it: WebKitWebProces / WebKitWebProces 57%, Bad Channel / Bad Channel 7%
+  the cores were going at 82% of full speed
+light enough
