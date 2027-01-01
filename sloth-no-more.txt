@@ -1,6 +1,6 @@
-512c41e On Linux the screen moves about twice as often or more, and still never in the same frame as the rest [skip ci]
-Sloth No More: panel 7% of a core (limit 60), sound 2% (limit 30)
+3ac5ea6 The screen has three turns to the panel's one, at the usual pace: 66% of a core was too heavy [skip ci]
+Sloth No More: panel 59% of a core (limit 60), sound 10% (limit 30)
   playing, its knobs turning
-  most of it: WebKitWebProces / WebKitWebProces 7%, Sloth No More / Sloth No More 2%
-  the cores were going at 82% of full speed
+  most of it: WebKitWebProces / WebKitWebProces 58%, Sloth No More / Sloth No More 9%
+  the cores were going at 89% of full speed
 light enough
