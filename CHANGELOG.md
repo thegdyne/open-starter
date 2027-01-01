@@ -5,6 +5,9 @@ The starter's releases: each heading is a tag, `starter-<version>`, on the merge
 
 ## Unreleased
 
+- A capsule can play MIDI with `sendMidi`, SysEx of any length included, and hear notes and SysEx with `noteIn` and `sysexIn`
+  (`engine/MidiPorts.h`). The CLAP wrapper dropped SysEx, so a CLAP now hands over its own events. The MIDI out and the notes are from
+  Drum Player. A capsule with none of these is as it was.
 - Library: Drift in three or more columns of the matrix mixer moves each in its own time. Two a quarter turn apart were 0.88 alike, and are now about 0.
 - Library: the name plate carries its own font, Gelasio, for a computer with no Georgia. A bare Linux drew it in Greek letters. With Georgia, nothing changed.
 - `scripts/weight.sh` fails an app, or a panel, that stops while it is weighed. It passed Sloth No More at 7% on 1 January 2027.

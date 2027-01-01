@@ -5,9 +5,11 @@
 #include "engine/DebugLog.h"
 #include "engine/DryDelay.h"
 #include "engine/MidiLearn.h"
+#include <clap-juce-extensions/clap-juce-extensions.h>
 #include <juce_audio_processors/juce_audio_processors.h>
 
 class PluginProcessor : public juce::AudioProcessor,
+                        public clap_juce_extensions::clap_juce_audio_processor_capabilities,
                         private juce::Timer
 {
 public:
@@ -30,6 +32,9 @@ public:
     bool acceptsMidi() const override;
     bool producesMidi() const override;
     bool isMidiEffect() const override;
+    // As a CLAP, a plugin that sends MIDI hands the host its events itself (engine/MidiPorts.h).
+    bool supportsOutboundEvents() override;
+    void addOutboundEventsToQueue (const clap_output_events* out, const juce::MidiBuffer& midi, int offset) override;
     double getTailLengthSeconds() const override;
 
     int getNumPrograms() override;

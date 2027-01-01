@@ -61,6 +61,13 @@ cycle), each part only if the host gave it; the library's `Clock.h` takes it fro
 as it does for a CC. One with `saveData` and `loadData` keeps data of its own with the project
 (see State).
 
+One with `sendMidi` plays MIDI: after each `process` it calls `out (sample, bytes, how many)` for each message, in order.
+SysEx goes the same way, the whole message from `f0` to `f7`, any length. What came in is then not passed on, and a bypassed
+plugin sends nothing. It also needs `NEEDS_MIDI_OUTPUT TRUE` in `CMakeLists.txt`; without it the build stops and says so.
+`noteIn` and `sysexIn` are given notes and whole SysEx messages that come in, before each `process`. All of it is in
+`engine/MidiPorts.h`. As a CLAP the plugin hands its events to the host itself, since the CLAP wrapper drops SysEx; VST3 and
+AU go through JUCE. Whether a host passes SysEx on to a device is up to the host.
+
 ## State
 
 `getStateInformation` saves the parameter tree (root tag `PluginState`, `schemaVersion` 1)

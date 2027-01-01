@@ -1,6 +1,7 @@
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
 #include "engine/HostTime.h"
+#include "engine/MidiPorts.h"
 #include "engine/StateData.h"
 #include "params/MidiMap.h"
 #include "params/TypedValue.h"
@@ -184,6 +185,12 @@ namespace
 //                                                  plays, tempo, place, bar, meter, cycle (engine/HostTime.h)
 //   void takeMoves (out)                         calls out (parameter, value) after each process, for
 //                                                  controls the capsule moves itself
+//   void sendMidi (out)                            calls out (sample, bytes, how many) after each process, for the
+//                                                  MIDI it plays, in order. SysEx too: the whole message, f0 to f7. What
+//                                                  came in is then not passed on. Needs NEEDS_MIDI_OUTPUT TRUE in
+//                                                  CMakeLists.txt (engine/MidiPorts.h)
+//   void noteIn (note, velocity)                   each note that comes in, before each process; velocity 0 is let go
+//   void sysexIn (std::span<const std::uint8_t>)   each SysEx message that comes in, whole, before each process
 //   void live (out)                                calls out (name, span of floats) for its page
 //   void pageOpen (bool)                         told on the message thread when its page starts and stops taking what
 //                                                  live gives, so pictures only the page sees are made only then
@@ -637,6 +644,9 @@ bool PluginProcessor::acceptsMidi() const
    #endif
 }
 
+// Without it the host is never told, and nothing the capsule sends arrives.
+static_assert (! engine::midi::Sends<capsule::Capsule> || JucePlugin_ProducesMidiOutput, "This capsule has sendMidi: put NEEDS_MIDI_OUTPUT TRUE in CMakeLists.txt");
+
 bool PluginProcessor::producesMidi() const
 {
    #if JucePlugin_ProducesMidiOutput
@@ -667,6 +677,13 @@ PluginProcessor::LiveValues PluginProcessor::liveValues()
     debugLog->pageTook (list);
 #endif
     return list;
+}
+
+bool PluginProcessor::supportsOutboundEvents() { return engine::midi::Sends<capsule::Capsule>; }
+
+void PluginProcessor::addOutboundEventsToQueue (const clap_output_events* out, const juce::MidiBuffer& midi, int offset)
+{
+    engine::midi::pushToClap (out, midi, offset);
 }
 
 void PluginProcessor::pageOpen (bool open)
@@ -771,7 +788,9 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
 
     passTempo (dsp, getPlayHead());
     passHostTime (dsp, getPlayHead());
+    engine::midi::passIn (dsp, midi);
     dsp.process (left, right, samples, capsule::Capsule::read (getter()));
+    engine::midi::passOut (dsp, midi, samples, false);
 #ifdef PLUGIN_DEBUG_LOG
     debugLog->levels (loudestIn, buffer.getMagnitude (0, samples));
     const engine::DebugLog::Because because { *debugLog, engine::debug::By::plugin };
@@ -797,6 +816,7 @@ void PluginProcessor::processBlockBypassed (juce::AudioBuffer<float>& buffer, ju
     if (getTotalNumInputChannels() == 1)
         buffer.copyFrom (1, 0, buffer, 0, 0, buffer.getNumSamples());
     delayDry (buffer, true);
+    engine::midi::passOut (dsp, midi, buffer.getNumSamples(), true);
 }
 
 bool PluginProcessor::hasEditor() const

@@ -90,6 +90,7 @@ juce_add_plugin("${PROJECT_NAME}"
     # MIDI in for MIDI learn: an AU "MIDI-controlled effect" (aumf); an aufx effect gets no
     # MIDI (docs/SPEC.md, MIDI control). Still an audio effect slot in Logic.
     NEEDS_MIDI_INPUT TRUE
+    # A plugin that plays MIDI (a capsule with sendMidi, source/engine/MidiPorts.h) also needs NEEDS_MIDI_OUTPUT TRUE here.
     AU_MAIN_TYPE kAudioUnitType_MusicEffect
     FORMATS "${FORMATS}"
 
@@ -125,6 +126,10 @@ file(GLOB_RECURSE CapsuleFiles CONFIGURE_DEPENDS "${CAPSULE_DIR}/*.cpp" "${CAPSU
 list(FILTER CapsuleFiles EXCLUDE REGEX "^${CAPSULE_DIR}/tests/")
 target_sources(SharedCode INTERFACE ${SourceFiles} ${CapsuleFiles})
 target_include_directories(SharedCode INTERFACE "${CAPSULE_DIR}")
+# CLAP's own headers, for the events a plugin sends itself (source/engine/MidiPorts.h). Headers only: the CLAP is built as before.
+set(CLAP_EXTENSIONS "${CMAKE_CURRENT_SOURCE_DIR}/modules/clap-juce-extensions")
+target_include_directories(SharedCode SYSTEM INTERFACE "${CLAP_EXTENSIONS}/include"
+    "${CLAP_EXTENSIONS}/clap-libs/clap/include" "${CLAP_EXTENSIONS}/clap-libs/clap-helpers/include")
 
 # The standalone app on Linux starts at 48000 Hz and 512 samples: JUCE's own starts at 8000 and 16 there.
 if (UNIX AND NOT APPLE AND TARGET "${PROJECT_NAME}_Standalone")
