@@ -1,6 +1,6 @@
-88366c0 Drive rests at 0 dB, where it changes nothing (open-starter c17d859) [skip ci]
-Spectral Five: panel 66% of a core (limit 60), sound 8% (limit 30)
+1e77ddb On Linux the screen moves about twice as often or more, and still never in the same frame as the rest [skip ci]
+Spectral Five: panel 28% of a core (limit 60), sound 13% (limit 30)
   playing, its knobs turning
-  most of it: WebKitWebProces / WebKitWebProces 64%, Spectral Five / Spectral Five 7%
-  the cores were going at 93% of full speed
-TOO HEAVY
+  most of it: WebKitWebProces / WebKitWebProces 27%, Spectral Five / Spectral Five 11%
+  the cores were going at 70% of full speed
+light enough
