@@ -50,7 +50,7 @@ struct Signal
     enum class Shape
     {
         plain,    // it has no cycle: 180 degrees is it upside down, and 90 is it 0.3 s behind
-        circle,   // it goes round: aside is it a quarter turn on (a sine's cosine, a chaos's other side)
+        circle,   // it goes round: aside is it a quarter turn on (a sine's cosine; for a chaos, planeOf in Modulation.h gives both)
         loop      // it is a pattern: the instrument reads it from partOf's place for each column, and gives those to follow
     };
     double now = 0.0, aside = 0.0;

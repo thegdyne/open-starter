@@ -455,7 +455,8 @@ them is part of playing it, with a small knob beside every dial as well (below).
 The rules, all from Gareth playing it:
 - A name says section, then control. Sources and targets are picked the same way: press the name, then click the thing.
 - Every knob starts at 0, and Example holds a pattern to start from. A column shouldn't start on a source that needs an input.
-- The same source in two or more columns gives each its own phase of it, spread evenly from 0 degrees.
+- The same source in two or more columns gives each its own phase of it, spread evenly from 0 degrees. Give a chaos's two sides by `planeOf`
+  (`Modulation.h`): the Lorenz's own x and y go nearly together, so columns at 90 degrees would too.
 - Coupling is how much of it is at work. At 0 nothing moves. It can be moved by the grid, but never up from 0.
 - Each source has an amount, -1 to 1, and an offset (`Signal::amount`, `offset`): turn it down, upside down, or move its whole swing.
   They belong to the source, on its own pane, so the grid stays one knob to a crossing.

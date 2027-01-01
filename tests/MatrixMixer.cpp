@@ -1,5 +1,6 @@
 // The matrix mixer (source/library/rumination-lab/sound/MatrixMixer.h) on its own, with parts so plain that every number is known.
 
+#include "../source/library/rumination-lab/sketch/matrix-mixer.h"
 #include "../source/library/rumination-lab/sound/MatrixMixer.h"
 #include <algorithm>
 #include <array>
@@ -424,4 +425,50 @@ TEST_CASE ("MatrixMixer: a send that opens and shuts doesn't shift what is held 
     for (std::size_t i = 12001; i < all.size(); ++i)
         most = std::max (most, std::abs (all[i] - 2.0f * std::cos (0.2f) * all[i - 1] + all[i - 2]));   // 0 for a steady sine
     CHECK (most < 0.002f);
+}
+
+TEST_CASE ("MatrixMixer: Drift in several columns moves each in its own time", "[library][grid][drift]")
+{
+    // How alike two columns are over three minutes: 1 is the same, 0 is nothing to do with each other, -1 is opposites.
+    const auto alike = [] (std::size_t columns) {
+        rumination::MixerSketch sketch;
+        rumination::MixerSketch::Settings s;
+        s.grid.set.fill (0.5);
+        s.grid.set[rumination::MixerSketch::speed] = 1.0;
+        for (std::size_t c = 0; c < 4; ++c)
+            s.grid.sources[c] = c < columns ? rumination::MixerSketch::drift : rumination::MixerSketch::input;
+        sketch.prepare (4000.0);
+        sketch.set (s);
+        std::array<double, 4> sum {};
+        std::array<std::array<double, 4>, 4> product {};
+        constexpr int count = 4000 * 180;
+        for (int i = 0; i < count; ++i)
+        {
+            sketch.tick ({});
+            const auto& now = sketch.where().sending();
+            for (std::size_t a = 0; a < columns; ++a)
+            {
+                sum[a] += now[a];
+                for (std::size_t b = 0; b < columns; ++b)
+                    product[a][b] += now[a] * now[b];
+            }
+        }
+        std::array<std::array<double, 4>, 4> result {};
+        const auto spread = [&] (std::size_t a, std::size_t b) { return product[a][b] / count - sum[a] / count * sum[b] / count; };
+        for (std::size_t a = 0; a < columns; ++a)
+            for (std::size_t b = 0; b < columns; ++b)
+                result[a][b] = spread (a, b) / std::sqrt (spread (a, a) * spread (b, b));
+        return result;
+    };
+    const auto two = alike (2), three = alike (3), four = alike (4);
+    CHECK (two[0][1] < -0.99);             // 0 and 180: opposites
+    for (const auto& [a, b] : { std::pair { 0, 1 }, { 0, 2 }, { 1, 2 } })   // 0, 120 and 240: they take turns
+    {
+        CHECK (three[static_cast<std::size_t> (a)][static_cast<std::size_t> (b)] < -0.3);
+        CHECK (three[static_cast<std::size_t> (a)][static_cast<std::size_t> (b)] > -0.7);
+    }
+    for (const auto& [a, b] : { std::pair { 0, 1 }, { 1, 2 }, { 2, 3 }, { 0, 3 } })   // a quarter apart: nothing to do with each other
+        CHECK (std::abs (four[static_cast<std::size_t> (a)][static_cast<std::size_t> (b)]) < 0.3);
+    CHECK (four[0][2] < -0.99);
+    CHECK (four[1][3] < -0.99);
 }

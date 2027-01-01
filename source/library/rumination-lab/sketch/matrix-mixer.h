@@ -6,6 +6,7 @@
 #include "../sound/Lfo.h"
 #include "../sound/Lorenz.h"
 #include "../sound/MatrixMixer.h"
+#include "../sound/Modulation.h"
 #include "../sound/LevelFollower.h"
 #include "../sound/RiseFall.h"
 #include "../sound/TapeEcho.h"
@@ -126,8 +127,8 @@ private:
         lfos.time (now);
         slopes.set ({ where (rise), where (fall), where (curve), settings.cycle });
         loudness.set ({ where (followRise), where (followFall), where (gateAt) });
-        const auto turned = chaos.sources();
-        signals[drift] = { static_cast<double> (turned[0]), static_cast<double> (turned[1]), Signal::Shape::circle };
+        const auto round = planeOf (chaos);
+        signals[drift] = { round.a, round.b, Signal::Shape::circle };
         signals[wave1] = { lfos.one.at (0.0), 0.0, Signal::Shape::loop };
         signals[wave2] = { lfos.two.at (0.0), 0.0, Signal::Shape::loop };
         signals[follower] = { loudness.level() };

@@ -5,6 +5,7 @@ The starter's releases: each heading is a tag, `starter-<version>`, on the merge
 
 ## Unreleased
 
+- Library: Drift in three or more columns of the matrix mixer moves each in its own time. Two a quarter turn apart were 0.88 alike, and are now about 0.
 - Library: a control on a patchable grid shows movement only while something moves it. The grid says `moved (null)` when nothing does (it sent an old
   place before, and that was drawn), and `Vintage.dial`, `Lab.knob` and `Lab.fader` draw no mark for it. A ring of your own must take null too.
   `grid.send` does the same for the grid's own knobs. `?check` proves it on any panel with a grid. No sound changed.
