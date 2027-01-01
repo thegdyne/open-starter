@@ -1,0 +1,6 @@
+cba26ca It is weighed while it plays, with its knobs turning (open-starter ecf7dbe) [skip ci]
+Hold Music: panel 34% of a core (limit 60), sound 10% (limit 30)
+  playing, its knobs turning
+  most of it: WebKitWebProces / WebKitWebProces 33%, Hold Music / Hold Music 9%
+  the cores were going at 65% of full speed
+light enough
