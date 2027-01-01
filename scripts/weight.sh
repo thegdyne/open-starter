@@ -77,9 +77,14 @@ def speed(core):   # of its fastest: 1 when the machine doesn't say
     return min(1.0, int(now) / int(most)) if now.strip() and most.strip() else 1.0
 
 time.sleep(8)
-if not read(f"/proc/{root}/stat") or ") Z " in read(f"/proc/{root}/stat"):
+def gone(pid):
+    text = read(f"/proc/{pid}/stat")
+    return not text or ") Z " in text
+
+if gone(root):
     sys.exit("error: it closed by itself")
 pids, used, plain = family(), {}, 0
+panels = [p for p in pids if read(f"/proc/{p}/comm").startswith("WebKitWebProces")]
 last, start = threads(pids), time.time()
 while time.time() - start < SECONDS:
     time.sleep(0.2)
@@ -91,6 +96,11 @@ while time.time() - start < SECONDS:
             used[(process, thread)] = used.get((process, thread), 0) + spent * speeds[core]
             plain += spent
     last = now
+    # Closed, crashed or hung part way: it would weigh next to nothing, and pass.
+    if gone(root):
+        sys.exit(f"error: it closed by itself after {time.time() - start:.0f} of {SECONDS} seconds, so this is no weight")
+    if panels and all(gone(p) for p in panels):
+        sys.exit(f"error: its panel died after {time.time() - start:.0f} of {SECONDS} seconds, so this is no weight")
 scale = 100 / TICK / (time.time() - start)
 panel = round(scale * sum(v for (process, _), v in used.items() if process.startswith("WebKit")))
 sound = round(scale * sum(v for (process, _), v in used.items() if not process.startswith("WebKit")))

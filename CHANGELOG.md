@@ -5,6 +5,10 @@ The starter's releases: each heading is a tag, `starter-<version>`, on the merge
 
 ## Unreleased
 
+- `scripts/weight.sh` fails an app, or a panel, that stops while it is weighed. It passed Sloth No More at 7% on 1 January 2027.
+- Library: on Linux a panel's screen can move faster than the rest of it: `<html data-turn="14" data-screen-turns="3">`. A screen that moves alone has every
+  turn, and a canvas in `.screen` counts as one (only `.display` did). `Lab.onlyNew` draws a mark only when it has moved. `?check` fails a screen drawn
+  outside `Lab.inTurn` and `Lab.eachFrame`. From Sloth No More and Spectral Five, which took 96% and 66% of a core.
 - Library: a control on a patchable grid shows movement only while something moves it. The grid says `moved (null)` when nothing does (it sent an old
   place before, and that was drawn), and `Vintage.dial`, `Lab.knob` and `Lab.fader` draw no mark for it. A ring of your own must take null too.
   `grid.send` does the same for the grid's own knobs. `?check` proves it on any panel with a grid. No sound changed.
