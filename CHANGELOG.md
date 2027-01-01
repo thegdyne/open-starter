@@ -5,6 +5,7 @@ The starter's releases: each heading is a tag, `starter-<version>`, on the merge
 
 ## Unreleased
 
+- Library: the name plate carries its own font, Gelasio, for a computer with no Georgia. A bare Linux drew it in Greek letters. With Georgia, nothing changed.
 - `scripts/weight.sh` fails an app, or a panel, that stops while it is weighed. It passed Sloth No More at 7% on 1 January 2027.
 - Library: on Linux a panel's screen can move faster than the rest of it: `<html data-turn="14" data-screen-turns="3">`. A screen that moves alone has every
   turn, and a canvas in `.screen` counts as one (only `.display` did). `Lab.onlyNew` draws a mark only when it has moved. `?check` fails a screen drawn

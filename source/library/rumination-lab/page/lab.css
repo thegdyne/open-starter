@@ -1,4 +1,6 @@
 @font-face { font-family: "Barlow Semi Condensed"; font-weight: 500; src: url("fonts/BarlowSemiCondensed-Medium.ttf") format("truetype"); }
+/* For the name plate on a computer with no Georgia: made to the same measure. Without it a bare Linux drew the name in Greek letters. */
+@font-face { font-family: "Gelasio"; font-weight: 400 700; src: url("fonts/Gelasio.ttf") format("truetype"); }
 /* The Rumination Lab panel parts: what lab.js makes, and the panel they sit on. */
 :root {
   --walnut: #2a160b;
@@ -89,13 +91,13 @@ canvas.still { position: absolute; inset: 0; width: 100%; height: 100%; z-index:
   justify-self: center; height: 32px; padding: 0 5px; white-space: nowrap;
   border: 0 solid transparent; border-width: 0 20px; border-image: url("parts/nameplate_blank.png") 0 80 fill / 0 20px stretch;
   filter: drop-shadow(1px 2px 2px rgba(0,0,0,0.75));
-  font: 700 18px/32px Georgia, "Times New Roman", serif; letter-spacing: 0.1em; text-transform: uppercase; color: #170a04;
+  font: 700 18px/32px Georgia, "Gelasio", "Times New Roman", serif; letter-spacing: 0.1em; text-transform: uppercase; color: #170a04;
   -webkit-text-stroke: 0.7px #000;
 }
 .nameplate.picture { padding: 0; border: 0; border-image: none; }
 .nameplate.picture img { display: block; height: 32px; }
 .subbrand {
-  justify-self: start; font: 14.5px/22px "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif; letter-spacing: 0.07em;
+  justify-self: start; font: 14.5px/22px "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, "Gelasio", serif; letter-spacing: 0.07em;
   color: #ecd29b; text-transform: uppercase; text-shadow: 0 1px 2px rgba(0,0,0,0.8); white-space: nowrap;
 }
 .oled-screen {
