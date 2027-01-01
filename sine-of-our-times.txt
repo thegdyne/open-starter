@@ -1,0 +1,6 @@
+1d18671 The old room listens on for 10 seconds, and while the grid moves Room, before it rests [skip ci]
+Sine of Our Times: panel 40% of a core (limit 60), sound 17% (limit 30)
+  playing, its knobs turning
+  most of it: WebKitWebProces / WebKitWebProces 39%, Sine of Our Tim / Sine of Our Tim 16%
+  the cores were going at 68% of full speed
+light enough
