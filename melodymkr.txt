@@ -1,0 +1,6 @@
+f597fdc It is weighed while it plays, with its knobs turning (open-starter ecf7dbe) [skip ci]
+MelodyMKR: panel 29% of a core (limit 60), sound 8% (limit 30)
+  playing, its knobs turning
+  most of it: WebKitWebProces / WebKitWebProces 28%, MelodyMKR / MelodyMKR 7%
+  the cores were going at 56% of full speed
+light enough
