@@ -138,3 +138,24 @@ TEST_CASE ("MIDI: a capsule with none of it changes nothing", "[midi][ports]")
     CHECK (processor.supportsOutboundEvents() == engine::midi::Sends<capsule::Capsule>);
     CHECK (processor.producesMidi() == engine::midi::Sends<capsule::Capsule>);
 }
+
+namespace
+{
+struct ByChannel
+{
+    std::vector<std::array<int, 3>> notes;
+    void noteIn (int channel, int note, int velocity) { notes.push_back ({ channel, note, velocity }); }
+};
+}
+
+TEST_CASE ("A capsule that takes three numbers is told each note's channel", "[midi]")
+{
+    juce::MidiBuffer midi;
+    midi.addEvent (juce::MidiMessage::noteOn (16, 97, static_cast<juce::uint8> (2)), 0);
+    midi.addEvent (juce::MidiMessage::noteOff (1, 60), 3);
+    ByChannel c;
+    engine::midi::passIn (c, midi);
+    REQUIRE (c.notes.size() == 2);
+    CHECK (c.notes[0] == std::array { 16, 97, 2 });
+    CHECK (c.notes[1] == std::array { 1, 60, 0 });
+}

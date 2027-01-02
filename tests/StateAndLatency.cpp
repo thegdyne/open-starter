@@ -80,5 +80,5 @@ TEST_CASE ("A control the capsule doesn't save is left alone by a project", "[st
     restored.setStateInformation (state.getData(), static_cast<int> (state.getSize()));
     for (auto* p : restored.getParameters())
         if (!PluginProcessor::isSaved (idOf (p)))
-            CHECK (p->getValue() < 0.5f);
+            CHECK (p->getValue() == Catch::Approx (p->getDefaultValue()).margin (1e-4));
 }

@@ -189,7 +189,8 @@ namespace
 //                                                  MIDI it plays, in order. SysEx too: the whole message, f0 to f7. What
 //                                                  came in is then not passed on. Needs NEEDS_MIDI_OUTPUT TRUE in
 //                                                  CMakeLists.txt (engine/MidiPorts.h)
-//   void noteIn (note, velocity)                   each note that comes in, before each process; velocity 0 is let go
+//   void noteIn (note, velocity)                   each note that comes in, before each process; velocity 0 is let go.
+//                                                  Or noteIn (channel, note, velocity), channel 1 to 16
 //   void sysexIn (std::span<const std::uint8_t>)   each SysEx message that comes in, whole, before each process
 //   void live (out)                                calls out (name, span of floats) for its page
 //   void pageOpen (bool)                         told on the message thread when its page starts and stops taking what

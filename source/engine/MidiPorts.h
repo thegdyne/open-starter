@@ -18,6 +18,8 @@ concept Sends = requires (C& c) { c.sendMidi ([] (int, const std::uint8_t*, int)
 template <typename C>
 concept TakesNotes = requires (C& c) { c.noteIn (60, 100); };
 template <typename C>
+concept TakesNotesByChannel = requires (C& c) { c.noteIn (1, 60, 100); };
+template <typename C>
 concept TakesSysex = requires (C& c, std::span<const std::uint8_t> message) { c.sysexIn (message); };
 
 // A message a host can be given: a whole SysEx, or one to three bytes that start with a status.
@@ -32,7 +34,7 @@ constexpr bool isWhole (const std::uint8_t* bytes, int size) noexcept
 template <typename C>
 void passIn (C& c, const juce::MidiBuffer& midi) noexcept
 {
-    if constexpr (TakesNotes<C> || TakesSysex<C>)
+    if constexpr (TakesNotes<C> || TakesNotesByChannel<C> || TakesSysex<C>)
     {
         // Raw bytes, so nothing is built or allocated.
         for (const auto meta : midi)
@@ -41,6 +43,9 @@ void passIn (C& c, const juce::MidiBuffer& midi) noexcept
             if constexpr (TakesNotes<C>)
                 if (meta.numBytes >= 3 && (status == 0x90 || status == 0x80))
                     c.noteIn (meta.data[1] & 0x7f, status == 0x90 ? meta.data[2] & 0x7f : 0);
+            if constexpr (TakesNotesByChannel<C>)
+                if (meta.numBytes >= 3 && (status == 0x90 || status == 0x80))
+                    c.noteIn ((meta.data[0] & 0x0f) + 1, meta.data[1] & 0x7f, status == 0x90 ? meta.data[2] & 0x7f : 0);
             if constexpr (TakesSysex<C>)
                 if (meta.data[0] == sysexStart && isWhole (meta.data, meta.numBytes))
                     c.sysexIn (std::span<const std::uint8_t> (meta.data, static_cast<std::size_t> (meta.numBytes)));
