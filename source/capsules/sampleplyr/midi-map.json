@@ -1,0 +1,17 @@
+{
+  "plugin": "SamplePLYR",
+  "version": 1,
+  "channel": "all",
+  "message": "cc",
+  "parameters": [
+    {"id": "amount", "name": "Amount", "kind": "continuous", "cc": 21},
+    {"id": "space", "name": "Space", "kind": "continuous", "cc": 22},
+    {"id": "hear", "name": "Hear", "kind": "continuous", "cc": null},
+    {"id": "leave", "name": "Leave out", "kind": "continuous", "cc": null},
+    {"id": "beat", "name": "Beat", "kind": "choice", "options": ["1st", "2nd", "3rd", "4th", "5th", "6th", "7th", "8th"], "cc": null},
+    {"id": "new", "name": "New", "kind": "trigger", "cc": 81},
+    {"id": "back", "name": "Back", "kind": "trigger", "cc": 82},
+    {"id": "look", "name": "Look again", "kind": "trigger", "cc": null},
+    {"id": "out", "name": "Out", "kind": "toggle", "cc": 83}
+  ]
+}

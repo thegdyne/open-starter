@@ -12,4 +12,12 @@ How the signal path works: [ARCHITECTURE.md](ARCHITECTURE.md). Default MIDI CCs:
 
 | Control | Id | Type | Range | Default |
 |---|---|---|---|---|
-| Output Gain | `output_gain` | Knob | -60 to 0 dB | 0 dB |
+| Amount | `amount` | Knob | 0 to 100 % | 30 % |
+| Space | `space` | Knob | 0 to 100 % | 0 % |
+| Hear | `hear` | Knob | 0 to 64 | 0 |
+| Leave out | `leave` | Knob | 0 to 64 | 0 |
+| Beat | `beat` | Steps | 1st, 2nd, 3rd, 4th, 5th, 6th, 7th, 8th | 1st |
+| New | `new` | Switch | Off, On | Off |
+| Back | `back` | Switch | Off, On | Off |
+| Look again | `look` | Switch | Off, On | Off |
+| Out | `out` | Switch | Off, On | Off |

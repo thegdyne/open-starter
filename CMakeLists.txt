@@ -23,19 +23,19 @@ include(JUCEDefaults)
 # output (Pamplejuce_artefacts, Pamplejuce_VST3), never in a host, so it stays.
 set(PROJECT_NAME "Pamplejuce")
 # What DAWs display, and the bundle file names (Plugin Starter.vst3).
-set(PRODUCT_NAME "Plugin Starter")
+set(PRODUCT_NAME "SamplePLYR")
 set(COMPANY_NAME "Rumination Lab")
 # Also the CLAP id.
-set(BUNDLE_ID "com.ruminationlab.pluginstarter")
+set(BUNDLE_ID "com.ruminationlab.sampleplyr")
 # Four characters each. The manufacturer code is the company's, the same for every plugin.
 # The plugin code must differ from every other plugin of the company's (Time Looper is TmLp).
 set(PLUGIN_MANUFACTURER_CODE "Rmlb")
-set(PLUGIN_CODE "Pstr")
+set(PLUGIN_CODE "SmPl")
 
 # The capsule this plugin builds: its folder, with the fixed file names Parameters.h, Capsule.h,
 # midi-map.json, ui/ and tests/ (source/capsules/example/Capsule.h). The only line to
 # change for another capsule.
-set(CAPSULE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/source/capsules/example")
+set(CAPSULE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/source/capsules/sampleplyr")
 
 # Change me! Set the plugin formats you want built
 # Valid choices: AAX Unity VST VST3 AU AUv3 Standalone
@@ -106,7 +106,7 @@ add_library(SharedCode INTERFACE)
 
 clap_juce_extensions_plugin(TARGET "${PROJECT_NAME}"
     CLAP_ID "${BUNDLE_ID}"
-    CLAP_FEATURES audio-effect)
+    CLAP_FEATURES instrument sampler stereo)
 
 # Enable fast math, C++23 and a few other target defaults
 pamplejuce_shared_code_defaults()

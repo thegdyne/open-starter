@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>SamplePLYR</title>
+<script type="module" src="./plugin/plugin.js"></script>
+<style>
+  @font-face { font-family: "Barlow Semi Condensed"; src: url("./fonts/BarlowSemiCondensed-Medium.ttf"); }
+  :root { --hot: #ffb53a; --cream: #f2e8cc; --dim: #cfc3a0; --well: #0b1510; --line: #4d6a55; --ink: #14251b; --red: #ff6a4c; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #193526; color: var(--cream); font-family: "Barlow Semi Condensed", "Arial Narrow", Arial, sans-serif; user-select: none; -webkit-user-select: none; cursor: default; }
+  #sheet { box-sizing: border-box; position: relative; width: 960px; height: 760px; padding: 16px 24px; transform-origin: 0 0; }
+  button { font: inherit; color: inherit; background: var(--well); border: 2px solid var(--line); border-radius: 8px; cursor: pointer; padding: 0; line-height: 1.1; }
+  button small { display: block; font-size: 16px; font-weight: 500; line-height: 20px; }
+  #top { display: flex; align-items: center; height: 54px; gap: 8px; }
+  h1 { margin: 0 20px 0 0; font-size: 26px; }
+  #beats { display: flex; flex: 1; gap: 8px; }
+  #beats button { flex: 1; height: 54px; font-size: 22px; font-weight: 700; }
+  #beats button.is { background: var(--cream); border-color: var(--cream); color: var(--ink); }
+  #look { width: 110px; height: 54px; font-size: 18px; }
+  #look:active, #new:active, #back:active { background: var(--cream); color: var(--ink); }
+  #time { position: relative; height: 140px; margin-top: 12px; border-radius: 10px; background: #040608; border: 2px solid #6b5535; overflow: hidden; }
+  #time canvas { position: absolute; left: 0; top: 0; width: 908px; height: 140px; }
+  #head { position: absolute; left: 0; top: 0; width: 2px; height: 140px; background: #fff; }
+  #say { margin: 10px 0 0; font-size: 25px; font-weight: 700; height: 32px; white-space: nowrap; overflow: hidden; }
+  #tail { font-size: 18px; color: var(--dim); height: 24px; white-space: nowrap; overflow: hidden; }
+  #main { display: grid; grid-template-columns: repeat(3, 176px) 1fr 1fr; gap: 10px; margin-top: 10px; }
+  #main button { height: 76px; font-size: 26px; font-weight: 700; }
+  #main button.off { opacity: 0.5; }
+  #out.is { background: var(--red); border-color: var(--red); color: #14100a; }
+  .knob { position: relative; display: flex; align-items: center; justify-content: center; gap: 10px; height: 76px; cursor: ns-resize; }
+  .knob svg { width: 76px; height: 76px; }
+  .knob b { display: block; font-size: 24px; line-height: 27px; }
+  .knob span { font-size: 17px; color: var(--dim); white-space: nowrap; }
+  #pads { position: relative; height: 308px; margin-top: 12px; overflow-y: auto; display: grid; grid-template-columns: repeat(4, 1fr); grid-auto-rows: 68px; gap: 8px; align-content: start; }
+  .pad { display: flex; background: var(--well); border: 2px solid var(--line); border-radius: 8px; overflow: hidden; box-sizing: border-box; height: 68px; }
+  .pad.on { border-color: var(--hot); background: #3b2c0f; }
+  .pad button { border: 0; border-radius: 0; background: none; }
+  .pad .hear { flex: 1; min-width: 0; text-align: left; padding: 0 8px; }
+  .pad b { display: block; font-size: 19px; line-height: 24px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pad i { font-style: normal; font-size: 16px; line-height: 20px; color: var(--dim); white-space: nowrap; }
+  .pad.on i { color: var(--hot); }
+  .pad .in { width: 52px; flex: none; border-left: 2px solid var(--line); font-size: 17px; }
+  .pad .in.no { background: #5a2a20; }
+  #empty { grid-column: 1 / -1; font-size: 20px; line-height: 30px; color: var(--dim); padding: 20px 4px; }
+</style>
+</head>
+<body>
+<div id="sheet">
+  <div id="top"><h1>SamplePLYR</h1><div id="beats"></div><button id="look">Look again</button></div>
+  <div id="time"><canvas id="line"></canvas><div id="head"></div></div>
+  <div id="say">Loading</div>
+  <div id="tail"></div>
+  <div id="main">
+    <button id="new">New<small></small></button><button id="back">Back<small></small></button><button id="out">Out<small></small></button>
+    <div class="knob" id="amount"></div><div class="knob" id="space"></div>
+  </div>
+  <div id="pads"></div>
+</div>
+<script>
+{
+  const $ = id => document.getElementById(id);
+  const say = (e, text) => { if (e.textContent !== text) e.textContent = text; };
+  const turn = (e, name, on) => { if (e.classList.contains(name) !== on) e.classList.toggle(name, on); };
+  const many = (n, one) => `${n} ${one}${n === 1 ? "" : "s"}`;
+  const fit = () => { $("sheet").style.transform = `scale(${Math.min(innerWidth / 960, innerHeight / 760)})`; };
+  addEventListener("resize", fit);
+  fit();
+  const COLOURS = ["#ffb53a", "#6fcfe6", "#ff6a4c", "#a8d672", "#e6a0d8", "#f2e8cc", "#7fa8ff", "#e0c060"];
+
+  // One of the plugin's controls, as plugin.link wants it. draw shows a value from 0 to 1; place is what to right-click for MIDI learn.
+  const controls = {}, places = {};
+  const makeControl = (id, place, draw) => {
+    let v = 0;
+    const heard = new Set();
+    places[id] = place;
+    return controls[id] = { getNormalisedValue: () => v, setNormalisedValue: to => { v = to; draw(v); for (const f of heard) f(); }, valueChangedEvent: { addListener: f => heard.add(f) } };
+  };
+  const press = (e, act) => {
+    e.addEventListener("pointerdown", p => { if (p.button === 0 && !p.ctrlKey) act(); });
+    e.addEventListener("click", c => { if (!c.detail) act(); });   // from the keyboard
+  };
+
+  for (const id of ["new", "back", "look"]) {
+    const control = makeControl(id, $(id), () => {});
+    press($(id), () => control.setNormalisedValue(1));
+  }
+  const out = makeControl("out", $("out"), v => { turn($("out"), "is", v > 0.5); $("out").setAttribute("aria-pressed", v > 0.5); tell(); });
+  press($("out"), () => out.setNormalisedValue(out.getNormalisedValue() > 0.5 ? 0 : 1));
+  // The pads' two: a sample's place, from 1, out of 64. The plugin puts them back to 0.
+  const hidden = document.createElement("div");
+  for (const id of ["hear", "leave"]) makeControl(id, hidden, () => {});
+  const ask = (id, i) => { controls[id].setNormalisedValue(0); controls[id].setNormalisedValue((i + 1) / 64); };
+
+  const makeKnob = (id, name, home) => {
+    const e = $(id), arc = "M17.6 54.4A26 26 0 1 1 54.4 54.4";
+    e.innerHTML = `<svg viewBox="0 0 72 72"><path d="${arc}" fill="none" stroke="#0b1510" stroke-width="7" stroke-linecap="round"/><path class="ring" d="${arc}" pathLength="100" fill="none" stroke="#ffb53a" stroke-width="7"/><circle cx="36" cy="36" r="19" fill="#0b1510" stroke="#c59b43" stroke-width="2"/><path class="point" d="M36 32V20" stroke="#f2e8cc" stroke-width="4" stroke-linecap="round"/></svg><div><b>${name}</b><span></span></div>`;
+    e.tabIndex = 0;
+    e.setAttribute("role", "slider");
+    e.setAttribute("aria-label", name);
+    const ring = e.querySelector(".ring"), point = e.querySelector(".point");
+    const control = makeControl(id, e, v => {
+      ring.setAttribute("stroke-dasharray", `${v * 100} 200`);
+      ring.style.opacity = v ? 1 : 0;
+      point.setAttribute("transform", `rotate(${v * 270 - 135} 36 36)`);
+      e.setAttribute("aria-valuenow", Math.round(v * 100));
+      if (id === "space") say(e.querySelector("span"), v < 0.005 ? "dry" : `${Math.round(v * 100)}%`);
+    });
+    const to = v => control.setNormalisedValue(Math.max(0, Math.min(1, Math.round(v * 100) / 100)));
+    let held = null;
+    e.onpointerdown = p => { if (p.button === 0 && !p.ctrlKey) { held = { y: p.clientY, v: control.getNormalisedValue() }; e.setPointerCapture(p.pointerId); } };
+    e.onpointermove = p => { if (held) to(held.v + (held.y - p.clientY) / 160); };
+    e.onpointerup = e.onpointercancel = () => held = null;
+    e.ondblclick = () => to(home);
+    e.addEventListener("wheel", w => { w.preventDefault(); to(control.getNormalisedValue() - Math.sign(w.deltaY) * 0.02); }, { passive: false });
+    e.onkeydown = k => { const d = { ArrowUp: 0.05, ArrowRight: 0.05, ArrowDown: -0.05, ArrowLeft: -0.05 }[k.key]; if (d) { k.preventDefault(); to(control.getNormalisedValue() + d); } };
+    control.setNormalisedValue(home);
+  };
+
+  // What the plugin says, as Capsule.h's live has it.
+  let live = { now: [0, 0, 0, 0, 0, -1, -1, -1, 0], tracks: [], plan: [], changes: [], lines: [], samples: [], names: [] };
+  const trackOf = i => { const [number, bars, count, seed, canGoBack] = live.tracks.slice(i * 5, i * 5 + 5); return { number, bars, count, seed, canGoBack }; };
+  let names = [];
+
+  const beats = Array.from({ length: 8 }, (_, i) => {
+    const b = document.createElement("button");
+    b.append(document.createTextNode(""), document.createElement("small"));
+    b.style.display = "none";
+    $("beats").append(b);
+    press(b, () => controls.beat.setNormalisedValue(i / 7));
+    return b;
+  });
+  makeControl("beat", $("beats"), () => {});
+  makeKnob("amount", "Amount", 0.3);
+  makeKnob("space", "Space", 0);
+
+  const WIDE = 904, TALL = 136, x = bar => 8 + bar / Math.max(1, trackOf(live.now[2]).bars || 1) * (WIDE - 16);
+  function drawLine() {   // only when the plan or the beat has changed. The playing line is an element of its own
+    const canvas = $("line"), r = Math.min(2, devicePixelRatio || 1);
+    canvas.width = 908 * r; canvas.height = 140 * r;
+    const g = canvas.getContext("2d");
+    g.scale(r, r);
+    g.textBaseline = "middle";
+    for (const bar of live.lines) { g.fillStyle = "#1b2a21"; g.fillRect(x(bar), 28, 1, TALL); }
+    let said = 0;
+    g.font = '16px "Barlow Semi Condensed"';
+    for (const bar of live.changes) {
+      g.fillStyle = "#6f8f7c"; g.fillRect(x(bar), 4, 2, TALL);
+      if (x(bar) >= said && x(bar) < WIDE - 30) { g.fillStyle = "#cfc3a0"; g.fillText(bar + 1, x(bar) + 6, 14); said = x(bar) + 10 + g.measureText(bar + 1).width; }
+    }
+    g.font = '700 18px "Barlow Semi Condensed"';
+    const plays = [];
+    for (let i = 0; i < live.plan.length; i += 3) plays.push(live.plan.slice(i, i + 3));
+    let clear = 0;
+    for (const [id, bar, length] of plays.sort((a, b) => a[1] - b[1])) {
+      g.fillStyle = COLOURS[id % 8]; g.fillRect(x(bar), 58, Math.max(4, x(bar + length) - x(bar)), 70);
+      if (x(bar) >= clear) { g.fillText(id + 1, x(bar), 43); clear = x(bar) + g.measureText(id + 1).width + 6; }
+    }
+  }
+
+  let pads = [];
+  function makePads() {
+    const count = live.samples.length / 2;
+    names = Array.from({ length: count }, (_, i) => String.fromCodePoint(...live.names.slice(i * 40, i * 40 + 40).filter(c => c > 0)));
+    $("pads").textContent = "";
+    pads = names.map((name, i) => {
+      const pad = document.createElement("div"), hear = document.createElement("button"), into = document.createElement("button"), title = document.createElement("b"), words = document.createElement("i");
+      pad.className = "pad"; hear.className = "hear"; into.className = "in";
+      title.textContent = `${i + 1}. ${name}`; title.style.color = COLOURS[i % 8];
+      hear.append(title, words); pad.append(hear, into); $("pads").append(pad);
+      hear.onclick = () => ask("hear", i);
+      into.onclick = () => ask("leave", i);
+      return { pad, into, words };
+    });
+    if (!count) {
+      const e = document.createElement("div"), t = trackOf(live.now[2]);
+      e.id = "empty";
+      e.textContent = live.now[0] === 0 ? "Reading the samples" : t.number ? `No samples for beat ${t.number} yet. Put them in the folder .config/SamplePLYR/samples/${t.number}, then press Look again.` : "No samples yet. Put them in .config/SamplePLYR/samples, in a folder for each beat called by its number, then press Look again.";
+      $("pads").append(e);
+    }
+  }
+
+  function tell() {
+    const [state, playing, at, bar, linked, sounding, byHand, next, nextBar] = live.now, t = trackOf(at), isOut = out.getNormalisedValue() > 0.5;
+    beats.forEach((b, i) => {
+      const other = trackOf(i), shown = other.number ? "" : "none";
+      if (b.style.display !== shown) b.style.display = shown;
+      if (!other.number) return;
+      if (b.firstChild.data !== String(other.number)) b.firstChild.data = other.number;
+      say(b.lastChild, many(other.count, "sample"));
+      turn(b, "is", i === at);
+    });
+    const plays = live.plan.length / 3, filled = Math.round(100 * live.plan.reduce((sum, v, i) => i % 3 === 2 ? sum + v : sum, 0) / (t.bars || 1));
+    say($("amount").querySelector("span"), many(plays, "sample"));
+    say($("new").lastChild, t.seed ? `plan ${t.seed}` : "");
+    say($("back").lastChild, t.canGoBack ? "the plan before" : "nothing yet");
+    turn($("back"), "off", !t.canGoBack);
+    say($("out").lastChild, isOut ? "bring them back" : "silence the samples");
+    const name = i => names[i] ?? "", on = byHand >= 0 ? byHand : sounding;
+    say($("say"), state === 0 ? "Reading the samples" : on >= 0 ? `Playing ${name(on)}` : !t.count ? "No samples for this beat" : isOut ? "Out. Press it again and the samples come straight back"
+      : !plays ? "Turn Amount up to bring samples in" : next < 0 ? "No more samples in this beat" : playing ? `Next: ${name(next)} in ${many(Math.max(1, nextBar - bar), "bar")}` : `Next: ${name(next)} at bar ${nextBar + 1}`);
+    say($("tail"), !t.number ? "" : `Beat ${t.number}, bar ${bar + 1} of ${t.bars}. Samples on ${filled}% of it. ${linked ? "Following SeedPLYR" : playing ? "On its own: SeedPLYR isn't heard" : "Press play in your DAW"}`);
+    const places = {};
+    for (let i = 0; i < live.plan.length; i += 3) (places[live.plan[i]] ??= []).push(live.plan[i + 1]);
+    pads.forEach((p, i) => {
+      const gone = live.samples[i * 2 + 1] > 0.5, mine = (places[i] ?? []).filter(b => b > bar || (!playing && b === bar)).sort((a, b) => a - b), is = i === byHand || i === sounding;
+      turn(p.pad, "on", is);
+      turn(p.into, "no", gone);
+      say(p.into, gone ? "Out" : "In");
+      say(p.words, is ? "Playing" : gone ? "Left out" : mine.length ? `At bar ${mine[0] + 1}` : places[i] ? "Done for this beat" : `Not in this plan, ${Math.round(live.samples[i * 2])} s`);
+    });
+  }
+  const show = (values, changed) => {
+    const track = live.now[2];
+    live = { ...live, ...values };
+    const is = name => !changed || changed.includes(name);
+    if (is("names") || is("samples") || track !== live.now[2] || (!pads.length && is("now"))) makePads();
+    if (["plan", "changes", "lines", "tracks", "names"].some(is) || track !== live.now[2]) drawLine();
+    const to = `translateX(${Math.round(x(live.now[3]))}px)`;
+    if ($("head").style.transform !== to) $("head").style.transform = to;
+    tell();
+  };
+  makePads();
+  document.fonts?.ready.then(drawLine);
+  addEventListener("DOMContentLoaded", () => {
+    if (!window.plugin) return;
+    for (const [id, c] of Object.entries(controls)) window.plugin.link(id, c, places[id]);
+    window.plugin.onLive(show);
+  });
+  globalThis.samplePage = { show, controls };
+}
+</script>
+</body>
+</html>

@@ -31,3 +31,11 @@ packaging/Output/*
 build-linux*/
 source/library/rumination-lab/blender/.cache/
 __pycache__/
+
+# Samples are never kept here (README.md, Your samples)
+/samples/
+/source/capsules/sampleplyr/**/*.wav
+/source/capsules/sampleplyr/**/*.aif*
+/source/capsules/sampleplyr/**/*.mp3
+/source/capsules/sampleplyr/**/*.m4a
+/source/capsules/sampleplyr/**/*.flac
